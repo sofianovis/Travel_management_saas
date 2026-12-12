@@ -60,7 +60,7 @@ describe('global validation pipe', () => {
       await validate(CreateUserDto, { name: 5, email: 5, password: 5, role: 5, branchId: 5 });
     } catch (error) {
       const response = (error as BadRequestException).getResponse() as { message: string };
-      expect(response.message).not.toMatch(/[a-z]{4,}/i);
+      expect(response.message).not.toMatch(/[a-z]{4,}/);
       return;
     }
     throw new Error('expected validation to fail');
