@@ -1,14 +1,13 @@
 import { OmitType, PartialType } from '@nestjs/mapped-types';
-import { Transform } from 'class-transformer';
-import { IsIn, IsNumber, IsString, Length, Matches, Max, Min } from 'class-validator';
+import { IsIn, IsString, Length, Matches } from 'class-validator';
 import { Trim } from '../../common/validation/transforms.js';
 import { DATE_ONLY_PATTERN, MSG } from '../../common/validation/rules.js';
 import {
-  MAX_AMOUNT,
   OptionalAmount,
   OptionalId,
   OptionalRequiredChoice,
   OptionalText,
+  RequiredAmount,
 } from '../../common/validation/fields.js';
 
 /**
@@ -19,7 +18,8 @@ import {
  *   ("مبيعات فندق", "إرجاع أموال", ...), and agencies may need new ones.
  */
 export const TRANSACTION_TYPES = ['دخل', 'مصروف'] as const;
-export const PAYMENT_METHODS = ['Cash', 'CIB', 'BaridiMob', 'Bank Transfer'] as const;
+/** 'Cheque' is written by bookings paid by cheque (not offered in the finance form). */
+export const PAYMENT_METHODS = ['Cash', 'CIB', 'BaridiMob', 'Bank Transfer', 'Cheque'] as const;
 export const TRANSACTION_STATUSES = ['مؤكد', 'قيد المراجعة', 'منجز'] as const;
 
 /**
@@ -36,10 +36,7 @@ export class CreateFinanceDto {
   category: string;
 
   /** Required and strictly positive: the type says whether money comes in or goes out. */
-  @Transform(({ value }) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value))
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: 'المبلغ مطلوب ويجب أن يكون رقماً' })
-  @Min(0.01, { message: 'المبلغ يجب أن يكون أكبر من صفر' })
-  @Max(MAX_AMOUNT, { message: 'المبلغ كبير جداً' })
+  @RequiredAmount('المبلغ', { positive: true })
   amount: number;
 
   /** Purchase cost behind an income line (used for margins). */

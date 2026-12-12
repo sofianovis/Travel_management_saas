@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findOpenShiftId } from '../shifts/till.js';
 import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
 
 /** Unambiguous characters for booking references (no 0/O, 1/I/L). */
@@ -21,6 +22,21 @@ function newBookingReference(): string {
   for (let i = 0; i < REFERENCE_LENGTH; i++) ref += REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
   return ref;
 }
+
+/**
+ * Booking payment method (Arabic, from the booking form) → finance method.
+ * The automatic payment entry used to be 'Cash' whatever the customer paid
+ * with, which would make a till shift expect cash that never came in.
+ */
+const FINANCE_METHOD_BY_BOOKING_METHOD: Record<string, string> = {
+  'نقداً': 'Cash',
+  'تحويل بنكي': 'Bank Transfer',
+  'بريدي موب': 'BaridiMob',
+  'شيك': 'Cheque',
+};
+/** No method chosen on the booking: treated as cash, as before. */
+const financeMethodOf = (paymentMethod: string | null) =>
+  (paymentMethod && FINANCE_METHOD_BY_BOOKING_METHOD[paymentMethod]) || 'Cash';
 
 @Injectable()
 export class BookingsService {
@@ -60,8 +76,10 @@ export class BookingsService {
             date: created.date || new Date().toISOString().split('T')[0],
             category: 'مبيعات ' + (created.type || 'عامة'),
             amount: created.paidAmount,
-            method: 'Cash',
+            method: financeMethodOf(created.paymentMethod),
             status: 'مؤكد',
+            // The payment is part of the employee's open till shift, if any.
+            shiftId: await findOpenShiftId(tx, userId, agencyId, branchId),
             ref: created.id,
             notes: `دفعة حجز تلقائية: ${created.customerName} - ${created.type || ''}`,
             customerId: created.customerId ?? undefined,

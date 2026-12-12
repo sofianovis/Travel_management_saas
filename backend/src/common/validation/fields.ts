@@ -41,6 +41,21 @@ export const OptionalRequiredChoice = (values: readonly string[]) =>
 export const OptionalId = (message: string) => stack(IsOptional(), TrimToNull(), IsUUID('all', { message }));
 
 /**
+ * Required money amount. Accepts numbers or numeric strings (form inputs).
+ * `positive: true` refuses 0 (a transaction amount); otherwise 0 is allowed
+ * (an opening or counted cash balance).
+ */
+export const RequiredAmount = (label: string, { positive = false } = {}) =>
+  stack(
+    Transform(({ value }) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value)),
+    IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${label} مطلوب ويجب أن يكون رقماً` }),
+    positive
+      ? Min(0.01, { message: `${label} يجب أن يكون أكبر من صفر` })
+      : Min(0, { message: `${label} لا يمكن أن يكون سالباً` }),
+    Max(MAX_AMOUNT, { message: `${label} كبير جداً` }),
+  );
+
+/**
  * Optional money amount for a non-nullable numeric column.
  * Accepts numbers or numeric strings; "" and null mean "leave unchanged".
  */

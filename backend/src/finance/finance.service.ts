@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findOpenShiftId } from '../shifts/till.js';
 import { CreateFinanceDto, UpdateFinanceDto } from './dto/finance.dto.js';
 
 @Injectable()
@@ -19,7 +20,6 @@ export class FinanceService {
 
     // FinanceTransaction has no createdById column: passing one made every
     // manual entry fail. The author is recorded in the activity log.
-    // TODO(roadmap step 9): link cash entries to the user's open till shift.
     const transaction = await this.prisma.financeTransaction.create({
       data: {
         ...this.toData(dto),
@@ -29,6 +29,8 @@ export class FinanceService {
         date: dto.date,
         agencyId,
         branchId,
+        // Recorded during the user's open till shift → counted when it closes.
+        shiftId: await findOpenShiftId(this.prisma, userId, agencyId, branchId),
       },
     });
 
