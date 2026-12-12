@@ -1,105 +1,107 @@
-import { Controller, Get, Patch, Post, Delete, Param, Body, UseGuards, ForbiddenException } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { SystemAdminService } from './system-admin.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { assertSystemAdmin } from '../common/auth/roles.js';
+import { AgencyPlanDto, AgencyStatusDto, AgencySubscriptionDto } from './dto/agency-admin.dto.js';
 
+/** Platform administration. Everything except reading announcements and plans is platform-admin only. */
 @Controller('system-admin')
 @UseGuards(JwtAuthGuard)
 export class SystemAdminController {
   constructor(private readonly systemAdminService: SystemAdminService) {}
 
+  // --- Agencies ---
+
   @Get('agencies')
-  async getAgencies(@CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can access this.');
+  getAgencies(@CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.getAllAgencies();
   }
 
   @Patch('agencies/:id/status')
-  async toggleStatus(@Param('id') id: string, @Body('isActive') isActive: boolean, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can access this.');
-    return this.systemAdminService.toggleAgencyStatus(id, isActive);
+  setStatus(@Param('id') id: string, @Body() dto: AgencyStatusDto, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
+    return this.systemAdminService.setAgencyStatus(id, dto.isActive, user.agencyId);
   }
 
   @Patch('agencies/:id/plan')
-  async updatePlan(@Param('id') id: string, @Body('plan') plan: string, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can access this.');
-    return this.systemAdminService.updateAgencyPlan(id, plan);
+  updatePlan(@Param('id') id: string, @Body() dto: AgencyPlanDto, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
+    return this.systemAdminService.updateAgencyPlan(id, dto.plan);
   }
 
   @Patch('agencies/:id/subscription')
-  async updateSubscription(@Param('id') id: string, @Body('subscriptionEnd') subscriptionEnd: string, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can access this.');
-    return this.systemAdminService.updateAgencySubscription(id, subscriptionEnd);
+  updateSubscription(@Param('id') id: string, @Body() dto: AgencySubscriptionDto, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
+    return this.systemAdminService.updateAgencySubscription(id, dto.subscriptionEnd);
   }
 
   @Post('agencies/:id/impersonate')
-  async impersonate(@Param('id') id: string, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can access this.');
+  impersonate(@Param('id') id: string, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.impersonateAgency(id);
   }
 
   @Delete('agencies/:id')
-  async deleteAgency(@Param('id') id: string, @CurrentUser() user: any) {
-    if (user.role === 'employee' && !user.isSystemAdmin) throw new ForbiddenException('غير مصرح لك بالحذف. الصلاحية لمدير النظام فقط.');
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can access this.');
-    return this.systemAdminService.deleteAgency(id);
+  deleteAgency(@Param('id') id: string, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
+    return this.systemAdminService.deleteAgency(id, user.agencyId);
   }
 
-  // Announcements Endpoints
+  // --- Announcements, plans, invoices (placeholders: see the service) ---
+
   @Get('announcements')
-  async getAnnouncements(@CurrentUser() user: any) {
-    // If not system admin, they can only see active ones
-    return this.systemAdminService.getAnnouncements(user.isSystemAdmin);
+  getAnnouncements(@CurrentUser() user: any) {
+    // Agencies see active announcements; the platform admin sees all.
+    return this.systemAdminService.getAnnouncements(!!user.isSystemAdmin);
   }
 
   @Post('announcements')
-  async createAnnouncement(@Body() data: any, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
+  createAnnouncement(@Body() data: unknown, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.createAnnouncement(data);
   }
 
   @Patch('announcements/:id/status')
-  async toggleAnnouncementStatus(@Param('id') id: string, @Body('isActive') isActive: boolean, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
+  toggleAnnouncementStatus(@Param('id') id: string, @Body('isActive') isActive: boolean, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.toggleAnnouncement(id, isActive);
   }
 
   @Delete('announcements/:id')
-  async deleteAnnouncement(@Param('id') id: string, @CurrentUser() user: any) {
-    if (user.role === 'employee' && !user.isSystemAdmin) throw new ForbiddenException('غير مصرح لك بالحذف. الصلاحية لمدير النظام فقط.');
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
+  deleteAnnouncement(@Param('id') id: string, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.deleteAnnouncement(id);
   }
 
-  // Subscription Plans
   @Get('plans')
-  async getPlans(@CurrentUser() user: any) {
-    // Both system admin and normal admins can see plans (to know their limits or upgrade)
+  getPlans() {
+    // Agency admins may read plans too (limits, upgrades).
     return this.systemAdminService.getPlans();
   }
 
   @Patch('plans/:id')
-  async updateSubscriptionPlan(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
+  updateSubscriptionPlan(@Param('id') id: string, @Body() data: unknown, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.updatePlanDetails(id, data);
   }
 
-  // Invoices
   @Get('invoices')
-  async getInvoices(@CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
+  getInvoices(@CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.getAllInvoices();
   }
 
   @Post('invoices')
-  async issueInvoice(@Body() data: { agencyId: string, amount: number, planName: string, dueDate: string }, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
-    return this.systemAdminService.issueInvoice(data.agencyId, data.amount, data.planName, new Date(data.dueDate));
+  issueInvoice(@Body() data: unknown, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
+    return this.systemAdminService.issueInvoice(data);
   }
 
   @Patch('invoices/:id/status')
-  async updateInvoiceStatus(@Param('id') id: string, @Body('status') status: string, @CurrentUser() user: any) {
-    if (!user.isSystemAdmin) throw new ForbiddenException('Only System Admins can do this.');
+  updateInvoiceStatus(@Param('id') id: string, @Body('status') status: unknown, @CurrentUser() user: any) {
+    assertSystemAdmin(user);
     return this.systemAdminService.updateInvoiceStatus(id, status);
   }
 }

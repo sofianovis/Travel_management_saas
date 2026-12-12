@@ -1,18 +1,90 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { ArgumentMetadata, BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { Prisma } from '@prisma/client';
 import { SystemAdminController } from './system-admin.controller.js';
+import { SystemAdminService } from './system-admin.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { createValidationPipe } from '../common/validation/validation.pipe.js';
+import { AgencyPlanDto, AgencySubscriptionDto } from './dto/agency-admin.dto.js';
+
+function fakePrisma() {
+  return {
+    agency: {
+      findMany: vi.fn().mockResolvedValue([]),
+      findUnique: vi.fn().mockResolvedValue({ id: 'ag2' }),
+      update: vi.fn(),
+      delete: vi.fn(),
+    },
+    user: { findFirst: vi.fn() },
+  };
+}
+const serviceWith = (db: ReturnType<typeof fakePrisma>) =>
+  new SystemAdminService(db as unknown as PrismaService, { sign: vi.fn(() => 'token') } as unknown as JwtService);
 
 describe('SystemAdminController', () => {
-  let controller: SystemAdminController;
+  const controller = new SystemAdminController(serviceWith(fakePrisma()));
+  const agencyAdmin = { role: 'admin', isSystemAdmin: false, agencyId: 'ag1' };
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      controllers: [SystemAdminController],
-    }).compile();
+  it('agency admins are refused everything but reading announcements and plans', () => {
+    expect(() => controller.getAgencies(agencyAdmin)).toThrow(ForbiddenException);
+    expect(() => controller.impersonate('ag2', agencyAdmin)).toThrow(ForbiddenException);
+    expect(() => controller.deleteAgency('ag2', agencyAdmin)).toThrow(ForbiddenException);
+    expect(() => controller.getInvoices(agencyAdmin)).toThrow(ForbiddenException);
+    expect(controller.getPlans()).toEqual([]);
+    expect(controller.getAnnouncements(agencyAdmin)).toEqual([]);
+  });
+});
 
-    controller = module.get<SystemAdminController>(SystemAdminController);
+describe('SystemAdminService', () => {
+  it('never selects password hashes of agency admins', async () => {
+    const db = fakePrisma();
+    await serviceWith(db).getAllAgencies();
+    const users = db.agency.findMany.mock.calls[0][0].include.users;
+    expect(users.select).toEqual({ id: true, name: true, email: true });
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
+  it('404 for an unknown agency', async () => {
+    const db = fakePrisma();
+    db.agency.findUnique.mockResolvedValue(null);
+    await expect(serviceWith(db).updateAgencyPlan('nope', 'pro')).rejects.toBeInstanceOf(NotFoundException);
+    expect(db.agency.update).not.toHaveBeenCalled();
+  });
+
+  it("refuses to disable or delete the platform admin's own agency", async () => {
+    const db = fakePrisma();
+    await expect(serviceWith(db).setAgencyStatus('ag1', false, 'ag1')).rejects.toBeInstanceOf(BadRequestException);
+    await expect(serviceWith(db).deleteAgency('ag1', 'ag1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.agency.delete).not.toHaveBeenCalled();
+  });
+
+  it('409 when subscription invoices still reference the agency', async () => {
+    const db = fakePrisma();
+    db.agency.delete.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Foreign key constraint violated', { code: 'P2003', clientVersion: 'test' }),
+    );
+    await expect(serviceWith(db).deleteAgency('ag2', 'ag1')).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('agency admin DTOs (system-admin page payloads)', () => {
+  const pipe = createValidationPipe();
+  const validate = (dto: new () => unknown, payload: unknown) =>
+    pipe.transform(payload, { type: 'body', metatype: dto } as ArgumentMetadata);
+
+  it('plan must be a known plan name', async () => {
+    await expect(validate(AgencyPlanDto, { plan: 'pro' })).resolves.toEqual({ plan: 'pro' });
+    await expect(validate(AgencyPlanDto, { plan: 'gold' })).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('subscription end: a date, or null / "" to remove it; anything else is refused', async () => {
+    await expect(validate(AgencySubscriptionDto, { subscriptionEnd: '2027-06-30' })).resolves.toEqual({
+      subscriptionEnd: '2027-06-30',
+    });
+    await expect(validate(AgencySubscriptionDto, { subscriptionEnd: null })).resolves.toEqual({ subscriptionEnd: null });
+    await expect(validate(AgencySubscriptionDto, { subscriptionEnd: '' })).resolves.toEqual({ subscriptionEnd: null });
+    await expect(validate(AgencySubscriptionDto, { subscriptionEnd: 'next year' })).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    await expect(validate(AgencySubscriptionDto, {})).rejects.toBeInstanceOf(BadRequestException);
   });
 });
