@@ -22,6 +22,8 @@ export default function FinancePage() {
   const [selectedBranch, setSelectedBranch] = useState<string>("all");
   const [isMounted, setIsMounted] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState("الكل");
   
@@ -95,8 +97,21 @@ export default function FinancePage() {
     });
   };
 
+  const openTransactionModal = () => {
+    setFormError("");
+    setIsModalOpen(true);
+  };
+
+  const closeTransactionModal = () => {
+    setFormError("");
+    setIsModalOpen(false);
+  };
+
   const handleSaveTransaction = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSaving) return; // avoid duplicate entries on double-click
+    setIsSaving(true);
+    setFormError("");
     try {
       const formattedData = {
           ...formData,
@@ -115,11 +130,17 @@ export default function FinancePage() {
       });
       if (res.ok) {
         fetchAllData();
-        setIsModalOpen(false);
+        closeTransactionModal();
         setFormData({ type: "دخل", category: "مبيعات طيران", amount: "", method: "Cash", date: new Date().toISOString().split('T')[0], ref: "", notes: "", status: "مؤكد", customerId: "", supplierName: "" });
+      } else {
+        // The API returns one readable Arabic message in `message`.
+        const data = await res.json().catch(() => null);
+        setFormError(typeof data?.message === "string" ? data.message : "تعذّر حفظ العملية، يرجى المحاولة مرة أخرى");
       }
     } catch (err) {
-      alert("خطأ في الاتصال بالخادم");
+      setFormError("خطأ في الاتصال بالخادم");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -300,8 +321,8 @@ export default function FinancePage() {
                 ))}
               </select>
             )}
-            <button 
-              onClick={() => setIsModalOpen(true)}
+            <button
+              onClick={openTransactionModal}
               className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-xl flex items-center gap-2 transition shadow-lg shadow-red-500/20 font-medium"
             >
               <Plus size={20} /> تسجيل عملية مالية
@@ -537,6 +558,173 @@ export default function FinancePage() {
       </div>
       </main>
     </div>
+
+      {/* New transaction modal (restored from commit 42f29a0, where it was last rendered) */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <div
+            role="dialog" aria-modal="true" aria-labelledby="trx-modal-title"
+            className="bg-white rounded-2xl shadow-2xl w-full max-w-xl p-0 relative overflow-hidden max-h-[90vh] flex flex-col"
+          >
+            <div className="bg-gray-50 border-b border-gray-100 p-6">
+              <h2 id="trx-modal-title" className="text-xl font-bold text-gray-900">تسجيل عملية مالية جديدة</h2>
+              <p className="text-xs text-gray-500 mt-1">تأكد من إدخال المراجع الصحيحة لتسهيل المراجعة المحاسبية.</p>
+            </div>
+
+            <form onSubmit={handleSaveTransaction} className="p-6 space-y-5 overflow-y-auto">
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="trx-type" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">نوع الحركة</label>
+                  <select
+                    id="trx-type"
+                    className="w-full px-4 py-2.5 text-gray-900 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:border-primary font-bold"
+                    value={formData.type} onChange={e => handleTypeChange(e.target.value)}
+                  >
+                    <option value="دخل">دخل (مقبوضات من العملاء)</option>
+                    <option value="مصروف">مصروف (مدفوعات ومصاريف)</option>
+                  </select>
+                </div>
+                <div>
+                  <label htmlFor="trx-category" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">التصنيف المحاسبي</label>
+                  <select
+                    id="trx-category"
+                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+                    value={formData.category} onChange={e => setFormData({...formData, category: e.target.value})}
+                  >
+                    {formData.type === "دخل" ? (
+                      <>
+                        <option value="مبيعات طيران">مبيعات تذاكر طيران</option>
+                        <option value="مبيعات فنادق">مبيعات فنادق سياحية</option>
+                        <option value="برامج عمرة">برامج الحج والعمرة</option>
+                        <option value="خدمات تأشيرة">خدمات تأشيرة وتأمين</option>
+                        <option value="أخرى">إيرادات أخرى</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="مدفوعات للموردين">مدفوعات للموردين (BSP, الفنادق)</option>
+                        <option value="مصاريف تشغيلية">مصاريف تشغيلية (إيجار، فواتير)</option>
+                        <option value="رواتب وأجور">رواتب وأجور موظفين</option>
+                        <option value="تسويق وإعلانات">تسويق وإعلانات (فيسبوك، انستغرام)</option>
+                        <option value="أخرى">مصاريف أخرى</option>
+                      </>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              {formData.type === "دخل" && (
+                <div>
+                  <label htmlFor="trx-customer" className="block text-xs font-bold mb-1 uppercase tracking-wider text-blue-700">ربط الحركة بعميل (اختياري)</label>
+                  <select
+                    id="trx-customer"
+                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+                    value={formData.customerId} onChange={e => setFormData({...formData, customerId: e.target.value})}
+                  >
+                    <option value="">-- بدون ربط (حركة عامة) --</option>
+                    {customers.map(c => (
+                      <option key={c.id} value={c.id}>{c.name}{c.phone ? ` (${c.phone})` : ""}</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {formData.type === "مصروف" && (
+                <div>
+                  <label htmlFor="trx-supplier" className="block text-xs font-bold mb-1 uppercase tracking-wider text-red-700">جهة الصرف / المورد (اختياري)</label>
+                  <input
+                    id="trx-supplier" type="text" maxLength={200} placeholder="مثال: الخطوط السعودية، فندق التوحيد..."
+                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+                    value={formData.supplierName} onChange={e => setFormData({...formData, supplierName: e.target.value})}
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border-t border-gray-100 pt-4">
+                <div>
+                  <label htmlFor="trx-amount" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">المبلغ (د.ج)</label>
+                  <input
+                    id="trx-amount" required type="number" min="0.01" step="0.01" inputMode="decimal"
+                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-bold text-lg"
+                    value={formData.amount} onChange={e => setFormData({...formData, amount: e.target.value})}
+                    placeholder="0.00"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="trx-method" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">الخزينة / الحساب البنكي</label>
+                  <select
+                    id="trx-method"
+                    className="w-full px-4 py-2.5 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+                    value={formData.method} onChange={e => setFormData({...formData, method: e.target.value})}
+                  >
+                    <option value="Cash">صندوق الوكالة (نقداً)</option>
+                    <option value="CIB">البنك - بطاقة CIB</option>
+                    <option value="BaridiMob">بريد الجزائر - BaridiMob</option>
+                    <option value="Bank Transfer">تحويل بنكي دولي / محلي</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label htmlFor="trx-ref" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">رقم المرجع (رقم الحجز / الفاتورة)</label>
+                  <input
+                    id="trx-ref" type="text" maxLength={100} placeholder="B-1042 أو INV-2023" dir="ltr"
+                    className="w-full px-4 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary font-mono text-sm"
+                    value={formData.ref} onChange={e => setFormData({...formData, ref: e.target.value})}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="trx-date" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">تاريخ التنفيذ</label>
+                  <input
+                    id="trx-date" required type="date"
+                    className="w-full px-4 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+                    value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="trx-notes" className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">ملاحظات إضافية</label>
+                <input
+                  id="trx-notes" type="text" required maxLength={1000} placeholder="بيان توضيحي للعملية..."
+                  className="w-full px-4 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+                  value={formData.notes} onChange={e => setFormData({...formData, notes: e.target.value})}
+                />
+              </div>
+
+              <fieldset>
+                <legend className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">حالة الاعتماد</legend>
+                <div className="flex flex-wrap gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="status" value="مؤكد" checked={formData.status === "مؤكد"} onChange={() => setFormData({...formData, status: "مؤكد"})} className="text-primary focus:ring-primary" />
+                    <span className="text-sm font-medium text-gray-800">مؤكد (محصل فعلياً)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input type="radio" name="status" value="قيد المراجعة" checked={formData.status === "قيد المراجعة"} onChange={() => setFormData({...formData, status: "قيد المراجعة"})} className="text-primary focus:ring-primary" />
+                    <span className="text-sm font-medium text-gray-800">شيك / انتظار تأكيد البنك</span>
+                  </label>
+                </div>
+              </fieldset>
+
+              {formError && (
+                <div role="alert" className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                  <AlertCircle size={18} className="mt-0.5 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="pt-4 mt-6 border-t border-gray-100 flex justify-end gap-3">
+                <button type="button" onClick={closeTransactionModal} className="px-5 py-2.5 text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:bg-gray-50 rounded-lg transition">إلغاء</button>
+                <button type="submit" disabled={isSaving} className="px-5 py-2.5 text-sm font-medium text-white bg-primary hover:bg-primary-hover rounded-lg transition shadow-md shadow-red-500/30 flex items-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed">
+                  <CheckCircle size={16} /> {isSaving ? "جارٍ الحفظ..." : "ترحيل العملية"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
         {/* Daily Shift Modal */}
       {isShiftModalOpen && (
         <div style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }} className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm transition-opacity print:static print:bg-transparent print:block print:p-0">
