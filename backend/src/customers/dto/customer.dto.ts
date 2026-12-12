@@ -5,7 +5,6 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
-  IsIn,
   IsISO8601,
   IsNotEmpty,
   IsOptional,
@@ -17,7 +16,14 @@ import {
 } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { stack } from '../../common/validation/stack.js';
-import { DATE_ONLY_PATTERN, IMAGE_DATA_URL_PATTERN, MSG, PHONE_PATTERN } from '../../common/validation/rules.js';
+import { IMAGE_DATA_URL_PATTERN, MSG } from '../../common/validation/rules.js';
+import {
+  OptionalChoice,
+  OptionalDate,
+  OptionalPhone,
+  OptionalRequiredChoice,
+  OptionalText,
+} from '../../common/validation/fields.js';
 
 /**
  * Allowed values, matching the customers page selects. They stay plain
@@ -53,13 +59,6 @@ export class FollowUpDto {
   isDone: boolean;
 }
 
-/** Optional nullable text column: trimmed, "" stored as null, bounded length. */
-const OptionalText = (max: number) =>
-  stack(IsOptional(), TrimToNull(), IsString({ message: MSG.string }), MaxLength(max, { message: MSG.tooLong(max) }));
-
-/** Optional `YYYY-MM-DD` date stored as text (becomes a real date column later). */
-const OptionalDate = () => stack(IsOptional(), TrimToNull(), Matches(DATE_ONLY_PATTERN, { message: MSG.date }));
-
 /** Optional inline image (data URL), "" stored as null. */
 const OptionalImage = () =>
   stack(
@@ -68,10 +67,6 @@ const OptionalImage = () =>
     MaxLength(MAX_IMAGE_LENGTH, { message: MSG.imageTooLarge }),
     Matches(IMAGE_DATA_URL_PATTERN, { message: MSG.image }),
   );
-
-/** Optional value from a fixed list, "" stored as null. */
-const OptionalChoice = (values: readonly string[]) =>
-  stack(IsOptional(), TrimToNull(), IsIn(values, { message: MSG.invalidChoice }));
 
 /**
  * Customer fields a user may set. `agencyId`, `joined` and relations are
@@ -92,15 +87,8 @@ export class CreateCustomerDto {
   @OptionalText(100) lastNameLatin?: string | null;
 
   // ---- Contacts ----------------------------------------------------------
-  @IsOptional()
-  @TrimToNull()
-  @Matches(PHONE_PATTERN, { message: MSG.phone })
-  phone?: string | null;
-
-  @IsOptional()
-  @TrimToNull()
-  @Matches(PHONE_PATTERN, { message: MSG.phone })
-  whatsapp?: string | null;
+  @OptionalPhone() phone?: string | null;
+  @OptionalPhone() whatsapp?: string | null;
 
   @IsOptional()
   @TrimToNull()
@@ -110,10 +98,7 @@ export class CreateCustomerDto {
 
   // ---- Classification ----------------------------------------------------
   /** Non-nullable column: blank means "keep the current / default value". */
-  @IsOptional()
-  @Transform(({ value }) => (value === '' || value === null ? undefined : value))
-  @IsIn(CUSTOMER_TYPES, { message: MSG.invalidChoice })
-  type?: string;
+  @OptionalRequiredChoice(CUSTOMER_TYPES) type?: string;
 
   @IsOptional()
   @Transform(({ value }) => (value === null ? undefined : value))

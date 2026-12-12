@@ -92,7 +92,7 @@ export default function BookingsPage() {
 
   
   const handleDelete = async (id: string) => {
-    if (confirm("�� ��� ����� �� ��� ��� ����ҿ")) {
+    if (confirm("هل أنت متأكد من حذف هذا الحجز؟")) {
       try {
         await apiFetch(`${API_URL}/bookings/${id}`, { method: "DELETE" });
         fetchAllData();

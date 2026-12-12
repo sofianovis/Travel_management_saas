@@ -1,71 +1,180 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomInt } from 'crypto';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
+
+/** Unambiguous characters for booking references (no 0/O, 1/I/L). */
+const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+const REFERENCE_LENGTH = 8;
+
+/**
+ * Booking references look like "B-7K3QX9M2". The id is the table's primary
+ * key, shared by all agencies, so it is generated here instead of by the
+ * browser: the page used "B-" + 5 random digits, which collides quickly.
+ * 31^8 ≈ 850 billion combinations makes a collision practically impossible.
+ * TODO(roadmap step 8): per-agency sequential numbers (e.g. B-2026-0001).
+ */
+function newBookingReference(): string {
+  let ref = 'B-';
+  for (let i = 0; i < REFERENCE_LENGTH; i++) ref += REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
+  return ref;
+}
 
 @Injectable()
 export class BookingsService {
-  constructor(private prisma: PrismaService, private activityService: ActivityService) {}
+  private readonly logger = new Logger(BookingsService.name);
 
-  async create(data: any, agencyId: string, branchId: string, userId?: string) {
-    if(userId) this.activityService.logAction(userId, agencyId, branchId, "حجز جديد", `تم تسجيل حجز جديد للعميل ${data.customerName}`).catch(()=>null);
-    const booking = await this.prisma.generalBooking.create({ 
-      data: { ...data, agencyId, branchId } 
-    });
+  constructor(
+    private prisma: PrismaService,
+    private activityService: ActivityService,
+  ) {}
 
-    if (data.paidAmount && data.paidAmount > 0) {
-      await this.prisma.financeTransaction.create({
+  async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
+    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
+    if (branchId) await this.assertBranchInAgency(branchId, agencyId);
+    this.assertConsistent(dto.amount ?? 0, dto.paidAmount ?? 0, dto.date, dto.returnDate);
+
+    // Booking and its automatic payment are written together, or not at all.
+    // (Ledger rules themselves are reworked in roadmap step 9.)
+    const booking = await this.prisma.$transaction(async (tx) => {
+      const created = await tx.generalBooking.create({
         data: {
-          id: `TRX-${booking.id}`,
+          ...this.toData(dto),
+          id: newBookingReference(),
+          customerName: dto.customerName,
+          type: dto.type,
           agencyId,
           branchId,
-          type: 'دخل',
-          date: booking.date || new Date().toISOString().split('T')[0],
-          category: 'مبيعات ' + (booking.type || 'عامة'),
-          amount: data.paidAmount,
-          method: 'Cash',
-          status: 'مؤكد',
-          ref: booking.id,
-          notes: `دفعة حجز تلقائية: ${booking.customerName} - ${booking.type || ''}`,
-          customerId: booking.customerId || undefined,
-        }
+        },
       });
-    }
+
+      if (created.paidAmount > 0) {
+        await tx.financeTransaction.create({
+          data: {
+            id: `TRX-${created.id}`,
+            agencyId,
+            branchId,
+            type: 'دخل',
+            date: created.date || new Date().toISOString().split('T')[0],
+            category: 'مبيعات ' + (created.type || 'عامة'),
+            amount: created.paidAmount,
+            method: 'Cash',
+            status: 'مؤكد',
+            ref: created.id,
+            notes: `دفعة حجز تلقائية: ${created.customerName} - ${created.type || ''}`,
+            customerId: created.customerId ?? undefined,
+          },
+        });
+      }
+      return created;
+    });
+
+    this.activityService
+      .logAction(userId, agencyId, branchId, 'حجز جديد', `تم تسجيل حجز جديد للعميل ${booking.customerName}`)
+      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
+
     return booking;
   }
 
   findAll(agencyId: string, branchId?: string) {
-    const where: any = { agencyId };
-    if (branchId) where.branchId = branchId;
     return this.prisma.generalBooking.findMany({
-      where,
-      include: { },
-      orderBy: { createdAt: 'desc' }
+      where: { agencyId, ...(branchId ? { branchId } : {}) },
+      orderBy: { createdAt: 'desc' },
     });
   }
 
-  findOne(id: string, agencyId: string, branchId?: string) {
-    const where: any = { id, agencyId };
-    if (branchId) where.branchId = branchId;
-    return this.prisma.generalBooking.findFirst({ 
-      where,
+  async findOne(id: string, agencyId: string, branchId?: string) {
+    const booking = await this.prisma.generalBooking.findFirst({
+      where: { id, agencyId, ...(branchId ? { branchId } : {}) },
     });
+    if (!booking) throw new NotFoundException('الحجز غير موجود');
+    return booking;
   }
 
-  async update(id: string, data: any, agencyId: string) {
-    const bk = await this.prisma.generalBooking.findUnique({ where: { id }, include: { shift: true }});
-    if (bk?.shift?.status === 'CLOSED') throw new Error('Cannot edit a booking belonging to a closed shift');
-    const { id: _id, agencyId: _agencyId, branchId: _branchId, createdBy, createdById, customer, agency, branch, createdAt, updatedAt, shift, shiftId, ...cleanData } = data;
-    return this.prisma.generalBooking.updateMany({
-      where: { id, agencyId },
-      data: cleanData,
+  async update(id: string, dto: UpdateBookingDto, agencyId: string) {
+    const existing = await this.findEditable(id, agencyId);
+    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
+    this.assertConsistent(
+      dto.amount ?? existing.amount,
+      dto.paidAmount ?? existing.paidAmount,
+      dto.date === undefined ? existing.date : dto.date,
+      dto.returnDate === undefined ? existing.returnDate : dto.returnDate,
+    );
+
+    // TODO(roadmap step 9): changing paidAmount does not update the ledger yet (audit B4).
+    return this.prisma.generalBooking.update({
+      where: { id },
+      data: { ...this.toData(dto), customerName: dto.customerName },
     });
   }
 
   async remove(id: string, agencyId: string) {
-    const bk = await this.prisma.generalBooking.findUnique({ where: { id }, include: { shift: true }});
-    if (bk?.shift?.status === 'CLOSED') throw new Error('Cannot delete a booking belonging to a closed shift');
-    return this.prisma.generalBooking.deleteMany({
+    await this.findEditable(id, agencyId);
+    return this.prisma.generalBooking.delete({ where: { id } });
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /** Loads a booking of this agency and refuses changes once its till shift is closed. */
+  private async findEditable(id: string, agencyId: string) {
+    const booking = await this.prisma.generalBooking.findFirst({
       where: { id, agencyId },
+      include: { shift: { select: { status: true } } },
     });
+    if (!booking) throw new NotFoundException('الحجز غير موجود');
+    if (booking.shift?.status === 'CLOSED') {
+      throw new ConflictException('لا يمكن تعديل أو حذف حجز تابع لوردية مغلقة');
+    }
+    return booking;
+  }
+
+  /** Business rules that span several fields. */
+  private assertConsistent(amount: number, paidAmount: number, date?: string | null, returnDate?: string | null) {
+    if (paidAmount > amount) {
+      throw new BadRequestException('المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز');
+    }
+    // Both are YYYY-MM-DD, so string comparison is chronological.
+    if (date && returnDate && returnDate < date) {
+      throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب');
+    }
+  }
+
+  private async assertCustomerInAgency(customerId: string, agencyId: string) {
+    const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { id: true } });
+    // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
+    if (!customer) throw new BadRequestException('العميل غير موجود');
+  }
+
+  private async assertBranchInAgency(branchId: string, agencyId: string) {
+    const branch = await this.prisma.branch.findFirst({ where: { id: branchId, agencyId }, select: { id: true } });
+    if (!branch) throw new BadRequestException('الفرع غير موجود');
+  }
+
+  /**
+   * Maps a validated DTO to Prisma data, listing every column explicitly.
+   * `undefined` values are ignored by Prisma (field left unchanged).
+   */
+  private toData(dto: UpdateBookingDto) {
+    return {
+      customerId: dto.customerId,
+      phone: dto.phone,
+      type: dto.type,
+      destination: dto.destination,
+      provider: dto.provider,
+      date: dto.date,
+      returnDate: dto.returnDate,
+      pnr: dto.pnr,
+      status: dto.status,
+      paymentStatus: dto.paymentStatus,
+      amount: dto.amount,
+      paidAmount: dto.paidAmount,
+      cost: dto.cost,
+      paymentMethod: dto.paymentMethod,
+      passengers: dto.passengers,
+      attachments: dto.attachments,
+      notes: dto.notes,
+    } satisfies Prisma.GeneralBookingUncheckedUpdateInput;
   }
 }
