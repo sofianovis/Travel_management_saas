@@ -1,116 +1,190 @@
-import { Injectable } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { Role } from '../common/auth/roles.js';
+import { UpdateSettingsDto } from './dto/update-settings.dto.js';
+import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto.js';
+import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
+
+const BCRYPT_ROUNDS = 10;
+const DEFAULT_AGENCY_NAME = 'وكالة جديدة';
+
+/**
+ * User fields that are safe to return to the client.
+ * The password hash is never selected (audit finding S6).
+ */
+const PUBLIC_USER_SELECT = {
+  id: true,
+  agencyId: true,
+  branchId: true,
+  email: true,
+  role: true,
+  name: true,
+  isActive: true,
+  createdAt: true,
+  branch: true,
+} as const;
 
 @Injectable()
 export class SettingsService {
   constructor(private prisma: PrismaService) {}
 
+  // ==========================================
+  // AGENCY SETTINGS
+  // ==========================================
+
   async getSettings(agencyId: string) {
     let settings = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
     if (!settings) {
       settings = await this.prisma.agencySettings.create({
-        data: { agencyId, agencyName: "وكالة جديدة" }
+        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME },
       });
     }
     return settings;
   }
 
-  updateSettings(agencyId: string, data: any) {
-    return this.prisma.agencySettings.update({
-      where: { agencyId, isActive: true },
-      data,
+  /** Upsert: agencies created before settings existed have no row yet. */
+  updateSettings(agencyId: string, dto: UpdateSettingsDto) {
+    return this.prisma.agencySettings.upsert({
+      where: { agencyId },
+      update: dto,
+      create: { ...dto, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME },
     });
   }
 
   // ==========================================
-  // BRANCHES MANAGEMENT
+  // BRANCHES
   // ==========================================
+
   getBranches(agencyId: string) {
     return this.prisma.branch.findMany({
       where: { agencyId },
-      orderBy: { createdAt: 'asc' }
+      orderBy: { createdAt: 'asc' },
     });
   }
 
-  createBranch(agencyId: string, data: any) {
+  createBranch(agencyId: string, dto: CreateBranchDto) {
     return this.prisma.branch.create({
-      data: {
-        ...data,
-        agencyId,
-      }
+      data: { name: dto.name, address: dto.address, phone: dto.phone, agencyId },
     });
   }
 
-  updateBranch(agencyId: string, id: string, data: any) {
+  async updateBranch(agencyId: string, id: string, dto: UpdateBranchDto) {
+    await this.findBranchOrThrow(agencyId, id);
     return this.prisma.branch.update({
-      where: { id, agencyId },
-      data,
+      where: { id },
+      data: { name: dto.name, address: dto.address, phone: dto.phone },
     });
   }
 
   deleteBranch(agencyId: string, id: string) {
-    // Only allow deletion if not main branch (prevent deleting the only branch)
+    // The main branch cannot be deleted (an agency must keep one branch).
     return this.prisma.branch.deleteMany({
-      where: { id, agencyId, isMain: false }
+      where: { id, agencyId, isMain: false },
     });
   }
 
   // ==========================================
-  // USERS MANAGEMENT
+  // USERS (STAFF)
   // ==========================================
+
   getUsers(agencyId: string) {
     return this.prisma.user.findMany({
       where: { agencyId, isActive: true },
-      include: { branch: true },
-      orderBy: { createdAt: 'asc' }
+      select: PUBLIC_USER_SELECT,
+      orderBy: { createdAt: 'asc' },
     });
   }
 
-  createUser(agencyId: string, data: any) {
-    const hashedPassword = bcrypt.hashSync(data.password, 10);
+  async createUser(agencyId: string, dto: CreateUserDto) {
+    if (dto.branchId) await this.findBranchOrThrow(agencyId, dto.branchId);
+    await this.assertEmailAvailable(dto.email);
+
     return this.prisma.user.create({
       data: {
-        name: data.name,
-        email: data.email,
-        password: hashedPassword,
-        role: data.role || 'employee',
-        branchId: data.branchId,
+        name: dto.name,
+        email: dto.email,
+        password: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
+        role: dto.role ?? Role.Employee,
+        branchId: dto.branchId ?? null,
         agencyId,
-      }
+      },
+      select: PUBLIC_USER_SELECT,
     });
   }
 
-  updateUser(agencyId: string, id: string, data: any) {
-    const updateData: any = { ...data };
-    if (data.password) {
-      updateData.password = bcrypt.hashSync(data.password, 10);
-    }
+  /**
+   * Updates a staff account of the caller's agency.
+   * Only the fields listed here can change; `agencyId`, `isActive` and the
+   * `superadmin` role can never be set from this endpoint.
+   */
+  async updateUser(agencyId: string, id: string, dto: UpdateUserDto, callerRole: string) {
+    const target = await this.prisma.user.findFirst({ where: { id, agencyId } });
+    if (!target) throw new NotFoundException('الموظف غير موجود');
+    this.assertCanManage(target.role, callerRole);
+
+    if (dto.branchId) await this.findBranchOrThrow(agencyId, dto.branchId);
+    if (dto.email && dto.email !== target.email) await this.assertEmailAvailable(dto.email);
+
     return this.prisma.user.update({
-      where: { id, agencyId },
-      data: updateData,
+      where: { id },
+      data: {
+        name: dto.name,
+        email: dto.email,
+        role: dto.role,
+        branchId: dto.branchId,
+        // Only re-hash when a new password was actually typed.
+        password: dto.password ? await bcrypt.hash(dto.password, BCRYPT_ROUNDS) : undefined,
+      },
+      select: PUBLIC_USER_SELECT,
     });
   }
 
-  deleteUser(agencyId: string, id: string) {
+  /** Soft delete: deactivates the account so history stays attributable. */
+  async deleteUser(agencyId: string, id: string, callerRole: string) {
+    const target = await this.prisma.user.findFirst({ where: { id, agencyId } });
+    if (!target) throw new NotFoundException('الموظف غير موجود');
+    this.assertCanManage(target.role, callerRole);
+
     return this.prisma.user.updateMany({
       where: { id, agencyId },
-      data: { isActive: false }
+      data: { isActive: false },
     });
   }
 
   // ==========================
-  // BILLING / INVOICES
+  // BILLING / INVOICES (not implemented yet)
   // ==========================
-  async getInvoices(agencyId: string) {
+
+  async getInvoices(_agencyId: string) {
     return [];
   }
 
-  async simulatePayment(agencyId: string, invoiceId: string) {
-    // In a real world, this would process Stripe/Paypal, here we just mark it as paid.
-    // Usually, the agency can't self-mark as paid unless it's a stripe webhook,
-    // but for demo/simulation purposes, we allow it.
+  async simulatePayment(_agencyId: string, _invoiceId: string) {
     return { count: 0 };
   }
-}
 
+  // ==========================
+  // HELPERS
+  // ==========================
+
+  private async findBranchOrThrow(agencyId: string, branchId: string) {
+    const branch = await this.prisma.branch.findFirst({ where: { id: branchId, agencyId } });
+    // Same message whether the branch does not exist or belongs to another
+    // agency, so ids of other tenants cannot be probed.
+    if (!branch) throw new BadRequestException('الفرع غير موجود');
+    return branch;
+  }
+
+  private async assertEmailAvailable(email: string) {
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) throw new ConflictException('البريد الإلكتروني مستخدم بالفعل');
+  }
+
+  /** A platform superadmin account can only be changed by a superadmin. */
+  private assertCanManage(targetRole: string, callerRole: string) {
+    if (targetRole === Role.SuperAdmin && callerRole !== Role.SuperAdmin) {
+      throw new ForbiddenException('لا يمكنك تعديل حساب مدير المنصة');
+    }
+  }
+}

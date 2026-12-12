@@ -5,6 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'path';
 import { AppModule } from './app.module.js';
 import { env, EnvValidationError } from './config/env.js';
+import { createValidationPipe } from './common/validation/validation.pipe.js';
 
 async function bootstrap() {
   // Validate configuration before anything else so a missing secret stops the
@@ -21,6 +22,9 @@ async function bootstrap() {
   }
 
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Validates and whitelists every DTO-typed body/query/param.
+  app.useGlobalPipes(createValidationPipe());
 
   // TODO(security, roadmap step 7): uploads are served publicly without auth.
   // They will move behind an authenticated files endpoint.

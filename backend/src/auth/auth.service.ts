@@ -2,6 +2,7 @@ import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service.js';
 import * as bcrypt from 'bcryptjs';
+import { RegisterDto } from './dto/register.dto.js';
 
 @Injectable()
 export class AuthService {
@@ -42,7 +43,7 @@ export class AuthService {
     };
   }
 
-  async registerAgency(data: any) {
+  async registerAgency(data: RegisterDto) {
     const existingAgency = await this.prisma.agency.findUnique({ where: { subdomain: data.subdomain } });
     if (existingAgency) {
       throw new BadRequestException('اسم النطاق الفرعي محجوز بالفعل.');
