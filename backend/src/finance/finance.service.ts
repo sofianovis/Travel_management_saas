@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { CreateFinanceDto, UpdateFinanceDto } from './dto/finance.dto.js';
 
@@ -41,42 +42,42 @@ export class FinanceService {
     return transaction;
   }
 
-  findAll(agencyId: string, branchId?: string) {
+  findAll(scope: ReadScope) {
     // TODO(performance, roadmap step 14): paginate and aggregate totals on the server.
     return this.prisma.financeTransaction.findMany({
-      where: { agencyId, ...(branchId ? { branchId } : {}) },
+      where: scopeWhere(scope),
       orderBy: { date: 'desc' },
     });
   }
 
-  async findOne(id: string, agencyId: string, branchId?: string) {
+  async findOne(id: string, scope: ReadScope) {
     const transaction = await this.prisma.financeTransaction.findFirst({
-      where: { id, agencyId, ...(branchId ? { branchId } : {}) },
+      where: { id, ...scopeWhere(scope) },
     });
     if (!transaction) throw new NotFoundException('المعاملة غير موجودة');
     return transaction;
   }
 
-  async update(id: string, dto: UpdateFinanceDto, agencyId: string) {
-    await this.findEditable(id, agencyId);
-    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
+  async update(id: string, dto: UpdateFinanceDto, scope: ReadScope) {
+    await this.findEditable(id, scope);
+    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     return this.prisma.financeTransaction.update({
       where: { id },
       data: { ...this.toData(dto), type: dto.type, category: dto.category, amount: dto.amount, date: dto.date },
     });
   }
 
-  async remove(id: string, agencyId: string) {
-    await this.findEditable(id, agencyId);
+  async remove(id: string, scope: ReadScope) {
+    await this.findEditable(id, scope);
     return this.prisma.financeTransaction.delete({ where: { id } });
   }
 
   // ---------------------------------------------------------------------------
 
-  /** Loads an entry of this agency and refuses changes once its till shift is closed. */
-  private async findEditable(id: string, agencyId: string) {
+  /** Loads an entry the caller may see (agency, and branch for staff) and refuses changes once its till shift is closed. */
+  private async findEditable(id: string, scope: ReadScope) {
     const transaction = await this.prisma.financeTransaction.findFirst({
-      where: { id, agencyId },
+      where: { id, ...scopeWhere(scope) },
       include: { shift: { select: { status: true } } },
     });
     if (!transaction) throw new NotFoundException('المعاملة غير موجودة');

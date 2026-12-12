@@ -1,42 +1,42 @@
-import { Body, Controller, Delete, ForbiddenException, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { CustomersService } from './customers.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { AdminOnly } from '../common/auth/access.decorators.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto.js';
 
-@UseGuards(JwtAuthGuard)
+/**
+ * Customers are shared by the agency's branches (the table has no branch
+ * column), so every role sees the whole agency's customer base.
+ */
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly service: CustomersService) {}
 
   @Post()
-  create(@Body() dto: CreateCustomerDto, @CurrentUser() user: any) {
-    return this.service.create(dto, user.agencyId, user.branchId ?? null, user.userId);
+  create(@Body() dto: CreateCustomerDto, @CurrentUser() user: AuthUser) {
+    // The branch is only used to file the activity-log entry.
+    return this.service.create(dto, user.agencyId, user.branchId, user.userId);
   }
 
-  // Customers are shared across the agency's branches for now (the table has
-  // no branchId). Per-branch scoping is decided in the authorization step.
   @Get()
-  findAll(@CurrentUser() user: any) {
+  findAll(@CurrentUser() user: AuthUser) {
     return this.service.findAll(user.agencyId);
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string, @CurrentUser() user: any) {
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.findOne(id, user.agencyId);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateCustomerDto, @CurrentUser() user: any) {
+  update(@Param('id') id: string, @Body() dto: UpdateCustomerDto, @CurrentUser() user: AuthUser) {
     return this.service.update(id, dto, user.agencyId);
   }
 
+  @AdminOnly()
   @Delete(':id')
-  remove(@Param('id') id: string, @CurrentUser() user: any) {
-    // TODO(roadmap step 5): replace inline role checks with a RolesGuard.
-    if (user.role === 'employee' && !user.isSystemAdmin) {
-      throw new ForbiddenException('غير مصرح لك بالحذف. الصلاحية لمدير النظام فقط.');
-    }
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.remove(id, user.agencyId);
   }
 }

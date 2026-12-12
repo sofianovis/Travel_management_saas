@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
+import { JwtAuthGuard, RolesGuard } from './common/auth/guards.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -17,6 +19,11 @@ import { ShiftsModule } from './shifts/shifts.module.js';
   imports: [PrismaModule, SettingsModule, CustomersModule,
     ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // Order matters: sign-in first (puts the user on the request), then roles.
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+  ],
 })
 export class AppModule {}

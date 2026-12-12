@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
 
@@ -96,24 +97,24 @@ export class BookingsService {
     return booking;
   }
 
-  findAll(agencyId: string, branchId?: string) {
+  findAll(scope: ReadScope) {
     return this.prisma.generalBooking.findMany({
-      where: { agencyId, ...(branchId ? { branchId } : {}) },
+      where: scopeWhere(scope),
       orderBy: { createdAt: 'desc' },
     });
   }
 
-  async findOne(id: string, agencyId: string, branchId?: string) {
+  async findOne(id: string, scope: ReadScope) {
     const booking = await this.prisma.generalBooking.findFirst({
-      where: { id, agencyId, ...(branchId ? { branchId } : {}) },
+      where: { id, ...scopeWhere(scope) },
     });
     if (!booking) throw new NotFoundException('الحجز غير موجود');
     return booking;
   }
 
-  async update(id: string, dto: UpdateBookingDto, agencyId: string) {
-    const existing = await this.findEditable(id, agencyId);
-    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
+  async update(id: string, dto: UpdateBookingDto, scope: ReadScope) {
+    const existing = await this.findEditable(id, scope);
+    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     this.assertConsistent(
       dto.amount ?? existing.amount,
       dto.paidAmount ?? existing.paidAmount,
@@ -128,17 +129,17 @@ export class BookingsService {
     });
   }
 
-  async remove(id: string, agencyId: string) {
-    await this.findEditable(id, agencyId);
+  async remove(id: string, scope: ReadScope) {
+    await this.findEditable(id, scope);
     return this.prisma.generalBooking.delete({ where: { id } });
   }
 
   // ---------------------------------------------------------------------------
 
-  /** Loads a booking of this agency and refuses changes once its till shift is closed. */
-  private async findEditable(id: string, agencyId: string) {
+  /** Loads a booking the caller may see (agency, and branch for staff) and refuses changes once its till shift is closed. */
+  private async findEditable(id: string, scope: ReadScope) {
     const booking = await this.prisma.generalBooking.findFirst({
-      where: { id, agencyId },
+      where: { id, ...scopeWhere(scope) },
       include: { shift: { select: { status: true } } },
     });
     if (!booking) throw new NotFoundException('الحجز غير موجود');

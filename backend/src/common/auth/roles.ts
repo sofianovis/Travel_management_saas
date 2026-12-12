@@ -1,5 +1,3 @@
-import { ForbiddenException } from '@nestjs/common';
-
 /**
  * User roles. Stored as plain strings in `User.role` for now; they become a
  * Prisma enum in the data-model step.
@@ -23,10 +21,8 @@ export type Role = (typeof Role)[keyof typeof Role];
 export const AGENCY_ASSIGNABLE_ROLES = [Role.Admin, Role.BranchManager, Role.Employee] as const;
 export type AgencyAssignableRole = (typeof AGENCY_ASSIGNABLE_ROLES)[number];
 
-/**
- * Platform-only operations (lookups catalogue, agencies, billing).
- * TODO(roadmap step 5): replace with a RolesGuard + @Roles() decorator.
- */
-export function assertSystemAdmin(user: { isSystemAdmin?: boolean } | undefined): void {
-  if (!user?.isSystemAdmin) throw new ForbiddenException('هذه العملية مخصصة لمدير المنصة فقط');
-}
+
+/** Roles with full access to their own agency (the platform admin administers their own agency too). */
+export const AGENCY_ADMIN_ROLES = [Role.Admin, Role.SuperAdmin] as const;
+
+export const isAgencyAdmin = (user: { role: string }) => (AGENCY_ADMIN_ROLES as readonly string[]).includes(user.role);

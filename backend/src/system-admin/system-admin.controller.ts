@@ -1,77 +1,76 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { SystemAdminService } from './system-admin.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { assertSystemAdmin } from '../common/auth/roles.js';
+import { SystemAdminOnly } from '../common/auth/access.decorators.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
 import { AgencyPlanDto, AgencyStatusDto, AgencySubscriptionDto } from './dto/agency-admin.dto.js';
 
 /** Platform administration. Everything except reading announcements and plans is platform-admin only. */
 @Controller('system-admin')
-@UseGuards(JwtAuthGuard)
 export class SystemAdminController {
   constructor(private readonly systemAdminService: SystemAdminService) {}
 
   // --- Agencies ---
 
+  @SystemAdminOnly()
   @Get('agencies')
-  getAgencies(@CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  getAgencies() {
     return this.systemAdminService.getAllAgencies();
   }
 
+  @SystemAdminOnly()
   @Patch('agencies/:id/status')
-  setStatus(@Param('id') id: string, @Body() dto: AgencyStatusDto, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  setStatus(@Param('id') id: string, @Body() dto: AgencyStatusDto, @CurrentUser() user: AuthUser) {
     return this.systemAdminService.setAgencyStatus(id, dto.isActive, user.agencyId);
   }
 
+  @SystemAdminOnly()
   @Patch('agencies/:id/plan')
-  updatePlan(@Param('id') id: string, @Body() dto: AgencyPlanDto, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  updatePlan(@Param('id') id: string, @Body() dto: AgencyPlanDto) {
     return this.systemAdminService.updateAgencyPlan(id, dto.plan);
   }
 
+  @SystemAdminOnly()
   @Patch('agencies/:id/subscription')
-  updateSubscription(@Param('id') id: string, @Body() dto: AgencySubscriptionDto, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  updateSubscription(@Param('id') id: string, @Body() dto: AgencySubscriptionDto) {
     return this.systemAdminService.updateAgencySubscription(id, dto.subscriptionEnd);
   }
 
+  @SystemAdminOnly()
   @Post('agencies/:id/impersonate')
-  impersonate(@Param('id') id: string, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  impersonate(@Param('id') id: string) {
     return this.systemAdminService.impersonateAgency(id);
   }
 
+  @SystemAdminOnly()
   @Delete('agencies/:id')
-  deleteAgency(@Param('id') id: string, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  deleteAgency(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.systemAdminService.deleteAgency(id, user.agencyId);
   }
 
   // --- Announcements, plans, invoices (placeholders: see the service) ---
 
   @Get('announcements')
-  getAnnouncements(@CurrentUser() user: any) {
+  getAnnouncements(@CurrentUser() user: AuthUser) {
     // Agencies see active announcements; the platform admin sees all.
     return this.systemAdminService.getAnnouncements(!!user.isSystemAdmin);
   }
 
+  @SystemAdminOnly()
   @Post('announcements')
-  createAnnouncement(@Body() data: unknown, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  createAnnouncement(@Body() data: unknown) {
     return this.systemAdminService.createAnnouncement(data);
   }
 
+  @SystemAdminOnly()
   @Patch('announcements/:id/status')
-  toggleAnnouncementStatus(@Param('id') id: string, @Body('isActive') isActive: boolean, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  toggleAnnouncementStatus(@Param('id') id: string, @Body('isActive') isActive: boolean) {
     return this.systemAdminService.toggleAnnouncement(id, isActive);
   }
 
+  @SystemAdminOnly()
   @Delete('announcements/:id')
-  deleteAnnouncement(@Param('id') id: string, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  deleteAnnouncement(@Param('id') id: string) {
     return this.systemAdminService.deleteAnnouncement(id);
   }
 
@@ -81,27 +80,27 @@ export class SystemAdminController {
     return this.systemAdminService.getPlans();
   }
 
+  @SystemAdminOnly()
   @Patch('plans/:id')
-  updateSubscriptionPlan(@Param('id') id: string, @Body() data: unknown, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  updateSubscriptionPlan(@Param('id') id: string, @Body() data: unknown) {
     return this.systemAdminService.updatePlanDetails(id, data);
   }
 
+  @SystemAdminOnly()
   @Get('invoices')
-  getInvoices(@CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  getInvoices() {
     return this.systemAdminService.getAllInvoices();
   }
 
+  @SystemAdminOnly()
   @Post('invoices')
-  issueInvoice(@Body() data: unknown, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  issueInvoice(@Body() data: unknown) {
     return this.systemAdminService.issueInvoice(data);
   }
 
+  @SystemAdminOnly()
   @Patch('invoices/:id/status')
-  updateInvoiceStatus(@Param('id') id: string, @Body('status') status: unknown, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  updateInvoiceStatus(@Param('id') id: string, @Body('status') status: unknown) {
     return this.systemAdminService.updateInvoiceStatus(id, status);
   }
 }

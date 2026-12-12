@@ -1,9 +1,10 @@
-import { ArgumentMetadata, BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ArgumentMetadata, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Prisma } from '@prisma/client';
 import { SystemAdminController } from './system-admin.controller.js';
 import { SystemAdminService } from './system-admin.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { rolesGuardAllows } from '../common/auth/testing.js';
 import { createValidationPipe } from '../common/validation/validation.pipe.js';
 import { AgencyPlanDto, AgencySubscriptionDto } from './dto/agency-admin.dto.js';
 
@@ -21,17 +22,24 @@ function fakePrisma() {
 const serviceWith = (db: ReturnType<typeof fakePrisma>) =>
   new SystemAdminService(db as unknown as PrismaService, { sign: vi.fn(() => 'token') } as unknown as JwtService);
 
-describe('SystemAdminController', () => {
-  const controller = new SystemAdminController(serviceWith(fakePrisma()));
-  const agencyAdmin = { role: 'admin', isSystemAdmin: false, agencyId: 'ag1' };
+describe('SystemAdminController access (through the global RolesGuard)', () => {
+  const agencyAdmin = { role: 'admin' as const, isSystemAdmin: false, agencyId: 'ag1' };
+  const platformOnly = [
+    'getAgencies', 'setStatus', 'updatePlan', 'updateSubscription', 'impersonate', 'deleteAgency',
+    'createAnnouncement', 'toggleAnnouncementStatus', 'deleteAnnouncement', 'updateSubscriptionPlan',
+    'getInvoices', 'issueInvoice', 'updateInvoiceStatus',
+  ];
 
   it('agency admins are refused everything but reading announcements and plans', () => {
-    expect(() => controller.getAgencies(agencyAdmin)).toThrow(ForbiddenException);
-    expect(() => controller.impersonate('ag2', agencyAdmin)).toThrow(ForbiddenException);
-    expect(() => controller.deleteAgency('ag2', agencyAdmin)).toThrow(ForbiddenException);
-    expect(() => controller.getInvoices(agencyAdmin)).toThrow(ForbiddenException);
-    expect(controller.getPlans()).toEqual([]);
-    expect(controller.getAnnouncements(agencyAdmin)).toEqual([]);
+    for (const method of platformOnly) expect(rolesGuardAllows(SystemAdminController, method, agencyAdmin)).toBe(false);
+    expect(rolesGuardAllows(SystemAdminController, 'getAnnouncements', agencyAdmin)).toBe(true);
+    expect(rolesGuardAllows(SystemAdminController, 'getPlans', agencyAdmin)).toBe(true);
+  });
+
+  it('the platform admin may call all of it', () => {
+    for (const method of platformOnly) {
+      expect(rolesGuardAllows(SystemAdminController, method, { role: 'superadmin', isSystemAdmin: true })).toBe(true);
+    }
   });
 });
 

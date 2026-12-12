@@ -2,7 +2,9 @@ import { Body, Controller, HttpCode, HttpStatus, Post, UnauthorizedException } f
 import { AuthService } from './auth.service.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { Public } from '../common/auth/access.decorators.js';
 
+@Public()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

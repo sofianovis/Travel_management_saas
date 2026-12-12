@@ -1,38 +1,34 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ShiftsService } from './shifts.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { readScope, writeBranch } from '../common/auth/scope.js';
 import { CloseShiftDto, OpenShiftDto } from './dto/shift.dto.js';
 
-// TODO(roadmap step 5): move role and branch rules into a RolesGuard and a
-// shared tenant-scope helper.
-const isAgencyAdmin = (user: any) => ['admin', 'superadmin'].includes(user.role);
-
-@UseGuards(JwtAuthGuard)
+/** A till shift belongs to its user: only they see it as current and close it. */
 @Controller('shifts')
 export class ShiftsController {
   constructor(private readonly service: ShiftsService) {}
 
   @Get('current')
-  current(@CurrentUser() user: any) {
+  current(@CurrentUser() user: AuthUser) {
     return this.service.current(user.userId, user.agencyId);
   }
 
   @Post('open')
-  open(@Body() dto: OpenShiftDto, @CurrentUser() user: any) {
+  open(@Body() dto: OpenShiftDto, @CurrentUser() user: AuthUser) {
     // Staff open their till in their own branch; admins may pick one of the agency's branches.
-    const branchId = isAgencyAdmin(user) ? (dto.branchId ?? user.branchId ?? null) : (user.branchId ?? null);
-    return this.service.open(user.userId, user.agencyId, branchId, dto.startingCash);
+    return this.service.open(user.userId, user.agencyId, writeBranch(user, dto.branchId), dto.startingCash);
   }
 
   @Patch(':id/close')
-  close(@Param('id') id: string, @Body() dto: CloseShiftDto, @CurrentUser() user: any) {
+  close(@Param('id') id: string, @Body() dto: CloseShiftDto, @CurrentUser() user: AuthUser) {
     return this.service.close(id, user.userId, user.agencyId, dto.actualEndingCash);
   }
 
+  /** Shift history: the agency for admins, the caller's branch for staff. */
   @Get()
-  findAll(@Query('branchId') branchId: string, @Query('userId') filterUserId: string, @CurrentUser() user: any) {
-    const filterBranch = isAgencyAdmin(user) ? (branchId === 'all' ? undefined : branchId) : user.branchId;
-    return this.service.findAll(user.agencyId, filterBranch, filterUserId);
+  findAll(@Query('branchId') branchId: string, @Query('userId') filterUserId: string, @CurrentUser() user: AuthUser) {
+    return this.service.findAll(readScope(user, branchId), filterUserId);
   }
 }

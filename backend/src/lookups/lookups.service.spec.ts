@@ -1,8 +1,9 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { LookupsService } from './lookups.service.js';
 import { LookupsController } from './lookups.controller.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { rolesGuardAllows } from '../common/auth/testing.js';
 
 const notFound = () =>
   new Prisma.PrismaClientKnownRequestError('No record was found for a delete.', { code: 'P2025', clientVersion: 'test' });
@@ -35,21 +36,20 @@ describe('LookupsService', () => {
   });
 });
 
-describe('LookupsController', () => {
-  const service = { createAirline: vi.fn(), deleteHotel: vi.fn(), getAirports: vi.fn() };
-  const controller = new LookupsController(service as unknown as LookupsService);
+describe('LookupsController access (through the global RolesGuard)', () => {
+  const agencyAdmin = { role: 'admin' as const, isSystemAdmin: false };
+  const platformAdmin = { role: 'superadmin' as const, isSystemAdmin: true };
 
   it('only the platform admin may change the catalogues, agency admins included', () => {
-    const agencyAdmin = { role: 'admin', isSystemAdmin: false };
-    expect(() => controller.createAirline({ name: 'x', code: 'XX' }, agencyAdmin)).toThrow(ForbiddenException);
-    expect(() => controller.deleteHotel('h1', agencyAdmin)).toThrow(ForbiddenException);
-    expect(service.createAirline).not.toHaveBeenCalled();
-    controller.createAirline({ name: 'x', code: 'XX' }, { role: 'superadmin', isSystemAdmin: true });
-    expect(service.createAirline).toHaveBeenCalled();
+    for (const method of ['createAirline', 'deleteAirline', 'createHotel', 'deleteHotel', 'createAirport', 'deleteAirport']) {
+      expect(rolesGuardAllows(LookupsController, method, agencyAdmin)).toBe(false);
+      expect(rolesGuardAllows(LookupsController, method, platformAdmin)).toBe(true);
+    }
   });
 
   it('everyone signed in can read them', () => {
-    controller.getAirports();
-    expect(service.getAirports).toHaveBeenCalled();
+    for (const method of ['getAirlines', 'getHotels', 'getAirports']) {
+      expect(rolesGuardAllows(LookupsController, method, { role: 'employee', isSystemAdmin: false })).toBe(true);
+    }
   });
 });

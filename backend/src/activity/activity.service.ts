@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 
 /** Most recent entries returned by the activity feed. */
 const FEED_SIZE = 100;
@@ -19,9 +20,9 @@ export class ActivityService {
     });
   }
 
-  getLogs(agencyId: string, branchId?: string) {
+  getLogs(scope: ReadScope) {
     return this.prisma.activityLog.findMany({
-      where: { agencyId, ...(branchId ? { branchId } : {}) },
+      where: scopeWhere(scope),
       include: { user: { select: { name: true, role: true } } },
       orderBy: { createdAt: 'desc' },
       take: FEED_SIZE,

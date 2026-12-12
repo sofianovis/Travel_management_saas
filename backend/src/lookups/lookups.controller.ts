@@ -1,12 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Post } from '@nestjs/common';
 import { LookupsService } from './lookups.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-import { CurrentUser } from '../auth/current-user.decorator.js';
-import { assertSystemAdmin } from '../common/auth/roles.js';
+import { SystemAdminOnly } from '../common/auth/access.decorators.js';
 import { CreateAirlineDto, CreateAirportDto, CreateHotelDto } from './dto/lookup.dto.js';
 
 /** Any signed-in user can read the catalogues; only the platform admin changes them. */
-@UseGuards(JwtAuthGuard)
 @Controller('lookups')
 export class LookupsController {
   constructor(private readonly lookupsService: LookupsService) {}
@@ -16,15 +13,15 @@ export class LookupsController {
     return this.lookupsService.getAirlines();
   }
 
+  @SystemAdminOnly()
   @Post('airlines')
-  createAirline(@Body() dto: CreateAirlineDto, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  createAirline(@Body() dto: CreateAirlineDto) {
     return this.lookupsService.createAirline(dto);
   }
 
+  @SystemAdminOnly()
   @Delete('airlines/:id')
-  deleteAirline(@Param('id') id: string, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  deleteAirline(@Param('id') id: string) {
     return this.lookupsService.deleteAirline(id);
   }
 
@@ -33,15 +30,15 @@ export class LookupsController {
     return this.lookupsService.getHotels();
   }
 
+  @SystemAdminOnly()
   @Post('hotels')
-  createHotel(@Body() dto: CreateHotelDto, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  createHotel(@Body() dto: CreateHotelDto) {
     return this.lookupsService.createHotel(dto);
   }
 
+  @SystemAdminOnly()
   @Delete('hotels/:id')
-  deleteHotel(@Param('id') id: string, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  deleteHotel(@Param('id') id: string) {
     return this.lookupsService.deleteHotel(id);
   }
 
@@ -50,15 +47,15 @@ export class LookupsController {
     return this.lookupsService.getAirports();
   }
 
+  @SystemAdminOnly()
   @Post('airports')
-  createAirport(@Body() dto: CreateAirportDto, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  createAirport(@Body() dto: CreateAirportDto) {
     return this.lookupsService.createAirport(dto);
   }
 
+  @SystemAdminOnly()
   @Delete('airports/:id')
-  deleteAirport(@Param('id') id: string, @CurrentUser() user: any) {
-    assertSystemAdmin(user);
+  deleteAirport(@Param('id') id: string) {
     return this.lookupsService.deleteAirport(id);
   }
 }

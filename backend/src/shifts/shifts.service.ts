@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { CASH_METHODS, SHIFT_CLOSED, SHIFT_OPEN } from './till.js';
 
 /** Money is stored as Float until roadmap step 8: round sums to centimes. */
@@ -71,10 +72,9 @@ export class ShiftsService {
     });
   }
 
-  findAll(agencyId: string, branchId?: string, filterUserId?: string) {
+  findAll(scope: ReadScope, filterUserId?: string) {
     const where: Prisma.TillShiftWhereInput = {
-      agencyId,
-      ...(branchId ? { branchId } : {}),
+      ...scopeWhere(scope),
       ...(filterUserId ? { userId: filterUserId } : {}),
     };
     // TODO(performance, roadmap step 14): paginate.
