@@ -279,7 +279,9 @@ const handleSavePackage = async (e: React.FormEvent) => {
         fetchAllData(); // Refresh everything from backend
         setIsBookingModalOpen(false);
       } else {
-        alert("حدث خطأ أثناء تسجيل الحجز في الخادم.");
+        // The API explains the refusal (no seats left, blacklisted customer...).
+        const error = await res.json().catch(() => null);
+        alert(typeof error?.message === "string" ? error.message : "حدث خطأ أثناء تسجيل الحجز في الخادم.");
       }
     } catch (e) {
       console.error(e);
@@ -305,25 +307,24 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
     if (confirmCancel && pilgrimIndex !== null) {
       const canceledPilgrim = selectedPackageForRemove.pilgrims[pilgrimIndex];
-      const amountToRefund = selectedPackageForRemove.prices[canceledPilgrim.roomType] || 0;
 
       try {
+        // The server refunds what this pilgrim actually paid (not the current package price).
         const res = await apiFetch(`${API_URL}/umrah/${selectedPackageForRemove.id}/cancel-booking`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            pilgrimId: canceledPilgrim.id,
-            amountToRefund,
-            pilgrimName: canceledPilgrim.name,
-            roomType: canceledPilgrim.roomType
-          })
+          body: JSON.stringify({ pilgrimId: canceledPilgrim.id })
         });
 
         if (res.ok) {
-          alert("تم سحب المعتمر وتوليد وصل 'استرجاع أموال' بقيمة " + amountToRefund.toLocaleString() + " د.ج في قسم المالية!");
+          const { refundedAmount = 0 } = await res.json();
+          alert(refundedAmount > 0
+            ? "تم سحب المعتمر وتوليد وصل 'استرجاع أموال' بقيمة " + refundedAmount.toLocaleString() + " د.ج في قسم المالية!"
+            : "تم سحب المعتمر. لم يُسجَّل أي استرجاع مالي لأنه لم يدفع شيئاً.");
           fetchAllData();
         } else {
-          alert("حدث خطأ أثناء إلغاء الحجز.");
+          const error = await res.json().catch(() => null);
+          alert(typeof error?.message === "string" ? error.message : "حدث خطأ أثناء إلغاء الحجز.");
         }
       } catch (err) {
         console.error(err);
