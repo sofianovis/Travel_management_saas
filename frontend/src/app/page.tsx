@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
+import { API_URL } from "@/lib/config";
 
 export default function Home() {
   const [isMounted, setIsMounted] = useState(false);
@@ -29,12 +30,12 @@ export default function Home() {
     const fetchDashboardData = async () => {
       try {
         const [fRes, cRes, pRes, bRes, sRes, aRes] = await Promise.all([
-          apiFetch("http://localhost:4000/finance", { cache: "no-store" }),
-          apiFetch("http://localhost:4000/customers", { cache: "no-store" }),
-          apiFetch("http://localhost:4000/umrah", { cache: "no-store" }),
-          apiFetch("http://localhost:4000/bookings", { cache: "no-store" }),
-          apiFetch("http://localhost:4000/settings", { cache: "no-store" }),
-          apiFetch("http://localhost:4000/system-admin/announcements", { cache: "no-store" })
+          apiFetch(`${API_URL}/finance`, { cache: "no-store" }),
+          apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
+          apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
+          apiFetch(`${API_URL}/bookings`, { cache: "no-store" }),
+          apiFetch(`${API_URL}/settings`, { cache: "no-store" }),
+          apiFetch(`${API_URL}/system-admin/announcements`, { cache: "no-store" })
         ]);
         
         const fData = await fRes.json();

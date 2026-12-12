@@ -1,10 +1,14 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import jwt from 'jsonwebtoken';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class SystemAdminService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    // Same JwtService as AuthModule: one secret, one signing configuration.
+    private jwtService: JwtService,
+  ) {}
 
   async getAllAgencies() {
     return this.prisma.agency.findMany({
@@ -64,7 +68,8 @@ export class SystemAdminService {
       branchId: user.branchId
     };
 
-    const token = jwt.sign(payload, process.env.JWT_SECRET || 'SUPER_SECRET_KEY_123', { expiresIn: '1h' });
+    // Impersonation tokens stay short-lived regardless of the default lifetime.
+    const token = this.jwtService.sign(payload, { expiresIn: '1h' });
 
     return {
       access_token: token,

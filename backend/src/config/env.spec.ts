@@ -1,0 +1,57 @@
+import { EnvValidationError, parseEnv } from './env.js';
+
+const VALID = {
+  DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
+  JWT_SECRET: 'x'.repeat(48),
+};
+
+describe('parseEnv', () => {
+  it('accepts a minimal valid environment and applies defaults', () => {
+    const env = parseEnv(VALID);
+    expect(env).toEqual({
+      NODE_ENV: 'development',
+      PORT: 4000,
+      DATABASE_URL: VALID.DATABASE_URL,
+      JWT_SECRET: VALID.JWT_SECRET,
+      JWT_EXPIRES_IN: '7d',
+      CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:3001'],
+    });
+  });
+
+  it('parses explicit values', () => {
+    const env = parseEnv({
+      ...VALID,
+      NODE_ENV: 'production',
+      PORT: '8080',
+      JWT_EXPIRES_IN: '15m',
+      CORS_ORIGINS: 'https://app.example.dz, https://admin.example.dz',
+    });
+    expect(env.NODE_ENV).toBe('production');
+    expect(env.PORT).toBe(8080);
+    expect(env.JWT_EXPIRES_IN).toBe('15m');
+    expect(env.CORS_ORIGINS).toEqual(['https://app.example.dz', 'https://admin.example.dz']);
+  });
+
+  it('refuses to start without JWT_SECRET (no hard-coded fallback)', () => {
+    expect(() => parseEnv({ DATABASE_URL: VALID.DATABASE_URL })).toThrow(/JWT_SECRET is required/);
+  });
+
+  it('rejects a short JWT_SECRET', () => {
+    expect(() => parseEnv({ ...VALID, JWT_SECRET: 'SUPER_SECRET_KEY_123' })).toThrow(/at least 32/);
+  });
+
+  it('rejects a missing or non-postgres DATABASE_URL', () => {
+    expect(() => parseEnv({ JWT_SECRET: VALID.JWT_SECRET })).toThrow(/DATABASE_URL is required/);
+    expect(() => parseEnv({ ...VALID, DATABASE_URL: 'mysql://x' })).toThrow(/postgres/);
+  });
+
+  it('reports every problem at once', () => {
+    try {
+      parseEnv({ PORT: 'abc', CORS_ORIGINS: 'not-an-origin' });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(EnvValidationError);
+      expect((error as EnvValidationError).problems).toHaveLength(4);
+    }
+  });
+});

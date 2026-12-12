@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { Settings, CheckCircle, XCircle, Activity, Building, LogIn, CalendarDays, Trash2, DollarSign, Users, Plane, Briefcase, FileText } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { API_URL } from "@/lib/config";
 
 export default function SystemAdminPage() {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function SystemAdminPage() {
 
   const fetchInvoices = async () => {
     try {
-      const res = await apiFetch('http://localhost:4000/system-admin/invoices');
+      const res = await apiFetch(`${API_URL}/system-admin/invoices`);
       if (res.ok) {
         const data = await res.json();
         setInvoices(Array.isArray(data) ? data : []);
@@ -49,7 +50,7 @@ export default function SystemAdminPage() {
 
   const fetchPlans = async () => {
     try {
-      const res = await apiFetch('http://localhost:4000/system-admin/plans');
+      const res = await apiFetch(`${API_URL}/system-admin/plans`);
       if (res.ok) {
         const data = await res.json();
         setPlans(Array.isArray(data) ? data : []);
@@ -61,7 +62,7 @@ export default function SystemAdminPage() {
 
   const fetchAnnouncements = async () => {
     try {
-      const res = await apiFetch('http://localhost:4000/system-admin/announcements');
+      const res = await apiFetch(`${API_URL}/system-admin/announcements`);
       if (res.ok) {
         const data = await res.json();
         setAnnouncements(Array.isArray(data) ? data : []);
@@ -73,7 +74,7 @@ export default function SystemAdminPage() {
 
   const fetchAgencies = async () => {
     try {
-      const res = await apiFetch('http://localhost:4000/system-admin/agencies');
+      const res = await apiFetch(`${API_URL}/system-admin/agencies`);
       if (res.ok) {
         const data = await res.json();
         setAgencies(Array.isArray(data) ? data : []);
@@ -85,7 +86,7 @@ export default function SystemAdminPage() {
 
   const toggleStatus = async (id: string, currentStatus: boolean) => {
     try {
-      await apiFetch(`http://localhost:4000/system-admin/agencies/${id}/status`, {
+      await apiFetch(`${API_URL}/system-admin/agencies/${id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !currentStatus })
@@ -98,7 +99,7 @@ export default function SystemAdminPage() {
 
   const updatePlan = async (id: string, plan: string) => {
     try {
-      await apiFetch(`http://localhost:4000/system-admin/agencies/${id}/plan`, {
+      await apiFetch(`${API_URL}/system-admin/agencies/${id}/plan`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ plan })
@@ -111,7 +112,7 @@ export default function SystemAdminPage() {
 
   const updateSubscriptionEnd = async (id: string, dateStr: string) => {
     try {
-      await apiFetch(`http://localhost:4000/system-admin/agencies/${id}/subscription`, {
+      await apiFetch(`${API_URL}/system-admin/agencies/${id}/subscription`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subscriptionEnd: dateStr || null })
@@ -124,7 +125,7 @@ export default function SystemAdminPage() {
 
   const handleImpersonate = async (id: string) => {
     try {
-      const res = await apiFetch(`http://localhost:4000/system-admin/agencies/${id}/impersonate`, {
+      const res = await apiFetch(`${API_URL}/system-admin/agencies/${id}/impersonate`, {
         method: 'POST'
       });
       if (res.ok) {
@@ -145,7 +146,7 @@ export default function SystemAdminPage() {
   const handleDelete = async (id: string, name: string) => {
     if (window.confirm(`هل أنت متأكد من حذف وكالة "${name}" نهائياً؟ هذا الإجراء لا يمكن التراجع عنه وسيحذف جميع البيانات المتعلقة بها!`)) {
       try {
-        const res = await apiFetch(`http://localhost:4000/system-admin/agencies/${id}`, {
+        const res = await apiFetch(`${API_URL}/system-admin/agencies/${id}`, {
           method: 'DELETE'
         });
           if (res.status === 403) {
@@ -163,7 +164,7 @@ export default function SystemAdminPage() {
     e.preventDefault();
     if (!newAnnouncement.title || !newAnnouncement.content) return;
     try {
-      await apiFetch('http://localhost:4000/system-admin/announcements', {
+      await apiFetch(`${API_URL}/system-admin/announcements`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newAnnouncement)
@@ -175,7 +176,7 @@ export default function SystemAdminPage() {
 
   const handleToggleAnnouncement = async (id: string, currentStatus: boolean) => {
     try {
-      await apiFetch(`http://localhost:4000/system-admin/announcements/${id}/status`, {
+      await apiFetch(`${API_URL}/system-admin/announcements/${id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !currentStatus })
@@ -187,7 +188,7 @@ export default function SystemAdminPage() {
   const handleDeleteAnnouncement = async (id: string) => {
     if (window.confirm('هل أنت متأكد من حذف هذا الإعلان؟')) {
       try {
-        const res = await apiFetch(`http://localhost:4000/system-admin/announcements/${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`${API_URL}/system-admin/announcements/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;
@@ -201,7 +202,7 @@ export default function SystemAdminPage() {
     const dueDateStr = prompt('أدخل تاريخ الاستحقاق (YYYY-MM-DD)', new Date().toISOString().split('T')[0]);
     if (!dueDateStr) return;
     try {
-      await apiFetch('http://localhost:4000/system-admin/invoices', {
+      await apiFetch(`${API_URL}/system-admin/invoices`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ agencyId, planName, amount: price, dueDate: dueDateStr })
@@ -213,7 +214,7 @@ export default function SystemAdminPage() {
 
   const handleUpdateInvoiceStatus = async (id: string, status: string) => {
     try {
-      await apiFetch(`http://localhost:4000/system-admin/invoices/${id}/status`, {
+      await apiFetch(`${API_URL}/system-admin/invoices/${id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status })
@@ -598,7 +599,7 @@ export default function SystemAdminPage() {
 
                 <button onClick={async () => {
                   try {
-                    const res = await apiFetch(`http://localhost:4000/system-admin/plans/${plan.id}`, {
+                    const res = await apiFetch(`${API_URL}/system-admin/plans/${plan.id}`, {
                       method: 'PATCH',
                       headers: { 'Content-Type': 'application/json' },
                       body: JSON.stringify(plan)

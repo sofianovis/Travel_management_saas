@@ -4,17 +4,24 @@ import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
+import { env } from '../config/env.js';
 
 @Module({
   imports: [
     PassportModule,
-    JwtModule.register({
-      secret: process.env.JWT_SECRET || 'SUPER_SECRET_KEY_123',
-      signOptions: { expiresIn: '7d' }, // 7 days expiration for convenience
+    // registerAsync: the secret is read when the module is instantiated,
+    // after main.ts has validated the environment, never at import time.
+    JwtModule.registerAsync({
+      useFactory: () => ({
+        secret: env().JWT_SECRET,
+        signOptions: { expiresIn: env().JWT_EXPIRES_IN as `${number}${'s' | 'm' | 'h' | 'd'}` },
+      }),
     }),
   ],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy],
-  exports: [AuthService],
+  // JwtModule is exported so other modules (e.g. system-admin impersonation)
+  // sign tokens with the same, single source of configuration.
+  exports: [AuthService, JwtModule],
 })
 export class AuthModule {}

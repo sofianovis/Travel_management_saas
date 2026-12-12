@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { X, Plane, Hotel, FileText, Car, CheckCircle } from "lucide-react";
+import { API_URL } from "@/lib/config";
 
 export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, customers = [], lookups = {airlines: [], hotels: [], airports: []} }: any) {
   const defaultForm = {
@@ -54,13 +55,13 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
       if (selectedFile) {
         const uploadData = new FormData();
         uploadData.append('file', selectedFile);
-        const uploadRes = await fetch('http://localhost:4000/bookings/upload', {
+        const uploadRes = await fetch(`${API_URL}/bookings/upload`, {
           method: 'POST',
           body: uploadData
         });
         if (uploadRes.ok) {
           const resData = await uploadRes.json();
-          attachmentUrl = 'http://localhost:4000' + resData.url;
+          attachmentUrl = `${API_URL}${resData.url}`;
         }
       }
 

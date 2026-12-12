@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { Save, Building2, Phone, MapPin, Mail, Target, Image as ImageIcon, Plus, Trash2, Edit2, CheckCircle2, UserPlus, Users , Settings, CreditCard, MessageSquare, FileText } from 'lucide-react';
+import { API_URL } from "@/lib/config";
 
 export default function SettingsPage() {
   const [isMounted, setIsMounted] = useState(false);
@@ -36,10 +37,10 @@ export default function SettingsPage() {
   const fetchData = async () => {
     try {
       const [sRes, bRes, uRes, aRes] = await Promise.all([
-          apiFetch("http://localhost:4000/settings"),
-          apiFetch("http://localhost:4000/settings/branches"),
-          apiFetch("http://localhost:4000/settings/users"),
-          apiFetch("http://localhost:4000/activity")
+          apiFetch(`${API_URL}/settings`),
+          apiFetch(`${API_URL}/settings/branches`),
+          apiFetch(`${API_URL}/settings/users`),
+          apiFetch(`${API_URL}/activity`)
         ]);
       const s = await sRes.json();
       const b = await bRes.json();
@@ -67,7 +68,7 @@ export default function SettingsPage() {
   const handleSaveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch("http://localhost:4000/settings", {
+      await apiFetch(`${API_URL}/settings`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -90,12 +91,12 @@ export default function SettingsPage() {
     e.preventDefault();
     try {
       if (branchForm.id) {
-        await apiFetch(`http://localhost:4000/settings/branches/${branchForm.id}`, {
+        await apiFetch(`${API_URL}/settings/branches/${branchForm.id}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: branchForm.name, address: branchForm.address, phone: branchForm.phone })
         });
       } else {
-        await apiFetch(`http://localhost:4000/settings/branches`, {
+        await apiFetch(`${API_URL}/settings/branches`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: branchForm.name, address: branchForm.address, phone: branchForm.phone })
         });
@@ -111,7 +112,7 @@ export default function SettingsPage() {
 
   const handleDeleteBranch = async (id: string) => {
     if (confirm("هل أنت متأكد من حذف هذا الفرع؟ لا يمكن التراجع عن هذا الإجراء.")) {
-      await apiFetch(`http://localhost:4000/settings/branches/${id}`, { method: "DELETE" });
+      await apiFetch(`${API_URL}/settings/branches/${id}`, { method: "DELETE" });
       fetchData();
     }
   };
@@ -120,12 +121,12 @@ export default function SettingsPage() {
     e.preventDefault();
     try {
       if (userForm.id) {
-        await apiFetch(`http://localhost:4000/settings/users/${userForm.id}`, {
+        await apiFetch(`${API_URL}/settings/users/${userForm.id}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: userForm.name, email: userForm.email, password: userForm.password, role: userForm.role, branchId: userForm.branchId })
         });
       } else {
-        await apiFetch(`http://localhost:4000/settings/users`, {
+        await apiFetch(`${API_URL}/settings/users`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ name: userForm.name, email: userForm.email, password: userForm.password, role: userForm.role, branchId: userForm.branchId })
         });
@@ -141,7 +142,7 @@ export default function SettingsPage() {
 
   const handleDeleteUser = async (id: string) => {
     if (confirm("هل أنت متأكد من حذف هذا الموظف نهائياً؟")) {
-      await apiFetch(`http://localhost:4000/settings/users/${id}`, { method: "DELETE" });
+      await apiFetch(`${API_URL}/settings/users/${id}`, { method: "DELETE" });
       fetchData();
     }
   };

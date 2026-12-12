@@ -5,6 +5,7 @@ import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { Users, UserPlus, Search, Edit2, Trash2, Phone, Briefcase, Crown, User, ShieldAlert, CheckCircle, Download, History, Paperclip, Users2, Eye, Copy, X, CreditCard, FileText, Activity, PlaneTakeoff, Plus, MinusCircle, Link as LinkIcon } from "lucide-react";
+import { API_URL } from "@/lib/config";
 
 export default function CustomersPage() {
   const defaultCustomers = [
@@ -44,9 +45,9 @@ export default function CustomersPage() {
   const fetchAllData = async () => {
     try {
       const [custRes, umrahRes, finRes] = await Promise.all([
-        apiFetch("http://localhost:4000/customers", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/umrah", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/finance", { cache: "no-store" })
+        apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/finance`, { cache: "no-store" })
       ]);
       const [custList, umrahList, finList] = await Promise.all([
         custRes.json(), umrahRes.json(), finRes.json()
@@ -135,14 +136,14 @@ export default function CustomersPage() {
 
     try {
       if (selectedCustomer) {
-        const res = await apiFetch(`http://localhost:4000/customers/${selectedCustomer.id}`, {
+        const res = await apiFetch(`${API_URL}/customers/${selectedCustomer.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(formattedData)
         });
         if (res.ok) fetchAllData();
       } else {
-        const res = await apiFetch(`http://localhost:4000/customers`, {
+        const res = await apiFetch(`${API_URL}/customers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(formattedData)
@@ -185,7 +186,7 @@ export default function CustomersPage() {
   const handleDelete = async (id: string) => {
     if (confirm("هل أنت متأكد من مسح ملف هذا العميل؟")) {
       try {
-        const res = await apiFetch(`http://localhost:4000/customers/${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;

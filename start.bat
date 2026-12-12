@@ -12,5 +12,5 @@ start cmd /k "cd frontend && npm run dev"
 
 echo All services are starting up!
 echo - Frontend: http://localhost:3001
-echo - Backend API: http://localhost:4000/api
+echo - Backend API: http://localhost:4000
 pause

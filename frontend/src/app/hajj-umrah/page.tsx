@@ -7,6 +7,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { UmrahOperationsModal } from "@/components/UmrahOperationsModal";
 import { Navbar } from "@/components/Navbar";
 import { Moon, Plus, Search, Edit2, Trash2, Users, PlaneTakeoff, Building2, MapPin, CalendarDays, CheckCircle, Clock, MessageCircle, FileText } from "lucide-react";
+import { API_URL } from "@/lib/config";
 
 export default function UmrahPage() {
   const defaultPackages = [
@@ -75,7 +76,7 @@ export default function UmrahPage() {
 
   const fetchBranches = async () => {
     try {
-      const res = await apiFetch('http://localhost:4000/settings/branches');
+      const res = await apiFetch(`${API_URL}/settings/branches`);
       if (res.ok) setBranches(await res.json());
     } catch(err) {}
   };
@@ -83,13 +84,13 @@ export default function UmrahPage() {
   const fetchAllData = async () => {
     try {
       const [airRes, hotRes, portRes, umrahRes, custRes, finRes] = await Promise.all([
-          apiFetch("http://localhost:4000/lookups/airlines"),
-          apiFetch("http://localhost:4000/lookups/hotels"),
-          apiFetch("http://localhost:4000/lookups/airports"),
+          apiFetch(`${API_URL}/lookups/airlines`),
+          apiFetch(`${API_URL}/lookups/hotels`),
+          apiFetch(`${API_URL}/lookups/airports`),
           
-        apiFetch("http://localhost:4000/umrah", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/customers", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/finance", { cache: "no-store" })
+        apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/finance`, { cache: "no-store" })
       ]);
       const [umrahList, custList, finList] = await Promise.all([
         umrahRes.json(), custRes.json(), finRes.json()
@@ -167,14 +168,14 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
   try {
     if (selectedPackage) {
-      const res = await apiFetch(`http://localhost:4000/umrah/${selectedPackage.id}`, {
+      const res = await apiFetch(`${API_URL}/umrah/${selectedPackage.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formattedData)
       });
       if (res.ok) fetchAllData();
     } else {
-      const res = await apiFetch(`http://localhost:4000/umrah`, {
+      const res = await apiFetch(`${API_URL}/umrah`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formattedData)
@@ -190,7 +191,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
   const handleDelete = async (id: string) => {
     if (confirm("هل أنت متأكد من مسح برنامج العمرة هذا؟ لا يمكن التراجع عن هذه العملية.")) {
       try {
-        const res = await apiFetch(`http://localhost:4000/umrah/${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`${API_URL}/umrah/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;
@@ -259,7 +260,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
     let pricePerPerson = selectedBookingPackage.prices[bookingData.roomType] || 0;
     
     try {
-      const res = await apiFetch(`http://localhost:4000/umrah/${selectedBookingPackage.id}/book`, {
+      const res = await apiFetch(`${API_URL}/umrah/${selectedBookingPackage.id}/book`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -307,7 +308,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
       const amountToRefund = selectedPackageForRemove.prices[canceledPilgrim.roomType] || 0;
 
       try {
-        const res = await apiFetch(`http://localhost:4000/umrah/${selectedPackageForRemove.id}/cancel-booking`, {
+        const res = await apiFetch(`${API_URL}/umrah/${selectedPackageForRemove.id}/cancel-booking`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -375,7 +376,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
   
   const handleOperationsUpdate = async (pilgrimId: string, field: string, value: string) => {
     try {
-      await apiFetch(`http://localhost:4000/umrah/pilgrims/${pilgrimId}`, {
+      await apiFetch(`${API_URL}/umrah/pilgrims/${pilgrimId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [field]: value })
@@ -427,7 +428,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
     // 3. Send update to backend
     try {
-      await apiFetch(`http://localhost:4000/umrah/pilgrims/${pilgrimId}`, {
+      await apiFetch(`${API_URL}/umrah/pilgrims/${pilgrimId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ [field]: value })

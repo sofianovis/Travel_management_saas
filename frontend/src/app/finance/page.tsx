@@ -6,6 +6,7 @@ import { generatePDF } from "@/lib/pdfGenerator";
 import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { Wallet, ArrowDownToLine, ArrowUpToLine, FileText, Plus, Search, Trash2, Printer, CheckCircle, Clock, PieChart, Landmark, Download, AlertCircle } from "lucide-react";
+import { API_URL } from "@/lib/config";
 
 export default function FinancePage() {
   const defaultTransactions = [
@@ -49,16 +50,16 @@ export default function FinancePage() {
 
   const fetchAllData = async () => {
     try {
-      const branchRes = await apiFetch("http://localhost:4000/settings/branches", { cache: "no-store" }).catch(() => null);
+      const branchRes = await apiFetch(`${API_URL}/settings/branches`, { cache: "no-store" }).catch(() => null);
       if (branchRes && branchRes.ok) setBranches(await branchRes.json());
       
-      const finUrl = selectedBranch === "all" ? "http://localhost:4000/finance" : `http://localhost:4000/finance?branchId=${selectedBranch}`;
+      const finUrl = selectedBranch === "all" ? `${API_URL}/finance` : `${API_URL}/finance?branchId=${selectedBranch}`;
       const [finRes, custRes, umrahRes, currentShiftRes, shiftsRes] = await Promise.all([
         apiFetch(finUrl, { cache: "no-store" }),
-        apiFetch("http://localhost:4000/customers", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/umrah", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/shifts/current", { cache: "no-store" }).catch(()=>null),
-        apiFetch("http://localhost:4000/shifts", { cache: "no-store" }).catch(()=>null)
+        apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/shifts/current`, { cache: "no-store" }).catch(()=>null),
+        apiFetch(`${API_URL}/shifts`, { cache: "no-store" }).catch(()=>null)
       ]);
       const [finList, custList, umrahList, currentShiftData, shiftsList] = await Promise.all([
         finRes.json(), custRes.json(), umrahRes.json(),
@@ -107,7 +108,7 @@ export default function FinancePage() {
           notes: formData.notes || undefined
         };
       
-      const res = await apiFetch("http://localhost:4000/finance", {
+      const res = await apiFetch(`${API_URL}/finance`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formattedData)
@@ -125,7 +126,7 @@ export default function FinancePage() {
   const handleOpenShift = async () => {
     if(!startingCash) return alert("يرجى إدخال الرصيد الافتتاحي");
     try {
-      const res = await apiFetch("http://localhost:4000/shifts/open", {
+      const res = await apiFetch(`${API_URL}/shifts/open`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ startingCash: parseFloat(startingCash), branchId: selectedBranch === 'all' ? undefined : selectedBranch })
@@ -145,7 +146,7 @@ export default function FinancePage() {
     if(!currentShift) return;
     if(actualEndingCash === '') return alert("يرجى إدخال المبلغ الفعلي الموجود في الدرج");
     try {
-      const res = await apiFetch(`http://localhost:4000/shifts/${currentShift.id}/close`, {
+      const res = await apiFetch(`${API_URL}/shifts/${currentShift.id}/close`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ actualEndingCash: parseFloat(actualEndingCash) })
@@ -166,7 +167,7 @@ export default function FinancePage() {
   const handleDelete = async (id: string) => {
     if (confirm("هل أنت متأكد من مسح هذه الحركة المالية؟ سيؤثر هذا على الميزانية العامة.")) {
       try {
-        const res = await apiFetch(`http://localhost:4000/finance/${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`${API_URL}/finance/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;

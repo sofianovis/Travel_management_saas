@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from "react";
 import { Bell, Search, Menu, Users, Plane, CreditCard, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { API_URL } from "@/lib/config";
 
 export function Navbar() {
   const [query, setQuery] = useState("");
@@ -29,7 +30,7 @@ export function Navbar() {
         const parsed = JSON.parse(u);
         setUser(parsed);
         if (parsed.role === "admin") {
-          apiFetch("http://localhost:4000/settings/branches")
+          apiFetch(`${API_URL}/settings/branches`)
             .then(res => res.json())
             .then(data => setBranches(data || []));
         }
@@ -83,10 +84,10 @@ export function Navbar() {
         
         // Fetch all needed entities
         const [cRes, pRes, bRes, fRes] = await Promise.all([
-          apiFetch("http://localhost:4000/customers"),
-          apiFetch("http://localhost:4000/umrah"),
-          apiFetch("http://localhost:4000/bookings"),
-          apiFetch("http://localhost:4000/finance")
+          apiFetch(`${API_URL}/customers`),
+          apiFetch(`${API_URL}/umrah`),
+          apiFetch(`${API_URL}/bookings`),
+          apiFetch(`${API_URL}/finance`)
         ]);
 
         const customers = await cRes.json();

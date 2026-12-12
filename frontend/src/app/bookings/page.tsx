@@ -7,6 +7,7 @@ import { Navbar } from "@/components/Navbar";
 import { Plus, Search, Edit2, Trash2, CalendarCheck, Plane, Building2, Ticket, Car, FileText, Printer, MessageCircle, Download, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { NewBookingModal } from "@/components/NewBookingModal";
 import { generatePDF } from "@/lib/pdfGenerator";
+import { API_URL } from "@/lib/config";
 
 export default function BookingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -37,11 +38,11 @@ export default function BookingsPage() {
   const fetchAllData = async () => {
     try {
       const [airRes, hotRes, portRes, bookRes, custRes] = await Promise.all([
-          apiFetch('http://localhost:4000/lookups/airlines'),
-          apiFetch('http://localhost:4000/lookups/hotels'),
-          apiFetch('http://localhost:4000/lookups/airports'),
-        apiFetch("http://localhost:4000/bookings", { cache: "no-store" }),
-        apiFetch("http://localhost:4000/customers", { cache: "no-store" })
+          apiFetch(`${API_URL}/lookups/airlines`),
+          apiFetch(`${API_URL}/lookups/hotels`),
+          apiFetch(`${API_URL}/lookups/airports`),
+        apiFetch(`${API_URL}/bookings`, { cache: "no-store" }),
+        apiFetch(`${API_URL}/customers`, { cache: "no-store" })
       ]);
       const bookData = await bookRes.json();
       const custData = await custRes.json();
@@ -69,7 +70,7 @@ export default function BookingsPage() {
   const handleSaveBooking = async (booking: any) => {
     try {
       const method = booking.id && bookings.find((b: any) => b.id === booking.id) ? "PATCH" : "POST";
-      const url = method === "PATCH" ? `http://localhost:4000/bookings/${booking.id}` : "http://localhost:4000/bookings";
+      const url = method === "PATCH" ? `${API_URL}/bookings/${booking.id}` : `${API_URL}/bookings`;
       const res = await apiFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
@@ -93,7 +94,7 @@ export default function BookingsPage() {
   const handleDelete = async (id: string) => {
     if (confirm("�� ��� ����� �� ��� ��� ����ҿ")) {
       try {
-        await apiFetch(`http://localhost:4000/bookings/${id}`, { method: "DELETE" });
+        await apiFetch(`${API_URL}/bookings/${id}`, { method: "DELETE" });
         fetchAllData();
       } catch (e) {
         console.error(e);
@@ -121,7 +122,7 @@ export default function BookingsPage() {
   const handleBulkDelete = async () => {
     if (!confirm(`هل أنت متأكد من حذف ${selectedIds.length} حجوزات؟`)) return;
     try {
-      await Promise.all(selectedIds.map(id => apiFetch(`http://localhost:4000/bookings/${id}`, { method: "DELETE" })));
+      await Promise.all(selectedIds.map(id => apiFetch(`${API_URL}/bookings/${id}`, { method: "DELETE" })));
       setSelectedIds([]);
       fetchAllData();
     } catch (e) { console.error(e); }
@@ -131,7 +132,7 @@ export default function BookingsPage() {
     try {
       await Promise.all(selectedIds.map(id => {
         const b = bookings.find((bk:any) => bk.id === id);
-        return apiFetch(`http://localhost:4000/bookings/${id}`, {
+        return apiFetch(`${API_URL}/bookings/${id}`, {
           method: "PATCH", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({...b, status})
         });
@@ -144,7 +145,7 @@ export default function BookingsPage() {
   const submitPartialPayment = async (e: any) => {
     e.preventDefault();
     try {
-      await apiFetch(`http://localhost:4000/bookings/${paymentPrompt.booking.id}`, {
+      await apiFetch(`${API_URL}/bookings/${paymentPrompt.booking.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...paymentPrompt.booking, paymentStatus: "مدفوع جزئياً", paidAmount: parseFloat(paidAmountInput) })
@@ -162,7 +163,7 @@ export default function BookingsPage() {
       return;
     }
     try {
-      await apiFetch(`http://localhost:4000/bookings/${id}`, {
+      await apiFetch(`${API_URL}/bookings/${id}`, {
         method: "PATCH", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...booking, paymentStatus: newStatus, paidAmount: newStatus === "مدفوع بالكامل" ? booking.amount : 0 })
       });
@@ -173,7 +174,7 @@ export default function BookingsPage() {
   const handleUpdateStatus = async (id: string, newStatus: string) => {
     try {
       const booking = bookings.find((b: any) => b.id === id);
-      const res = await apiFetch(`http://localhost:4000/bookings/${id}`, {
+      const res = await apiFetch(`${API_URL}/bookings/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...booking, status: newStatus })

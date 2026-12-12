@@ -6,6 +6,7 @@ import { Sidebar } from '@/components/Sidebar';
 import { Settings, Plus, Trash2, Plane, Building, MapPin } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
+import { API_URL } from "@/lib/config";
 
 export default function LookupsPage() {
   const router = useRouter();
@@ -36,9 +37,9 @@ export default function LookupsPage() {
   const fetchLookups = async () => {
     try {
       const [aRes, hRes, apRes] = await Promise.all([
-        apiFetch('http://localhost:4000/lookups/airlines'),
-        apiFetch('http://localhost:4000/lookups/hotels'),
-        apiFetch('http://localhost:4000/lookups/airports')
+        apiFetch(`${API_URL}/lookups/airlines`),
+        apiFetch(`${API_URL}/lookups/hotels`),
+        apiFetch(`${API_URL}/lookups/airports`)
       ]);
       if(aRes.ok) setAirlines(await aRes.json());
       if(hRes.ok) setHotels(await hRes.json());
@@ -51,7 +52,7 @@ export default function LookupsPage() {
   const handleAddAirline = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('http://localhost:4000/lookups/airlines', {
+      await apiFetch(`${API_URL}/lookups/airlines`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newAirline)
@@ -63,7 +64,7 @@ export default function LookupsPage() {
 
   const handleDeleteAirline = async (id: string) => {
     try {
-      const res = await apiFetch(`http://localhost:4000/lookups/airlines/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${API_URL}/lookups/airlines/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;
@@ -75,7 +76,7 @@ export default function LookupsPage() {
   const handleAddHotel = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('http://localhost:4000/lookups/hotels', {
+      await apiFetch(`${API_URL}/lookups/hotels`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newHotel)
@@ -87,7 +88,7 @@ export default function LookupsPage() {
 
   const handleDeleteHotel = async (id: string) => {
     try {
-      const res = await apiFetch(`http://localhost:4000/lookups/hotels/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${API_URL}/lookups/hotels/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;
@@ -99,7 +100,7 @@ export default function LookupsPage() {
   const handleAddAirport = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await apiFetch('http://localhost:4000/lookups/airports', {
+      await apiFetch(`${API_URL}/lookups/airports`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newAirport)
@@ -111,7 +112,7 @@ export default function LookupsPage() {
 
   const handleDeleteAirport = async (id: string) => {
     try {
-      const res = await apiFetch(`http://localhost:4000/lookups/airports/${id}`, { method: 'DELETE' });
+      const res = await apiFetch(`${API_URL}/lookups/airports/${id}`, { method: 'DELETE' });
           if (res.status === 403) {
             alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
             return;
