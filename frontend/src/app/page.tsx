@@ -4,13 +4,14 @@ import { apiFetch } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
-import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock } from "lucide-react";
+import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
 
 export default function Home() {
   const [isMounted, setIsMounted] = useState(false);
   const [financeData, setFinanceData] = useState<any[]>([]);
   const [dashboardSettings, setDashboardSettings] = useState<any>({ monthlyTarget: 5000000 });
+  const [announcements, setAnnouncements] = useState<any[]>([]);
   const [customersData, setCustomersData] = useState<any[]>([]);
   const [packagesData, setPackagesData] = useState<any[]>([]);
   const [timeFilter, setTimeFilter] = useState("الكل"); // الكل, هذا الشهر, هذا الأسبوع, اليوم
@@ -27,12 +28,13 @@ export default function Home() {
     
     const fetchDashboardData = async () => {
       try {
-        const [fRes, cRes, pRes, bRes, sRes] = await Promise.all([
+        const [fRes, cRes, pRes, bRes, sRes, aRes] = await Promise.all([
           apiFetch("http://localhost:4000/finance", { cache: "no-store" }),
           apiFetch("http://localhost:4000/customers", { cache: "no-store" }),
           apiFetch("http://localhost:4000/umrah", { cache: "no-store" }),
           apiFetch("http://localhost:4000/bookings", { cache: "no-store" }),
-          apiFetch("http://localhost:4000/settings", { cache: "no-store" })
+          apiFetch("http://localhost:4000/settings", { cache: "no-store" }),
+          apiFetch("http://localhost:4000/system-admin/announcements", { cache: "no-store" })
         ]);
         
         const fData = await fRes.json();
@@ -41,9 +43,14 @@ export default function Home() {
         const bData = await bRes.json();
         const sData = await sRes.json();
         
+        if (aRes && aRes.ok) {
+          const aData = await aRes.json();
+          if (Array.isArray(aData)) setAnnouncements(aData);
+        }
+
         setFinanceData(fData);
         setCustomersData(cData);
-        setPackagesData([...pData, ...bData]);
+        setPackagesData([...(Array.isArray(pData)?pData:[]), ...(Array.isArray(bData)?bData:[])]);
         
         // Save settings to local storage so the rest of the page can use it
         if(sData) {
@@ -178,6 +185,22 @@ export default function Home() {
       <Sidebar />
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
         <Navbar />
+
+        {announcements.length > 0 && (
+          <div className="my-6 space-y-3">
+            {announcements.map(ann => (
+              <div key={ann.id} className={`p-4 rounded-xl border flex items-start gap-4 ${ann.type === 'warning' ? 'bg-orange-50 border-orange-100 text-orange-900' : ann.type === 'success' ? 'bg-green-50 border-green-100 text-green-900' : 'bg-blue-50 border-blue-100 text-blue-900'}`}>
+                <div className="mt-1">
+                  {ann.type === 'warning' ? <AlertTriangle size={20} /> : ann.type === 'success' ? <CheckCircle size={20} /> : <Info size={20} />}
+                </div>
+                <div>
+                  <h4 className="font-bold text-sm">{ann.title}</h4>
+                  <p className="text-xs mt-1 opacity-80">{ann.content}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         {/* Header & Quick Actions */}
         <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-8 gap-6">

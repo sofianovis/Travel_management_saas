@@ -6,10 +6,12 @@ import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { Plus, Search, Edit2, Trash2, CalendarCheck, Plane, Building2, Ticket, Car, FileText, Printer, MessageCircle, Download, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { NewBookingModal } from "@/components/NewBookingModal";
+import { generatePDF } from "@/lib/pdfGenerator";
 
 export default function BookingsPage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState<any>(null);
+  const [pdfBooking, setPdfBooking] = useState<any>(null);
   const [activeFilter, setActiveFilter] = useState("الكل");
   const [dateFilter, setDateFilter] = useState("الكل");
   const [searchQuery, setSearchQuery] = useState("");
@@ -25,12 +27,19 @@ export default function BookingsPage() {
 
   
   const [bookings, setBookings] = useState<any[]>([]);
+  const [lookups, setLookups] = useState({ airlines: [], hotels: [], airports: [] });
   const [customers, setCustomers] = useState<any[]>([]);
   const [isMounted, setIsMounted] = useState(false);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState('all');
+  const [userRole, setUserRole] = useState('employee');
 
   const fetchAllData = async () => {
     try {
-      const [bookRes, custRes] = await Promise.all([
+      const [airRes, hotRes, portRes, bookRes, custRes] = await Promise.all([
+          apiFetch('http://localhost:4000/lookups/airlines'),
+          apiFetch('http://localhost:4000/lookups/hotels'),
+          apiFetch('http://localhost:4000/lookups/airports'),
         apiFetch("http://localhost:4000/bookings", { cache: "no-store" }),
         apiFetch("http://localhost:4000/customers", { cache: "no-store" })
       ]);
@@ -38,6 +47,7 @@ export default function BookingsPage() {
       const custData = await custRes.json();
       setBookings(bookData);
       setCustomers(custData);
+        setLookups({ airlines: airRes.ok ? await airRes.json() : [], hotels: hotRes.ok ? await hotRes.json() : [], airports: portRes.ok ? await portRes.json() : [] });
     } catch (e) {
       console.error(e);
     }
@@ -203,88 +213,12 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
     window.open(`https://wa.me/${booking.phone.replace(/^0/, "213")}?text=${msg}`, "_blank");
   };
 
-  const handlePrint = (booking: any) => {
-    const printContent = `
-      <html lang="ar" dir="rtl">
-        <head>
-          <title>تذكرة الحجز - ${booking.id}</title>
-          <style>
-            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #1F2937; }
-            .ticket-box { border: 2px dashed #DC2626; padding: 30px; border-radius: 15px; max-width: 800px; margin: auto; }
-            .header { display: flex; justify-content: space-between; border-bottom: 2px solid #f3f4f6; padding-bottom: 20px; margin-bottom: 20px; }
-            .header h1 { color: #DC2626; margin: 0; font-size: 24px; }
-            .header p { margin: 5px 0 0 0; color: #6b7280; font-size: 14px; }
-            .row { display: flex; justify-content: space-between; margin-bottom: 20px; }
-            .col { flex: 1; }
-            .label { font-size: 12px; color: #6b7280; margin-bottom: 5px; }
-            .value { font-size: 16px; font-weight: bold; }
-            .footer { margin-top: 40px; text-align: center; font-size: 12px; color: #9ca3af; border-top: 1px solid #f3f4f6; padding-top: 20px; }
-            .badge { background: #f3f4f6; padding: 5px 15px; border-radius: 20px; font-size: 14px; font-weight: bold; }
-          </style>
-        </head>
-        <body>
-          <div class="ticket-box">
-            <div class="header">
-              <div>
-                <h1>وكالة النزلاء للسياحة والسفر</h1>
-                <p>تذكرة إلكترونية / وصل دفع</p>
-              </div>
-              <div style="text-align: left;">
-                <div class="badge">${booking.status}</div>
-                <p style="margin-top: 10px; font-weight: bold;">رقم الحجز: ${booking.id}</p>
-              </div>
-            </div>
-            
-            <div class="row">
-              <div class="col">
-                <div class="label">اسم المسافر</div>
-                <div class="value">${booking.customer}</div>
-              </div>
-              <div class="col">
-                <div class="label">نوع الخدمة</div>
-                <div class="value">${booking.type} - ${booking.provider}</div>
-              </div>
-            </div>
-
-            <div class="row">
-              <div class="col">
-                <div class="label">الوجهة / التفاصيل</div>
-                <div class="value">${booking.destination}</div>
-              </div>
-              <div class="col">
-                <div class="label">تاريخ السفر</div>
-                <div class="value">${booking.date}</div>
-              </div>
-            </div>
-
-            <div class="row">
-              <div class="col">
-                <div class="label">رمز الحجز (PNR)</div>
-                <div class="value" style="font-family: monospace; font-size: 18px;">${booking.pnr}</div>
-              </div>
-              <div class="col">
-                <div class="label">الحالة المالية</div>
-                <div class="value">${Number(booking.amount).toLocaleString()} د.ج (${booking.paymentStatus})</div>
-              </div>
-            </div>
-
-            <div class="footer">
-              تم إصدار هذه التذكرة آلياً من نظام Elnouzalaa SaaS. شكراً لاختياركم وكالتنا. <br>
-              رقم الهاتف: 0555000000 | البريد الإلكتروني: contact@elnouzalaa.dz
-            </div>
-          </div>
-          <script>
-            window.onload = function() { window.print(); }
-          </script>
-        </body>
-      </html>
-    `;
-
-    const printWindow = window.open('', '', 'width=900,height=600');
-    if (printWindow) {
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-    }
+  const handleExportPDF = async (booking: any) => {
+    setPdfBooking(booking);
+    setTimeout(async () => {
+      await generatePDF('pdf-booking-receipt', `Receipt_${booking.id}`);
+      setPdfBooking(null);
+    }, 100);
   };
 
   const openNewBooking = () => {
@@ -488,6 +422,7 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
                   <th className="px-6 py-4 font-semibold">PNR</th>
                   <th className="px-6 py-4 font-semibold cursor-pointer hover:text-primary" onClick={() => handleSort('amount')}>المالية ↕</th>
                   <th className="px-6 py-4 font-semibold">الحالة</th>
+                  <th className="px-6 py-4 font-semibold">المسؤول</th>
                   <th className="px-6 py-4 font-semibold text-center">إجراءات</th>
                 </tr>
               </thead>
@@ -558,15 +493,16 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
                           <option value="ملغى">ملغى</option>
                         </select>
                       </td>
-                      <td className="px-6 py-4 text-center">
+                      <td className="px-6 py-4"><span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-md text-xs font-bold whitespace-nowrap">👤 {b.createdBy?.name || "مدير النظام"}</span></td>
+                        <td className="px-6 py-4 text-center">
                         <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                           {b.attachments && b.attachments.includes('http') && (
                             <a href={b.attachments} target="_blank" rel="noreferrer" className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded transition" title="مشاهدة المرفق">
                               <Paperclip size={16} />
                             </a>
                           )}
-                          <button onClick={() => handlePrint(b)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition" title="طباعة">
-                            <Printer size={16} />
+                          <button onClick={() => handleExportPDF(b)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition" title="تصدير PDF">
+                            <Download size={16} />
                           </button>
                           <button onClick={() => handleWhatsApp(b)} className="p-1.5 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded transition" title="إرسال واتساب">
                             <MessageCircle size={16} />
@@ -609,10 +545,69 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
               </div>
             </div>
           )}
-      </main>
+      
+      {/* Hidden PDF DOM for Bookings */}
+      {pdfBooking && (
+        <div id="pdf-booking-receipt" className="fixed top-0 left-0 -z-50 pointer-events-none w-[800px] opacity-100" dir="rtl">
+          <div style={{ padding: '40px', fontFamily: 'sans-serif', color: '#1F2937', background: 'white', width: '800px', margin: 'auto' }}>
+            <div style={{ border: '2px dashed #DC2626', padding: '30px', borderRadius: '15px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #f3f4f6', paddingBottom: '20px', marginBottom: '20px' }}>
+                <div>
+                  <h1 style={{ color: '#DC2626', margin: '0', fontSize: '24px' }}>إيصال حجز خدمات سياحية</h1>
+                  <p style={{ margin: '5px 0 0 0', color: '#6b7280', fontSize: '14px' }}>وكالة النزلاء</p>
+                </div>
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ background: '#f3f4f6', padding: '5px 15px', borderRadius: '20px', fontSize: '14px', fontWeight: 'bold' }}>{pdfBooking.status}</div>
+                  <p style={{ marginTop: '10px', fontWeight: 'bold' }}>رقم الحجز: {pdfBooking.id}</p>
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '5px' }}>اسم العميل</div>
+                  <div style={{ fontSize: '16px', fontWeight: 'bold' }}>{pdfBooking.customerName}</div>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '5px' }}>تاريخ الحجز</div>
+                  <div style={{ fontSize: '16px', fontWeight: 'bold' }}>{pdfBooking.date}</div>
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px' }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '5px' }}>الخدمة المقدمة</div>
+                  <div style={{ fontSize: '16px', fontWeight: 'bold' }}>{pdfBooking.type}</div>
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '5px' }}>المزود / المورد</div>
+                  <div style={{ fontSize: '16px', fontWeight: 'bold' }}>{pdfBooking.provider || "---"}</div>
+                </div>
+              </div>
+              
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '20px', background: '#fef2f2', padding: '15px', borderRadius: '10px' }}>
+                <div>
+                  <div style={{ fontSize: '12px', color: '#DC2626', marginBottom: '5px' }}>المبلغ الإجمالي</div>
+                  <div style={{ fontSize: '20px', fontWeight: 'bold', color: '#DC2626' }}>{parseFloat(pdfBooking.amount).toLocaleString()} د.ج</div>
+                </div>
+                <div style={{ textAlign: 'left' }}>
+                  <div style={{ fontSize: '12px', color: '#6b7280', marginBottom: '5px' }}>حالة الدفع</div>
+                  <div style={{ fontSize: '16px', fontWeight: 'bold', color: pdfBooking.paymentStatus === 'مدفوع' ? '#10B981' : '#F59E0B' }}>
+                    {pdfBooking.paymentStatus}
+                  </div>
+                </div>
+              </div>
+              
+              <div style={{ marginTop: '40px', textAlign: 'center', fontSize: '12px', color: '#9ca3af', borderTop: '1px solid #f3f4f6', paddingTop: '20px' }}>
+                تم إصدار هذا الإيصال إلكترونياً من نظام النزلاء لإدارة الوكالات السياحية. لا يحتاج لتوقيع.
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+</main>
 
       
-      <NewBookingModal 
+      <NewBookingModal lookups={lookups} 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
         onSave={handleSaveBooking}

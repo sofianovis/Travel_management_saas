@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { X, Plane, Hotel, FileText, Car, CheckCircle } from "lucide-react";
 
-export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, customers = [] }: any) {
+export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, customers = [], lookups = {airlines: [], hotels: [], airports: []} }: any) {
   const defaultForm = {
     customerId: "", customerName: "", phone: "",
     type: "طيران", destination: "", provider: "",
@@ -64,11 +64,20 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
         }
       }
 
+      const payload = { ...initialData, ...formData };
+      delete payload.createdBy;
+      delete payload.agency;
+      delete payload.branch;
+      delete payload.customer;
+      
       onSave({
+        ...payload,
         ...initialData,
         ...formData,
-        paidAmount: formData.paymentStatus === 'مدفوع بالكامل' ? formData.amount : (formData.paymentStatus === 'غير مدفوع' ? 0 : formData.paidAmount),
+        paidAmount: formData.paymentStatus === 'مدفوع بالكامل' ? (parseFloat(String(formData.amount)) || 0) : (formData.paymentStatus === 'غير مدفوع' ? 0 : (parseFloat(String(formData.paidAmount)) || 0)),
         attachments: attachmentUrl,
+          amount: parseFloat(String(formData.amount)) || 0,
+          cost: parseFloat(String(formData.cost)) || 0,
         id: initialData?.id || `B-${Math.floor(Math.random() * 90000) + 10000}`,
         status: formData.pnr ? "مؤكد" : "قيد الانتظار"
       });

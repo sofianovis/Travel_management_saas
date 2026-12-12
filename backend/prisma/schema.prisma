@@ -27,6 +27,8 @@ model Agency {
   umrahPackages       UmrahPackage[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
+  tillShifts TillShift[] @relation("AgencyToTillShift")
+  activityLogs ActivityLog[] @relation("AgencyToActivityLog")
 }
 
 model Branch {
@@ -44,6 +46,7 @@ model Branch {
   users               User[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
+  tillShifts TillShift[] @relation("BranchToTillShift")
 }
 
 model User {
@@ -60,6 +63,8 @@ model User {
   name      String
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
+  tillShifts TillShift[] @relation("UserToTillShift")
+  activityLogs ActivityLog[] @relation("UserToActivityLog")
 }
 
 // ====================================================
@@ -240,6 +245,8 @@ model FinanceTransaction {
   customer   Customer? @relation(fields: [customerId], references: [id])
 
   createdAt DateTime @default(now())
+  shiftId String?
+  shift TillShift? @relation(fields: [shiftId], references: [id])
 }
 
 // ====================================================
@@ -276,4 +283,60 @@ model GeneralBooking {
   attachments   String?
 
   createdAt DateTime @default(now())
+  shiftId String?
+  shift TillShift? @relation(fields: [shiftId], references: [id])
+}
+
+
+model TillShift {
+  id                 String               @id @default(uuid())
+  agencyId           String
+  agency             Agency               @relation("AgencyToTillShift", fields: [agencyId], references: [id], onDelete: Cascade)
+  branchId           String?
+  branch             Branch?              @relation("BranchToTillShift", fields: [branchId], references: [id], onDelete: SetNull)
+  userId             String
+  user               User                 @relation("UserToTillShift", fields: [userId], references: [id], onDelete: Cascade)
+  openedAt           DateTime             @default(now())
+  closedAt           DateTime?
+  startingCash       Float                @default(0)
+  actualEndingCash   Float?
+  expectedEndingCash Float?
+  discrepancy        Float?
+  status             String               @default("OPEN")
+  financeTransactions FinanceTransaction[]
+  generalBookings     GeneralBooking[]
+}
+
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  agencyId  String
+  agency    Agency   @relation("AgencyToActivityLog", fields: [agencyId], references: [id], onDelete: Cascade)
+  branchId  String?
+  userId    String
+  user      User     @relation("UserToActivityLog", fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  details   String
+  createdAt DateTime @default(now())
+}
+
+// ==========================
+// SYSTEM LOOKUPS (GLOBAL)
+// ==========================
+model Airline {
+  id   String @id @default(uuid())
+  name String
+  code String
+}
+
+model Hotel {
+  id   String @id @default(uuid())
+  name String
+  city String
+}
+
+model Airport {
+  id   String @id @default(uuid())
+  name String
+  code String
 }

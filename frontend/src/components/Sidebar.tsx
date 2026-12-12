@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState, useEffect } from "react";
 import { 
   LayoutDashboard, 
   CalendarCheck, 
@@ -14,6 +15,15 @@ import {
 
 export function Sidebar() {
   const pathname = usePathname();
+  const [isSystemAdmin, setIsSystemAdmin] = useState(false);
+  
+  useEffect(() => {
+    const u = localStorage.getItem("user");
+    if (u) {
+      const parsed = JSON.parse(u);
+      if (parsed.isSystemAdmin) setIsSystemAdmin(true);
+    }
+  }, []);
 
   const menuItems = [
     { name: "لوحة التحكم", icon: <LayoutDashboard size={20} />, href: "/" },
@@ -22,6 +32,7 @@ export function Sidebar() {
     { name: "برامج العمرة", icon: <Plane size={20} />, href: "/hajj-umrah" },
     { name: "المالية", icon: <Wallet size={20} />, href: "/finance" },
     { name: "الإعدادات", icon: <Settings size={20} />, href: "/settings" },
+    ...(isSystemAdmin ? [{ name: "إدارة المنصة", icon: <Building2 size={20} />, href: "/system-admin" }] : [])
   ];
 
   return (

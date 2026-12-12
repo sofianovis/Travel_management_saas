@@ -4,13 +4,18 @@ import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { CustomersModule } from './customers/customers.module.js';
+import { ActivityModule } from './activity/activity.module.js';
 import { UmrahModule } from './umrah/umrah.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { BookingsModule } from './bookings/bookings.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { SystemAdminModule } from './system-admin/system-admin.module.js';
+import { LookupsModule } from './lookups/lookups.module.js';
+import { ShiftsModule } from './shifts/shifts.module.js';
 
 @Module({
-  imports: [PrismaModule, SettingsModule, CustomersModule, UmrahModule, FinanceModule, BookingsModule, AuthModule],
+  imports: [PrismaModule, SettingsModule, CustomersModule,
+    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule],
   controllers: [AppController],
   providers: [AppService],
 })

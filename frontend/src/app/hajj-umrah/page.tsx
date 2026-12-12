@@ -34,7 +34,11 @@ export default function UmrahPage() {
   ];
 
   const [packages, setPackages] = useState<any[]>([]);
+  const [lookups, setLookups] = useState({ airlines: [], hotels: [], airports: [] });
   const [isMounted, setIsMounted] = useState(false);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState('all');
+  const [userRole, setUserRole] = useState('employee');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -69,9 +73,20 @@ export default function UmrahPage() {
   const [isManifestModalOpen, setIsManifestModalOpen] = useState(false);
   const [selectedPackageForManifest, setSelectedPackageForManifest] = useState<any>(null);
 
+  const fetchBranches = async () => {
+    try {
+      const res = await apiFetch('http://localhost:4000/settings/branches');
+      if (res.ok) setBranches(await res.json());
+    } catch(err) {}
+  };
+
   const fetchAllData = async () => {
     try {
-      const [umrahRes, custRes, finRes] = await Promise.all([
+      const [airRes, hotRes, portRes, umrahRes, custRes, finRes] = await Promise.all([
+          apiFetch("http://localhost:4000/lookups/airlines"),
+          apiFetch("http://localhost:4000/lookups/hotels"),
+          apiFetch("http://localhost:4000/lookups/airports"),
+          
         apiFetch("http://localhost:4000/umrah", { cache: "no-store" }),
         apiFetch("http://localhost:4000/customers", { cache: "no-store" }),
         apiFetch("http://localhost:4000/finance", { cache: "no-store" })
@@ -79,7 +94,13 @@ export default function UmrahPage() {
       const [umrahList, custList, finList] = await Promise.all([
         umrahRes.json(), custRes.json(), finRes.json()
       ]);
-      setPackages(umrahList);
+      setPackages(umrahList.map((p: any) => ({
+          ...p,
+          booked: p.pilgrims?.length || 0,
+          prices: { quad: p.priceQuad, triple: p.priceTriple, double: p.priceDouble },
+          costs: { flight: p.costFlight, hotel: p.costHotel, visa: p.costVisa }
+        })));
+        setLookups({ airlines: airRes.ok ? await airRes.json() : [], hotels: hotRes.ok ? await hotRes.json() : [], airports: portRes.ok ? await portRes.json() : [] });
       setCustomers(custList);
       setFinanceTransactions(finList);
     } catch (e) {
@@ -169,7 +190,11 @@ const handleSavePackage = async (e: React.FormEvent) => {
   const handleDelete = async (id: string) => {
     if (confirm("هل أنت متأكد من مسح برنامج العمرة هذا؟ لا يمكن التراجع عن هذه العملية.")) {
       try {
-        await apiFetch(`http://localhost:4000/umrah/${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`http://localhost:4000/umrah/${id}`, { method: 'DELETE' });
+          if (res.status === 403) {
+            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
+            return;
+          }
         fetchAllData();
       } catch (err) {
         alert("خطأ");
@@ -412,6 +437,20 @@ const handleSavePackage = async (e: React.FormEvent) => {
     }
   };
 
+  const handleWhatsAppSinglePilgrim = (pilgrim: any, pkg: any) => {
+    const c = customers.find(cust => cust.id === pilgrim.linkedCustomerId);
+    if (!c || !c.phone) return alert('لا يوجد رقم هاتف مسجل لهذا المعتمر.');
+    
+    const msg = encodeURIComponent(`مرحباً بك ${pilgrim.name}،
+تم تأكيد تسجيلك في رحلة: ${pkg.name}
+تاريخ الانطلاق: ${pkg.departure || 'غير محدد'}
+نوع الغرفة: ${pilgrim.roomType === 'quad' ? 'رباعية' : pilgrim.roomType === 'triple' ? 'ثلاثية' : 'ثنائية'}
+حالة الفيزا: ${pilgrim.visaStatus || 'قيد الانتظار'}
+نتمنى لك عمرة مقبولة!`);
+    
+    window.open(`https://wa.me/${c.phone.replace(/^0/, '213')}?text=${msg}`, '_blank');
+  };
+
   const handleWhatsAppBroadcast = () => {
     if (!selectedPackageForManifest || !selectedPackageForManifest.pilgrims) return;
     
@@ -437,9 +476,9 @@ const handleSavePackage = async (e: React.FormEvent) => {
   
   // KPIs
   const totalPackages = packages.length;
-  const activePackages = packages.filter(p => p.status === "مفتوح").length;
+  const activePackages = packages.filter(p => p.status === "مفتوح للتسجيل").length;
   const totalPilgrims = packages.reduce((sum, p) => sum + (p.booked || 0), 0);
-  const totalSeatsAvailable = packages.filter(p => p.status === "مفتوح").reduce((sum, p) => sum + (p.capacity - (p.booked || 0)), 0);
+  const totalSeatsAvailable = packages.filter(p => p.status === "مفتوح للتسجيل").reduce((sum, p) => sum + (p.capacity - (p.booked || 0)), 0);
 
   const filteredPackages = packages.filter(p => {
     const matchesFilter = activeFilter === "الكل" || p.status === activeFilter;
@@ -674,8 +713,8 @@ const handleSavePackage = async (e: React.FormEvent) => {
                       value={formData.status} onChange={e => setFormData({...formData, status: e.target.value})}
                     >
                       <option value="مسودة">مسودة (قيد التجهيز)</option>
-                      <option value="مفتوح">مفتوح للتسجيل (معروض للبيع)</option>
-                      <option value="مكتمل">مكتمل (Flight Full)</option>
+                      <option value="مفتوح للتسجيل">مفتوح للتسجيل (معروض للبيع)</option>
+                      <option value="مغلق">مغلق (Flight Full)</option>
                     </select>
                   </div>
                   <div>
@@ -695,11 +734,14 @@ const handleSavePackage = async (e: React.FormEvent) => {
                 <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
                   <div className="md:col-span-1">
                     <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">رقم الرحلة والناقل</label>
-                    <input 
-                      required type="text" placeholder="مثال: AH 1020"
-                      className="w-full px-3 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary font-mono text-sm uppercase"
+                    <select
+                      required
+                      className="w-full px-3 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary text-sm"
                       value={formData.flight} onChange={e => setFormData({...formData, flight: e.target.value})}
-                    />
+                    >
+                      <option value="">اختر الخطوط الجوية</option>
+                      {lookups.airlines.map((a: any) => <option key={a.id} value={a.name}>{a.name} ({a.code})</option>)}
+                    </select>
                   </div>
                   <div className="md:col-span-2 flex gap-2">
                     <div className="w-1/2">
@@ -722,19 +764,25 @@ const handleSavePackage = async (e: React.FormEvent) => {
                   <div className="md:col-span-2 flex gap-2">
                     <div className="w-1/2">
                       <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">مطار الإقلاع</label>
-                      <input 
-                        type="text" placeholder="مثال: الجزائر (ALG)"
+                      <select
+                        required
                         className="w-full px-3 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary text-sm"
                         value={formData.departurePort} onChange={e => setFormData({...formData, departurePort: e.target.value})}
-                      />
+                      >
+                        <option value="">مطار الانطلاق</option>
+                        {lookups.airports.map((a: any) => <option key={a.id} value={a.name}>{a.name} ({a.code})</option>)}
+                      </select>
                     </div>
                     <div className="w-1/2">
                       <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider">مطار الوصول</label>
-                      <input 
-                        type="text" placeholder="مثال: جدة (JED)"
+                      <select
+                        required
                         className="w-full px-3 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary text-sm"
                         value={formData.arrivalPort} onChange={e => setFormData({...formData, arrivalPort: e.target.value})}
-                      />
+                      >
+                        <option value="">مطار الوصول</option>
+                        {lookups.airports.map((a: any) => <option key={a.id} value={a.name}>{a.name} ({a.code})</option>)}
+                      </select>
                     </div>
                   </div>
                 </div>
@@ -775,19 +823,25 @@ const handleSavePackage = async (e: React.FormEvent) => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider text-amber-600">فندق مكة المكرمة</label>
-                    <input 
-                      required type="text" placeholder="اسم فندق مكة"
-                      className="w-full px-4 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
-                      value={formData.makkahHotel} onChange={e => setFormData({...formData, makkahHotel: e.target.value})}
-                    />
+                      <select
+                        required
+                        className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary text-sm"
+                        value={formData.makkahHotel} onChange={e => setFormData({...formData, makkahHotel: e.target.value})}
+                      >
+                        <option value="">فندق مكة</option>
+                        {lookups.hotels.filter((h: any) => h.city.includes('مكة')).map((h: any) => <option key={h.id} value={h.name}>{h.name} ({h.stars} نجوم)</option>)}
+                      </select>
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1 uppercase tracking-wider text-green-600">فندق المدينة المنورة</label>
-                    <input 
-                      required type="text" placeholder="اسم فندق المدينة"
-                      className="w-full px-4 py-2 text-gray-900 border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
-                      value={formData.madinahHotel} onChange={e => setFormData({...formData, madinahHotel: e.target.value})}
-                    />
+                      <select
+                        required
+                        className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary text-sm"
+                        value={formData.madinahHotel} onChange={e => setFormData({...formData, madinahHotel: e.target.value})}
+                      >
+                        <option value="">فندق المدينة</option>
+                        {lookups.hotels.filter((h: any) => h.city.includes('المدينة')).map((h: any) => <option key={h.id} value={h.name}>{h.name} ({h.stars} نجوم)</option>)}
+                      </select>
                   </div>
                 </div>
               </div>

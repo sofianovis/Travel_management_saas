@@ -1,19 +1,21 @@
 import { Injectable } from '@nestjs/common';
+import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 @Injectable()
 export class CustomersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private activityService: ActivityService) {}
 
-  create(data: any, agencyId: string, branchId: string) {
+  create(data: any, agencyId: string, branchId: string, userId?: string) {
+    if(userId) this.activityService.logAction(userId, agencyId, branchId, "عميل جديد", `تمت إضافة العميل ${data.name}`).catch(()=>null);
     return this.prisma.customer.create({ 
-      data: { ...data, agencyId, branchId } 
+      data: { ...data, agencyId, branchId, createdById: userId } 
     });
   }
 
-  findAll(agencyId: string, branchId?: string) {
+  findAll(agencyId: string, ) {
     const where: any = { agencyId };
-    if (branchId) where.branchId = branchId;
+    
     
     return this.prisma.customer.findMany({
       where,
@@ -22,9 +24,9 @@ export class CustomersService {
     });
   }
 
-  findOne(id: string, agencyId: string, branchId?: string) {
+  findOne(id: string, agencyId: string, ) {
     const where: any = { id, agencyId };
-    if (branchId) where.branchId = branchId;
+    
 
     return this.prisma.customer.findFirst({ 
       where,

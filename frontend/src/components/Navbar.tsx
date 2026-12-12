@@ -214,6 +214,21 @@ export function Navbar() {
       </div>
 
       <div className="flex items-center gap-4">
+        {typeof window !== 'undefined' && localStorage.getItem('original_token') && (
+          <button 
+            onClick={() => {
+              localStorage.setItem('token', localStorage.getItem('original_token') || '');
+              localStorage.setItem('user', localStorage.getItem('original_user') || '');
+              localStorage.removeItem('original_token');
+              localStorage.removeItem('original_user');
+              window.location.href = '/system-admin';
+            }}
+            className="hidden md:flex items-center gap-2 bg-red-50 text-red-600 hover:bg-red-100 px-3 py-1.5 rounded-lg text-xs font-bold transition ml-2 border border-red-100"
+          >
+            العودة لحساب الإدارة
+          </button>
+        )}
+
         {user?.role === "admin" && branches.length > 0 && (
           <div className="hidden md:flex items-center ml-2">
             <select 

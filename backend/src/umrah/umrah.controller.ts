@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards , ForbiddenException} from '@nestjs/common';
 import { UmrahService } from './umrah.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -10,19 +10,19 @@ export class UmrahController {
 
   @Post()
   create(@Body() data: any, @CurrentUser() user: any) {
-    return this.umrahService.create(data, user.agencyId, user.branchId);
+    return this.umrahService.create(data, user.agencyId);
   }
 
   @Get()
   findAll(@Query('branchId') branchId: string, @CurrentUser() user: any) {
-    const filterBranch = user.role !== 'admin' ? user.branchId : branchId;
-    return this.umrahService.findAll(user.agencyId, filterBranch);
+    const filterBranch = !['admin', 'superadmin'].includes(user.role) ? user.branchId : branchId;
+    return this.umrahService.findAll(user.agencyId);
   }
 
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    const filterBranch = user.role !== 'admin' ? user.branchId : undefined;
-    return this.umrahService.findOne(id, user.agencyId, filterBranch);
+    const filterBranch = !['admin', 'superadmin'].includes(user.role) ? user.branchId : undefined;
+    return this.umrahService.findOne(id, user.agencyId);
   }
 
   @Patch(':id')
@@ -32,17 +32,30 @@ export class UmrahController {
 
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: any) {
+    if (user.role === 'employee' && !user.isSystemAdmin) throw new ForbiddenException('غير مصرح لك بالحذف. الصلاحية لمدير النظام فقط.');
     return this.umrahService.remove(id, user.agencyId);
   }
 
   // --- Pilgrims (Manifest) endpoints ---
+  @Post(':id/book')
+  bookPackage(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
+    return this.umrahService.bookPackage(id, data, user.agencyId);
+  }
+
   @Post(':id/pilgrims')
   addPilgrim(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
     return this.umrahService.addPilgrim(id, data, user.agencyId);
   }
 
+  
+  @Post(':id/cancel-booking')
+  cancelBooking(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
+    return this.umrahService.cancelBooking(id, data, user.agencyId, user.userId);
+  }
+
   @Delete(':id/pilgrims/:pilgrimId')
   removePilgrim(@Param('id') id: string, @Param('pilgrimId') pilgrimId: string, @CurrentUser() user: any) {
+    if (user.role === 'employee' && !user.isSystemAdmin) throw new ForbiddenException('غير مصرح لك بالحذف. الصلاحية لمدير النظام فقط.');
     return this.umrahService.removePilgrim(id, pilgrimId, user.agencyId);
   }
 

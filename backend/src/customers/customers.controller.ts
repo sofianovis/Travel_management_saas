@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards , ForbiddenException} from '@nestjs/common';
 import { CustomersService } from './customers.service.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -15,14 +15,14 @@ export class CustomersController {
 
   @Get()
   findAll(@Query('branchId') branchId: string, @CurrentUser() user: any) {
-    const filterBranch = user.role !== 'admin' ? user.branchId : branchId;
-    return this.service.findAll(user.agencyId, filterBranch);
+    const filterBranch = !['admin', 'superadmin'].includes(user.role) ? user.branchId : branchId;
+    return this.service.findAll(user.agencyId);
   }
 
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    const filterBranch = user.role !== 'admin' ? user.branchId : undefined;
-    return this.service.findOne(id, user.agencyId, filterBranch);
+    const filterBranch = !['admin', 'superadmin'].includes(user.role) ? user.branchId : undefined;
+    return this.service.findOne(id, user.agencyId);
   }
 
   @Patch(':id')
@@ -32,6 +32,7 @@ export class CustomersController {
 
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: any) {
+    if (user.role === 'employee' && !user.isSystemAdmin) throw new ForbiddenException('غير مصرح لك بالحذف. الصلاحية لمدير النظام فقط.');
     return this.service.remove(id, user.agencyId);
   }
 }

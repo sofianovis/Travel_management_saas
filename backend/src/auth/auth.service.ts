@@ -12,7 +12,7 @@ export class AuthService {
 
   async validateUser(email: string, pass: string): Promise<any> {
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (user && bcrypt.compareSync(pass, user.password)) {
+    if (user && user.isActive && bcrypt.compareSync(pass, user.password)) {
       const { password, ...result } = user;
       return result;
     }
@@ -24,6 +24,7 @@ export class AuthService {
       email: user.email, 
       sub: user.id, 
       role: user.role, 
+      isSystemAdmin: user.role === 'superadmin',
       agencyId: user.agencyId,
       branchId: user.branchId
     };
@@ -34,6 +35,7 @@ export class AuthService {
         name: user.name,
         email: user.email,
         role: user.role,
+        isSystemAdmin: user.role === 'superadmin',
         agencyId: user.agencyId,
         branchId: user.branchId
       }

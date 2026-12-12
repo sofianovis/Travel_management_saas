@@ -15,6 +15,9 @@ export default function CustomersPage() {
 
   const [customers, setCustomers] = useState<any[]>([]);
   const [isMounted, setIsMounted] = useState(false);
+  const [branches, setBranches] = useState<any[]>([]);
+  const [selectedBranch, setSelectedBranch] = useState('all');
+  const [userRole, setUserRole] = useState('employee');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [viewingCustomer, setViewingCustomer] = useState<any>(null);
@@ -182,7 +185,11 @@ export default function CustomersPage() {
   const handleDelete = async (id: string) => {
     if (confirm("هل أنت متأكد من مسح ملف هذا العميل؟")) {
       try {
-        await apiFetch(`http://localhost:4000/customers/${id}`, { method: 'DELETE' });
+        const res = await apiFetch(`http://localhost:4000/customers/${id}`, { method: 'DELETE' });
+          if (res.status === 403) {
+            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
+            return;
+          }
         fetchAllData();
       } catch (e) {
         alert("خطأ في الاتصال");
