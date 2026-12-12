@@ -40,3 +40,7 @@ export const TrimLower = () =>
 
 /** Trims strings; leaves blank strings as "" so `@IsNotEmpty()` can reject them. */
 export const Trim = () => Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+
+/** Trims and upper-cases strings (airline and airport codes). */
+export const TrimUpper = () =>
+  Transform(({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value));
