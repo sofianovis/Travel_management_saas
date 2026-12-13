@@ -1,5 +1,5 @@
 "use client";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiErrorMessage } from "@/lib/api";
 
 import { useState, useEffect } from "react";
 import { generatePDF } from "@/lib/pdfGenerator";
@@ -189,10 +189,8 @@ export default function FinancePage() {
     if (confirm("هل أنت متأكد من مسح هذه الحركة المالية؟ سيؤثر هذا على الميزانية العامة.")) {
       try {
         const res = await apiFetch(`${API_URL}/finance/${id}`, { method: 'DELETE' });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
+          // 403 (admins only), 404, or 409 (e.g. an automatic entry, a package with pilgrims).
+          if (!res.ok) return alert(await apiErrorMessage(res));
         fetchAllData();
       } catch (err) {
         alert("خطأ في الاتصال بالخادم");

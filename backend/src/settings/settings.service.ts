@@ -91,11 +91,17 @@ export class SettingsService {
     });
   }
 
-  deleteBranch(agencyId: string, id: string) {
-    // The main branch cannot be deleted (an agency must keep one branch).
-    return this.prisma.branch.deleteMany({
-      where: { id, agencyId, isMain: false },
-    });
+  /**
+   * Returns the deleted branch, 404 when it is not this agency's, 409 for the
+   * main branch (an agency must keep one). It used to answer {count: 0} in
+   * both cases, which the page could not tell from success (audit Q7).
+   * Its users, records and shifts keep their data with branchId set to NULL.
+   */
+  async deleteBranch(agencyId: string, id: string) {
+    const branch = await this.prisma.branch.findFirst({ where: { id, agencyId } });
+    if (!branch) throw new NotFoundException('الفرع غير موجود');
+    if (branch.isMain) throw new ConflictException('لا يمكن حذف الفرع الرئيسي');
+    return this.prisma.branch.delete({ where: { id } });
   }
 
   // ==========================================
@@ -160,9 +166,10 @@ export class SettingsService {
     if (!target) throw new NotFoundException('الموظف غير موجود');
     this.assertCanManage(target.role, callerRole);
 
-    return this.prisma.user.updateMany({
-      where: { id, agencyId },
+    return this.prisma.user.update({
+      where: { id },
       data: { isActive: false },
+      select: PUBLIC_USER_SELECT,
     });
   }
 

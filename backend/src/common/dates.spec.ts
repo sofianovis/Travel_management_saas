@@ -1,4 +1,4 @@
-import { dateOnly, endsBeforeStart, isCalendarDate, today } from './dates.js';
+import { businessDate, dateOnly, endsBeforeStart, isCalendarDate, today } from './dates.js';
 
 describe('dates', () => {
   it('dateOnly maps YYYY-MM-DD to 00:00 UTC and passes null/undefined through', () => {
@@ -21,6 +21,12 @@ describe('dates', () => {
     expect(endsBeforeStart(dateOnly('2026-10-04'), dateOnly('2026-10-03'))).toBe(true);
     expect(endsBeforeStart(dateOnly('2026-10-04'), dateOnly('2026-10-04'))).toBe(false);
     expect(endsBeforeStart(null, dateOnly('2026-10-03'))).toBe(false);
+  });
+
+  it("business date is Algeria's day (UTC+1), not UTC's", () => {
+    expect(businessDate(new Date('2026-12-13T23:30:00Z'))).toBe('2026-12-14'); // 00:30 in Algiers
+    expect(businessDate(new Date('2026-12-13T22:59:00Z'))).toBe('2026-12-13'); // 23:59 in Algiers
+    expect(businessDate(new Date('2026-07-01T23:10:00Z'))).toBe('2026-07-02'); // no summer time
   });
 
   it('today is a whole UTC day', () => {

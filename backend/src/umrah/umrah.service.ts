@@ -2,9 +2,9 @@ import { BadRequestException, ConflictException, Injectable, Logger, NotFoundExc
 import { Prisma, UmrahPackage } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { findOpenShiftId } from '../shifts/till.js';
+import { EXPENSE, INCOME, LedgerService, REFUND_CATEGORY } from '../finance/ledger.service.js';
 import { Money, ZERO } from '../common/money.js';
-import { dateOnly, endsBeforeStart, today } from '../common/dates.js';
+import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import {
   BookPackageDto,
   CancelBookingDto,
@@ -49,6 +49,7 @@ export class UmrahService {
   constructor(
     private prisma: PrismaService,
     private activityService: ActivityService,
+    private ledger: LedgerService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -104,10 +105,21 @@ export class UmrahService {
     return toView(pkg);
   }
 
+  /**
+   * Only an empty package can be deleted (decision 2026-12-13): deleting one
+   * with pilgrims used to drop them silently while keeping their payments as
+   * income. Their bookings are cancelled first, each recording its refund.
+   */
   async remove(id: string, agencyId: string) {
-    // Pilgrims are deleted with the package (cascade); finance entries are kept.
-    const { count } = await this.prisma.umrahPackage.deleteMany({ where: { id, agencyId } });
-    if (count === 0) throw new NotFoundException('البرنامج غير موجود');
+    const pkg = await this.prisma.umrahPackage.findFirst({
+      where: { id, agencyId },
+      include: { _count: { select: { pilgrims: true } } },
+    });
+    if (!pkg) throw new NotFoundException('البرنامج غير موجود');
+    if (pkg._count.pilgrims > 0) {
+      throw new ConflictException(`لا يمكن حذف برنامج فيه معتمرون (${pkg._count.pilgrims}): ألغِ حجوزاتهم أولاً`);
+    }
+    await this.prisma.umrahPackage.delete({ where: { id } });
     return { success: true };
   }
 
@@ -166,7 +178,7 @@ export class UmrahService {
       const amount = pricePaid.mul(pilgrims.length);
       if (amount.gt(0)) {
         await this.recordCashEntry(tx, actor, {
-          type: 'دخل',
+          type: INCOME,
           category: 'مبيعات عمرة',
           status: 'مؤكد',
           amount,
@@ -184,25 +196,32 @@ export class UmrahService {
 
   /** Withdraws one pilgrim and refunds what that pilgrim actually paid. */
   async cancelBooking(packageId: string, dto: CancelBookingDto, actor: Actor) {
-    const refunded = await this.prisma.$transaction(async (tx) => {
-      const pilgrim = await this.findPilgrimOrThrow(tx, dto.pilgrimId, actor.agencyId, packageId);
-      await tx.pilgrim.delete({ where: { id: pilgrim.id } });
-      if (pilgrim.pricePaid.gt(0)) {
-        await this.recordCashEntry(tx, actor, {
-          type: 'مصروف',
-          category: 'إرجاع أموال',
-          status: 'منجز',
-          amount: pilgrim.pricePaid,
-          ref: pilgrim.id,
-          notes: `استرجاع أموال إلغاء حجز المعتمر ${pilgrim.name} - برنامج: ${pilgrim.package.name}`,
-          customerId: pilgrim.linkedCustomerId,
-        });
-      }
-      return { name: pilgrim.name, packageName: pilgrim.package.name, amount: pilgrim.pricePaid };
-    });
-
-    this.log(actor, 'إلغاء حجز', `إلغاء حجز المعتمر ${refunded.name} من برنامج ${refunded.packageName}`);
+    const refunded = await this.withdrawPilgrim(packageId, dto.pilgrimId, actor);
     return { success: true, refundedAmount: refunded.amount };
+  }
+
+  /**
+   * Withdraws a pilgrim and refunds what they paid, in one transaction. Used
+   * by booking cancellation and by deleting from the manifest, which used to
+   * delete without the refund.
+   */
+  private async withdrawPilgrim(packageId: string, pilgrimId: string, actor: Actor) {
+    const refunded = await this.prisma.$transaction(async (tx) => {
+      const pilgrim = await this.findPilgrimOrThrow(tx, pilgrimId, actor.agencyId, packageId);
+      await tx.pilgrim.delete({ where: { id: pilgrim.id } });
+      await this.recordCashEntry(tx, actor, {
+        type: EXPENSE,
+        category: REFUND_CATEGORY,
+        status: 'منجز',
+        amount: pilgrim.pricePaid,
+        ref: pilgrim.id,
+        notes: `استرجاع أموال إلغاء حجز المعتمر ${pilgrim.name} - برنامج: ${pilgrim.package.name}`,
+        customerId: pilgrim.linkedCustomerId,
+      });
+      return { ...pilgrim, packageName: pilgrim.package.name, amount: pilgrim.pricePaid };
+    });
+    this.log(actor, 'إلغاء حجز', `إلغاء حجز المعتمر ${refunded.name} من برنامج ${refunded.packageName}`);
+    return refunded;
   }
 
   // ---------------------------------------------------------------------------
@@ -232,7 +251,7 @@ export class UmrahService {
       });
       if (pilgrim.pricePaid.gt(0)) {
         await this.recordCashEntry(tx, actor, {
-          type: 'دخل',
+          type: INCOME,
           category: 'مبيعات عمرة',
           status: 'مؤكد',
           amount: pilgrim.pricePaid,
@@ -251,9 +270,10 @@ export class UmrahService {
     return this.prisma.pilgrim.update({ where: { id: pilgrimId }, data: { ...this.toPilgrimData(dto), name: dto.name } });
   }
 
-  async removePilgrim(packageId: string, pilgrimId: string, agencyId: string) {
-    await this.findPilgrimOrThrow(this.prisma, pilgrimId, agencyId, packageId);
-    return this.prisma.pilgrim.delete({ where: { id: pilgrimId } });
+  /** Same as cancelling the pilgrim's booking: what they paid is refunded. */
+  async removePilgrim(packageId: string, pilgrimId: string, actor: Actor) {
+    const { package: _pkg, packageName: _name, amount: _amount, ...pilgrim } = await this.withdrawPilgrim(packageId, pilgrimId, actor);
+    return pilgrim;
   }
 
   // ---------------------------------------------------------------------------
@@ -290,22 +310,16 @@ export class UmrahService {
     return pilgrim;
   }
 
-  /** A cash entry in the actor's branch, linked to their open till shift if any. */
-  private async recordCashEntry(
+  /**
+   * An Umrah cash entry through the ledger (actor's branch and open till
+   * shift; a zero amount writes nothing). Umrah payments are taken in cash.
+   */
+  private recordCashEntry(
     tx: Prisma.TransactionClient,
     actor: Actor,
-    entry: { type: string; category: string; status: string; amount: Money; ref: string; notes: string; customerId: string | null },
+    entry: { type: typeof INCOME | typeof EXPENSE; category: string; status: string; amount: Money; ref: string; notes: string; customerId: string | null },
   ) {
-    await tx.financeTransaction.create({
-      data: {
-        ...entry,
-        method: 'Cash',
-        date: today(),
-        agencyId: actor.agencyId,
-        branchId: actor.branchId,
-        shiftId: await findOpenShiftId(tx, actor.userId, actor.agencyId, actor.branchId),
-      },
-    });
+    return this.ledger.record(tx, actor, { ...entry, source: 'umrah', method: 'Cash' });
   }
 
   private assertDates(departure?: Date | null, returnDate?: Date | null) {

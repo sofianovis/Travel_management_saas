@@ -29,3 +29,16 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   return response;
 }
+
+/**
+ * The API's own explanation of a refused request (its `message`, in Arabic),
+ * or `fallback` when the body has none. Use it after `!res.ok` so a 404/409
+ * is shown to the user instead of looking like a silent success.
+ */
+export async function apiErrorMessage(res: Response, fallback = "تعذر تنفيذ العملية"): Promise<string> {
+  const body = await res.json().catch(() => null);
+  const message = body?.message;
+  if (typeof message === "string" && message) return message;
+  if (Array.isArray(message) && typeof message[0] === "string") return message[0];
+  return fallback;
+}

@@ -75,13 +75,26 @@ export class FinanceService {
 
   // ---------------------------------------------------------------------------
 
-  /** Loads an entry the caller may see (agency, and branch for staff) and refuses changes once its till shift is closed. */
+  /**
+   * Loads an entry the caller may see (agency, and branch for staff) and
+   * refuses changes when:
+   * - it was written automatically for a booking or Umrah pilgrims: it changes
+   *   only through them, or the ledger and the bookings drift apart (audit B4);
+   * - its till shift is closed.
+   */
   private async findEditable(id: string, scope: ReadScope) {
     const transaction = await this.prisma.financeTransaction.findFirst({
       where: { id, ...scopeWhere(scope) },
       include: { shift: { select: { status: true } } },
     });
     if (!transaction) throw new NotFoundException('المعاملة غير موجودة');
+    if (transaction.source !== 'manual') {
+      throw new ConflictException(
+        transaction.source === 'booking'
+          ? 'هذه الحركة مسجلة تلقائياً من حجز: عدّل المبلغ المدفوع في الحجز نفسه'
+          : 'هذه الحركة مسجلة تلقائياً من برنامج العمرة: ألغِ حجز المعتمر من البرنامج',
+      );
+    }
     if (transaction.shift?.status === 'CLOSED') {
       throw new ConflictException('لا يمكن تعديل أو حذف معاملة تابعة لوردية مغلقة');
     }

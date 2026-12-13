@@ -1,5 +1,5 @@
 "use client";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiErrorMessage } from "@/lib/api";
 
 import { useState, useEffect, useRef } from "react";
 import { Sidebar } from "@/components/Sidebar";
@@ -117,7 +117,8 @@ export default function SettingsPage() {
 
   const handleDeleteBranch = async (id: string) => {
     if (confirm("هل أنت متأكد من حذف هذا الفرع؟ لا يمكن التراجع عن هذا الإجراء.")) {
-      await apiFetch(`${API_URL}/settings/branches/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`${API_URL}/settings/branches/${id}`, { method: "DELETE" });
+      if (!res.ok) return alert(await apiErrorMessage(res)); // e.g. 409 for the main branch
       fetchData();
     }
   };
@@ -147,7 +148,8 @@ export default function SettingsPage() {
 
   const handleDeleteUser = async (id: string) => {
     if (confirm("هل أنت متأكد من حذف هذا الموظف نهائياً؟")) {
-      await apiFetch(`${API_URL}/settings/users/${id}`, { method: "DELETE" });
+      const res = await apiFetch(`${API_URL}/settings/users/${id}`, { method: "DELETE" });
+      if (!res.ok) return alert(await apiErrorMessage(res));
       fetchData();
     }
   };

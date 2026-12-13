@@ -274,10 +274,19 @@ model FinanceTransaction {
   shiftId   String?
   shift     TillShift? @relation(fields: [shiftId], references: [id])
 
+  /// manual | booking | umrah (step 9). Automatic entries are written by
+  /// LedgerService and change only through their booking or pilgrim.
+  source    String          @default("manual")
+  /// The booking this entry pays, adjusts or refunds. Kept as NULL (with
+  /// `ref` still naming it) once the booking is deleted.
+  bookingId String?
+  booking   GeneralBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
   @@index([agencyId, branchId])
   @@index([agencyId, date])
   @@index([customerId])
   @@index([shiftId])
+  @@index([bookingId])
 }
 
 // ====================================================
@@ -313,6 +322,9 @@ model GeneralBooking {
   passengers       String?
   attachmentFileId String?     @unique
   attachmentFile   StoredFile? @relation("BookingAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
+
+  /// Payments, adjustments and refunds recorded for this booking (step 9).
+  ledgerEntries FinanceTransaction[]
 
   createdAt DateTime   @default(now())
   shiftId   String?

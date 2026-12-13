@@ -29,12 +29,12 @@ export class BookingsController {
   /** Staff may only edit records of their own branch (404 otherwise). */
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @CurrentUser() user: AuthUser) {
-    return this.service.update(id, dto, readScope(user));
+    return this.service.update(id, dto, readScope(user), user);
   }
 
   @AdminOnly()
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.service.remove(id, readScope(user));
+    return this.service.remove(id, readScope(user), user);
   }
 }

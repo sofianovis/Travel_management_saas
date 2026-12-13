@@ -1,14 +1,15 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomInt } from 'crypto';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
-import { findOpenShiftId } from '../shifts/till.js';
+import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
 import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
-import { MoneyInput, money } from '../common/money.js';
-import { dateOnly, endsBeforeStart, today } from '../common/dates.js';
+import { MoneyInput, ZERO, money } from '../common/money.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { dateOnly, endsBeforeStart } from '../common/dates.js';
 
 /** Attachment metadata returned with a booking; the bytes come from GET /files/:id. */
 const BOOKING_FILES = { attachmentFile: { select: FILE_SUMMARY } } as const;
@@ -22,7 +23,8 @@ const REFERENCE_LENGTH = 8;
  * key, shared by all agencies, so it is generated here instead of by the
  * browser: the page used "B-" + 5 random digits, which collides quickly.
  * 31^8 ≈ 850 billion combinations makes a collision practically impossible.
- * TODO(roadmap step 9): per-agency sequential numbers (e.g. B-2026-0001).
+ * TODO(roadmap step 14, decided 2026-12-13): per-agency sequential numbers
+ * (e.g. B-2026-0001) in a separate display column.
  */
 function newBookingReference(): string {
   let ref = 'B-';
@@ -53,6 +55,7 @@ export class BookingsService {
     private prisma: PrismaService,
     private activityService: ActivityService,
     private filesService: FilesService,
+    private ledger: LedgerService,
   ) {}
 
   async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
@@ -61,8 +64,7 @@ export class BookingsService {
     this.assertConsistent(dto.amount ?? 0, dto.paidAmount ?? 0, dateOnly(dto.date), dateOnly(dto.returnDate));
     const attachment = await this.filesService.prepareLink(agencyId, 'booking_attachment', dto.attachmentFileId, null);
 
-    // Booking and its automatic payment are written together, or not at all.
-    // (Ledger rules themselves are reworked in roadmap step 9.)
+    // Booking and its payment are written together, or not at all.
     const booking = await this.prisma.$transaction(async (tx) => {
       const created = await tx.generalBooking.create({
         data: {
@@ -77,26 +79,8 @@ export class BookingsService {
         include: BOOKING_FILES,
       });
 
-      if (created.paidAmount.gt(0)) {
-        await tx.financeTransaction.create({
-          data: {
-            id: `TRX-${created.id}`,
-            agencyId,
-            branchId,
-            type: 'دخل',
-            date: created.date ?? today(),
-            category: 'مبيعات ' + (created.type || 'عامة'),
-            amount: created.paidAmount,
-            method: financeMethodOf(created.paymentMethod),
-            status: 'مؤكد',
-            // The payment is part of the employee's open till shift, if any.
-            shiftId: await findOpenShiftId(tx, userId, agencyId, branchId),
-            ref: created.id,
-            notes: `دفعة حجز تلقائية: ${created.customerName} - ${created.type || ''}`,
-            customerId: created.customerId ?? undefined,
-          },
-        });
-      }
+      // Dated today (the day the money is received), not the travel date.
+      await this.recordPaymentChange(tx, { userId, agencyId, branchId }, created, ZERO);
       return created;
     });
 
@@ -124,8 +108,12 @@ export class BookingsService {
     return booking;
   }
 
-  async update(id: string, dto: UpdateBookingDto, scope: ReadScope) {
-    const existing = await this.findEditable(id, scope);
+  /**
+   * A change of paidAmount is recorded in the ledger as an adjustment or a
+   * refund by the user making it (audit B4), in the same transaction.
+   */
+  async update(id: string, dto: UpdateBookingDto, scope: ReadScope, user: AuthUser) {
+    const existing = await this.findInScope(id, scope);
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     this.assertConsistent(
       dto.amount ?? existing.amount,
@@ -138,36 +126,70 @@ export class BookingsService {
       scope.agencyId, 'booking_attachment', dto.attachmentFileId, existing.attachmentFileId,
     );
 
-    // TODO(roadmap step 9): changing paidAmount does not update the ledger yet (audit B4).
-    const booking = await this.prisma.generalBooking.update({
-      where: { id },
-      data: { ...this.toData(dto), customerName: dto.customerName, attachmentFileId: attachment.value },
-      include: BOOKING_FILES,
+    const booking = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.generalBooking.update({
+        where: { id },
+        data: { ...this.toData(dto), customerName: dto.customerName, attachmentFileId: attachment.value },
+        include: BOOKING_FILES,
+      });
+      await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount);
+      return updated;
     });
     await this.filesService.discard([attachment.replaced]);
     return booking;
   }
 
-  async remove(id: string, scope: ReadScope) {
-    const existing = await this.findEditable(id, scope);
-    const deleted = await this.prisma.generalBooking.delete({ where: { id } });
+  /** Deleting a paid booking refunds what was paid (decision 2026-12-13), then deletes it. */
+  async remove(id: string, scope: ReadScope, user: AuthUser) {
+    const existing = await this.findInScope(id, scope);
+    const deleted = await this.prisma.$transaction(async (tx) => {
+      await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), { ...existing, paidAmount: ZERO }, existing.paidAmount);
+      // Its ledger entries stay, with bookingId set to NULL and ref naming it.
+      return tx.generalBooking.delete({ where: { id } });
+    });
     await this.filesService.discard([existing.attachmentFileId]);
     return deleted;
   }
 
   // ---------------------------------------------------------------------------
 
-  /** Loads a booking the caller may see (agency, and branch for staff) and refuses changes once its till shift is closed. */
-  private async findEditable(id: string, scope: ReadScope) {
-    const booking = await this.prisma.generalBooking.findFirst({
-      where: { id, ...scopeWhere(scope) },
-      include: { shift: { select: { status: true } } },
-    });
+  /**
+   * Loads a booking the caller may see (agency, and branch for staff).
+   * No closed-shift lock: corrections never rewrite past ledger entries, they
+   * add new ones in the current shift, so a closed shift's totals are safe.
+   */
+  private async findInScope(id: string, scope: ReadScope) {
+    const booking = await this.prisma.generalBooking.findFirst({ where: { id, ...scopeWhere(scope) } });
     if (!booking) throw new NotFoundException('الحجز غير موجود');
-    if (booking.shift?.status === 'CLOSED') {
-      throw new ConflictException('لا يمكن تعديل أو حذف حجز تابع لوردية مغلقة');
-    }
     return booking;
+  }
+
+  /** The user moving the money; their own branch, or the booking's when they have none (agency admin). */
+  private actorFor(user: AuthUser, bookingBranchId: string | null): LedgerActor {
+    return { userId: user.userId, agencyId: user.agencyId, branchId: user.branchId ?? bookingBranchId };
+  }
+
+  /** Ledger entry for a change of what the customer has paid on this booking. */
+  private recordPaymentChange(
+    tx: Prisma.TransactionClient,
+    actor: LedgerActor,
+    booking: { id: string; type: string; customerName: string; customerId: string | null; paymentMethod: string | null; paidAmount: MoneyInput },
+    previous: MoneyInput,
+  ) {
+    return this.ledger.recordPaymentChange(tx, actor, {
+      source: 'booking',
+      previous,
+      current: booking.paidAmount,
+      incomeCategory: 'مبيعات ' + booking.type,
+      method: financeMethodOf(booking.paymentMethod),
+      notes: {
+        payment: `دفعة حجز تلقائية: ${booking.customerName} - ${booking.type}`,
+        refund: `استرجاع دفعة حجز: ${booking.customerName} - ${booking.type} (${booking.id})`,
+      },
+      ref: booking.id,
+      bookingId: booking.id,
+      customerId: booking.customerId,
+    });
   }
 
   /** Business rules that span several fields. */

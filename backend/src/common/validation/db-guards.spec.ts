@@ -8,6 +8,7 @@ import { PAYMENT_METHODS as FINANCE_METHODS, TRANSACTION_STATUSES, TRANSACTION_T
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_METHODS as BOOKING_METHODS, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
+import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
 import { TIME_OF_DAY_PATTERN } from './fields.js';
 
 /**
@@ -34,6 +35,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   GeneralBooking_paymentMethod_check: BOOKING_METHODS,
   TillShift_status_check: [SHIFT_OPEN, SHIFT_CLOSED],
   StoredFile_purpose_check: FILE_PURPOSES,
+  FinanceTransaction_source_check: LEDGER_SOURCES,
 };
 const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
 

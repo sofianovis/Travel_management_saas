@@ -87,6 +87,6 @@ export class UmrahController {
   @AdminOnly()
   @Delete(':id/pilgrims/:pilgrimId')
   removePilgrim(@Param('id') id: string, @Param('pilgrimId') pilgrimId: string, @CurrentUser() user: AuthUser) {
-    return this.umrahService.removePilgrim(id, pilgrimId, user.agencyId);
+    return this.umrahService.removePilgrim(id, pilgrimId, actorOf(user));
   }
 }

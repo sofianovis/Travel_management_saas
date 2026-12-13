@@ -23,8 +23,21 @@ export function isCalendarDate(value: unknown): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-/** Today's date (UTC), as stored in a DATE column. */
-export const today = (): Date => dateOnly(new Date().toISOString().slice(0, 10));
+/**
+ * The agencies' time zone. Algeria is UTC+1 all year (no daylight saving);
+ * "today" in UTC would date a payment taken between 00:00 and 01:00 to the
+ * day before.
+ */
+export const BUSINESS_TIME_ZONE = 'Africa/Algiers';
+
+/** en-CA formats dates as YYYY-MM-DD. */
+const businessDay = new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/** The calendar day in Algeria at `now`, as "YYYY-MM-DD". */
+export const businessDate = (now: Date = new Date()): string => businessDay.format(now);
+
+/** Today's date in Algeria, as stored in a DATE column. */
+export const today = (): Date => dateOnly(businessDate());
 
 /** True when `end` is a day before `start`; false if either is missing. */
 export const endsBeforeStart = (start?: Date | null, end?: Date | null): boolean =>
