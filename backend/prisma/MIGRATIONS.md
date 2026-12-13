@@ -1,0 +1,83 @@
+# Database migrations
+
+The database schema changes only through the SQL files in `prisma/migrations/`,
+applied in order by `prisma migrate deploy`. Introduced in roadmap step 8.
+
+## Rules
+
+- **Never run `prisma db push`.** It makes the database match `schema.prisma`
+  by dropping whatever the schema does not describe, including data and the
+  CHECK constraints below.
+- **Never run `prisma migrate dev` or `prisma migrate reset` against a database
+  holding real data.** When they detect differences, they offer to reset (wipe)
+  the database.
+- Every migration is reviewed SQL. Generated SQL is a starting point: a column
+  whose type changes is generated as DROP + ADD (data loss) and must be
+  rewritten as `ALTER ... USING` (see `20261213000400_real_dates`).
+
+## Commands (from `backend/`)
+
+| Command | What it does |
+| --- | --- |
+| `npm run db:status` | Lists applied and pending migrations. |
+| `npm run db:migrate` | Applies pending migrations (`prisma migrate deploy`): never resets, needs no shadow database. |
+| `npx prisma generate` | Regenerates the client after a schema change. |
+
+## Creating a migration
+
+1. Copy the current schema before editing it:
+   `cp prisma/schema.prisma /tmp/schema.before.prisma`.
+2. Edit `prisma/schema.prisma`.
+3. Generate the SQL into a new folder named `<UTC timestamp>_<what>`:
+   ```sh
+   mkdir prisma/migrations/20270101120000_add_something
+   npx prisma migrate diff --from-schema /tmp/schema.before.prisma \
+     --to-schema prisma/schema.prisma --script \
+     > prisma/migrations/20270101120000_add_something/migration.sql
+   ```
+4. Review and edit the SQL. Look for data conversions, defaults to backfill
+   before `SET NOT NULL`, and CHECK constraints to update. Add a header comment
+   saying why.
+5. Back up, then apply:
+   `docker exec elnouzalaa_postgres pg_dump -U <user> -d <db> -Fc > backups/<name>.dump`,
+   then `npm run db:migrate`.
+6. Check that the database matches the schema (expect "This is an empty migration"):
+   `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script`.
+
+## Existing databases (created before step 8)
+
+These databases already contain everything in the baseline. Record it as
+applied, then deploy the rest:
+
+```sh
+npx prisma migrate resolve --applied 20261213000000_baseline
+npm run db:migrate
+```
+
+Before that, make sure the step 7 file-storage tables exist. The baseline
+includes them; a database that missed step 7 must be compared first with
+`migrate diff --from-config-datasource`. A new, empty database just runs
+`npm run db:migrate`.
+
+## What Prisma does not see
+
+Prisma ignores these database objects, so they live only in migration SQL.
+`migrate diff` neither shows nor drops them.
+
+- **CHECK constraints** on coded columns: roles, plans, statuses, types,
+  payment methods, file purposes and `HH:MM` times. They are created in
+  `20261213000500_value_guards`. Each allowed-value list must equal the
+  matching DTO constant; `src/common/validation/db-guards.spec.ts` fails when
+  they differ. To change a list, write a migration that drops and re-adds the
+  constraint, and update the DTO in the same commit.
+- **`TillShift_one_open_per_user`**, a partial unique index that allows at most
+  one open till shift per user.
+
+## Value conventions
+
+- **Money** is `numeric(14,2)` (`Decimal` in code, see `src/common/money.ts`),
+  sent as JSON numbers.
+- **Calendar dates** are `DATE` (`Date` at 00:00 UTC in code, see
+  `src/common/dates.ts`), sent as `"YYYY-MM-DD"`. The conversions happen in
+  `src/common/serialization/response-serializer.ts`; a new date-only column
+  must be added to `DATE_ONLY_FIELDS` there.

@@ -26,7 +26,7 @@ export class UmrahController {
 
   @Post()
   create(@Body() dto: CreatePackageDto, @CurrentUser() user: AuthUser) {
-    return this.umrahService.create(dto, user.agencyId);
+    return this.umrahService.create(dto, user.agencyId, user.branchId);
   }
 
   @Get()

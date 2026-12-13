@@ -25,8 +25,10 @@ import {
 } from '../../common/validation/fields.js';
 
 /**
- * Allowed values, matching the customers page selects. They stay plain
- * strings until the data-model step turns them into enums.
+ * Allowed values, matching the customers page selects.
+ * Stored as text and guarded by a database CHECK that must list exactly
+ * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
+ * Arabic labels come with the page rewrites (roadmap steps 12-14).
  * 'عادي' is the legacy schema default, kept so old rows can still be edited.
  */
 export const CUSTOMER_TYPES = ['Regular', 'VIP', 'Corporate', 'عادي'] as const;

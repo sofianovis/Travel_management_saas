@@ -1,8 +1,8 @@
 import { Transform } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, Length, Matches, MaxLength, Min } from 'class-validator';
+import { IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
-import { OptionalId } from '../../common/validation/fields.js';
+import { Centimes, MAX_AMOUNT, OptionalId } from '../../common/validation/fields.js';
 
 /**
  * Agency profile fields an agency admin may change.
@@ -70,5 +70,7 @@ export class UpdateSettingsDto {
   @Transform(({ value }) => (value === '' || value === null ? undefined : Number(value)))
   @IsNumber({ allowNaN: false, allowInfinity: false }, { message: 'الهدف الشهري يجب أن يكون رقماً' })
   @Min(0, { message: 'الهدف الشهري لا يمكن أن يكون سالباً' })
+  @Max(MAX_AMOUNT, { message: 'الهدف الشهري كبير جداً' })
+  @Centimes('الهدف الشهري')
   monthlyTarget?: number;
 }

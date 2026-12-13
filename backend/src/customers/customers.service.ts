@@ -4,6 +4,7 @@ import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+import { dateOnly } from '../common/dates.js';
 
 /** File metadata returned with a customer; the bytes come from GET /files/:id. */
 const CUSTOMER_FILES = {
@@ -22,13 +23,12 @@ export class CustomersService {
   ) {}
 
   async create(dto: CreateCustomerDto, agencyId: string, branchId: string | null, userId: string) {
-    // Customer has no branchId / createdById columns: passing them made every
-    // create fail (audit B6). Branch scoping for customers is a schema change
-    // planned with the authorization step.
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, null);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, null);
     const customer = await this.prisma.customer.create({
-      data: { ...this.toData(dto), name: dto.name, agencyId, photoFileId: photo.value, passportFileId: passport.value },
+      // branchId records the creating user's branch (information only:
+      // customers are shared agency-wide).
+      data: { ...this.toData(dto), name: dto.name, agencyId, branchId, photoFileId: photo.value, passportFileId: passport.value },
       include: CUSTOMER_FILES,
     });
 
@@ -118,12 +118,12 @@ export class CustomersService {
       wilaya: dto.wilaya,
       bloodType: dto.bloodType,
       nationality: dto.nationality,
-      dateOfBirth: dto.dateOfBirth,
+      dateOfBirth: dateOnly(dto.dateOfBirth),
       placeOfBirth: dto.placeOfBirth,
       nin: dto.nin,
       passport: dto.passport,
-      passportIssue: dto.passportIssue,
-      passportExpiry: dto.passportExpiry,
+      passportIssue: dateOnly(dto.passportIssue),
+      passportExpiry: dateOnly(dto.passportExpiry),
       mahramName: dto.mahramName,
       mahramRelation: dto.mahramRelation,
       healthIssues: dto.healthIssues,

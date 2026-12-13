@@ -1,6 +1,13 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { ShiftsService } from './shifts.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { Prisma } from '@prisma/client';
+
+/** Prisma returns money columns (numeric) as Decimal. */
+const dec = (value: number | string) => new Prisma.Decimal(value);
+/** Decimal fields of an update, as strings, for exact comparison. */
+const asStrings = (data: Record<string, unknown>) =>
+  Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Prisma.Decimal.isDecimal(v) ? String(v) : v]));
 
 /** A minimal Prisma stand-in: only the calls ShiftsService makes. */
 function fakePrisma() {
@@ -19,15 +26,15 @@ function fakePrisma() {
   return db;
 }
 
-const openShift = { id: 's1', agencyId: 'a1', userId: 'u1', status: 'OPEN', startingCash: 10_000 };
+const openShift = { id: 's1', agencyId: 'a1', userId: 'u1', status: 'OPEN', startingCash: dec(10_000) };
 
 describe('ShiftsService.close', () => {
   it('expects starting cash + cash income - cash expenses, and records the gap', async () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue(openShift);
     db.financeTransaction.groupBy.mockResolvedValue([
-      { type: 'دخل', _sum: { amount: 45_000.1 } },
-      { type: 'مصروف', _sum: { amount: 12_000.2 } },
+      { type: 'دخل', _sum: { amount: dec('45000.10') } },
+      { type: 'مصروف', _sum: { amount: dec('12000.20') } },
     ]);
     const service = new ShiftsService(db as unknown as PrismaService);
 
@@ -40,12 +47,20 @@ describe('ShiftsService.close', () => {
     });
     const update = db.tillShift.updateMany.mock.calls[0][0];
     expect(update.where).toEqual({ id: 's1', status: 'OPEN' });
-    expect(update.data).toMatchObject({
+    expect(asStrings(update.data)).toMatchObject({
       status: 'CLOSED',
       actualEndingCash: 42_000,
-      expectedEndingCash: 42_999.9, // 10 000 + 45 000.1 - 12 000.2, rounded to centimes
-      discrepancy: -999.9,
+      expectedEndingCash: '42999.9', // 10 000 + 45 000.10 - 12 000.20, exactly
+      discrepancy: '-999.9',
     });
+  });
+
+  it('is exact where floating point is not (0.1 + 0.2)', async () => {
+    const db = fakePrisma();
+    db.tillShift.findFirst.mockResolvedValue({ ...openShift, startingCash: dec('0.1') });
+    db.financeTransaction.groupBy.mockResolvedValue([{ type: 'دخل', _sum: { amount: dec('0.2') } }]);
+    await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', 0.3);
+    expect(asStrings(db.tillShift.updateMany.mock.calls[0][0].data)).toMatchObject({ expectedEndingCash: '0.3', discrepancy: '0' });
   });
 
   it('with no linked entries, expects the starting cash', async () => {
@@ -53,7 +68,7 @@ describe('ShiftsService.close', () => {
     db.tillShift.findFirst.mockResolvedValue(openShift);
     db.financeTransaction.groupBy.mockResolvedValue([]);
     await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', 10_000);
-    expect(db.tillShift.updateMany.mock.calls[0][0].data).toMatchObject({ expectedEndingCash: 10_000, discrepancy: 0 });
+    expect(asStrings(db.tillShift.updateMany.mock.calls[0][0].data)).toMatchObject({ expectedEndingCash: '10000', discrepancy: '0' });
   });
 
   it("404 for a shift that is not the caller's", async () => {
@@ -92,6 +107,17 @@ describe('ShiftsService.open', () => {
     db.branch.findFirst.mockResolvedValue(null);
     await expect(new ShiftsService(db as unknown as PrismaService).open('u1', 'a1', 'b-other', 0)).rejects.toBeInstanceOf(
       BadRequestException,
+    );
+  });
+
+  it('409 when a simultaneous request opened one first (unique index)', async () => {
+    const db = fakePrisma();
+    db.tillShift.findFirst.mockResolvedValue(null);
+    db.tillShift.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'test' }),
+    );
+    await expect(new ShiftsService(db as unknown as PrismaService).open('u1', 'a1', null, 0)).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 

@@ -22,6 +22,7 @@ import { MSG } from '../../common/validation/rules.js';
 import {
   OptionalAmount,
   OptionalDate,
+  OptionalTime,
   OptionalId,
   OptionalRequiredChoice,
   OptionalText,
@@ -29,7 +30,9 @@ import {
 
 /**
  * Allowed values, from the Umrah page selects and the stored rows.
- * Plain strings until the data-model step turns them into enums.
+ * Stored as text and guarded by a database CHECK that must list exactly
+ * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
+ * Arabic labels come with the page rewrites (roadmap steps 12-14).
  * 'مكتمل' appears in the page's sample data and is kept as valid.
  */
 export const PACKAGE_STATUSES = ['مسودة', 'مفتوح للتسجيل', 'مغلق', 'مكتمل'] as const;
@@ -69,10 +72,10 @@ export class CreatePackageDto {
 
   @OptionalText(200) flight?: string | null;
   @OptionalDate() departure?: string | null;
-  @OptionalText(20) departureTime?: string | null;
+  @OptionalTime() departureTime?: string | null;
   @OptionalText(200) departurePort?: string | null;
   @OptionalDate() returnDate?: string | null;
-  @OptionalText(20) returnTime?: string | null;
+  @OptionalTime() returnTime?: string | null;
   @OptionalText(200) arrivalPort?: string | null;
   @OptionalText(200) makkahHotel?: string | null;
   @OptionalText(200) madinahHotel?: string | null;

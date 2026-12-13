@@ -1,8 +1,9 @@
 import { OmitType, PartialType } from '@nestjs/mapped-types';
-import { IsIn, IsString, Length, Matches } from 'class-validator';
+import { IsIn, IsString, Length } from 'class-validator';
 import { Trim } from '../../common/validation/transforms.js';
-import { DATE_ONLY_PATTERN, MSG } from '../../common/validation/rules.js';
+import { MSG } from '../../common/validation/rules.js';
 import {
+  CalendarDate,
   OptionalAmount,
   OptionalId,
   OptionalRequiredChoice,
@@ -11,8 +12,10 @@ import {
 } from '../../common/validation/fields.js';
 
 /**
- * Allowed values, matching the finance page form. Plain strings until the
- * data-model step turns them into enums.
+ * Allowed values, matching the finance page form.
+ * Stored as text and guarded by a database CHECK that must list exactly
+ * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
+ * Arabic labels come with the page rewrites (roadmap steps 12-14).
  * - 'منجز' is written by Umrah refunds and kept as a valid status.
  * - Categories stay free text: bookings and Umrah generate their own
  *   ("مبيعات فندق", "إرجاع أموال", ...), and agencies may need new ones.
@@ -43,7 +46,7 @@ export class CreateFinanceDto {
   @OptionalAmount('التكلفة') cost?: number;
 
   @Trim()
-  @Matches(DATE_ONLY_PATTERN, { message: MSG.date })
+  @CalendarDate()
   date: string;
 
   @OptionalRequiredChoice(PAYMENT_METHODS) method?: string;

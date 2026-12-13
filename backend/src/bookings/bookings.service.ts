@@ -7,6 +7,8 @@ import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+import { MoneyInput, money } from '../common/money.js';
+import { dateOnly, endsBeforeStart, today } from '../common/dates.js';
 
 /** Attachment metadata returned with a booking; the bytes come from GET /files/:id. */
 const BOOKING_FILES = { attachmentFile: { select: FILE_SUMMARY } } as const;
@@ -20,7 +22,7 @@ const REFERENCE_LENGTH = 8;
  * key, shared by all agencies, so it is generated here instead of by the
  * browser: the page used "B-" + 5 random digits, which collides quickly.
  * 31^8 ≈ 850 billion combinations makes a collision practically impossible.
- * TODO(roadmap step 8): per-agency sequential numbers (e.g. B-2026-0001).
+ * TODO(roadmap step 9): per-agency sequential numbers (e.g. B-2026-0001).
  */
 function newBookingReference(): string {
   let ref = 'B-';
@@ -56,7 +58,7 @@ export class BookingsService {
   async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await this.assertBranchInAgency(branchId, agencyId);
-    this.assertConsistent(dto.amount ?? 0, dto.paidAmount ?? 0, dto.date, dto.returnDate);
+    this.assertConsistent(dto.amount ?? 0, dto.paidAmount ?? 0, dateOnly(dto.date), dateOnly(dto.returnDate));
     const attachment = await this.filesService.prepareLink(agencyId, 'booking_attachment', dto.attachmentFileId, null);
 
     // Booking and its automatic payment are written together, or not at all.
@@ -75,14 +77,14 @@ export class BookingsService {
         include: BOOKING_FILES,
       });
 
-      if (created.paidAmount > 0) {
+      if (created.paidAmount.gt(0)) {
         await tx.financeTransaction.create({
           data: {
             id: `TRX-${created.id}`,
             agencyId,
             branchId,
             type: 'دخل',
-            date: created.date || new Date().toISOString().split('T')[0],
+            date: created.date ?? today(),
             category: 'مبيعات ' + (created.type || 'عامة'),
             amount: created.paidAmount,
             method: financeMethodOf(created.paymentMethod),
@@ -128,8 +130,8 @@ export class BookingsService {
     this.assertConsistent(
       dto.amount ?? existing.amount,
       dto.paidAmount ?? existing.paidAmount,
-      dto.date === undefined ? existing.date : dto.date,
-      dto.returnDate === undefined ? existing.returnDate : dto.returnDate,
+      dto.date === undefined ? existing.date : dateOnly(dto.date),
+      dto.returnDate === undefined ? existing.returnDate : dateOnly(dto.returnDate),
     );
 
     const attachment = await this.filesService.prepareLink(
@@ -169,12 +171,11 @@ export class BookingsService {
   }
 
   /** Business rules that span several fields. */
-  private assertConsistent(amount: number, paidAmount: number, date?: string | null, returnDate?: string | null) {
-    if (paidAmount > amount) {
+  private assertConsistent(amount: MoneyInput, paidAmount: MoneyInput, date?: Date | null, returnDate?: Date | null) {
+    if (money(paidAmount).gt(amount)) {
       throw new BadRequestException('المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز');
     }
-    // Both are YYYY-MM-DD, so string comparison is chronological.
-    if (date && returnDate && returnDate < date) {
+    if (endsBeforeStart(date, returnDate)) {
       throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب');
     }
   }
@@ -201,8 +202,8 @@ export class BookingsService {
       type: dto.type,
       destination: dto.destination,
       provider: dto.provider,
-      date: dto.date,
-      returnDate: dto.returnDate,
+      date: dateOnly(dto.date),
+      returnDate: dateOnly(dto.returnDate),
       pnr: dto.pnr,
       status: dto.status,
       paymentStatus: dto.paymentStatus,

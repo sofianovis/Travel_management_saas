@@ -3,9 +3,9 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { CASH_METHODS, SHIFT_CLOSED, SHIFT_OPEN } from './till.js';
+import { ZERO, money } from '../common/money.js';
 
-/** Money is stored as Float until roadmap step 8: round sums to centimes. */
-const toCentimes = (value: number) => Math.round(value * 100) / 100;
+const ALREADY_OPEN = 'لديك وردية مفتوحة بالفعل، يرجى إغلاقها أولاً';
 
 @Injectable()
 export class ShiftsService {
@@ -29,13 +29,18 @@ export class ShiftsService {
       where: { userId, agencyId, status: SHIFT_OPEN },
       select: { id: true },
     });
-    if (existing) throw new ConflictException('لديك وردية مفتوحة بالفعل، يرجى إغلاقها أولاً');
+    if (existing) throw new ConflictException(ALREADY_OPEN);
 
-    // TODO(roadmap step 8): a partial unique index (userId WHERE status = 'OPEN')
-    // so two simultaneous requests cannot both open a shift.
-    return this.prisma.tillShift.create({
-      data: { userId, agencyId, branchId, startingCash, status: SHIFT_OPEN },
-    });
+    // The unique index "TillShift_one_open_per_user" (userId WHERE status = 'OPEN')
+    // stops a simultaneous second request that passed the check above.
+    try {
+      return await this.prisma.tillShift.create({
+        data: { userId, agencyId, branchId, startingCash, status: SHIFT_OPEN },
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException(ALREADY_OPEN);
+      throw error;
+    }
   }
 
   /**
@@ -54,12 +59,13 @@ export class ShiftsService {
         where: { shiftId: id, method: { in: [...CASH_METHODS] } },
         _sum: { amount: true },
       });
-      const sumOf = (type: string) => totals.find((t) => t.type === type)?._sum.amount ?? 0;
+      const sumOf = (type: string) => totals.find((t) => t.type === type)?._sum.amount ?? ZERO;
 
       // Income is 'دخل' everywhere it is written (the old code summed 'مدخول',
       // which never occurs, so cash income was always ignored).
-      const expectedEndingCash = toCentimes(shift.startingCash + sumOf('دخل') - sumOf('مصروف'));
-      const discrepancy = toCentimes(actualEndingCash - expectedEndingCash);
+      // Exact decimal arithmetic: no float drift to round away.
+      const expectedEndingCash = shift.startingCash.plus(sumOf('دخل')).minus(sumOf('مصروف'));
+      const discrepancy = money(actualEndingCash).minus(expectedEndingCash);
 
       // Conditional update: if a parallel request closed it first, nothing changes.
       const { count } = await tx.tillShift.updateMany({

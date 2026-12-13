@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ResponseSerializerInterceptor } from './common/serialization/response-serializer.js';
 import { JwtAuthGuard, RolesGuard } from './common/auth/guards.js';
 import { FilesModule } from './files/files.module.js';
 import { AppController } from './app.controller.js';
@@ -25,6 +26,8 @@ import { ShiftsModule } from './shifts/shifts.module.js';
     // Order matters: sign-in first (puts the user on the request), then roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // Decimal money -> number, date-only columns -> "YYYY-MM-DD" (step 8).
+    { provide: APP_INTERCEPTOR, useClass: ResponseSerializerInterceptor },
   ],
 })
 export class AppModule {}

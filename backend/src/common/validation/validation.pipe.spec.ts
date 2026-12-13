@@ -5,6 +5,8 @@ import { RegisterDto } from '../../auth/dto/register.dto.js';
 import { CreateUserDto, UpdateUserDto } from '../../settings/dto/user.dto.js';
 import { UpdateSettingsDto } from '../../settings/dto/update-settings.dto.js';
 import { CreateBranchDto } from '../../settings/dto/branch.dto.js';
+import { CreateFinanceDto } from '../../finance/dto/finance.dto.js';
+import { CreatePackageDto } from '../../umrah/dto/umrah.dto.js';
 
 const pipe = createValidationPipe();
 const body = (metatype: ArgumentMetadata['metatype']): ArgumentMetadata => ({ type: 'body', metatype });
@@ -148,5 +150,29 @@ describe('UpdateSettingsDto', () => {
     // The former inline logo field is no longer accepted (stripped by the whitelist).
     expect(await validate(UpdateSettingsDto, { logoUrl: 'data:image/png;base64,AAAA' })).not.toHaveProperty('logoUrl');
     expect(await errorsOf(UpdateSettingsDto, { monthlyTarget: -1 })).toEqual(['monthlyTarget']);
+  });
+});
+
+describe('step 8 column rules', () => {
+  const entry = { type: 'دخل', category: 'أخرى', amount: 1500.5, date: '2026-10-04' };
+
+  it('money: at most two decimals (numeric(14,2) would round silently)', async () => {
+    expect(await validate(CreateFinanceDto, { ...entry, amount: '1500.25' })).toMatchObject({ amount: 1500.25 });
+    expect(await errorsOf(CreateFinanceDto, { ...entry, amount: 10.005 })).toEqual(['amount']);
+    expect(await errorsOf(UpdateSettingsDto, { monthlyTarget: 0.001 })).toEqual(['monthlyTarget']);
+  });
+
+  it('dates: real calendar days only', async () => {
+    expect(await validate(CreateFinanceDto, entry)).toMatchObject({ date: '2026-10-04' });
+    expect(await errorsOf(CreateFinanceDto, { ...entry, date: '2026-02-31' })).toEqual(['date']);
+    expect(await errorsOf(CreatePackageDto, { name: 'x', departure: '2026-13-01' })).toEqual(['departure']);
+  });
+
+  it('times: HH:MM as sent by <input type="time">, "" means none', async () => {
+    expect(await validate(CreatePackageDto, { name: 'x', departureTime: '09:30', returnTime: '' })).toMatchObject({
+      departureTime: '09:30',
+      returnTime: null,
+    });
+    expect(await errorsOf(CreatePackageDto, { name: 'x', departureTime: '9h30' })).toEqual(['departureTime']);
   });
 });

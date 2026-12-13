@@ -1,8 +1,9 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateBy } from 'class-validator';
 import { stack } from './stack.js';
 import { TrimToNull } from './transforms.js';
-import { DATE_ONLY_PATTERN, MSG, PHONE_PATTERN } from './rules.js';
+import { MSG, PHONE_PATTERN } from './rules.js';
+import { isCalendarDate } from '../dates.js';
 
 /**
  * Reusable field decorators for DTOs. Each one is the complete rule set for
@@ -12,12 +13,37 @@ import { DATE_ONLY_PATTERN, MSG, PHONE_PATTERN } from './rules.js';
 /** Largest money amount accepted (10 billion DZD), a sanity bound against typos. */
 export const MAX_AMOUNT = 10_000_000_000;
 
+/**
+ * At most two decimals (centimes): money columns are numeric(14,2), and the
+ * database would otherwise round 10.005 silently. Non-numbers are left to
+ * IsNumber so the user sees one message.
+ */
+export const Centimes = (label: string) =>
+  ValidateBy({
+    name: 'centimes',
+    validator: {
+      validate: (value: unknown) => typeof value !== 'number' || Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
+      defaultMessage: () => `${label} يقبل رقمين بعد الفاصلة على الأكثر`,
+    },
+  });
+
 /** Optional nullable text column: trimmed, "" stored as null, bounded length. */
 export const OptionalText = (max: number) =>
   stack(IsOptional(), TrimToNull(), IsString({ message: MSG.string }), MaxLength(max, { message: MSG.tooLong(max) }));
 
-/** Optional `YYYY-MM-DD` date stored as text (becomes a real date column later). */
-export const OptionalDate = () => stack(IsOptional(), TrimToNull(), Matches(DATE_ONLY_PATTERN, { message: MSG.date }));
+/** Time of day as sent by `<input type="time">` (HH:MM, 24 h). Same pattern as the DB CHECK. */
+export const TIME_OF_DAY_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+/** Optional time of day; "" stored as null. */
+export const OptionalTime = () =>
+  stack(IsOptional(), TrimToNull(), Matches(TIME_OF_DAY_PATTERN, { message: 'الوقت غير صالح (الصيغة المطلوبة HH:MM)' }));
+
+/** A real calendar day as `YYYY-MM-DD` (stored in a DATE column; 2026-02-31 is refused). */
+export const CalendarDate = () =>
+  ValidateBy({ name: 'calendarDate', validator: { validate: isCalendarDate, defaultMessage: () => MSG.date } });
+
+/** Optional calendar date; "" stored as null. */
+export const OptionalDate = () => stack(IsOptional(), TrimToNull(), CalendarDate());
 
 /** Optional phone number, "" stored as null. */
 export const OptionalPhone = () => stack(IsOptional(), TrimToNull(), Matches(PHONE_PATTERN, { message: MSG.phone }));
@@ -53,6 +79,7 @@ export const RequiredAmount = (label: string, { positive = false } = {}) =>
       ? Min(0.01, { message: `${label} يجب أن يكون أكبر من صفر` })
       : Min(0, { message: `${label} لا يمكن أن يكون سالباً` }),
     Max(MAX_AMOUNT, { message: `${label} كبير جداً` }),
+    Centimes(label),
   );
 
 /**
@@ -66,4 +93,5 @@ export const OptionalAmount = (label: string) =>
     IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${label} يجب أن يكون رقماً` }),
     Min(0, { message: `${label} لا يمكن أن يكون سالباً` }),
     Max(MAX_AMOUNT, { message: `${label} كبير جداً` }),
+    Centimes(label),
   );

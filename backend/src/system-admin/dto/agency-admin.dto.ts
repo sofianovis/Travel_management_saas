@@ -4,8 +4,9 @@ import { DATE_ONLY_PATTERN, MSG } from '../../common/validation/rules.js';
 
 /**
  * Plan names, as stored in Agency.plan and in the SubscriptionPlan table.
- * TODO(roadmap step 8): that table exists in the database but not in the
- * Prisma schema; once it is mapped, validate against its rows instead.
+ * Also guarded by a database CHECK on Agency.plan (prisma/MIGRATIONS.md).
+ * TODO(system-admin billing): validate against SubscriptionPlan rows once the
+ * admin pages use that table.
  */
 export const PLAN_NAMES = ['basic', 'pro', 'enterprise'] as const;
 

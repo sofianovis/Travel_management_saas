@@ -1,8 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, UmrahPackage } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
-import { PrismaService, asTransactionClient } from '../prisma/prisma.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { findOpenShiftId } from '../shifts/till.js';
+import { Money, ZERO } from '../common/money.js';
+import { dateOnly, endsBeforeStart, today } from '../common/dates.js';
 import {
   BookPackageDto,
   CancelBookingDto,
@@ -22,7 +24,6 @@ export interface Actor {
 /** Customer tag that blocks a booking (set on the customers page). */
 const BLACKLIST_TAG = 'محظور (Blacklist)';
 
-const today = () => new Date().toISOString().split('T')[0];
 
 type PackageWithPilgrims = Prisma.UmrahPackageGetPayload<{ include: { pilgrims: true } }>;
 
@@ -36,9 +37,9 @@ function toView(pkg: PackageWithPilgrims) {
 }
 
 /** Price per person for a room type; a package without that price charges 0. */
-function priceFor(pkg: UmrahPackage, roomType: string): number {
-  const byRoom: Record<string, number | null> = { quad: pkg.priceQuad, triple: pkg.priceTriple, double: pkg.priceDouble };
-  return byRoom[roomType] ?? 0;
+function priceFor(pkg: UmrahPackage, roomType: string): Money {
+  const byRoom: Record<string, Money | null> = { quad: pkg.priceQuad, triple: pkg.priceTriple, double: pkg.priceDouble };
+  return byRoom[roomType] ?? ZERO;
 }
 
 @Injectable()
@@ -53,10 +54,11 @@ export class UmrahService {
   // ---------------------------------------------------------------------------
   // Packages
 
-  async create(dto: CreatePackageDto, agencyId: string) {
-    this.assertDates(dto.departure, dto.returnDate);
+  /** `branchId`: the creating user's branch, recorded for information (packages are agency-wide). */
+  async create(dto: CreatePackageDto, agencyId: string, branchId: string | null) {
+    this.assertDates(dateOnly(dto.departure), dateOnly(dto.returnDate));
     const pkg = await this.prisma.umrahPackage.create({
-      data: { ...this.toData(dto), name: dto.name, agencyId },
+      data: { ...this.toData(dto), name: dto.name, agencyId, branchId },
       include: { pilgrims: true },
     });
     return toView(pkg);
@@ -87,8 +89,8 @@ export class UmrahService {
     if (!existing) throw new NotFoundException('البرنامج غير موجود');
 
     this.assertDates(
-      dto.departure !== undefined ? dto.departure : existing.departure,
-      dto.returnDate !== undefined ? dto.returnDate : existing.returnDate,
+      dto.departure !== undefined ? dateOnly(dto.departure) : existing.departure,
+      dto.returnDate !== undefined ? dateOnly(dto.returnDate) : existing.returnDate,
     );
     if (dto.capacity !== undefined && dto.capacity < existing._count.pilgrims) {
       throw new BadRequestException(`السعة لا يمكن أن تكون أقل من عدد المعتمرين المسجلين (${existing._count.pilgrims})`);
@@ -140,7 +142,7 @@ export class UmrahService {
 
       // Unpaid pilgrims owe the price: recording it as paid made a later
       // cancellation "refund" money that was never received.
-      const pricePaid = dto.isPaid ? priceFor(pkg, dto.roomType) : 0;
+      const pricePaid = dto.isPaid ? priceFor(pkg, dto.roomType) : ZERO;
       const pilgrims = [];
       for (const id of memberIds) {
         const customer = byId.get(id)!;
@@ -161,8 +163,8 @@ export class UmrahService {
         );
       }
 
-      const amount = pricePaid * pilgrims.length;
-      if (amount > 0) {
+      const amount = pricePaid.mul(pilgrims.length);
+      if (amount.gt(0)) {
         await this.recordCashEntry(tx, actor, {
           type: 'دخل',
           category: 'مبيعات عمرة',
@@ -185,7 +187,7 @@ export class UmrahService {
     const refunded = await this.prisma.$transaction(async (tx) => {
       const pilgrim = await this.findPilgrimOrThrow(tx, dto.pilgrimId, actor.agencyId, packageId);
       await tx.pilgrim.delete({ where: { id: pilgrim.id } });
-      if (pilgrim.pricePaid > 0) {
+      if (pilgrim.pricePaid.gt(0)) {
         await this.recordCashEntry(tx, actor, {
           type: 'مصروف',
           category: 'إرجاع أموال',
@@ -228,7 +230,7 @@ export class UmrahService {
           pricePaid: dto.pricePaid ?? 0,
         },
       });
-      if (pilgrim.pricePaid > 0) {
+      if (pilgrim.pricePaid.gt(0)) {
         await this.recordCashEntry(tx, actor, {
           type: 'دخل',
           category: 'مبيعات عمرة',
@@ -245,12 +247,12 @@ export class UmrahService {
 
   /** `packageId` is optional: the page edits pilgrims by id alone. */
   async updatePilgrim(pilgrimId: string, dto: UpdatePilgrimDto, agencyId: string, packageId?: string) {
-    await this.findPilgrimOrThrow(asTransactionClient(this.prisma), pilgrimId, agencyId, packageId);
+    await this.findPilgrimOrThrow(this.prisma, pilgrimId, agencyId, packageId);
     return this.prisma.pilgrim.update({ where: { id: pilgrimId }, data: { ...this.toPilgrimData(dto), name: dto.name } });
   }
 
   async removePilgrim(packageId: string, pilgrimId: string, agencyId: string) {
-    await this.findPilgrimOrThrow(asTransactionClient(this.prisma), pilgrimId, agencyId, packageId);
+    await this.findPilgrimOrThrow(this.prisma, pilgrimId, agencyId, packageId);
     return this.prisma.pilgrim.delete({ where: { id: pilgrimId } });
   }
 
@@ -292,7 +294,7 @@ export class UmrahService {
   private async recordCashEntry(
     tx: Prisma.TransactionClient,
     actor: Actor,
-    entry: { type: string; category: string; status: string; amount: number; ref: string; notes: string; customerId: string | null },
+    entry: { type: string; category: string; status: string; amount: Money; ref: string; notes: string; customerId: string | null },
   ) {
     await tx.financeTransaction.create({
       data: {
@@ -306,8 +308,8 @@ export class UmrahService {
     });
   }
 
-  private assertDates(departure?: string | null, returnDate?: string | null) {
-    if (departure && returnDate && returnDate < departure) {
+  private assertDates(departure?: Date | null, returnDate?: Date | null) {
+    if (endsBeforeStart(departure, returnDate)) {
       throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الانطلاق');
     }
   }
@@ -323,10 +325,10 @@ export class UmrahService {
     return {
       status: dto.status,
       flight: dto.flight,
-      departure: dto.departure,
+      departure: dateOnly(dto.departure),
       departureTime: dto.departureTime,
       departurePort: dto.departurePort,
-      returnDate: dto.returnDate,
+      returnDate: dateOnly(dto.returnDate),
       returnTime: dto.returnTime,
       arrivalPort: dto.arrivalPort,
       makkahHotel: dto.makkahHotel,
@@ -344,7 +346,7 @@ export class UmrahService {
 
   private toPilgrimData(dto: UpdatePilgrimDto) {
     return {
-      dateOfBirth: dto.dateOfBirth,
+      dateOfBirth: dateOnly(dto.dateOfBirth),
       nationality: dto.nationality,
       passport: dto.passport,
       visaStatus: dto.visaStatus,

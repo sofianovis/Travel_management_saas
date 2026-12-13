@@ -1,9 +1,10 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
-import { PrismaService, asTransactionClient } from '../prisma/prisma.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { findOpenShiftId } from '../shifts/till.js';
+import { dateOnly } from '../common/dates.js';
 import { CreateFinanceDto, UpdateFinanceDto } from './dto/finance.dto.js';
 
 @Injectable()
@@ -27,11 +28,11 @@ export class FinanceService {
         type: dto.type,
         category: dto.category,
         amount: dto.amount,
-        date: dto.date,
+        date: dateOnly(dto.date),
         agencyId,
         branchId,
         // Recorded during the user's open till shift → counted when it closes.
-        shiftId: await findOpenShiftId(asTransactionClient(this.prisma), userId, agencyId, branchId),
+        shiftId: await findOpenShiftId(this.prisma, userId, agencyId, branchId),
       },
     });
 
@@ -63,7 +64,7 @@ export class FinanceService {
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     return this.prisma.financeTransaction.update({
       where: { id },
-      data: { ...this.toData(dto), type: dto.type, category: dto.category, amount: dto.amount, date: dto.date },
+      data: { ...this.toData(dto), type: dto.type, category: dto.category, amount: dto.amount, date: dateOnly(dto.date) },
     });
   }
 

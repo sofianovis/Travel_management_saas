@@ -14,7 +14,9 @@ import {
 
 /**
  * Allowed values, matching the bookings page and booking modal.
- * Plain strings until the data-model step turns them into enums.
+ * Stored as text and guarded by a database CHECK that must list exactly
+ * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
+ * Arabic labels come with the page rewrites (roadmap steps 12-14).
  * 'قيد المعالجة' is the schema default, kept so legacy rows stay editable.
  */
 export const BOOKING_TYPES = ['طيران', 'فندق', 'فيزا', 'نقل'] as const;

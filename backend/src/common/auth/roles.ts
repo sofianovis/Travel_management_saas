@@ -1,6 +1,6 @@
 /**
- * User roles. Stored as plain strings in `User.role` for now; they become a
- * Prisma enum in the data-model step.
+ * User roles, stored as text in `User.role` and guarded by a database CHECK
+ * (User_role_check, prisma/MIGRATIONS.md) that must list exactly these values.
  */
 export const Role = {
   /** Platform operator (Elnouzalaa staff). Never assignable by an agency. */
