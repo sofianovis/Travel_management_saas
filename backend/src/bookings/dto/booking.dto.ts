@@ -60,8 +60,8 @@ export class CreateBookingDto {
   @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
 
   @OptionalText(2000) passengers?: string | null;
-  // TODO(roadmap step 7): becomes a reference to an uploaded file.
-  @OptionalText(1000) attachments?: string | null;
+  /** Uploaded first via POST /files (purpose booking_attachment); "" or null removes it. */
+  @OptionalId('المرفق غير صالح') attachmentFileId?: string | null;
   @OptionalText(5000) notes?: string | null;
 
   /**

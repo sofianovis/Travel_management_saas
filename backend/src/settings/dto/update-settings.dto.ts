@@ -2,9 +2,7 @@ import { Transform } from 'class-transformer';
 import { IsNumber, IsOptional, IsString, Length, Matches, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
-
-/** An http(s) URL, or an inline PNG/JPEG/WebP/GIF image. SVG is refused (it can carry scripts). */
-const LOGO_PATTERN = /^(https?:\/\/\S+|data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+)$/;
+import { OptionalId } from '../../common/validation/fields.js';
 
 /**
  * Agency profile fields an agency admin may change.
@@ -57,12 +55,9 @@ export class UpdateSettingsDto {
   @MaxLength(50, { message: MSG.tooLong(50) })
   nai?: string | null;
 
-  // TODO(roadmap step 7): store logos as uploaded files, not data URLs.
-  @IsOptional()
-  @TrimToNull()
-  @Matches(LOGO_PATTERN, { message: 'الشعار يجب أن يكون رابطاً أو صورة PNG/JPEG/WebP/GIF' })
-  @MaxLength(1_000_000, { message: 'حجم الشعار كبير جداً' })
-  logoUrl?: string | null;
+  /** Uploaded first via POST /files (purpose agency_logo); "" or null removes it. */
+  @OptionalId('الشعار غير صالح')
+  logoFileId?: string | null;
 
   @IsOptional()
   @Trim()

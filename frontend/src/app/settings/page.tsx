@@ -6,14 +6,19 @@ import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { Save, Building2, Phone, MapPin, Mail, Target, Image as ImageIcon, Plus, Trash2, Edit2, CheckCircle2, UserPlus, Users , Settings, CreditCard, MessageSquare, FileText } from 'lucide-react';
 import { API_URL } from "@/lib/config";
+import { SecureImage } from "@/components/SecureImage";
+import { uploadFile } from "@/lib/files";
 
 export default function SettingsPage() {
   const [isMounted, setIsMounted] = useState(false);
   const [showToast, setShowToast] = useState("");
+  // The logo is uploaded when chosen; its id is saved with the settings.
+  const [logoUploading, setLogoUploading] = useState(false);
+  const [logoError, setLogoError] = useState("");
   const [activeTab, setActiveTab] = useState("general"); // general, branches, users
   
   const [settings, setSettings] = useState({
-    agencyName: "", phone: "", email: "", address: "", rcNumber: "", nifNumber: "", monthlyTarget: "5000000", currency: "DZD", logo: "",
+    agencyName: "", phone: "", email: "", address: "", rcNumber: "", nifNumber: "", monthlyTarget: "5000000", currency: "DZD", logoFileId: "",
     bankName: "", rib: "", taxRate: "0", facebookUrl: "", instagramUrl: "", whatsappNumber: "", workingHours: "", cancellationPolicy: "", bookingTerms: ""
   });
 
@@ -51,7 +56,7 @@ export default function SettingsPage() {
         setSettings({
             agencyName: s.agencyName || "", phone: s.phone || "", email: s.email || "", address: s.address || "",
             rcNumber: s.rc || "", nifNumber: s.nif || "", monthlyTarget: s.monthlyTarget?.toString() || "5000000",
-            currency: s.currency || "DZD", logo: s.logoUrl || "",
+            currency: s.currency || "DZD", logoFileId: s.logoFileId || "",
             bankName: s.bankName || "", rib: s.rib || "", taxRate: s.taxRate?.toString() || "0",
             facebookUrl: s.facebookUrl || "", instagramUrl: s.instagramUrl || "", whatsappNumber: s.whatsappNumber || "",
             workingHours: s.workingHours || "", cancellationPolicy: s.cancellationPolicy || "", bookingTerms: s.bookingTerms || ""
@@ -74,7 +79,7 @@ export default function SettingsPage() {
         body: JSON.stringify({
             agencyName: settings.agencyName, phone: settings.phone, email: settings.email, address: settings.address,
             rc: settings.rcNumber, nif: settings.nifNumber, monthlyTarget: parseFloat(settings.monthlyTarget),
-            currency: settings.currency, logoUrl: settings.logo,
+            currency: settings.currency, logoFileId: settings.logoFileId,
             bankName: settings.bankName, rib: settings.rib, taxRate: parseFloat(settings.taxRate),
             facebookUrl: settings.facebookUrl, instagramUrl: settings.instagramUrl, whatsappNumber: settings.whatsappNumber,
             workingHours: settings.workingHours, cancellationPolicy: settings.cancellationPolicy, bookingTerms: settings.bookingTerms
@@ -220,8 +225,10 @@ export default function SettingsPage() {
 
                     <div className="lg:col-span-1">
                       <div className="bg-gray-50 border-2 border-dashed border-gray-200 rounded-2xl p-6 flex flex-col items-center justify-center text-center relative overflow-hidden h-full min-h-[240px]">
-                        {settings.logo ? (
-                          <img src={settings.logo} alt="Logo" className="max-h-32 object-contain mb-4" />
+                        {logoUploading ? (
+                          <p className="text-sm font-bold text-gray-500 animate-pulse mb-4" role="status">جارٍ رفع الشعار...</p>
+                        ) : settings.logoFileId ? (
+                          <SecureImage fileId={settings.logoFileId} alt="شعار الوكالة" className="max-h-32 object-contain mb-4" />
                         ) : (
                           <div className="text-gray-400 mb-4 bg-white p-4 rounded-full shadow-sm">
                             <ImageIcon size={32} />
@@ -229,16 +236,25 @@ export default function SettingsPage() {
                         )}
                         <label className="text-primary font-bold hover:underline cursor-pointer mt-2 inline-block">
                           تحديث الشعار
-                          <input type="file" className="hidden" accept="image/png, image/jpeg" onChange={(e) => {
+                          <input type="file" className="hidden" accept="image/png,image/jpeg,image/webp" disabled={logoUploading} onChange={async (e) => {
                             const file = e.target.files?.[0];
-                            if (file) {
-                              const reader = new FileReader();
-                              reader.onloadend = () => { setSettings({...settings, logo: reader.result as string}); };
-                              reader.readAsDataURL(file);
+                            e.target.value = "";
+                            if (!file) return;
+                            setLogoUploading(true);
+                            setLogoError("");
+                            try {
+                              // Uploaded as is: logos often rely on PNG transparency.
+                              const saved = await uploadFile(file, "agency_logo", file.name);
+                              setSettings(prev => ({ ...prev, logoFileId: saved.id }));
+                            } catch (err) {
+                              setLogoError(err instanceof Error ? err.message : "تعذر رفع الشعار");
+                            } finally {
+                              setLogoUploading(false);
                             }
                           }} />
                         </label>
-                        <p className="text-xs text-gray-400 mt-2">PNG, JPG (أقصى حجم 2MB)</p>
+                        <p className="text-xs text-gray-400 mt-2">PNG أو JPG أو WebP (حتى 5 ميغابايت). يُحفظ مع الإعدادات.</p>
+                        {logoError && <p className="text-xs text-red-600 mt-2" role="alert">{logoError}</p>}
                       </div>
                     </div>
                   </div>

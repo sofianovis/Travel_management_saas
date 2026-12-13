@@ -6,6 +6,14 @@ import { Sidebar } from "@/components/Sidebar";
 import { Navbar } from "@/components/Navbar";
 import { Users, UserPlus, Search, Edit2, Trash2, Phone, Briefcase, Crown, User, ShieldAlert, CheckCircle, Download, History, Paperclip, Users2, Eye, Copy, X, CreditCard, FileText, Activity, PlaneTakeoff, Plus, MinusCircle, Link as LinkIcon } from "lucide-react";
 import { API_URL } from "@/lib/config";
+import { SecureImage } from "@/components/SecureImage";
+import { asJpegName, isPdf, openFile, resizeImage, uploadFile, type StoredFileSummary } from "@/lib/files";
+
+/** The API's explanation of a refused save (Arabic), or a generic message. */
+async function saveErrorOf(res: Response) {
+  const body = await res.json().catch(() => null);
+  return typeof body?.message === "string" ? body.message : "تعذر حفظ بيانات العميل";
+}
 
 export default function CustomersPage() {
   const defaultCustomers = [
@@ -29,6 +37,12 @@ export default function CustomersPage() {
   const [selectedRelation, setSelectedRelation] = useState("زوجة");
   const [activeFilter, setActiveFilter] = useState("الكل");
   const [newFollowUp, setNewFollowUp] = useState("");
+  // Files of the customer being edited. They are uploaded as soon as they are
+  // chosen; only their ids are saved with the customer (formData).
+  const [photoFile, setPhotoFile] = useState<StoredFileSummary | null>(null);
+  const [passportFile, setPassportFile] = useState<StoredFileSummary | null>(null);
+  const [uploading, setUploading] = useState<"photo" | "passport" | null>(null);
+  const [uploadError, setUploadError] = useState("");
 
   const [formData, setFormData] = useState({
     firstName: "", lastName: "", firstNameLatin: "", lastNameLatin: "", phone: "", whatsapp: "", email: "", type: "Regular",
@@ -36,7 +50,7 @@ export default function CustomersPage() {
     passport: "", passportIssue: "", passportExpiry: "", 
     nationality: "جزائري", dateOfBirth: "", placeOfBirth: "", nin: "",
     mahramName: "", mahramRelation: "", healthIssues: "", notes: "",
-    tags: [] as string[], passportImageName: "", personalPhotoName: "", personalPhotoData: "", passportImageData: "", followUps: [] as any[]
+    tags: [] as string[], photoFileId: "", passportFileId: "", followUps: [] as any[]
   });
 
   const [umrahPackages, setUmrahPackages] = useState<any[]>([]);
@@ -75,9 +89,12 @@ export default function CustomersPage() {
       passport: "", passportIssue: "", passportExpiry: "", 
       nationality: "جزائري", dateOfBirth: "", placeOfBirth: "", nin: "",
       mahramName: "", mahramRelation: "", healthIssues: "", notes: "",
-      tags: [], passportImageName: "", personalPhotoName: "", personalPhotoData: "", passportImageData: "",
+      tags: [], photoFileId: "", passportFileId: "",
       followUps: []
     });
+    setPhotoFile(null);
+    setPassportFile(null);
+    setUploadError("");
     setIsModalOpen(true);
   };
 
@@ -103,12 +120,13 @@ export default function CustomersPage() {
       mahramName: customer.mahramName || "", mahramRelation: customer.mahramRelation || "", 
       healthIssues: customer.healthIssues || "", notes: customer.notes || "",
       tags: customer.tags || [],
-      passportImageName: customer.passportImageName || "",
-      personalPhotoName: customer.personalPhotoName || "",
-      personalPhotoData: customer.personalPhotoData || "",
-      passportImageData: customer.passportImageData || "",
+      photoFileId: customer.photoFileId || "",
+      passportFileId: customer.passportFileId || "",
       followUps: customer.followUps || []
     });
+    setPhotoFile(customer.photoFile ?? null);
+    setPassportFile(customer.passportFile ?? null);
+    setUploadError("");
     setIsModalOpen(true);
   };
 
@@ -123,6 +141,10 @@ export default function CustomersPage() {
 
   const handleSaveCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (uploading) {
+      alert("يرجى الانتظار حتى يكتمل رفع الملف");
+      return;
+    }
     
     // Combine names to preserve legacy 'name' property used across the app
     const fullNameArabic = `${formData.firstName} ${formData.lastName}`.trim();
@@ -141,14 +163,16 @@ export default function CustomersPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(formattedData)
         });
-        if (res.ok) fetchAllData();
+        if (!res.ok) return alert(await saveErrorOf(res));
+        fetchAllData();
       } else {
         const res = await apiFetch(`${API_URL}/customers`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(formattedData)
         });
-        if (res.ok) fetchAllData();
+        if (!res.ok) return alert(await saveErrorOf(res));
+        fetchAllData();
       }
     } catch (err) {
       alert("خطأ في الاتصال بالخادم");
@@ -204,93 +228,55 @@ export default function CustomersPage() {
     window.open(`https://wa.me/${formattedPhone}`, '_blank');
   };
 
+  /** Uploads a chosen file right away and keeps its id for the save. */
+  const uploadCustomerFile = async (kind: "photo" | "passport", upload: () => Promise<StoredFileSummary>) => {
+    setUploading(kind);
+    setUploadError("");
+    try {
+      const file = await upload();
+      if (kind === "photo") {
+        setPhotoFile(file);
+        setFormData(prev => ({ ...prev, photoFileId: file.id }));
+      } else {
+        setPassportFile(file);
+        setFormData(prev => ({ ...prev, passportFileId: file.id }));
+      }
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "تعذر رفع الملف");
+    } finally {
+      setUploading(null);
+    }
+  };
+
+  /** Removed when the customer is saved ("" is sent as "no file"). */
+  const removeCustomerFile = (kind: "photo" | "passport") => {
+    if (kind === "photo") {
+      setPhotoFile(null);
+      setFormData(prev => ({ ...prev, photoFileId: "" }));
+    } else {
+      setPassportFile(null);
+      setFormData(prev => ({ ...prev, passportFileId: "" }));
+    }
+  };
+
   const handlePhotoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = ""; // so choosing the same file again still triggers onChange
     if (!file) return;
-    
-    // Save file name
-    setFormData(prev => ({ ...prev, personalPhotoName: file.name }));
-    
-    // Read and compress image
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const MAX_WIDTH = 150;
-        const MAX_HEIGHT = 150;
-        let width = img.width;
-        let height = img.height;
-        
-        if (width > height) {
-          if (width > MAX_WIDTH) {
-            height *= MAX_WIDTH / width;
-            width = MAX_WIDTH;
-          }
-        } else {
-          if (height > MAX_HEIGHT) {
-            width *= MAX_HEIGHT / height;
-            height = MAX_HEIGHT;
-          }
-        }
-        
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, width, height);
-        
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
-        setFormData(prev => ({ ...prev, personalPhotoData: dataUrl }));
-      };
-      img.src = event.target?.result as string;
-    };
-    reader.readAsDataURL(file);
+    // Visa photos: 800 px is plenty and keeps the file small.
+    void uploadCustomerFile("photo", async () =>
+      uploadFile(await resizeImage(file, 800, 0.85), "customer_photo", asJpegName(file.name)));
   };
 
   const handlePassportUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = "";
     if (!file) return;
-    
-    setFormData(prev => ({ ...prev, passportImageName: file.name }));
-    
-    if (file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 400; // Larger for passport
-          const MAX_HEIGHT = 400;
-          let width = img.width;
-          let height = img.height;
-          
-          if (width > height) {
-            if (width > MAX_WIDTH) {
-              height *= MAX_WIDTH / width;
-              width = MAX_WIDTH;
-            }
-          } else {
-            if (height > MAX_HEIGHT) {
-              width *= MAX_HEIGHT / height;
-              height = MAX_HEIGHT;
-            }
-          }
-          
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx?.drawImage(img, 0, 0, width, height);
-          
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.6); // slightly more compression
-          setFormData(prev => ({ ...prev, passportImageData: dataUrl }));
-        };
-        img.src = event.target?.result as string;
-      };
-      reader.readAsDataURL(file);
-    } else {
-      // For PDFs, just save the name, clear data
-      setFormData(prev => ({ ...prev, passportImageData: "" }));
-    }
+    // PDFs as they are; images at up to 1600 px so the passport text stays readable.
+    void uploadCustomerFile("passport", async () =>
+      file.type === "application/pdf"
+        ? uploadFile(file, "customer_passport", file.name)
+        : uploadFile(await resizeImage(file, 1600, 0.85), "customer_passport", asJpegName(file.name)));
   };
 
   const exportToCSV = () => {
@@ -571,13 +557,13 @@ export default function CustomersPage() {
               
               <div className="flex items-start gap-6">
                 <div className="w-24 h-24 bg-gray-100 rounded-2xl border-4 border-white/20 shadow-inner flex items-center justify-center overflow-hidden shrink-0">
-                  {viewingCustomer.personalPhotoData ? (
-                    <img src={viewingCustomer.personalPhotoData} alt="Photo" className="w-full h-full object-cover" />
-                  ) : viewingCustomer.personalPhotoName ? (
-                    <div className="text-center w-full bg-blue-50 h-full flex flex-col items-center justify-center p-2">
-                      <User size={32} className="text-blue-400 mb-1" />
-                      <span className="text-[10px] text-blue-600 font-bold leading-tight break-all">{viewingCustomer.personalPhotoName}</span>
-                    </div>
+                  {viewingCustomer.photoFile ? (
+                    <SecureImage
+                      fileId={viewingCustomer.photoFile.id}
+                      alt={`الصورة الشخصية لـ ${viewingCustomer.name}`}
+                      className="w-full h-full object-cover"
+                      fallback={<User size={40} className="text-gray-400" />}
+                    />
                   ) : (
                     <User size={40} className="text-gray-400" />
                   )}
@@ -864,20 +850,26 @@ export default function CustomersPage() {
                     </h3>
                     
                     <div className="space-y-3">
-                      {viewingCustomer.passportImageData ? (
+                      {viewingCustomer.passportFile ? (
                         <div className="flex flex-col gap-2 p-3 bg-gray-50 rounded-xl border border-gray-200">
-                          <img src={viewingCustomer.passportImageData} alt="Passport Preview" className="w-full h-auto object-contain rounded-lg shadow-sm border border-gray-200" />
-                          <div className="flex justify-between items-center mt-1">
-                            <p className="text-xs font-bold text-gray-800">صورة الجواز</p>
-                            <p className="text-[10px] text-gray-500 truncate max-w-[120px]" dir="ltr">{viewingCustomer.passportImageName}</p>
-                          </div>
-                        </div>
-                      ) : viewingCustomer.passportImageName ? (
-                        <div className="flex items-center gap-3 p-3 bg-gray-50 rounded-xl border border-gray-200">
-                          <FileText size={24} className="text-red-400" />
-                          <div className="overflow-hidden">
-                            <p className="text-xs font-bold text-gray-800">صورة الجواز</p>
-                            <p className="text-[10px] text-gray-500 truncate" dir="ltr">{viewingCustomer.passportImageName}</p>
+                          {!isPdf(viewingCustomer.passportFile) && (
+                            <SecureImage
+                              fileId={viewingCustomer.passportFile.id}
+                              alt="صورة الجواز"
+                              className="w-full h-auto object-contain rounded-lg shadow-sm border border-gray-200"
+                            />
+                          )}
+                          <div className="flex justify-between items-center gap-2 mt-1">
+                            <div className="flex items-center gap-2 overflow-hidden">
+                              {isPdf(viewingCustomer.passportFile) && <FileText size={20} className="text-red-400 shrink-0" />}
+                              <div className="overflow-hidden">
+                                <p className="text-xs font-bold text-gray-800">صورة الجواز</p>
+                                <p className="text-[10px] text-gray-500 truncate max-w-[160px]" dir="ltr">{viewingCustomer.passportFile.originalName}</p>
+                              </div>
+                            </div>
+                            <button type="button" onClick={() => openFile(viewingCustomer.passportFile)} className="text-xs font-bold text-blue-600 hover:underline shrink-0">
+                              فتح
+                            </button>
                           </div>
                         </div>
                       ) : (
@@ -1187,27 +1179,31 @@ export default function CustomersPage() {
                   <label className="border-2 border-dashed border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center bg-gray-50 hover:bg-gray-100 transition cursor-pointer group">
                     <input 
                       type="file" 
-                      accept="image/*,.pdf" 
-                      className="hidden" 
-                      onChange={handlePassportUpload} 
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      className="hidden"
+                      disabled={uploading !== null}
+                      onChange={handlePassportUpload}
                     />
-                    {formData.passportImageData ? (
+                    {uploading === "passport" ? (
+                      <p className="text-sm font-bold text-gray-500 animate-pulse" role="status">جارٍ رفع الملف...</p>
+                    ) : passportFile ? (
                       <div className="flex flex-col items-center">
-                        <img src={formData.passportImageData} alt="Passport Preview" className="h-16 w-auto object-contain border-2 border-green-500 mb-2 rounded shadow-sm" />
+                        {isPdf(passportFile) ? (
+                          <FileText className="text-red-400 mb-2" size={32} />
+                        ) : (
+                          <SecureImage fileId={passportFile.id} alt="معاينة صورة الجواز" className="h-16 w-auto object-contain border-2 border-green-500 mb-2 rounded shadow-sm" />
+                        )}
                         <p className="text-sm font-bold text-gray-700">تم رفع الجواز بنجاح</p>
-                        <p className="text-xs text-gray-500 mt-1 truncate max-w-[150px]" dir="ltr">{formData.passportImageName}</p>
+                        <p className="text-xs text-gray-500 mt-1 truncate max-w-[150px]" dir="ltr">{passportFile.originalName}</p>
+                        <button type="button" onClick={(e) => { e.preventDefault(); removeCustomerFile("passport"); }} className="mt-2 text-xs font-bold text-red-600 hover:underline">
+                          إزالة
+                        </button>
                       </div>
-                    ) : formData.passportImageName ? (
-                      <>
-                        <CheckCircle className="text-green-500 mb-2" size={32} />
-                        <p className="text-sm font-bold text-gray-700">تم رفع الجواز بنجاح</p>
-                        <p className="text-xs text-gray-500 mt-1 truncate max-w-xs" dir="ltr">{formData.passportImageName}</p>
-                      </>
                     ) : (
                       <>
                         <Download className="text-gray-400 group-hover:text-primary transition mb-2" size={32} />
                         <p className="text-sm font-bold text-gray-700">صورة جواز السفر الملونة</p>
-                        <p className="text-xs text-gray-500 mt-1">اضغط للرفع (PDF أو JPG)</p>
+                        <p className="text-xs text-gray-500 mt-1">اضغط للرفع (صورة أو PDF، حتى 5 ميغابايت)</p>
                       </>
                     )}
                   </label>
@@ -1215,31 +1211,34 @@ export default function CustomersPage() {
                   <label className="border-2 border-dashed border-gray-200 rounded-xl p-6 flex flex-col items-center justify-center bg-gray-50 hover:bg-gray-100 transition cursor-pointer group">
                     <input 
                       type="file" 
-                      accept="image/jpeg,image/png" 
-                      className="hidden" 
-                      onChange={handlePhotoUpload} 
+                      accept="image/jpeg,image/png,image/webp"
+                      className="hidden"
+                      disabled={uploading !== null}
+                      onChange={handlePhotoUpload}
                     />
-                    {formData.personalPhotoData ? (
+                    {uploading === "photo" ? (
+                      <p className="text-sm font-bold text-gray-500 animate-pulse" role="status">جارٍ رفع الصورة...</p>
+                    ) : photoFile ? (
                       <div className="flex flex-col items-center">
-                        <img src={formData.personalPhotoData} alt="Preview" className="w-16 h-16 rounded-full object-cover border-2 border-green-500 mb-2" />
+                        <SecureImage fileId={photoFile.id} alt="معاينة الصورة الشخصية" className="w-16 h-16 rounded-full object-cover border-2 border-green-500 mb-2" />
                         <p className="text-sm font-bold text-gray-700">تم رفع الصورة بنجاح</p>
-                        <p className="text-xs text-gray-500 mt-1 truncate max-w-[150px]" dir="ltr">{formData.personalPhotoName}</p>
+                        <p className="text-xs text-gray-500 mt-1 truncate max-w-[150px]" dir="ltr">{photoFile.originalName}</p>
+                        <button type="button" onClick={(e) => { e.preventDefault(); removeCustomerFile("photo"); }} className="mt-2 text-xs font-bold text-red-600 hover:underline">
+                          إزالة
+                        </button>
                       </div>
-                    ) : formData.personalPhotoName ? (
-                      <>
-                        <CheckCircle className="text-green-500 mb-2" size={32} />
-                        <p className="text-sm font-bold text-gray-700">تم رفع الصورة بنجاح</p>
-                        <p className="text-xs text-gray-500 mt-1 truncate max-w-xs" dir="ltr">{formData.personalPhotoName}</p>
-                      </>
                     ) : (
                       <>
                         <User className="text-gray-400 group-hover:text-primary transition mb-2" size={32} />
                         <p className="text-sm font-bold text-gray-700">الصورة الشمسية (خلفية بيضاء)</p>
-                        <p className="text-xs text-gray-500 mt-1">اضغط للرفع (JPG فقط)</p>
+                        <p className="text-xs text-gray-500 mt-1">اضغط للرفع (JPG أو PNG أو WebP)</p>
                       </>
                     )}
                   </label>
                 </div>
+                {uploadError && (
+                  <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-100 rounded-lg p-3">{uploadError}</p>
+                )}
               </div>
 
               {/* Tab Content: History */}

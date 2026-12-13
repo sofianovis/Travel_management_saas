@@ -22,15 +22,10 @@ export const MSG = {
   phone: 'رقم الهاتف غير صالح',
   date: 'التاريخ غير صالح (الصيغة المطلوبة YYYY-MM-DD)',
   invalidChoice: 'القيمة المختارة غير صالحة',
-  image: 'الصورة يجب أن تكون بصيغة JPEG أو PNG أو WebP',
-  imageTooLarge: 'حجم الصورة كبير جداً',
 } as const;
 
 /** Calendar date as sent by `<input type="date">`. */
 export const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Inline JPEG/PNG/WebP image produced by the browser (canvas.toDataURL). SVG is refused. */
-export const IMAGE_DATA_URL_PATTERN = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /** Loose phone check: digits with optional +, spaces, dashes, dots, parentheses. */
 export const PHONE_PATTERN = /^\+?[0-9\s().-]{6,20}$/;

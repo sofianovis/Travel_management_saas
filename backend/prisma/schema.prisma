@@ -27,8 +27,9 @@ model Agency {
   umrahPackages       UmrahPackage[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
-  tillShifts TillShift[] @relation("AgencyToTillShift")
-  activityLogs ActivityLog[] @relation("AgencyToActivityLog")
+  tillShifts          TillShift[]          @relation("AgencyToTillShift")
+  activityLogs        ActivityLog[]        @relation("AgencyToActivityLog")
+  files               StoredFile[]
 }
 
 model Branch {
@@ -46,7 +47,7 @@ model Branch {
   users               User[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
-  tillShifts TillShift[] @relation("BranchToTillShift")
+  tillShifts          TillShift[]          @relation("BranchToTillShift")
 }
 
 model User {
@@ -57,13 +58,13 @@ model User {
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  email     String   @unique
-  password  String // Hashed
-  role      String   @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
-  name      String
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  tillShifts TillShift[] @relation("UserToTillShift")
+  email        String        @unique
+  password     String // Hashed
+  role         String        @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
+  name         String
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  tillShifts   TillShift[]   @relation("UserToTillShift")
   activityLogs ActivityLog[] @relation("UserToActivityLog")
 }
 
@@ -75,17 +76,19 @@ model AgencySettings {
   agencyId String @unique
   agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
-  agencyName    String   @default("وكالة النزلاء للسياحة والسفر")
+  agencyName    String      @default("وكالة النزلاء للسياحة والسفر")
   phone         String?
   address       String?
   rc            String?
   nif           String?
   nis           String?
   nai           String?
-  logoUrl       String?
-  currency      String   @default("DZD")
-  monthlyTarget Float    @default(5000000)
-  updatedAt     DateTime @updatedAt
+  logoUrl       String? // DEPRECATED (step 7): replaced by logoFile, dropped in step 8
+  logoFileId    String?     @unique
+  logoFile      StoredFile? @relation("AgencyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  currency      String      @default("DZD")
+  monthlyTarget Float       @default(5000000)
+  updatedAt     DateTime    @updatedAt
 }
 
 // ====================================================
@@ -141,11 +144,16 @@ model Customer {
   familyId       String?
   familyRelation String?
 
-  // Media 
+  // Media. The four legacy columns hold base64 copies and are no longer read
+  // or written (step 7); they are dropped by a migration in step 8.
   passportImageName String?
   personalPhotoName String?
   personalPhotoData String?
   passportImageData String?
+  photoFileId       String?     @unique
+  photoFile         StoredFile? @relation("CustomerPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  passportFileId    String?     @unique
+  passportFile      StoredFile? @relation("CustomerPassport", fields: [passportFileId], references: [id], onDelete: SetNull)
 
   followUps Json?
 
@@ -244,9 +252,9 @@ model FinanceTransaction {
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id])
 
-  createdAt DateTime @default(now())
-  shiftId String?
-  shift TillShift? @relation(fields: [shiftId], references: [id])
+  createdAt DateTime   @default(now())
+  shiftId   String?
+  shift     TillShift? @relation(fields: [shiftId], references: [id])
 }
 
 // ====================================================
@@ -272,41 +280,41 @@ model GeneralBooking {
   returnDate  String?
   pnr         String?
 
-  status        String  @default("قيد المعالجة")
-  paymentStatus String  @default("غير مدفوع")
-  amount        Float   @default(0)
-  paidAmount    Float   @default(0)
-  cost          Float   @default(0)
-  notes         String?
-  paymentMethod String?
-  passengers    String?
-  attachments   String?
+  status           String      @default("قيد المعالجة")
+  paymentStatus    String      @default("غير مدفوع")
+  amount           Float       @default(0)
+  paidAmount       Float       @default(0)
+  cost             Float       @default(0)
+  notes            String?
+  paymentMethod    String?
+  passengers       String?
+  attachments      String? // DEPRECATED (step 7): only ever held a file name; dropped in step 8
+  attachmentFileId String?     @unique
+  attachmentFile   StoredFile? @relation("BookingAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
 
-  createdAt DateTime @default(now())
-  shiftId String?
-  shift TillShift? @relation(fields: [shiftId], references: [id])
+  createdAt DateTime   @default(now())
+  shiftId   String?
+  shift     TillShift? @relation(fields: [shiftId], references: [id])
 }
 
-
 model TillShift {
-  id                 String               @id @default(uuid())
-  agencyId           String
-  agency             Agency               @relation("AgencyToTillShift", fields: [agencyId], references: [id], onDelete: Cascade)
-  branchId           String?
-  branch             Branch?              @relation("BranchToTillShift", fields: [branchId], references: [id], onDelete: SetNull)
-  userId             String
-  user               User                 @relation("UserToTillShift", fields: [userId], references: [id], onDelete: Cascade)
-  openedAt           DateTime             @default(now())
-  closedAt           DateTime?
-  startingCash       Float                @default(0)
-  actualEndingCash   Float?
-  expectedEndingCash Float?
-  discrepancy        Float?
-  status             String               @default("OPEN")
+  id                  String               @id @default(uuid())
+  agencyId            String
+  agency              Agency               @relation("AgencyToTillShift", fields: [agencyId], references: [id], onDelete: Cascade)
+  branchId            String?
+  branch              Branch?              @relation("BranchToTillShift", fields: [branchId], references: [id], onDelete: SetNull)
+  userId              String
+  user                User                 @relation("UserToTillShift", fields: [userId], references: [id], onDelete: Cascade)
+  openedAt            DateTime             @default(now())
+  closedAt            DateTime?
+  startingCash        Float                @default(0)
+  actualEndingCash    Float?
+  expectedEndingCash  Float?
+  discrepancy         Float?
+  status              String               @default("OPEN")
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
 }
-
 
 model ActivityLog {
   id        String   @id @default(uuid())
@@ -339,4 +347,33 @@ model Airport {
   id   String @id @default(uuid())
   name String
   code String
+}
+
+// ====================================================
+// Files (step 7): uploaded documents and images. The bytes live in private
+// storage (FILES_DIR on disk, S3-compatible later) under `storageKey`; only
+// metadata is in the database. Each file belongs to one agency and is linked
+// from at most one record (the @unique link columns above).
+// ====================================================
+model StoredFile {
+  id           String   @id @default(uuid())
+  agencyId     String
+  agency       Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  /// customer_photo | customer_passport | booking_attachment | agency_logo
+  purpose      String
+  /// Name of the file on the uploader's computer, shown to users only.
+  originalName String
+  /// Detected from the file content, never taken from the client.
+  mimeType     String
+  size         Int
+  storageKey   String   @unique
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  customerPhoto     Customer?       @relation("CustomerPhoto")
+  customerPassport  Customer?       @relation("CustomerPassport")
+  bookingAttachment GeneralBooking? @relation("BookingAttachment")
+  agencyLogo        AgencySettings? @relation("AgencyLogo")
+
+  @@index([agencyId, createdAt])
 }

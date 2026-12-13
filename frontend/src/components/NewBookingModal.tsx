@@ -1,17 +1,19 @@
 import { useState, useEffect } from "react";
 import { X, Plane, Hotel, FileText, Car, CheckCircle } from "lucide-react";
-import { API_URL } from "@/lib/config";
+import { MAX_FILE_BYTES, asJpegName, openFile, resizeImage, uploadFile, type StoredFileSummary } from "@/lib/files";
 
 export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, customers = [], lookups = {airlines: [], hotels: [], airports: []} }: any) {
   const defaultForm = {
     customerId: "", customerName: "", phone: "",
     type: "طيران", destination: "", provider: "",
     date: "", returnDate: "", pnr: "",
-    cost: "", amount: "", paidAmount: "", paymentStatus: "غير مدفوع", paymentMethod: "نقداً", passengers: "", attachments: "", notes: ""
+    cost: "", amount: "", paidAmount: "", paymentStatus: "غير مدفوع", paymentMethod: "نقداً", passengers: "", attachmentFileId: "", notes: ""
   };
 
   const [isUploading, setIsUploading] = useState(false);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // The attachment is uploaded as soon as it is chosen; its id is saved with the booking.
+  const [attachment, setAttachment] = useState<StoredFileSummary | null>(null);
+  const [uploadError, setUploadError] = useState("");
   const [formData, setFormData] = useState<any>(defaultForm);
 
   useEffect(() => {
@@ -20,6 +22,8 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
     } else {
       setFormData(defaultForm);
     }
+    setAttachment(initialData?.attachmentFile ?? null);
+    setUploadError("");
   }, [initialData]);
 
   if (!isOpen) return null;
@@ -46,25 +50,37 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
     return "";
   };
 
+  const handleAttachmentChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // so choosing the same file again still triggers onChange
+    if (!file) return;
+    setIsUploading(true);
+    setUploadError("");
+    try {
+      // PDFs and small images as they are; very large photos are shrunk to fit the 5 MB limit.
+      const tooBigImage = file.type.startsWith("image/") && file.size > MAX_FILE_BYTES;
+      const saved = tooBigImage
+        ? await uploadFile(await resizeImage(file, 2000, 0.85), "booking_attachment", asJpegName(file.name))
+        : await uploadFile(file, "booking_attachment", file.name);
+      setAttachment(saved);
+      setFormData((prev: typeof defaultForm) => ({ ...prev, attachmentFileId: saved.id }));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "تعذر رفع الملف");
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const removeAttachment = () => {
+    setAttachment(null);
+    setFormData((prev: typeof defaultForm) => ({ ...prev, attachmentFileId: "" }));
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsUploading(true);
-    let attachmentUrl = formData.attachments;
+    if (isUploading) return;
 
     try {
-      if (selectedFile) {
-        const uploadData = new FormData();
-        uploadData.append('file', selectedFile);
-        const uploadRes = await fetch(`${API_URL}/bookings/upload`, {
-          method: 'POST',
-          body: uploadData
-        });
-        if (uploadRes.ok) {
-          const resData = await uploadRes.json();
-          attachmentUrl = `${API_URL}${resData.url}`;
-        }
-      }
-
       const payload = { ...initialData, ...formData };
       delete payload.createdBy;
       delete payload.agency;
@@ -76,7 +92,7 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
         ...initialData,
         ...formData,
         paidAmount: formData.paymentStatus === 'مدفوع بالكامل' ? (parseFloat(String(formData.amount)) || 0) : (formData.paymentStatus === 'غير مدفوع' ? 0 : (parseFloat(String(formData.paidAmount)) || 0)),
-        attachments: attachmentUrl,
+        attachmentFileId: formData.attachmentFileId ?? "",
           amount: parseFloat(String(formData.amount)) || 0,
           cost: parseFloat(String(formData.cost)) || 0,
         id: initialData?.id || `B-${Math.floor(Math.random() * 90000) + 10000}`,
@@ -85,8 +101,6 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
       onClose();
     } catch (err) {
       console.error(err);
-    } finally {
-      setIsUploading(false);
     }
   };
 
@@ -321,24 +335,28 @@ export function NewBookingModal({ isOpen, onClose, onSave, initialData = null, c
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">المرفقات (اختياري)</label>
-              <input 
-                type="file" 
-                className="w-full px-4 text-gray-900 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files.length > 0) {
-                    setSelectedFile(e.target.files[0]);
-                    setFormData({...formData, attachments: e.target.files[0].name});
-                  }
-                }}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                disabled={isUploading}
+                aria-describedby="booking-attachment-help"
+                className="w-full px-4 text-gray-900 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary text-sm file:mr-4 file:py-1 file:px-3 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 disabled:opacity-50"
+                onChange={handleAttachmentChange}
               />
-              {formData.attachments && (
-                <div className="flex items-center justify-between text-xs mt-1">
-                  <span className="text-green-600 truncate max-w-[200px]">الملف: {formData.attachments.split('/').pop()}</span>
-                  {formData.attachments.includes('http') && (
-                    <a href={formData.attachments} target="_blank" rel="noreferrer" className="text-blue-600 hover:underline">
+              <p id="booking-attachment-help" className="text-[11px] text-gray-400 mt-1">صورة أو PDF، حتى 5 ميغابايت</p>
+              {isUploading && <p className="text-xs text-gray-500 mt-1 animate-pulse" role="status">جارٍ رفع الملف...</p>}
+              {uploadError && <p className="text-xs text-red-600 mt-1" role="alert">{uploadError}</p>}
+              {attachment && !isUploading && (
+                <div className="flex items-center justify-between gap-2 text-xs mt-1">
+                  <span className="text-green-600 truncate max-w-[200px]" dir="auto">الملف: {attachment.originalName}</span>
+                  <span className="flex items-center gap-3 shrink-0">
+                    <button type="button" onClick={() => openFile(attachment)} className="text-blue-600 hover:underline">
                       مشاهدة 📎
-                    </a>
-                  )}
+                    </button>
+                    <button type="button" onClick={removeAttachment} className="text-red-600 hover:underline">
+                      إزالة
+                    </button>
+                  </span>
                 </div>
               )}
             </div>

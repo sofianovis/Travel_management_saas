@@ -28,6 +28,7 @@ coverage/
 # Runtime data (user uploads may contain passports / personal data)
 # ------------------------------------------------------------------
 backend/uploads/
+backend/storage/
 *.db
 *.sqlite
 *.sqlite3

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard, RolesGuard } from './common/auth/guards.js';
+import { FilesModule } from './files/files.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -17,7 +18,7 @@ import { ShiftsModule } from './shifts/shifts.module.js';
 
 @Module({
   imports: [PrismaModule, SettingsModule, CustomersModule,
-    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule],
+    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule, FilesModule],
   controllers: [AppController],
   providers: [
     AppService,

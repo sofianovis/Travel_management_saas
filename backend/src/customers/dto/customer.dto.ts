@@ -10,16 +10,15 @@ import {
   IsOptional,
   IsString,
   Length,
-  Matches,
   MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
-import { stack } from '../../common/validation/stack.js';
-import { IMAGE_DATA_URL_PATTERN, MSG } from '../../common/validation/rules.js';
+import { MSG } from '../../common/validation/rules.js';
 import {
   OptionalChoice,
   OptionalDate,
+  OptionalId,
   OptionalPhone,
   OptionalRequiredChoice,
   OptionalText,
@@ -34,8 +33,6 @@ export const CUSTOMER_TYPES = ['Regular', 'VIP', 'Corporate', 'عادي'] as con
 export const GENDERS = ['ذكر', 'أنثى'] as const;
 export const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as const;
 
-/** ~375 KB of base64. Images are resized in the browser to well under this. */
-const MAX_IMAGE_LENGTH = 500_000;
 const MAX_TAGS = 20;
 const MAX_FOLLOW_UPS = 200;
 
@@ -58,15 +55,6 @@ export class FollowUpDto {
   @IsBoolean({ message: 'حالة المتابعة غير صالحة' })
   isDone: boolean;
 }
-
-/** Optional inline image (data URL), "" stored as null. */
-const OptionalImage = () =>
-  stack(
-    IsOptional(),
-    TrimToNull(),
-    MaxLength(MAX_IMAGE_LENGTH, { message: MSG.imageTooLarge }),
-    Matches(IMAGE_DATA_URL_PATTERN, { message: MSG.image }),
-  );
 
 /**
  * Customer fields a user may set. `agencyId`, `joined` and relations are
@@ -136,11 +124,9 @@ export class CreateCustomerDto {
   @OptionalText(50) familyId?: string | null;
   @OptionalText(50) familyRelation?: string | null;
 
-  // ---- Media (TODO roadmap step 7: move to authenticated file storage) ----
-  @OptionalText(255) passportImageName?: string | null;
-  @OptionalText(255) personalPhotoName?: string | null;
-  @OptionalImage() personalPhotoData?: string | null;
-  @OptionalImage() passportImageData?: string | null;
+  // ---- Files (uploaded first via POST /files; "" or null removes) ------
+  @OptionalId('الصورة الشخصية غير صالحة') photoFileId?: string | null;
+  @OptionalId('صورة الجواز غير صالحة') passportFileId?: string | null;
 
   // ---- Follow-ups --------------------------------------------------------
   @IsOptional()

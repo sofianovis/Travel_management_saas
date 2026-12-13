@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, asTransactionClient } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { CreateFinanceDto, UpdateFinanceDto } from './dto/finance.dto.js';
@@ -31,7 +31,7 @@ export class FinanceService {
         agencyId,
         branchId,
         // Recorded during the user's open till shift → counted when it closes.
-        shiftId: await findOpenShiftId(this.prisma, userId, agencyId, branchId),
+        shiftId: await findOpenShiftId(asTransactionClient(this.prisma), userId, agencyId, branchId),
       },
     });
 

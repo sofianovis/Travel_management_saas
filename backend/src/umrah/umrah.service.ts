@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma, UmrahPackage } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
-import { PrismaService } from '../prisma/prisma.service.js';
+import { PrismaService, asTransactionClient } from '../prisma/prisma.service.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import {
   BookPackageDto,
@@ -245,12 +245,12 @@ export class UmrahService {
 
   /** `packageId` is optional: the page edits pilgrims by id alone. */
   async updatePilgrim(pilgrimId: string, dto: UpdatePilgrimDto, agencyId: string, packageId?: string) {
-    await this.findPilgrimOrThrow(this.prisma, pilgrimId, agencyId, packageId);
+    await this.findPilgrimOrThrow(asTransactionClient(this.prisma), pilgrimId, agencyId, packageId);
     return this.prisma.pilgrim.update({ where: { id: pilgrimId }, data: { ...this.toPilgrimData(dto), name: dto.name } });
   }
 
   async removePilgrim(packageId: string, pilgrimId: string, agencyId: string) {
-    await this.findPilgrimOrThrow(this.prisma, pilgrimId, agencyId, packageId);
+    await this.findPilgrimOrThrow(asTransactionClient(this.prisma), pilgrimId, agencyId, packageId);
     return this.prisma.pilgrim.delete({ where: { id: pilgrimId } });
   }
 

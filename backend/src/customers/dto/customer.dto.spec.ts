@@ -24,7 +24,7 @@ const pagePayload = {
   passport: '', passportIssue: '', passportExpiry: '',
   nationality: 'جزائري', dateOfBirth: '1980-05-17', placeOfBirth: '', nin: '',
   mahramName: '', mahramRelation: '', healthIssues: '', notes: '',
-  tags: ['حج', 'VIP'], passportImageName: '', personalPhotoName: '', personalPhotoData: '', passportImageData: '',
+  tags: ['حج', 'VIP'], photoFileId: '', passportFileId: '',
   followUps: [{ id: '1734000000000', text: 'اتصل لتأكيد الموعد', date: '2026-12-12T10:00:00.000Z', isDone: false }],
   name: 'محمد بن علي', nameLatin: 'Mohamed Benali',
 };
@@ -37,7 +37,7 @@ describe('CreateCustomerDto', () => {
     expect(dto.whatsapp).toBeNull();
     expect(dto.email).toBeNull();
     expect(dto.bloodType).toBeNull();
-    expect(dto.passportImageData).toBeNull();
+    expect(dto.passportFileId).toBeNull();
     expect(dto.followUps).toHaveLength(1);
   });
 
@@ -68,14 +68,13 @@ describe('CreateCustomerDto', () => {
     for (const e of errors) expect(e.message).not.toMatch(/[a-z]{4,}/);
   });
 
-  it('accepts browser JPEG/PNG data URLs and refuses SVG or non-images', async () => {
-    await expect(validate(CreateCustomerDto, { ...pagePayload, personalPhotoData: 'data:image/jpeg;base64,/9j/4AAQ' })).resolves.toBeTruthy();
-    const errors = await errorsOf(CreateCustomerDto, {
-      ...pagePayload,
-      personalPhotoData: 'data:image/svg+xml;base64,PHN2Zz4=',
-      passportImageData: 'javascript:alert(1)',
-    });
-    expect(errors.map((e) => e.field).sort()).toEqual(['passportImageData', 'personalPhotoData']);
+  it('takes photos and passports as uploaded file ids, never inline data', async () => {
+    const id = '0b9f1c52-6d3e-4f7a-9a3c-2e1d4b5a6c7d';
+    const dto = await validate(CreateCustomerDto, { ...pagePayload, photoFileId: id, personalPhotoData: 'data:image/jpeg;base64,/9j/4AAQ' });
+    expect(dto.photoFileId).toBe(id);
+    expect(dto).not.toHaveProperty('personalPhotoData');
+    const errors = await errorsOf(CreateCustomerDto, { ...pagePayload, photoFileId: 'data:image/svg+xml;base64,PHN2Zz4=', passportFileId: '../x' });
+    expect(errors.map((e) => e.field).sort()).toEqual(['passportFileId', 'photoFileId']);
   });
 
   it('validates each follow-up', async () => {

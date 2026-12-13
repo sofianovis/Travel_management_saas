@@ -6,6 +6,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
+import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+
+/** Attachment metadata returned with a booking; the bytes come from GET /files/:id. */
+const BOOKING_FILES = { attachmentFile: { select: FILE_SUMMARY } } as const;
 
 /** Unambiguous characters for booking references (no 0/O, 1/I/L). */
 const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -46,12 +50,14 @@ export class BookingsService {
   constructor(
     private prisma: PrismaService,
     private activityService: ActivityService,
+    private filesService: FilesService,
   ) {}
 
   async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await this.assertBranchInAgency(branchId, agencyId);
     this.assertConsistent(dto.amount ?? 0, dto.paidAmount ?? 0, dto.date, dto.returnDate);
+    const attachment = await this.filesService.prepareLink(agencyId, 'booking_attachment', dto.attachmentFileId, null);
 
     // Booking and its automatic payment are written together, or not at all.
     // (Ledger rules themselves are reworked in roadmap step 9.)
@@ -64,7 +70,9 @@ export class BookingsService {
           type: dto.type,
           agencyId,
           branchId,
+          attachmentFileId: attachment.value,
         },
+        include: BOOKING_FILES,
       });
 
       if (created.paidAmount > 0) {
@@ -100,6 +108,7 @@ export class BookingsService {
   findAll(scope: ReadScope) {
     return this.prisma.generalBooking.findMany({
       where: scopeWhere(scope),
+      include: BOOKING_FILES,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -107,6 +116,7 @@ export class BookingsService {
   async findOne(id: string, scope: ReadScope) {
     const booking = await this.prisma.generalBooking.findFirst({
       where: { id, ...scopeWhere(scope) },
+      include: BOOKING_FILES,
     });
     if (!booking) throw new NotFoundException('الحجز غير موجود');
     return booking;
@@ -122,16 +132,25 @@ export class BookingsService {
       dto.returnDate === undefined ? existing.returnDate : dto.returnDate,
     );
 
+    const attachment = await this.filesService.prepareLink(
+      scope.agencyId, 'booking_attachment', dto.attachmentFileId, existing.attachmentFileId,
+    );
+
     // TODO(roadmap step 9): changing paidAmount does not update the ledger yet (audit B4).
-    return this.prisma.generalBooking.update({
+    const booking = await this.prisma.generalBooking.update({
       where: { id },
-      data: { ...this.toData(dto), customerName: dto.customerName },
+      data: { ...this.toData(dto), customerName: dto.customerName, attachmentFileId: attachment.value },
+      include: BOOKING_FILES,
     });
+    await this.filesService.discard([attachment.replaced]);
+    return booking;
   }
 
   async remove(id: string, scope: ReadScope) {
-    await this.findEditable(id, scope);
-    return this.prisma.generalBooking.delete({ where: { id } });
+    const existing = await this.findEditable(id, scope);
+    const deleted = await this.prisma.generalBooking.delete({ where: { id } });
+    await this.filesService.discard([existing.attachmentFileId]);
+    return deleted;
   }
 
   // ---------------------------------------------------------------------------
@@ -192,7 +211,6 @@ export class BookingsService {
       cost: dto.cost,
       paymentMethod: dto.paymentMethod,
       passengers: dto.passengers,
-      attachments: dto.attachments,
       notes: dto.notes,
     } satisfies Prisma.GeneralBookingUncheckedUpdateInput;
   }

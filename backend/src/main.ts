@@ -2,7 +2,6 @@ import 'dotenv/config';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { env, EnvValidationError } from './config/env.js';
@@ -25,21 +24,15 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Security headers (audit S9): no MIME sniffing, no framing, HSTS, a strict
-  // CSP for anything the API itself serves. Uploaded images are fetched by the
-  // frontend from another origin, so resources may be loaded cross-origin.
-  // TODO(roadmap step 7): narrow this once files move behind an authenticated endpoint.
-  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  // CSP for anything the API itself serves. Files are read with fetch() and
+  // an Authorization header (GET /files/:id), never embedded cross-origin,
+  // so Helmet's same-origin resource policy stays on.
+  app.use(helmet());
   // The API does not advertise its framework.
   app.disable('x-powered-by');
 
   // Validates and whitelists every DTO-typed body/query/param.
   app.useGlobalPipes(createValidationPipe());
-
-  // TODO(security, roadmap step 7): uploads are served publicly without auth.
-  // They will move behind an authenticated files endpoint.
-  app.useStaticAssets(join(process.cwd(), 'uploads'), {
-    prefix: '/uploads/',
-  });
 
   app.enableCors({
     origin: config.CORS_ORIGINS,

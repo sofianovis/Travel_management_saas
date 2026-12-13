@@ -3,6 +3,10 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Role } from '../common/auth/roles.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
+import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+
+/** Logo metadata returned with the settings; the image comes from GET /files/:id. */
+const SETTINGS_FILES = { logoFile: { select: FILE_SUMMARY } } as const;
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto.js';
 import { CreateUserDto, UpdateUserDto } from './dto/user.dto.js';
 
@@ -27,29 +31,39 @@ const PUBLIC_USER_SELECT = {
 
 @Injectable()
 export class SettingsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private filesService: FilesService,
+  ) {}
 
   // ==========================================
   // AGENCY SETTINGS
   // ==========================================
 
   async getSettings(agencyId: string) {
-    let settings = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
-    if (!settings) {
-      settings = await this.prisma.agencySettings.create({
+    const settings = await this.prisma.agencySettings.findUnique({ where: { agencyId }, include: SETTINGS_FILES });
+    return (
+      settings ??
+      this.prisma.agencySettings.create({
         data: { agencyId, agencyName: DEFAULT_AGENCY_NAME },
-      });
-    }
-    return settings;
+        include: SETTINGS_FILES,
+      })
+    );
   }
 
   /** Upsert: agencies created before settings existed have no row yet. */
-  updateSettings(agencyId: string, dto: UpdateSettingsDto) {
-    return this.prisma.agencySettings.upsert({
+  async updateSettings(agencyId: string, dto: UpdateSettingsDto) {
+    const { logoFileId, ...fields } = dto;
+    const current = await this.prisma.agencySettings.findUnique({ where: { agencyId }, select: { logoFileId: true } });
+    const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current?.logoFileId ?? null);
+    const settings = await this.prisma.agencySettings.upsert({
       where: { agencyId },
-      update: dto,
-      create: { ...dto, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME },
+      update: { ...fields, logoFileId: logo.value },
+      create: { ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME },
+      include: SETTINGS_FILES,
     });
+    await this.filesService.discard([logo.replaced]);
+    return settings;
   }
 
   // ==========================================

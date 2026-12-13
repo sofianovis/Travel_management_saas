@@ -9,6 +9,7 @@
  * Kept dependency-free on purpose: the rules are simple and this avoids
  * pulling a schema library into the bootstrap path.
  */
+import { resolve } from 'node:path';
 
 export type NodeEnv = 'development' | 'production' | 'test';
 
@@ -22,6 +23,8 @@ export interface Env {
   JWT_EXPIRES_IN: string;
   /** Browser origins allowed to call the API. */
   CORS_ORIGINS: string[];
+  /** Absolute path of the private folder holding uploaded files (never served statically). */
+  FILES_DIR: string;
 }
 
 const MIN_JWT_SECRET_LENGTH = 32;
@@ -83,6 +86,9 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     problems.push(`CORS_ORIGINS entries must be origins like https://app.example.com (invalid: ${badOrigins.join(', ')})`);
   }
 
+  // Relative paths are resolved from the backend folder (the process cwd).
+  const filesDir = resolve(value('FILES_DIR') ?? 'storage');
+
   if (problems.length > 0) {
     throw new EnvValidationError(problems);
   }
@@ -94,6 +100,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     JWT_SECRET: jwtSecret!,
     JWT_EXPIRES_IN: jwtExpiresIn,
     CORS_ORIGINS: corsOrigins,
+    FILES_DIR: filesDir,
   };
 }
 

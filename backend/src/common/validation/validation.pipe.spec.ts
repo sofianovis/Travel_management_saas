@@ -143,8 +143,10 @@ describe('UpdateSettingsDto', () => {
     expect(dto.monthlyTarget).toBeUndefined();
   });
 
-  it('refuses SVG logos and negative targets', async () => {
-    expect(await errorsOf(UpdateSettingsDto, { logoUrl: 'data:image/svg+xml;base64,PHN2Zz4=' })).toEqual(['logoUrl']);
+  it('takes the logo as an uploaded file id only, and refuses negative targets', async () => {
+    expect(await errorsOf(UpdateSettingsDto, { logoFileId: 'data:image/svg+xml;base64,PHN2Zz4=' })).toEqual(['logoFileId']);
+    // The former inline logo field is no longer accepted (stripped by the whitelist).
+    expect(await validate(UpdateSettingsDto, { logoUrl: 'data:image/png;base64,AAAA' })).not.toHaveProperty('logoUrl');
     expect(await errorsOf(UpdateSettingsDto, { monthlyTarget: -1 })).toEqual(['monthlyTarget']);
   });
 });

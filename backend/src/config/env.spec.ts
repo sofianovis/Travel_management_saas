@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { EnvValidationError, parseEnv } from './env.js';
 
 const VALID = {
@@ -15,7 +16,12 @@ describe('parseEnv', () => {
       JWT_SECRET: VALID.JWT_SECRET,
       JWT_EXPIRES_IN: '7d',
       CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:3001'],
+      FILES_DIR: resolve('storage'),
     });
+  });
+
+  it('resolves FILES_DIR to an absolute path', () => {
+    expect(parseEnv({ ...VALID, FILES_DIR: 'data/files' }).FILES_DIR).toBe(resolve('data/files'));
   });
 
   it('parses explicit values', () => {

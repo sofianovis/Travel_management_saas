@@ -5,6 +5,7 @@ import { Role } from '../common/auth/roles.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { AuthService } from '../auth/auth.service.js';
 import { ActivityService } from '../activity/activity.service.js';
+import { FilesService } from '../files/files.service.js';
 
 /** Prisma error code for a foreign-key violation. */
 const FOREIGN_KEY_VIOLATION = 'P2003';
@@ -18,6 +19,7 @@ export class SystemAdminService {
     // Sessions are issued exactly like a normal login (one signing configuration).
     private authService: AuthService,
     private activityService: ActivityService,
+    private filesService: FilesService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -99,7 +101,10 @@ export class SystemAdminService {
     await this.findAgencyOrThrow(agencyId);
     if (agencyId === callerAgencyId) throw new BadRequestException('لا يمكن حذف وكالة مدير المنصة');
     try {
-      return await this.prisma.agency.delete({ where: { id: agencyId } });
+      const deleted = await this.prisma.agency.delete({ where: { id: agencyId } });
+      // The StoredFile rows went with the cascade; now the bytes on disk.
+      await this.filesService.removeAgencyFiles(agencyId);
+      return deleted;
     } catch (error) {
       // Subscription invoices reference the agency without a cascade: billing
       // records are not deleted silently.

@@ -1,6 +1,7 @@
 import { ArgumentMetadata, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { AuthService } from '../auth/auth.service.js';
 import { ActivityService } from '../activity/activity.service.js';
+import { FilesService } from '../files/files.service.js';
 import { Prisma } from '@prisma/client';
 import { SystemAdminController } from './system-admin.controller.js';
 import { SystemAdminService } from './system-admin.service.js';
@@ -25,7 +26,10 @@ const serviceWith = (db: ReturnType<typeof fakePrisma>) =>
     db as unknown as PrismaService,
     { issueSession: vi.fn(() => ({ access_token: 'token' })) } as unknown as AuthService,
     { logAction: vi.fn().mockResolvedValue(null) } as unknown as ActivityService,
+    filesService as unknown as FilesService,
   );
+const filesService = { removeAgencyFiles: vi.fn().mockResolvedValue(undefined) };
+beforeEach(() => filesService.removeAgencyFiles.mockClear());
 
 describe('SystemAdminController access (through the global RolesGuard)', () => {
   const agencyAdmin = { role: 'admin' as const, isSystemAdmin: false, agencyId: 'ag1' };
@@ -76,6 +80,15 @@ describe('SystemAdminService', () => {
       new Prisma.PrismaClientKnownRequestError('Foreign key constraint violated', { code: 'P2003', clientVersion: 'test' }),
     );
     await expect(serviceWith(db).deleteAgency('ag2', 'ag1')).rejects.toBeInstanceOf(ConflictException);
+    // Nothing was deleted, so the agency's files stay too.
+    expect(filesService.removeAgencyFiles).not.toHaveBeenCalled();
+  });
+
+  it("deleting an agency also removes its stored files", async () => {
+    const db = fakePrisma();
+    db.agency.delete.mockResolvedValue({ id: 'ag2' });
+    await serviceWith(db).deleteAgency('ag2', 'ag1');
+    expect(filesService.removeAgencyFiles).toHaveBeenCalledWith('ag2');
   });
 });
 
