@@ -5,10 +5,12 @@ import { AuthController } from './auth.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { env } from '../config/env.js';
+import { AuthThrottlerModule } from './auth-throttle.js';
 
 @Module({
   imports: [
     PassportModule,
+    AuthThrottlerModule,
     // registerAsync: the secret is read when the module is instantiated,
     // after main.ts has validated the environment, never at import time.
     JwtModule.registerAsync({

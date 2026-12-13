@@ -1,0 +1,31 @@
+import { ThrottlerModule } from '@nestjs/throttler';
+
+/**
+ * Rate limits for the public auth endpoints (audit S9). Counters live in
+ * memory: correct for one backend process.
+ * TODO(roadmap step 16): shared storage (Redis) if the API runs on several
+ * instances, and `trust proxy` behind a reverse proxy so `req.ip` is the
+ * client and not the proxy.
+ */
+const MINUTE = 60_000;
+
+/** Client IP as Express sees it. */
+const ipOf = (req: Record<string, any>): string => req.ip ?? req.socket?.remoteAddress ?? 'unknown';
+
+/** The email being tried, normalised so "A@x.dz " and "a@x.dz" share a counter. */
+const emailOf = (req: Record<string, any>): string =>
+  typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+
+export const AuthThrottlerModule = ThrottlerModule.forRoot({
+  errorMessage: 'محاولات كثيرة جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
+  throttlers: [
+    // Per IP: generous, because an agency's staff often share one office IP,
+    // but stops one machine from trying passwords across many accounts.
+    { name: 'ip', ttl: 15 * MINUTE, limit: 30, getTracker: ipOf },
+    // Per IP + account: stops guessing one account's password.
+    { name: 'account', ttl: 15 * MINUTE, limit: 10, getTracker: (req) => `${ipOf(req)}|${emailOf(req)}` },
+  ],
+});
+
+/** Registration creates an agency: a few per hour per IP is plenty. */
+export const REGISTER_LIMIT = { ip: { ttl: 60 * MINUTE, limit: 5 } };

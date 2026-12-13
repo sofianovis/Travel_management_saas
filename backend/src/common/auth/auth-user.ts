@@ -2,8 +2,8 @@ import type { Role } from './roles.js';
 
 /**
  * The signed-in user, as the JWT strategy puts it on the request.
- * TODO(roadmap step 6): reload role, branch and active flags from the
- * database on each request instead of trusting the token for its lifetime.
+ * Everything except `impersonatedBy` is read from the database on each
+ * request (see JwtStrategy.validate).
  */
 export interface AuthUser {
   userId: string;
@@ -14,4 +14,6 @@ export interface AuthUser {
   agencyId: string;
   /** Null for agency admins without a branch and for staff not yet assigned. */
   branchId: string | null;
+  /** Platform admin id when support is acting as this user (impersonation). */
+  impersonatedBy?: string;
 }

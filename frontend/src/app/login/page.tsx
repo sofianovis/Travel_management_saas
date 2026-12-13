@@ -26,7 +26,9 @@ export default function LoginPage() {
       });
 
       if (!res.ok) {
-        throw new Error("البريد الإلكتروني أو كلمة المرور غير صحيحة");
+        // The API explains the refusal: wrong credentials, suspended agency, too many attempts...
+        const body = await res.json().catch(() => null);
+        throw new Error(typeof body?.message === "string" ? body.message : "البريد الإلكتروني أو كلمة المرور غير صحيحة");
       }
 
       const data = await res.json();

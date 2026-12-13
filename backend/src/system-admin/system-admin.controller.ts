@@ -38,8 +38,8 @@ export class SystemAdminController {
 
   @SystemAdminOnly()
   @Post('agencies/:id/impersonate')
-  impersonate(@Param('id') id: string) {
-    return this.systemAdminService.impersonateAgency(id);
+  impersonate(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.systemAdminService.impersonateAgency(id, user);
   }
 
   @SystemAdminOnly()

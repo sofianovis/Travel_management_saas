@@ -1,23 +1,29 @@
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { env } from '../config/env.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import type { Role } from '../common/auth/roles.js';
+import { Role } from '../common/auth/roles.js';
 
 /** Claims signed by AuthService.login and by impersonation. */
-interface JwtPayload {
+export interface JwtPayload {
   sub: string;
   email: string;
-  role: Role;
+  role: string;
   isSystemAdmin?: boolean;
   agencyId: string;
   branchId?: string | null;
+  /** Set on impersonation tokens: the platform admin acting as this user. */
+  impersonatedBy?: string;
 }
+
+export const ACCOUNT_DISABLED = 'تم تعطيل هذا الحساب. يرجى التواصل مع مدير الوكالة.';
+export const AGENCY_SUSPENDED = 'تم تعليق حساب الوكالة. يرجى التواصل مع إدارة المنصة.';
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor() {
+  constructor(private readonly prisma: PrismaService) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -25,15 +31,38 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  /** Becomes `request.user`. */
-  validate(payload: JwtPayload): AuthUser {
+  /**
+   * Becomes `request.user`. The token only proves who the caller is: role,
+   * branch, agency and active flags are read from the database on every
+   * request, so deactivating a user, suspending an agency or moving someone
+   * to another branch or role takes effect immediately instead of when the
+   * 7-day token expires (audit S7). One primary-key query per request.
+   */
+  async validate(payload: JwtPayload): Promise<AuthUser> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        isActive: true,
+        agencyId: true,
+        branchId: true,
+        agency: { select: { isActive: true } },
+      },
+    });
+    // A deleted user (or agency, which cascades) ends the session.
+    if (!user || !user.isActive) throw new UnauthorizedException(ACCOUNT_DISABLED);
+    if (!user.agency.isActive) throw new UnauthorizedException(AGENCY_SUSPENDED);
+
     return {
-      userId: payload.sub,
-      email: payload.email,
-      role: payload.role,
-      isSystemAdmin: payload.isSystemAdmin === true,
-      agencyId: payload.agencyId,
-      branchId: payload.branchId ?? null,
+      userId: user.id,
+      email: user.email,
+      role: user.role as Role,
+      isSystemAdmin: user.role === Role.SuperAdmin,
+      agencyId: user.agencyId,
+      branchId: user.branchId,
+      impersonatedBy: payload.impersonatedBy,
     };
   }
 }

@@ -1,5 +1,6 @@
 import { ArgumentMetadata, BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
+import { AuthService } from '../auth/auth.service.js';
+import { ActivityService } from '../activity/activity.service.js';
 import { Prisma } from '@prisma/client';
 import { SystemAdminController } from './system-admin.controller.js';
 import { SystemAdminService } from './system-admin.service.js';
@@ -20,7 +21,11 @@ function fakePrisma() {
   };
 }
 const serviceWith = (db: ReturnType<typeof fakePrisma>) =>
-  new SystemAdminService(db as unknown as PrismaService, { sign: vi.fn(() => 'token') } as unknown as JwtService);
+  new SystemAdminService(
+    db as unknown as PrismaService,
+    { issueSession: vi.fn(() => ({ access_token: 'token' })) } as unknown as AuthService,
+    { logAction: vi.fn().mockResolvedValue(null) } as unknown as ActivityService,
+  );
 
 describe('SystemAdminController access (through the global RolesGuard)', () => {
   const agencyAdmin = { role: 'admin' as const, isSystemAdmin: false, agencyId: 'ag1' };

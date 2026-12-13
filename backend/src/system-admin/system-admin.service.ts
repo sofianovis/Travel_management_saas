@@ -1,18 +1,23 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Role } from '../common/auth/roles.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { AuthService } from '../auth/auth.service.js';
+import { ActivityService } from '../activity/activity.service.js';
 
 /** Prisma error code for a foreign-key violation. */
 const FOREIGN_KEY_VIOLATION = 'P2003';
 
 @Injectable()
 export class SystemAdminService {
+  private readonly logger = new Logger(SystemAdminService.name);
+
   constructor(
     private prisma: PrismaService,
-    // Same JwtService as AuthModule: one secret, one signing configuration.
-    private jwtService: JwtService,
+    // Sessions are issued exactly like a normal login (one signing configuration).
+    private authService: AuthService,
+    private activityService: ActivityService,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -55,21 +60,34 @@ export class SystemAdminService {
     });
   }
 
-  /** A short-lived token for the agency's first admin, so support can see what they see. */
-  async impersonateAgency(agencyId: string) {
-    await this.findAgencyOrThrow(agencyId);
+  /**
+   * A one-hour session as the agency's oldest admin, so support can see what
+   * they see. Recorded in that agency's activity log (visible to its admins)
+   * and in the server log, and marked in the token (`impersonatedBy`).
+   */
+  async impersonateAgency(agencyId: string, platformAdmin: AuthUser) {
+    const agency = await this.prisma.agency.findUnique({ where: { id: agencyId }, select: { isActive: true } });
+    if (!agency) throw new NotFoundException('الوكالة غير موجودة');
+    // Its users are refused on every request, the support session would be too.
+    if (!agency.isActive) throw new ConflictException('الوكالة معلقة: أعد تفعيلها قبل الدخول إلى حسابها');
+
     const user = await this.prisma.user.findFirst({
-      where: { agencyId, role: Role.Admin },
+      where: { agencyId, role: Role.Admin, isActive: true },
       orderBy: { createdAt: 'asc' },
     });
-    if (!user) throw new NotFoundException('لا يوجد مدير لهذه الوكالة');
+    if (!user) throw new NotFoundException('لا يوجد مدير نشط لهذه الوكالة');
 
-    // TODO(roadmap step 6): record impersonations in an audit log.
-    const payload = { email: user.email, sub: user.id, role: user.role, agencyId: user.agencyId, branchId: user.branchId };
-    return {
-      access_token: this.jwtService.sign(payload, { expiresIn: '1h' }),
-      user: { id: user.id, name: user.name, email: user.email, role: user.role, agencyId: user.agencyId, branchId: user.branchId },
-    };
+    // Recorded before the token is issued: no unrecorded support session.
+    await this.activityService.logAction(
+      platformAdmin.userId,
+      agencyId,
+      null,
+      'دخول الدعم الفني',
+      `دخل فريق دعم المنصة (${platformAdmin.email}) إلى حساب الوكالة بصفة ${user.name} لمدة ساعة`,
+    );
+    this.logger.log(`Impersonation: ${platformAdmin.email} -> agency ${agencyId} as user ${user.id}`);
+
+    return this.authService.issueSession(user, { impersonatedBy: platformAdmin.userId, expiresIn: '1h' });
   }
 
   /**
