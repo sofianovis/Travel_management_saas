@@ -3,8 +3,6 @@ import { apiFetch, apiErrorMessage } from "@/lib/api";
 
 import { useState, useEffect } from "react";
 import { generatePDF } from "@/lib/pdfGenerator";
-import { Sidebar } from "@/components/Sidebar";
-import { Navbar } from "@/components/Navbar";
 import { Wallet, ArrowDownToLine, ArrowUpToLine, FileText, Plus, Search, Trash2, Printer, CheckCircle, Clock, PieChart, Landmark, Download, AlertCircle } from "lucide-react";
 import { API_URL } from "@/lib/config";
 
@@ -269,11 +267,9 @@ export default function FinancePage() {
 
   return (
     <>
-    <div className="flex min-h-screen bg-background text-gray-900 print:bg-white print:block">
-      <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto print:overflow-visible print:p-0">
+    <div className="print:bg-white print:block">
+      <div className="print:overflow-visible print:p-0">
         <div className="print:hidden">
-        <Navbar />
         
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <div>
@@ -554,7 +550,7 @@ export default function FinancePage() {
       )}
 
       </div>
-      </main>
+      </div>
     </div>
 
       {/* New transaction modal (restored from commit 42f29a0, where it was last rendered) */}

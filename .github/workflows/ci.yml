@@ -1,7 +1,7 @@
 # Continuous integration: every push and pull request must pass lint,
 # typecheck, unit tests and end-to-end tests (backend), and typecheck and a
-# production build (frontend). Frontend ESLint joins once the pages are
-# rewritten (roadmap step 14).
+# production build (frontend). Frontend ESLint covers the files already
+# clean (lint:ratchet) and grows to all pages with the rewrite (step 14).
 name: CI
 
 on:
@@ -80,6 +80,8 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       - run: npm ci
+      # Lints the files already clean; step 14 widens it page by page.
+      - run: npm run lint:ratchet
       - run: npm run typecheck
       - run: npm run build
         env:

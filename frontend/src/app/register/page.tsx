@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Building2, Mail, Lock, User, Globe, ArrowRight, Activity } from "lucide-react";
+import { Building2, Mail, Lock, User, Globe, Activity } from "lucide-react";
 import { API_URL } from "@/lib/config";
+import { saveSession } from "@/lib/session";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -36,12 +37,10 @@ export default function RegisterPage() {
       }
 
       const data = await res.json();
-      localStorage.setItem("token", data.access_token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      
-      router.push("/");
-    } catch (err: any) {
-      setError(err.message);
+      saveSession(data.access_token, data.user);
+      router.replace("/");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "حدث خطأ أثناء التسجيل");
     } finally {
       setLoading(false);
     }

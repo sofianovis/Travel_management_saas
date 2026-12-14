@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LogIn, Mail, Lock, ArrowRight, Activity } from "lucide-react";
 import { API_URL } from "@/lib/config";
+import { safeNextPath, saveSession } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -32,12 +33,11 @@ export default function LoginPage() {
       }
 
       const data = await res.json();
-      localStorage.setItem("token", data.access_token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      
-      router.push("/");
-    } catch (err: any) {
-      setError(err.message);
+      saveSession(data.access_token, data.user);
+      // Back to the page that asked for a sign-in (same-site paths only).
+      router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "تعذر تسجيل الدخول");
     } finally {
       setLoading(false);
     }

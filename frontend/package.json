@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell \"src/app/(dashboard)/layout.tsx\" src/app/layout.tsx src/app/login src/app/register",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

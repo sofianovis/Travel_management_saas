@@ -1,12 +1,11 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Navbar } from '@/components/Navbar';
-import { Sidebar } from '@/components/Sidebar';
 import { Settings, CheckCircle, XCircle, Activity, Building, LogIn, CalendarDays, Trash2, DollarSign, Users, Plane, Briefcase, FileText } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
 import { API_URL } from "@/lib/config";
+import { startImpersonation } from "@/lib/session";
 
 export default function SystemAdminPage() {
   const router = useRouter();
@@ -130,10 +129,7 @@ export default function SystemAdminPage() {
       });
       if (res.ok) {
         const data = await res.json();
-        localStorage.setItem("original_token", localStorage.getItem("token") || "");
-        localStorage.setItem("original_user", localStorage.getItem("user") || "");
-        localStorage.setItem("token", data.access_token);
-        localStorage.setItem("user", JSON.stringify(data.user));
+        startImpersonation(data.access_token, data.user);
         window.location.href = "/";
       } else {
         alert("لا يمكن الدخول لهذه الوكالة، قد لا يكون لها مدير!");
@@ -236,11 +232,9 @@ export default function SystemAdminPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex" dir="rtl">
-      <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto">
+    <div>
+      <div>
         <div className="max-w-7xl mx-auto">
-          <Navbar />
 
           <div className="flex items-center justify-between mb-8 mt-6">
             <div>
@@ -614,7 +608,7 @@ export default function SystemAdminPage() {
           </div>
 
         </div>
-      </main>
+      </div>
     </div>
   );
 }

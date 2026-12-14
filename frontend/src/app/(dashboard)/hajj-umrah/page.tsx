@@ -3,9 +3,7 @@ import { apiFetch, apiErrorMessage } from "@/lib/api";
 
 
 import { useState, useEffect } from "react";
-import { Sidebar } from "@/components/Sidebar";
 import { UmrahOperationsModal } from "@/components/UmrahOperationsModal";
-import { Navbar } from "@/components/Navbar";
 import { Moon, Plus, Search, Edit2, Trash2, Users, PlaneTakeoff, Building2, MapPin, CalendarDays, CheckCircle, Clock, MessageCircle, FileText } from "lucide-react";
 import { API_URL } from "@/lib/config";
 
@@ -498,10 +496,8 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
   return (
     <>
-    <div className="flex min-h-screen bg-background text-gray-900 print:hidden">
-      <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <Navbar />
+    <div className="print:hidden">
+      <div>
         
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <div>
@@ -681,7 +677,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
             </table>
           </div>
         </div>
-      </main>
+      </div>
 
       {/* Package Form Modal */}
       {isModalOpen && (

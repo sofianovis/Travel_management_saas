@@ -1,16 +1,26 @@
+import { clearSession, getToken, isImpersonating, loginUrl, SELECTED_BRANCH_KEY, stopImpersonation } from "./session";
+
+/**
+ * fetch() with the session token, and the admin's branch filter on reads.
+ * A 401 means the session is over (expired, user disabled, agency
+ * suspended): sign out and go to the sign-in page, which brings the user
+ * back here afterwards. A support session that expires returns to the
+ * platform admin's own account instead.
+ */
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-  const selectedBranch = typeof window !== 'undefined' ? localStorage.getItem('selectedBranchId') : null;
-  
+  const isBrowser = typeof window !== "undefined";
+  const token = getToken();
+  const selectedBranch = isBrowser ? localStorage.getItem(SELECTED_BRANCH_KEY) : null;
+
   const headers = new Headers(init?.headers);
   if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
+    headers.set("Authorization", `Bearer ${token}`);
   }
 
   let finalUrl = input.toString();
-  if (selectedBranch && (!init?.method || init?.method === 'GET')) {
-    const separator = finalUrl.includes('?') ? '&' : '?';
-    finalUrl = `${finalUrl}${separator}branchId=${selectedBranch}`;
+  if (selectedBranch && (!init?.method || init?.method === "GET")) {
+    const separator = finalUrl.includes("?") ? "&" : "?";
+    finalUrl = `${finalUrl}${separator}branchId=${encodeURIComponent(selectedBranch)}`;
   }
 
   const response = await fetch(finalUrl, {
@@ -18,12 +28,16 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
     headers,
   });
 
-  if (response.status === 401) {
-    // Token expired or invalid
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/login';
+  if (response.status === 401 && token && isBrowser) {
+    if (isImpersonating()) {
+      stopImpersonation();
+      // A full page load on purpose: apiFetch runs outside React, and every
+      // page must drop the data of the session that just ended.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.href = "/system-admin";
+    } else {
+      clearSession();
+      window.location.href = loginUrl(window.location.pathname + window.location.search);
     }
   }
 

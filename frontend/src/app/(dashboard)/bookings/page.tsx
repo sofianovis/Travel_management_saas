@@ -2,8 +2,6 @@
 import { apiFetch } from "@/lib/api";
 
 import { useState, useEffect } from "react";
-import { Sidebar } from "@/components/Sidebar";
-import { Navbar } from "@/components/Navbar";
 import { Plus, Search, Edit2, Trash2, CalendarCheck, Plane, Building2, Ticket, Car, FileText, Printer, MessageCircle, Download, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { NewBookingModal } from "@/components/NewBookingModal";
 import { generatePDF } from "@/lib/pdfGenerator";
@@ -283,10 +281,8 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
   if (!isMounted) return null; // Prevent hydration errors
 
   return (
-    <div className="flex min-h-screen bg-background">
-      <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <Navbar />
+    <div>
+      <div>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
           <div className="bg-white rounded-2xl p-5 border border-gray-100 shadow-sm flex items-center gap-4">
@@ -606,7 +602,7 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
           </div>
         </div>
       )}
-</main>
+</div>
 
       
       <NewBookingModal lookups={lookups} 

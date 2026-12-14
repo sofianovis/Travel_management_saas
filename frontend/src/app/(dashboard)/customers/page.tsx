@@ -2,8 +2,6 @@
 import { apiFetch } from "@/lib/api";
 
 import { useState, useEffect } from "react";
-import { Sidebar } from "@/components/Sidebar";
-import { Navbar } from "@/components/Navbar";
 import { Users, UserPlus, Search, Edit2, Trash2, Phone, Briefcase, Crown, User, ShieldAlert, CheckCircle, Download, History, Paperclip, Users2, Eye, Copy, X, CreditCard, FileText, Activity, PlaneTakeoff, Plus, MinusCircle, Link as LinkIcon } from "lucide-react";
 import { API_URL } from "@/lib/config";
 import { SecureImage } from "@/components/SecureImage";
@@ -370,10 +368,8 @@ export default function CustomersPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="flex min-h-screen bg-background text-gray-900">
-      <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <Navbar />
+    <div>
+      <div>
         
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <div>
@@ -540,7 +536,7 @@ export default function CustomersPage() {
             </table>
           </div>
         </div>
-      </main>
+      </div>
 
       {/* Customer View Profile Modal */}
       {isViewModalOpen && viewingCustomer && (

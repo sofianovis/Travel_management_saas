@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller.js';
+import { SessionController } from './session.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { env } from '../config/env.js';
@@ -20,7 +21,7 @@ import { AuthThrottlerModule } from './auth-throttle.js';
       }),
     }),
   ],
-  controllers: [AuthController],
+  controllers: [AuthController, SessionController],
   providers: [AuthService, JwtStrategy],
   // JwtModule is exported so other modules (e.g. system-admin impersonation)
   // sign tokens with the same, single source of configuration.

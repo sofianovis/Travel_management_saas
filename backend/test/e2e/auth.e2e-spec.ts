@@ -83,6 +83,21 @@ describe('tokens are not trusted for role or branch', () => {
   });
 });
 
+describe('GET /auth/me', () => {
+  it('needs a session', async () => {
+    expect((await api.get('/auth/me')).status).toBe(401);
+  });
+
+  it('returns the user as stored now, without the password', async () => {
+    const emp = await api.addStaff(adminB, 'employee', branchB1);
+    await api.patch(`/settings/users/${emp.user.id}`, adminB.token, { role: 'branch_manager', branchId: branchB2 });
+    const me = await api.get('/auth/me', emp.token);
+    expect(me.status).toBe(200);
+    expect(me.json).toMatchObject({ id: emp.user.id, role: 'branch_manager', branchId: branchB2, isSystemAdmin: false, impersonated: false });
+    expect(JSON.stringify(me.json)).not.toMatch(/password/i);
+  });
+});
+
 describe('agency suspension', () => {
   it('ends every session, blocks sign-in and impersonation, and recovers on reactivation', async () => {
     const agency = adminB.user.agencyId;
@@ -105,6 +120,7 @@ describe('impersonation', () => {
     expect(claims.impersonatedBy).toBe(platform.user.id);
     expect(claims.exp - claims.iat).toBe(3600);
     expect((await api.get('/bookings', res.json.access_token)).status).toBe(200);
+    expect((await api.get('/auth/me', res.json.access_token)).json.impersonated).toBe(true);
 
     const feed = (await api.get('/activity', adminB.token)).json as Array<{ action: string }>;
     expect(feed.map((e) => e.action)).toContain('دخول الدعم الفني');

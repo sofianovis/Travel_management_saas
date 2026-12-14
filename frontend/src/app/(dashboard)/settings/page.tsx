@@ -2,8 +2,6 @@
 import { apiFetch, apiErrorMessage } from "@/lib/api";
 
 import { useState, useEffect, useRef } from "react";
-import { Sidebar } from "@/components/Sidebar";
-import { Navbar } from "@/components/Navbar";
 import { Save, Building2, Phone, MapPin, Mail, Target, Image as ImageIcon, Plus, Trash2, Edit2, CheckCircle2, UserPlus, Users , Settings, CreditCard, MessageSquare, FileText } from 'lucide-react';
 import { API_URL } from "@/lib/config";
 import { SecureImage } from "@/components/SecureImage";
@@ -157,11 +155,9 @@ export default function SettingsPage() {
   if (!isMounted) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50 flex" dir="rtl">
-      <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto">
+    <div>
+      <div>
           <div className="max-w-6xl mx-auto">
-            <Navbar />
 
             <div className="flex items-center justify-between mb-8">
               <div>
@@ -483,7 +479,7 @@ export default function SettingsPage() {
               </div>
             )}
             </div>
-        </main>
+        </div>
 
       {/* Branch Modal */}
       {showBranchModal && (

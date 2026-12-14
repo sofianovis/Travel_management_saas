@@ -2,8 +2,6 @@
 import { apiFetch } from "@/lib/api";
 
 import { useState, useEffect } from "react";
-import { Sidebar } from "@/components/Sidebar";
-import { Navbar } from "@/components/Navbar";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
 import { API_URL } from "@/lib/config";
@@ -182,10 +180,8 @@ export default function Home() {
   const targetPercentage = Math.min(Math.round((currentMonthRevenue / monthlyTarget) * 100), 100);
 
   return (
-    <div className="flex min-h-screen bg-gray-50 text-gray-900">
-      <Sidebar />
-      <main className="flex-1 p-4 md:p-8 overflow-y-auto">
-        <Navbar />
+    <div>
+      <div>
 
         {announcements.length > 0 && (
           <div className="my-6 space-y-3">
@@ -468,7 +464,7 @@ export default function Home() {
           </div>
         </div>
 
-      </main>
+      </div>
     </div>
   );
 }

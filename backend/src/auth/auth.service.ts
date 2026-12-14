@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { Role } from '../common/auth/roles.js';
 import { AGENCY_SUSPENDED, JwtPayload } from './jwt.strategy.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
 
 const BCRYPT_COST = 10;
 const INVALID_CREDENTIALS = 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
@@ -107,15 +108,34 @@ export class AuthService implements OnModuleInit {
     };
     return {
       access_token: options.expiresIn ? this.jwtService.sign(payload, { expiresIn: options.expiresIn }) : this.jwtService.sign(payload),
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        isSystemAdmin,
-        agencyId: user.agencyId,
-        branchId: user.branchId,
-      },
+      user: publicUser(user),
     };
   }
+
+  /**
+   * The signed-in user as stored now (GET /auth/me). The frontend calls it
+   * when the app loads, so a role or branch change made since sign-in shows
+   * up in the menu at once. JwtStrategy has already rejected disabled users
+   * and suspended agencies.
+   */
+  async currentUser(caller: AuthUser) {
+    const user = await this.prisma.user.findUnique({ where: { id: caller.userId }, select: SESSION_USER_SELECT });
+    if (!user) throw new UnauthorizedException(INVALID_CREDENTIALS);
+    return { ...publicUser(user), impersonated: Boolean(caller.impersonatedBy) };
+  }
+}
+
+const SESSION_USER_SELECT = { id: true, name: true, email: true, role: true, agencyId: true, branchId: true } as const;
+
+/** What the frontend may know about the signed-in user (never the password hash). */
+function publicUser(user: SessionUser) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    isSystemAdmin: user.role === Role.SuperAdmin,
+    agencyId: user.agencyId,
+    branchId: user.branchId,
+  };
 }

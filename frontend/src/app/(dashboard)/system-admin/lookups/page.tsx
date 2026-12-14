@@ -1,8 +1,6 @@
 "use client";
 
 import { useState, useEffect } from 'react';
-import { Navbar } from '@/components/Navbar';
-import { Sidebar } from '@/components/Sidebar';
 import { Settings, Plus, Trash2, Plane, Building, MapPin } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { apiFetch } from '@/lib/api';
@@ -122,11 +120,9 @@ export default function LookupsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex" dir="rtl">
-      <Sidebar />
-      <main className="flex-1 p-8 overflow-y-auto">
+    <div>
+      <div>
         <div className="max-w-7xl mx-auto">
-          <Navbar />
           
           <div className="flex justify-between items-center mb-8 mt-4">
             <div>
@@ -307,7 +303,7 @@ export default function LookupsPage() {
           )}
 
         </div>
-      </main>
+      </div>
     </div>
   );
 }
