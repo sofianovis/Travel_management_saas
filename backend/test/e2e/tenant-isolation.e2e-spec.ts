@@ -1,0 +1,122 @@
+/**
+ * Tenant isolation (audit S2, S3, S7): an agency can never read, change or
+ * delete another agency's records, nor point its own records at another
+ * agency's customers, branches or packages. Every refusal is a 404 (or 400
+ * for a reference in a body), so ids of other agencies cannot be probed.
+ */
+import { Api, Session, startApi } from './support/api.js';
+
+let api: Api;
+let a: Session;
+let b: Session;
+
+/** One record of each kind, owned by agency A. */
+const owned = {} as { customer: string; booking: string; finance: string; shift: string; pkg: string; pilgrim: string };
+
+beforeAll(async () => {
+  api = await startApi();
+  a = await api.registerAgency('a');
+  b = await api.registerAgency('b');
+
+  owned.customer = (await api.post('/customers', a.token, { name: 'عميل أ' })).json.id;
+  owned.booking = (await api.post('/bookings', a.token, { customerName: 'عميل أ', type: 'طيران', amount: 1000 })).json.id;
+  owned.finance = (await api.post('/finance', a.token, { type: 'دخل', category: 'أخرى', amount: 50, date: '2026-12-13' })).json.id;
+  owned.shift = (await api.post('/shifts/open', a.token, { startingCash: 0 })).json.id;
+  owned.pkg = (await api.post('/umrah', a.token, { name: 'عمرة أ', capacity: 5, prices: { quad: 1000 } })).json.id;
+  const booked = await api.post(`/umrah/${owned.pkg}/book`, a.token, {
+    customerId: owned.customer, membersToBook: [{ id: owned.customer, name: 'عميل أ' }], roomType: 'quad', isPaid: false,
+  });
+  owned.pilgrim = booked.json.pilgrims[0].id;
+});
+afterAll(() => api?.stop());
+
+describe("another agency cannot touch A's records", () => {
+  const cases: Array<[string, () => [string, string, unknown?]]> = [
+    ['GET customer', () => ['GET', `/customers/${owned.customer}`]],
+    ['PATCH customer', () => ['PATCH', `/customers/${owned.customer}`, { notes: 'x' }]],
+    ['DELETE customer', () => ['DELETE', `/customers/${owned.customer}`]],
+    ['GET booking', () => ['GET', `/bookings/${owned.booking}`]],
+    ['PATCH booking', () => ['PATCH', `/bookings/${owned.booking}`, { notes: 'x' }]],
+    ['DELETE booking', () => ['DELETE', `/bookings/${owned.booking}`]],
+    ['GET finance entry', () => ['GET', `/finance/${owned.finance}`]],
+    ['PATCH finance entry', () => ['PATCH', `/finance/${owned.finance}`, { notes: 'x' }]],
+    ['DELETE finance entry', () => ['DELETE', `/finance/${owned.finance}`]],
+    ['close shift', () => ['PATCH', `/shifts/${owned.shift}/close`, { actualEndingCash: 0 }]],
+    ['GET Umrah package', () => ['GET', `/umrah/${owned.pkg}`]],
+    ['PATCH Umrah package', () => ['PATCH', `/umrah/${owned.pkg}`, { name: 'x' }]],
+    ['DELETE Umrah package', () => ['DELETE', `/umrah/${owned.pkg}`]],
+    ['PATCH pilgrim', () => ['PATCH', `/umrah/pilgrims/${owned.pilgrim}`, { name: 'x' }]],
+  ];
+
+  it.each(cases)('%s -> 404', async (_label, request) => {
+    const [method, path, body] = request();
+    const res = await api.call(method, path, b.token, body);
+    expect(res.status).toBe(404);
+  });
+
+  it("cannot remove A's pilgrim through B's own package", async () => {
+    const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', prices: { quad: 1 } })).json.id;
+    expect((await api.del(`/umrah/${pkgB}/pilgrims/${owned.pilgrim}`, b.token)).status).toBe(404);
+    expect((await api.post(`/umrah/${pkgB}/cancel-booking`, b.token, { pilgrimId: owned.pilgrim })).status).toBe(404);
+    const { rowCount } = await api.db.query('SELECT 1 FROM "Pilgrim" WHERE id = $1', [owned.pilgrim]);
+    expect(rowCount).toBe(1);
+  });
+
+  it("does not list A's records", async () => {
+    for (const path of ['/customers', '/bookings', '/finance', '/shifts', '/umrah', '/activity']) {
+      const res = await api.get(path, b.token);
+      expect(res.status, path).toBe(200);
+      const ids = (res.json as Array<{ id: string }>).map((r) => r.id);
+      expect(ids, path).not.toContain(owned.customer);
+      expect(ids, path).not.toContain(owned.booking);
+      expect(ids, path).not.toContain(owned.finance);
+      expect(ids, path).not.toContain(owned.pkg);
+    }
+    expect((await api.get('/settings/users', b.token)).json.map((u: { email: string }) => u.email)).not.toContain(a.user.email);
+  });
+
+  it('records are still intact for A', async () => {
+    expect((await api.get(`/customers/${owned.customer}`, a.token)).status).toBe(200);
+    expect((await api.get(`/bookings/${owned.booking}`, a.token)).status).toBe(200);
+    expect((await api.get(`/finance/${owned.finance}`, a.token)).status).toBe(200);
+    expect((await api.get(`/umrah/${owned.pkg}`, a.token)).json.pilgrims).toHaveLength(1);
+  });
+});
+
+describe("B cannot reference A's records from its own", () => {
+  it("refuses A's customer on a booking, finance entry or Umrah booking", async () => {
+    expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'طيران', amount: 1, customerId: owned.customer })).status).toBe(400);
+    expect((await api.post('/finance', b.token, { type: 'دخل', category: 'أخرى', amount: 1, date: '2026-12-13', customerId: owned.customer })).status).toBe(400);
+    const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', prices: { quad: 1 } })).json.id;
+    const res = await api.post(`/umrah/${pkgB}/book`, b.token, {
+      customerId: owned.customer, membersToBook: [{ id: owned.customer }], roomType: 'quad', isPaid: false,
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it("refuses A's branch on a booking or a till shift", async () => {
+    expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'طيران', amount: 1, branchId: a.user.branchId })).status).toBe(400);
+    expect((await api.post('/shifts/open', b.token, { startingCash: 0, branchId: a.user.branchId })).status).toBe(400);
+  });
+
+  it("refuses booking onto A's package", async () => {
+    const custB = (await api.post('/customers', b.token, { name: 'عميل ب' })).json.id;
+    const res = await api.post(`/umrah/${owned.pkg}/book`, b.token, { customerId: custB, membersToBook: [{ id: custB }], roomType: 'quad', isPaid: false });
+    expect([400, 404]).toContain(res.status);
+  });
+
+  it('ignores agencyId in request bodies', async () => {
+    const created = await api.post('/customers', b.token, { name: 'عميل', agencyId: a.user.agencyId });
+    expect(created.json.agencyId).toBe(b.user.agencyId);
+    const moved = await api.patch(`/customers/${created.json.id}`, b.token, { agencyId: a.user.agencyId });
+    expect(moved.json.agencyId).toBe(b.user.agencyId);
+  });
+
+  it("cannot manage A's staff or branches", async () => {
+    const emp = await api.addStaff(a, 'employee', a.user.branchId);
+    expect((await api.patch(`/settings/users/${emp.user.id}`, b.token, { role: 'admin' })).status).toBe(404);
+    expect((await api.del(`/settings/users/${emp.user.id}`, b.token)).status).toBe(404);
+    const branchA = await api.addBranch(a, 'فرع أ');
+    expect((await api.del(`/settings/branches/${branchA}`, b.token)).status).toBe(404);
+  });
+});
