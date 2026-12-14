@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LogIn, Mail, Lock, ArrowRight, Activity } from "lucide-react";
-import { API_URL } from "@/lib/config";
-import { safeNextPath, saveSession } from "@/lib/session";
+import { api, errorMessage, type SessionResponse } from "@/lib/api";
+import { safeNextPath, startSession } from "@/lib/session";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -20,24 +20,18 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/auth/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!res.ok) {
-        // The API explains the refusal: wrong credentials, suspended agency, too many attempts...
-        const body = await res.json().catch(() => null);
-        throw new Error(typeof body?.message === "string" ? body.message : "البريد الإلكتروني أو كلمة المرور غير صحيحة");
-      }
-
-      const data = await res.json();
-      saveSession(data.access_token, data.user);
+      // The API sets the httpOnly refresh cookie; the access token stays in memory.
+      // A refusal carries the API's explanation: wrong credentials, suspended agency, too many attempts...
+      const session = await api.post<SessionResponse>(
+        "/auth/login",
+        { email, password },
+        { fallback: "البريد الإلكتروني أو كلمة المرور غير صحيحة" },
+      );
+      startSession(session);
       // Back to the page that asked for a sign-in (same-site paths only).
       router.replace(safeNextPath(new URLSearchParams(window.location.search).get("next")));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر تسجيل الدخول");
+      setError(errorMessage(err, "تعذر تسجيل الدخول"));
     } finally {
       setLoading(false);
     }

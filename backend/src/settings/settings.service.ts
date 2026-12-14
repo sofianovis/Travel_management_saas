@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { revokeUserSessions } from '../auth/refresh-tokens.service.js';
 import { Role } from '../common/auth/roles.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
@@ -146,7 +147,7 @@ export class SettingsService {
     if (dto.branchId) await this.findBranchOrThrow(agencyId, dto.branchId);
     if (dto.email && dto.email !== target.email) await this.assertEmailAvailable(dto.email);
 
-    return this.prisma.user.update({
+    const updated = await this.prisma.user.update({
       where: { id },
       data: {
         name: dto.name,
@@ -158,6 +159,9 @@ export class SettingsService {
       },
       select: PUBLIC_USER_SELECT,
     });
+    // A new password signs the account out everywhere (e.g. after a leak).
+    if (dto.password) await revokeUserSessions(this.prisma, id);
+    return updated;
   }
 
   /** Soft delete: deactivates the account so history stays attributable. */
@@ -166,11 +170,13 @@ export class SettingsService {
     if (!target) throw new NotFoundException('الموظف غير موجود');
     this.assertCanManage(target.role, callerRole);
 
-    return this.prisma.user.update({
+    const deactivated = await this.prisma.user.update({
       where: { id },
       data: { isActive: false },
       select: PUBLIC_USER_SELECT,
     });
+    await revokeUserSessions(this.prisma, id);
+    return deactivated;
   }
 
   // ==========================

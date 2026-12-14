@@ -6,6 +6,13 @@ import { RegisterDto } from './dto/register.dto.js';
 import { Role } from '../common/auth/roles.js';
 import { AGENCY_SUSPENDED, JwtPayload } from './jwt.strategy.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { IssuedRefreshToken, RefreshTokensService, SESSION_ENDED } from './refresh-tokens.service.js';
+
+/** What sign-in returns: the JSON body, plus a refresh token the controller puts in a cookie. */
+export interface StartedSession {
+  body: ReturnType<AuthService['issueSession']>;
+  refresh?: IssuedRefreshToken;
+}
 
 const BCRYPT_COST = 10;
 const INVALID_CREDENTIALS = 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
@@ -32,6 +39,7 @@ export class AuthService implements OnModuleInit {
   constructor(
     private jwtService: JwtService,
     private prisma: PrismaService,
+    private refreshTokens: RefreshTokensService,
   ) {}
 
   async onModuleInit() {
@@ -51,7 +59,36 @@ export class AuthService implements OnModuleInit {
     const passwordOk = await bcrypt.compare(password, user?.password ?? this.dummyHash);
     if (!user || !passwordOk || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS);
     if (!user.agency.isActive) throw new ForbiddenException(AGENCY_SUSPENDED);
-    return this.issueSession(user);
+    return this.startSession(user);
+  }
+
+  /** A new sign-in: short access token in the body, refresh token for the cookie. */
+  private async startSession(user: SessionUser): Promise<StartedSession> {
+    return { body: this.issueSession(user), refresh: await this.refreshTokens.issue(user.id) };
+  }
+
+  /**
+   * Exchanges the refresh cookie for a new access token (and, normally, a
+   * new refresh token). The account and agency are checked again, so a
+   * deactivated user or suspended agency cannot renew.
+   */
+  async refresh(token: string | undefined): Promise<StartedSession> {
+    if (!token) throw new UnauthorizedException(SESSION_ENDED);
+    const rotation = await this.refreshTokens.rotate(token);
+    const user = await this.prisma.user.findUnique({
+      where: { id: rotation.userId },
+      include: { agency: { select: { isActive: true } } },
+    });
+    if (!user || !user.isActive || !user.agency.isActive) {
+      await this.refreshTokens.revokeFamily(rotation.familyId);
+      throw new UnauthorizedException(SESSION_ENDED);
+    }
+    return { body: this.issueSession(user), refresh: rotation.next };
+  }
+
+  /** Sign-out: the refresh token stops working at once, not when it expires. */
+  async logout(token: string | undefined): Promise<void> {
+    if (token) await this.refreshTokens.revoke(token);
   }
 
   async registerAgency(data: RegisterDto) {
@@ -87,7 +124,7 @@ export class AuthService implements OnModuleInit {
       });
     });
 
-    return this.issueSession(user);
+    return this.startSession(user);
   }
 
   /**

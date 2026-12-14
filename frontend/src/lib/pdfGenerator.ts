@@ -1,3 +1,4 @@
+import { toast } from "sonner";
 export const generatePDF = async (elementId: string, filename: string) => {
   try {
     const element = document.getElementById(elementId);
@@ -12,7 +13,7 @@ export const generatePDF = async (elementId: string, filename: string) => {
     // Create a new window for printing
     const printWindow = window.open('', '_blank', 'width=800,height=900');
     if (!printWindow) {
-      alert('الرجاء السماح بالنوافذ المنبثقة (Pop-ups) لطباعة/تصدير الإيصال');
+      toast.warning('الرجاء السماح بالنوافذ المنبثقة (Pop-ups) لطباعة/تصدير الإيصال');
       return;
     }
 
@@ -46,6 +47,6 @@ export const generatePDF = async (elementId: string, filename: string) => {
 
   } catch (err) {
     console.error('Error generating PDF:', err);
-    alert('حدث خطأ أثناء إنشاء ملف PDF');
+    toast.error('حدث خطأ أثناء إنشاء ملف PDF');
   }
 };

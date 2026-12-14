@@ -30,6 +30,11 @@ async function bootstrap() {
   app.use(helmet());
   // The API does not advertise its framework.
   app.disable('x-powered-by');
+  // Which proxies may report the client IP (X-Forwarded-For), used by the
+  // sign-in rate limits. Default "loopback": the Next.js /api proxy on the
+  // same machine. In production, the front proxy (nginx...) must overwrite
+  // X-Forwarded-For with the real client address, so clients cannot fake it.
+  app.set('trust proxy', config.TRUST_PROXY);
 
   // Validates and whitelists every DTO-typed body/query/param.
   app.useGlobalPipes(createValidationPipe());

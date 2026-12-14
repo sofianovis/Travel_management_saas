@@ -1,223 +1,87 @@
 "use client";
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Settings, CheckCircle, XCircle, Activity, Building, LogIn, CalendarDays, Trash2, DollarSign, Users, Plane, Briefcase, FileText } from 'lucide-react';
-import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
-import { API_URL } from "@/lib/config";
+import {
+  api,
+  queryKeys,
+  useAgencies,
+  useAnnouncements,
+  useApiAction,
+  usePlans,
+  usePlatformInvoices,
+  type SessionResponse,
+  type SubscriptionPlan,
+} from '@/lib/api';
 import { startImpersonation } from "@/lib/session";
 
 export default function SystemAdminPage() {
-  const router = useRouter();
-  const [agencies, setAgencies] = useState<any[]>([]);
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [plans, setPlans] = useState<any[]>([]);
-  const [invoices, setInvoices] = useState<any[]>([]);
+  // The app shell keeps non-platform admins out of this page.
+  const { data: agencies = [] } = useAgencies();
+  const { data: announcements = [] } = useAnnouncements();
+  const { data: plans = [] } = usePlans();
+  const { data: invoices = [] } = usePlatformInvoices();
+  // Unsaved edits to the plan cards, by plan id.
+  const [planEdits, setPlanEdits] = useState<Record<string, Partial<SubscriptionPlan>>>({});
+  const editPlan = (id: string, patch: Partial<SubscriptionPlan>) =>
+    setPlanEdits((edits) => ({ ...edits, [id]: { ...edits[id], ...patch } }));
   const [newAnnouncement, setNewAnnouncement] = useState({ title: '', content: '', type: 'info' });
-  const [isMounted, setIsMounted] = useState(false);
-  const [userRole, setUserRole] = useState("employee");
+  const run = useApiAction();
 
-  useEffect(() => {
-    setIsMounted(true);
-    const u = localStorage.getItem("user");
-    if(u) {
-      const parsed = JSON.parse(u);
-      if (!parsed.isSystemAdmin) {
-        router.push('/');
-        return;
-      }
-      setUserRole(parsed.role);
-    } else {
-      router.push('/login');
-      return;
-    }
-    fetchAgencies();
-    fetchAnnouncements();
-    fetchPlans();
-    fetchInvoices();
-  }, []);
+  const toggleStatus = (id: string, currentStatus: boolean) =>
+    run(() => api.patch(`/system-admin/agencies/${id}/status`, { isActive: !currentStatus }), { invalidate: [queryKeys.agencies] });
 
-  const fetchInvoices = async () => {
-    try {
-      const res = await apiFetch(`${API_URL}/system-admin/invoices`);
-      if (res.ok) {
-        const data = await res.json();
-        setInvoices(Array.isArray(data) ? data : []);
-      }
-    } catch (err) { console.error(err); }
-  };
+  const updatePlan = (id: string, plan: string) =>
+    run(() => api.patch(`/system-admin/agencies/${id}/plan`, { plan }), { invalidate: [queryKeys.agencies] });
 
-  const fetchPlans = async () => {
-    try {
-      const res = await apiFetch(`${API_URL}/system-admin/plans`);
-      if (res.ok) {
-        const data = await res.json();
-        setPlans(Array.isArray(data) ? data : []);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const fetchAnnouncements = async () => {
-    try {
-      const res = await apiFetch(`${API_URL}/system-admin/announcements`);
-      if (res.ok) {
-        const data = await res.json();
-        setAnnouncements(Array.isArray(data) ? data : []);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const fetchAgencies = async () => {
-    try {
-      const res = await apiFetch(`${API_URL}/system-admin/agencies`);
-      if (res.ok) {
-        const data = await res.json();
-        setAgencies(Array.isArray(data) ? data : []);
-      }
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const toggleStatus = async (id: string, currentStatus: boolean) => {
-    try {
-      await apiFetch(`${API_URL}/system-admin/agencies/${id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !currentStatus })
-      });
-      fetchAgencies();
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const updatePlan = async (id: string, plan: string) => {
-    try {
-      await apiFetch(`${API_URL}/system-admin/agencies/${id}/plan`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan })
-      });
-      fetchAgencies();
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const updateSubscriptionEnd = async (id: string, dateStr: string) => {
-    try {
-      await apiFetch(`${API_URL}/system-admin/agencies/${id}/subscription`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscriptionEnd: dateStr || null })
-      });
-      fetchAgencies();
-    } catch (err) {
-      console.error(err);
-    }
-  };
+  const updateSubscriptionEnd = (id: string, dateStr: string) =>
+    run(() => api.patch(`/system-admin/agencies/${id}/subscription`, { subscriptionEnd: dateStr || null }), {
+      invalidate: [queryKeys.agencies],
+    });
 
   const handleImpersonate = async (id: string) => {
-    try {
-      const res = await apiFetch(`${API_URL}/system-admin/agencies/${id}/impersonate`, {
-        method: 'POST'
-      });
-      if (res.ok) {
-        const data = await res.json();
-        startImpersonation(data.access_token, data.user);
-        window.location.href = "/";
-      } else {
-        alert("لا يمكن الدخول لهذه الوكالة، قد لا يكون لها مدير!");
-      }
-    } catch (err) {
-      console.error(err);
-    }
+    const result = await run(() => api.post<SessionResponse>(`/system-admin/agencies/${id}/impersonate`), {
+      fallback: "لا يمكن الدخول لهذه الوكالة، قد لا يكون لها مدير!",
+    });
+    if (!result.ok) return;
+    startImpersonation(result.data);
+    // A full page load: no page keeps data from the platform admin's view.
+    window.location.href = "/";
   };
 
   const handleDelete = async (id: string, name: string) => {
-    if (window.confirm(`هل أنت متأكد من حذف وكالة "${name}" نهائياً؟ هذا الإجراء لا يمكن التراجع عنه وسيحذف جميع البيانات المتعلقة بها!`)) {
-      try {
-        const res = await apiFetch(`${API_URL}/system-admin/agencies/${id}`, {
-          method: 'DELETE'
-        });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
-        fetchAgencies();
-      } catch (err) {
-        console.error(err);
-      }
-    }
+    if (!window.confirm(`هل أنت متأكد من حذف وكالة "${name}" نهائياً؟ هذا الإجراء لا يمكن التراجع عنه وسيحذف جميع البيانات المتعلقة بها!`)) return;
+    await run(() => api.del(`/system-admin/agencies/${id}`), { success: "تم حذف الوكالة", invalidate: [queryKeys.agencies] });
   };
 
   const handleCreateAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newAnnouncement.title || !newAnnouncement.content) return;
-    try {
-      await apiFetch(`${API_URL}/system-admin/announcements`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newAnnouncement)
-      });
-      setNewAnnouncement({ title: '', content: '', type: 'info' });
-      fetchAnnouncements();
-    } catch (err) { console.error(err); }
+    const result = await run(() => api.post('/system-admin/announcements', newAnnouncement), { invalidate: [queryKeys.announcements] });
+    if (result.ok) setNewAnnouncement({ title: '', content: '', type: 'info' });
   };
 
-  const handleToggleAnnouncement = async (id: string, currentStatus: boolean) => {
-    try {
-      await apiFetch(`${API_URL}/system-admin/announcements/${id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ isActive: !currentStatus })
-      });
-      fetchAnnouncements();
-    } catch (err) { console.error(err); }
-  };
+  const handleToggleAnnouncement = (id: string, currentStatus: boolean) =>
+    run(() => api.patch(`/system-admin/announcements/${id}/status`, { isActive: !currentStatus }), {
+      invalidate: [queryKeys.announcements],
+    });
 
   const handleDeleteAnnouncement = async (id: string) => {
-    if (window.confirm('هل أنت متأكد من حذف هذا الإعلان؟')) {
-      try {
-        const res = await apiFetch(`${API_URL}/system-admin/announcements/${id}`, { method: 'DELETE' });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
-        fetchAnnouncements();
-      } catch (err) { console.error(err); }
-    }
+    if (!window.confirm('هل أنت متأكد من حذف هذا الإعلان؟')) return;
+    await run(() => api.del(`/system-admin/announcements/${id}`), { invalidate: [queryKeys.announcements] });
   };
 
   const handleIssueInvoice = async (agencyId: string, planName: string, price: number) => {
     const dueDateStr = prompt('أدخل تاريخ الاستحقاق (YYYY-MM-DD)', new Date().toISOString().split('T')[0]);
     if (!dueDateStr) return;
-    try {
-      await apiFetch(`${API_URL}/system-admin/invoices`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agencyId, planName, amount: price, dueDate: dueDateStr })
-      });
-      fetchInvoices();
-      alert('تم إصدار الفاتورة بنجاح!');
-    } catch (err) { console.error(err); }
+    await run(() => api.post('/system-admin/invoices', { agencyId, planName, amount: price, dueDate: dueDateStr }), {
+      success: 'تم إصدار الفاتورة بنجاح!',
+      invalidate: [queryKeys.platformInvoices],
+    });
   };
 
-  const handleUpdateInvoiceStatus = async (id: string, status: string) => {
-    try {
-      await apiFetch(`${API_URL}/system-admin/invoices/${id}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status })
-      });
-      fetchInvoices();
-    } catch (err) { console.error(err); }
-  };
+  const handleUpdateInvoiceStatus = (id: string, status: string) =>
+    run(() => api.patch(`/system-admin/invoices/${id}/status`, { status }), { invalidate: [queryKeys.platformInvoices] });
 
   // Calculate MRR (Monthly Recurring Revenue)
   const calculateMRR = () => {
@@ -228,8 +92,6 @@ export default function SystemAdminPage() {
     });
     return mrr;
   };
-
-  if (!isMounted) return null;
 
   return (
     <div>
@@ -458,7 +320,7 @@ export default function SystemAdminPage() {
                       </td>
                       <td className="p-4 text-center">
                         <div className="flex items-center justify-center gap-2">
-                          <button onClick={() => handleToggleAnnouncement(ann.id, ann.isActive)} className="text-xs font-bold text-gray-600 hover:text-primary transition bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg">
+                          <button onClick={() => handleToggleAnnouncement(ann.id, !!ann.isActive)} className="text-xs font-bold text-gray-600 hover:text-primary transition bg-gray-100 hover:bg-gray-200 px-3 py-1.5 rounded-lg">
                             {ann.isActive ? 'إخفاء' : 'عرض'}
                           </button>
                           <button onClick={() => handleDeleteAnnouncement(ann.id)} className="text-red-500 hover:text-red-700 bg-red-50 hover:bg-red-100 p-1.5 rounded-lg transition">
@@ -546,7 +408,7 @@ export default function SystemAdminPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-            {plans.map(plan => (
+            {plans.map((saved) => ({ ...saved, ...planEdits[saved.id] })).map(plan => (
               <div key={plan.id} className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative">
                 {plan.name === 'pro' && <div className="absolute top-0 right-1/2 translate-x-1/2 -translate-y-1/2 bg-primary text-white text-[10px] font-bold px-3 py-1 rounded-full">الأكثر طلباً</div>}
                 <div className="flex justify-between items-center mb-4">
@@ -562,44 +424,26 @@ export default function SystemAdminPage() {
                 <div className="space-y-4 mb-6">
                   <div>
                     <label className="block text-xs font-bold text-gray-700 mb-1">السعر الشهري (د.ج)</label>
-                    <input type="number" value={plan.price} onChange={e => {
-                      const newPlans = [...plans];
-                      const idx = newPlans.findIndex(p => p.id === plan.id);
-                      newPlans[idx].price = parseFloat(e.target.value) || 0;
-                      setPlans(newPlans);
-                    }} className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
+                    <input type="number" value={plan.price} onChange={e => editPlan(plan.id, { price: parseFloat(e.target.value) || 0 })} className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">الحد الأقصى للفروع</label>
-                      <input type="number" value={plan.maxBranches} onChange={e => {
-                        const newPlans = [...plans];
-                        const idx = newPlans.findIndex(p => p.id === plan.id);
-                        newPlans[idx].maxBranches = parseInt(e.target.value) || 1;
-                        setPlans(newPlans);
-                      }} className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
+                      <input type="number" value={plan.maxBranches ?? 1} onChange={e => editPlan(plan.id, { maxBranches: parseInt(e.target.value) || 1 })} className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-gray-700 mb-1">الحد الأقصى للموظفين</label>
-                      <input type="number" value={plan.maxEmployees} onChange={e => {
-                        const newPlans = [...plans];
-                        const idx = newPlans.findIndex(p => p.id === plan.id);
-                        newPlans[idx].maxEmployees = parseInt(e.target.value) || 1;
-                        setPlans(newPlans);
-                      }} className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
+                      <input type="number" value={plan.maxEmployees ?? 1} onChange={e => editPlan(plan.id, { maxEmployees: parseInt(e.target.value) || 1 })} className="w-full bg-gray-50 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-primary" />
                     </div>
                   </div>
                 </div>
 
                 <button onClick={async () => {
-                  try {
-                    const res = await apiFetch(`${API_URL}/system-admin/plans/${plan.id}`, {
-                      method: 'PATCH',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify(plan)
-                    });
-                    if (res.ok) alert('تم حفظ التعديلات بنجاح!');
-                  } catch (err) { console.error(err); }
+                  const result = await run(() => api.patch(`/system-admin/plans/${plan.id}`, plan), {
+                    success: 'تم حفظ التعديلات بنجاح!',
+                    invalidate: [queryKeys.plans],
+                  });
+                  if (result.ok) setPlanEdits((edits) => Object.fromEntries(Object.entries(edits).filter(([id]) => id !== plan.id)));
                 }} className="w-full bg-gray-900 hover:bg-black text-white rounded-lg px-4 py-2 text-sm font-bold transition">
                   حفظ التعديلات
                 </button>

@@ -1,15 +1,30 @@
 "use client";
-import { apiFetch, apiErrorMessage } from "@/lib/api";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { Save, Building2, Phone, MapPin, Mail, Target, Image as ImageIcon, Plus, Trash2, Edit2, CheckCircle2, UserPlus, Users , Settings, CreditCard, MessageSquare, FileText } from 'lucide-react';
-import { API_URL } from "@/lib/config";
+import { toast } from "sonner";
+import { api, isAgencyAdmin, queryKeys, useActivity, useAgencySettings, useApiAction, useBranches, useStaff, type AgencySettings } from "@/lib/api";
+import { useSessionUser } from "@/components/shell/SessionContext";
 import { SecureImage } from "@/components/SecureImage";
 import { uploadFile } from "@/lib/files";
 
+/**
+ * The general-settings form. Several fields (bank, social links, terms...)
+ * have no column yet: the API ignores them and they come back empty.
+ */
+function toForm(s: AgencySettings & Record<string, unknown>) {
+  const text = (key: string) => (typeof s[key] === "string" ? (s[key] as string) : "");
+  return {
+    agencyName: s.agencyName || "", phone: s.phone || "", email: text("email"), address: s.address || "",
+    rcNumber: s.rc || "", nifNumber: s.nif || "", monthlyTarget: s.monthlyTarget?.toString() || "5000000",
+    currency: s.currency || "DZD", logoFileId: s.logoFileId || "",
+    bankName: text("bankName"), rib: text("rib"), taxRate: s.taxRate?.toString() || "0",
+    facebookUrl: text("facebookUrl"), instagramUrl: text("instagramUrl"), whatsappNumber: text("whatsappNumber"),
+    workingHours: text("workingHours"), cancellationPolicy: text("cancellationPolicy"), bookingTerms: text("bookingTerms"),
+  };
+}
+
 export default function SettingsPage() {
-  const [isMounted, setIsMounted] = useState(false);
-  const [showToast, setShowToast] = useState("");
   // The logo is uploaded when chosen; its id is saved with the settings.
   const [logoUploading, setLogoUploading] = useState(false);
   const [logoError, setLogoError] = useState("");
@@ -20,9 +35,21 @@ export default function SettingsPage() {
     bankName: "", rib: "", taxRate: "0", facebookUrl: "", instagramUrl: "", whatsappNumber: "", workingHours: "", cancellationPolicy: "", bookingTerms: ""
   });
 
-  const [branches, setBranches] = useState<any[]>([]);
-  const [users, setUsers] = useState<any[]>([]);
-    const [activities, setActivities] = useState<any[]>([]);
+  // Fill the form whenever the saved settings (re)load. Adjusting state while
+  // rendering, as React recommends, instead of in an effect.
+  const { data: savedSettings } = useAgencySettings();
+  const [formSource, setFormSource] = useState<AgencySettings | undefined>();
+  if (savedSettings && savedSettings !== formSource) {
+    setFormSource(savedSettings);
+    setSettings(toForm(savedSettings as AgencySettings & Record<string, unknown>));
+  }
+
+  // Branches and staff are admin-only on the API.
+  const isAdmin = isAgencyAdmin(useSessionUser());
+  const { data: branches = [] } = useBranches(isAdmin);
+  const { data: users = [] } = useStaff(isAdmin);
+  const { data: activities = [] } = useActivity();
+  const run = useApiAction();
 
   // Branch Form
   const [showBranchModal, setShowBranchModal] = useState(false);
@@ -32,127 +59,53 @@ export default function SettingsPage() {
   const [showUserModal, setShowUserModal] = useState(false);
   const [userForm, setUserForm] = useState({ id: "", name: "", email: "", password: "", role: "employee", branchId: "" });
 
-  useEffect(() => {
-    setIsMounted(true);
-    fetchData();
-  }, []);
-
-  const fetchData = async () => {
-    try {
-      const [sRes, bRes, uRes, aRes] = await Promise.all([
-          apiFetch(`${API_URL}/settings`),
-          apiFetch(`${API_URL}/settings/branches`),
-          apiFetch(`${API_URL}/settings/users`),
-          apiFetch(`${API_URL}/activity`)
-        ]);
-      const s = await sRes.json();
-      const b = await bRes.json();
-      const u = await uRes.json();
-        const act = await aRes.json();
-
-      if (s) {
-        setSettings({
-            agencyName: s.agencyName || "", phone: s.phone || "", email: s.email || "", address: s.address || "",
-            rcNumber: s.rc || "", nifNumber: s.nif || "", monthlyTarget: s.monthlyTarget?.toString() || "5000000",
-            currency: s.currency || "DZD", logoFileId: s.logoFileId || "",
-            bankName: s.bankName || "", rib: s.rib || "", taxRate: s.taxRate?.toString() || "0",
-            facebookUrl: s.facebookUrl || "", instagramUrl: s.instagramUrl || "", whatsappNumber: s.whatsappNumber || "",
-            workingHours: s.workingHours || "", cancellationPolicy: s.cancellationPolicy || "", bookingTerms: s.bookingTerms || ""
-          });
-      }
-      setBranches(b || []);
-      setUsers(u || []);
-        setActivities(Array.isArray(act) ? act : []);
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const handleSaveGeneral = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await apiFetch(`${API_URL}/settings`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-            agencyName: settings.agencyName, phone: settings.phone, email: settings.email, address: settings.address,
-            rc: settings.rcNumber, nif: settings.nifNumber, monthlyTarget: parseFloat(settings.monthlyTarget),
-            currency: settings.currency, logoFileId: settings.logoFileId,
-            bankName: settings.bankName, rib: settings.rib, taxRate: parseFloat(settings.taxRate),
-            facebookUrl: settings.facebookUrl, instagramUrl: settings.instagramUrl, whatsappNumber: settings.whatsappNumber,
-            workingHours: settings.workingHours, cancellationPolicy: settings.cancellationPolicy, bookingTerms: settings.bookingTerms
-          })
-      });
-      setShowToast("تم حفظ الإعدادات بنجاح");
-      setTimeout(() => setShowToast(""), 3000);
-    } catch (err) {
-      console.error(err);
-    }
+    await run(
+      () =>
+        api.patch("/settings", {
+          agencyName: settings.agencyName, phone: settings.phone, email: settings.email, address: settings.address,
+          rc: settings.rcNumber, nif: settings.nifNumber, monthlyTarget: parseFloat(settings.monthlyTarget),
+          currency: settings.currency, logoFileId: settings.logoFileId,
+          bankName: settings.bankName, rib: settings.rib, taxRate: parseFloat(settings.taxRate),
+          facebookUrl: settings.facebookUrl, instagramUrl: settings.instagramUrl, whatsappNumber: settings.whatsappNumber,
+          workingHours: settings.workingHours, cancellationPolicy: settings.cancellationPolicy, bookingTerms: settings.bookingTerms,
+        }),
+      { success: "تم حفظ الإعدادات بنجاح", invalidate: [queryKeys.settings] },
+    );
   };
 
   const handleSaveBranch = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      if (branchForm.id) {
-        await apiFetch(`${API_URL}/settings/branches/${branchForm.id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: branchForm.name, address: branchForm.address, phone: branchForm.phone })
-        });
-      } else {
-        await apiFetch(`${API_URL}/settings/branches`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: branchForm.name, address: branchForm.address, phone: branchForm.phone })
-        });
-      }
-      setShowBranchModal(false);
-      fetchData();
-      setShowToast("تم حفظ الفرع بنجاح");
-      setTimeout(() => setShowToast(""), 3000);
-    } catch (err) {
-      console.error(err);
-    }
+    const body = { name: branchForm.name, address: branchForm.address, phone: branchForm.phone };
+    const result = await run(
+      () => (branchForm.id ? api.patch(`/settings/branches/${branchForm.id}`, body) : api.post("/settings/branches", body)),
+      { success: "تم حفظ الفرع بنجاح", invalidate: [queryKeys.branches] },
+    );
+    if (result.ok) setShowBranchModal(false);
   };
 
   const handleDeleteBranch = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا الفرع؟ لا يمكن التراجع عن هذا الإجراء.")) {
-      const res = await apiFetch(`${API_URL}/settings/branches/${id}`, { method: "DELETE" });
-      if (!res.ok) return alert(await apiErrorMessage(res)); // e.g. 409 for the main branch
-      fetchData();
-    }
+    if (!confirm("هل أنت متأكد من حذف هذا الفرع؟ لا يمكن التراجع عن هذا الإجراء.")) return;
+    // The API refuses the main branch (409) with its own message.
+    await run(() => api.del(`/settings/branches/${id}`), { success: "تم حذف الفرع", invalidate: [queryKeys.branches] });
   };
 
   const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      if (userForm.id) {
-        await apiFetch(`${API_URL}/settings/users/${userForm.id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: userForm.name, email: userForm.email, password: userForm.password, role: userForm.role, branchId: userForm.branchId })
-        });
-      } else {
-        await apiFetch(`${API_URL}/settings/users`, {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: userForm.name, email: userForm.email, password: userForm.password, role: userForm.role, branchId: userForm.branchId })
-        });
-      }
-      setShowUserModal(false);
-      fetchData();
-      setShowToast("تم حفظ الموظف بنجاح");
-      setTimeout(() => setShowToast(""), 3000);
-    } catch (err) {
-      console.error(err);
-    }
+    const body = { name: userForm.name, email: userForm.email, password: userForm.password, role: userForm.role, branchId: userForm.branchId };
+    const result = await run(
+      () => (userForm.id ? api.patch(`/settings/users/${userForm.id}`, body) : api.post("/settings/users", body)),
+      { success: "تم حفظ الموظف بنجاح", invalidate: [queryKeys.staff] },
+    );
+    if (result.ok) setShowUserModal(false);
   };
 
   const handleDeleteUser = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا الموظف نهائياً؟")) {
-      const res = await apiFetch(`${API_URL}/settings/users/${id}`, { method: "DELETE" });
-      if (!res.ok) return alert(await apiErrorMessage(res));
-      fetchData();
-    }
+    if (!confirm("هل أنت متأكد من حذف هذا الموظف نهائياً؟")) return;
+    await run(() => api.del(`/settings/users/${id}`), { success: "تم حذف الموظف", invalidate: [queryKeys.staff] });
   };
 
-  if (!isMounted) return null;
 
   return (
     <div>
@@ -246,6 +199,7 @@ export default function SettingsPage() {
                               setSettings(prev => ({ ...prev, logoFileId: saved.id }));
                             } catch (err) {
                               setLogoError(err instanceof Error ? err.message : "تعذر رفع الشعار");
+                              toast.error("تعذر رفع الشعار");
                             } finally {
                               setLogoUploading(false);
                             }
@@ -395,7 +349,7 @@ export default function SettingsPage() {
                           {branch.isMain ? <span className="bg-primary/10 text-primary px-3 py-1.5 rounded-lg text-xs font-bold">فرع رئيسي</span> : <span className="bg-gray-100 text-gray-600 px-3 py-1.5 rounded-lg text-xs font-bold">فرع ثانوي</span>}
                         </td>
                         <td className="p-5 flex justify-center gap-2">
-                          <button onClick={() => { setBranchForm(branch); setShowBranchModal(true); }} className="p-2 text-gray-400 hover:text-primary transition bg-white rounded-xl shadow-sm border border-gray-200"><Edit2 size={16} /></button>
+                          <button onClick={() => { setBranchForm({ id: branch.id, name: branch.name, address: branch.address ?? "", phone: branch.phone ?? "" }); setShowBranchModal(true); }} className="p-2 text-gray-400 hover:text-primary transition bg-white rounded-xl shadow-sm border border-gray-200"><Edit2 size={16} /></button>
                           {!branch.isMain && (
                             <button onClick={() => handleDeleteBranch(branch.id)} className="p-2 text-gray-400 hover:text-red-500 transition bg-white rounded-xl shadow-sm border border-gray-200"><Trash2 size={16} /></button>
                           )}
@@ -433,7 +387,7 @@ export default function SettingsPage() {
                            <span className="bg-green-100 text-green-700 px-3 py-1.5 rounded-lg text-xs font-bold">موظف مبيعات</span>}
                         </td>
                         <td className="p-5 flex justify-center gap-2">
-                          <button onClick={() => { setUserForm({...user, password: ''}); setShowUserModal(true); }} className="p-2 text-gray-400 hover:text-primary transition bg-white rounded-xl shadow-sm border border-gray-200"><Edit2 size={16} /></button>
+                          <button onClick={() => { setUserForm({ id: user.id, name: user.name, email: user.email, password: '', role: user.role, branchId: user.branchId ?? '' }); setShowUserModal(true); }} className="p-2 text-gray-400 hover:text-primary transition bg-white rounded-xl shadow-sm border border-gray-200"><Edit2 size={16} /></button>
                           {user.role !== 'admin' && (
                             <button onClick={() => handleDeleteUser(user.id)} className="p-2 text-gray-400 hover:text-red-500 transition bg-white rounded-xl shadow-sm border border-gray-200"><Trash2 size={16} /></button>
                           )}
@@ -557,11 +511,6 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {showToast && (
-        <div className="fixed bottom-6 left-6 bg-green-600 text-white px-6 py-4 rounded-xl shadow-2xl font-bold flex items-center gap-3 z-50">
-          <CheckCircle2 size={24} /> {showToast}
-        </div>
-      )}
     </div>
   );
 }

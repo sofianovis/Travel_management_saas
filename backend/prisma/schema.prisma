@@ -63,17 +63,43 @@ model User {
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  email        String        @unique
-  password     String // Hashed
-  role         String        @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
-  name         String
-  isActive     Boolean       @default(true)
-  createdAt    DateTime      @default(now())
-  tillShifts   TillShift[]   @relation("UserToTillShift")
-  activityLogs ActivityLog[] @relation("UserToActivityLog")
+  email         String         @unique
+  password      String // Hashed
+  role          String         @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
+  name          String
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  tillShifts    TillShift[]    @relation("UserToTillShift")
+  activityLogs  ActivityLog[]  @relation("UserToActivityLog")
+  refreshTokens RefreshToken[]
 
   @@index([agencyId])
   @@index([branchId])
+}
+
+// Refresh tokens (roadmap step 12). The browser holds the secret in an
+// httpOnly cookie; only its SHA-256 is stored, so a database leak gives no
+// usable token. Each use replaces the token with a new one in the same
+// family; reusing a replaced token (a stolen copy) revokes the family.
+model RefreshToken {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// One sign-in: every rotation of it shares this id.
+  familyId        String
+  tokenHash       String    @unique
+  /// This token stops working (idle timeout).
+  expiresAt       DateTime
+  /// The whole sign-in stops working, however active (absolute timeout).
+  familyExpiresAt DateTime
+  /// Set when the token was rotated (replaced by a newer one).
+  usedAt          DateTime?
+  /// Set on sign-out, theft detection, password change or deactivation.
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
 }
 
 // ====================================================

@@ -1,28 +1,30 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CreditCard, LogOut, Menu, Plane, Search, Ticket, Users } from "lucide-react";
-import { apiFetch } from "@/lib/api";
-import { API_URL } from "@/lib/config";
+import { useBookings, useBranches, useCustomers, useFinance, useUmrahPackages } from "@/lib/api";
 import {
-  clearSession,
-  isImpersonating,
+  getServerSessionSnapshot,
+  getSessionSnapshot,
   ROLE_LABELS,
   SELECTED_BRANCH_KEY,
+  signOut,
   stopImpersonation,
   subscribeSession,
   type SessionUser,
 } from "@/lib/session";
 
-// Minimal shapes read by the search below (it moves to the server in step 14).
-interface SearchCustomer { id: string; name?: string; phone?: string; passport?: string }
-interface SearchPilgrim { id: string; name?: string; passport?: string }
-interface SearchPackage { id: string; name?: string; departure?: string; pilgrims?: SearchPilgrim[] }
-interface SearchBooking { id: string; type?: string; customerName?: string; pnr?: string }
-interface SearchEntry { id: string; ref?: string; notes?: string; category?: string; amount?: number }
+interface SearchResult {
+  type: string;
+  id: string;
+  title: string;
+  subtitle: string;
+  url: string;
+}
 
 const getSelectedBranch = () => localStorage.getItem(SELECTED_BRANCH_KEY) ?? "";
+const MAX_RESULTS = 10;
 
 interface NavbarProps {
   user: SessionUser;
@@ -33,25 +35,17 @@ interface NavbarProps {
 
 export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<{type: string, id: string, title: string, subtitle: string, url: string}[]>([]);
+  const [term, setTerm] = useState(""); // the query, once typing pauses
   const [showDropdown, setShowDropdown] = useState(false);
-  const [isSearching, setIsSearching] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
 
-  const [branches, setBranches] = useState<{ id: string; name: string }[]>([]);
   const selectedBranch = useSyncExternalStore(subscribeSession, getSelectedBranch, () => "");
-  const keptAdminSession = useSyncExternalStore(subscribeSession, isImpersonating, () => false);
-  const supportSession = keptAdminSession || !!user.impersonated;
+  const session = useSyncExternalStore(subscribeSession, getSessionSnapshot, getServerSessionSnapshot);
+  const supportSession = (session.status === "signedIn" && session.support) || !!user.impersonated;
 
   // Agency admins can filter every page by branch (sent as ?branchId= by apiFetch).
-  useEffect(() => {
-    if (user.role !== "admin") return;
-    apiFetch(`${API_URL}/settings/branches`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setBranches(Array.isArray(data) ? data : []))
-      .catch(() => setBranches([]));
-  }, [user.role]);
+  const { data: branches = [] } = useBranches(user.role === "admin");
 
   const handleBranchChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const val = e.target.value;
@@ -60,17 +54,17 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
     } else {
       localStorage.removeItem(SELECTED_BRANCH_KEY);
     }
-    // Pages load their data once on mount; reload so they refetch with the filter.
+    // A full reload, so every page and cached list starts over with the filter.
     window.location.reload();
   };
 
-  const handleLogout = () => {
-    clearSession();
+  const handleLogout = async () => {
+    await signOut();
     router.replace("/login");
   };
 
-  const handleStopSupport = () => {
-    stopImpersonation();
+  const handleStopSupport = async () => {
+    await stopImpersonation();
     router.replace("/system-admin");
   };
 
@@ -84,91 +78,53 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Debounced Search from Backend
+  // Search waits until typing pauses, then reads the shared cached lists
+  // (fetched on first search; moves to a server-side search in step 14).
   useEffect(() => {
-    const fetchSearchResults = async () => {
-      if (query.trim().length < 2) {
-        setResults([]);
-        setShowDropdown(false);
-        return;
-      }
-
-      setIsSearching(true);
-      setShowDropdown(true);
-
-      try {
-        const lowerVal = query.toLowerCase();
-        
-        // Fetch all needed entities
-        const [cRes, pRes, bRes, fRes] = await Promise.all([
-          apiFetch(`${API_URL}/customers`),
-          apiFetch(`${API_URL}/umrah`),
-          apiFetch(`${API_URL}/bookings`),
-          apiFetch(`${API_URL}/finance`)
-        ]);
-
-        const customers = await cRes.json();
-        const packages = await pRes.json();
-        const bookings = await bRes.json();
-        const finance = await fRes.json();
-
-        const searchResults: typeof results = [];
-
-        // Search Customers
-        if (Array.isArray(customers)) {
-          (customers as SearchCustomer[]).forEach((c) => {
-            if (c.name?.toLowerCase().includes(lowerVal) || c.phone?.includes(query) || c.passport?.toLowerCase().includes(lowerVal)) {
-              searchResults.push({ type: "عميل", id: c.id, title: c.name ?? "", subtitle: c.phone || "بدون رقم", url: `/customers` });
-            }
-          });
-        }
-
-        // Search Umrah Packages & Pilgrims
-        if (Array.isArray(packages)) {
-          (packages as SearchPackage[]).forEach((p) => {
-            if (p.name?.toLowerCase().includes(lowerVal) || p.id?.toLowerCase().includes(lowerVal)) {
-              searchResults.push({ type: "عمرة", id: p.id, title: p.name ?? "", subtitle: `انطلاق: ${p.departure}`, url: `/hajj-umrah` });
-            }
-            p.pilgrims?.forEach((pilgrim) => {
-              if (pilgrim.name?.toLowerCase().includes(lowerVal) || pilgrim.passport?.toLowerCase().includes(lowerVal)) {
-                searchResults.push({ type: "معتمر", id: pilgrim.id, title: pilgrim.name ?? "", subtitle: `في رحلة: ${p.name}`, url: `/hajj-umrah` });
-              }
-            });
-          });
-        }
-
-        // Search General Bookings
-        if (Array.isArray(bookings)) {
-          (bookings as SearchBooking[]).forEach((b) => {
-            if (b.customerName?.toLowerCase().includes(lowerVal) || b.pnr?.toLowerCase().includes(lowerVal) || b.id?.toLowerCase().includes(lowerVal)) {
-              searchResults.push({ type: "حجز", id: b.id, title: `حجز ${b.type} - ${b.customerName}`, subtitle: `PNR: ${b.pnr || 'N/A'}`, url: `/bookings` });
-            }
-          });
-        }
-
-        // Search Finance
-        if (Array.isArray(finance)) {
-          (finance as SearchEntry[]).forEach((t) => {
-            if (t.id?.toLowerCase().includes(lowerVal) || t.ref?.toLowerCase().includes(lowerVal) || t.notes?.toLowerCase().includes(lowerVal)) {
-              searchResults.push({ type: "معاملة", id: t.id, title: t.notes || t.category || "معاملة مالية", subtitle: `القيمة: ${t.amount} DZD`, url: `/finance` });
-            }
-          });
-        }
-
-        setResults(searchResults.slice(0, 10)); // Max 10 results
-      } catch (err) {
-        console.error("Search error:", err);
-      } finally {
-        setIsSearching(false);
-      }
-    };
-
-    const timerId = setTimeout(() => {
-      fetchSearchResults();
-    }, 300);
-
+    const timerId = setTimeout(() => setTerm(query.trim()), 300);
     return () => clearTimeout(timerId);
   }, [query]);
+
+  const searching = term.length >= 2;
+  const customers = useCustomers(searching);
+  const packages = useUmrahPackages(searching);
+  const bookings = useBookings(searching);
+  const finance = useFinance(searching);
+  const isSearching = searching && [customers, packages, bookings, finance].some((q) => q.isPending);
+
+  const results = useMemo<SearchResult[]>(() => {
+    if (!searching) return [];
+    const lowerVal = term.toLowerCase();
+    const has = (value: string | null | undefined) => !!value && value.toLowerCase().includes(lowerVal);
+    const found: SearchResult[] = [];
+
+    for (const c of customers.data ?? []) {
+      if (has(c.name) || c.phone?.includes(term) || has(c.passport)) {
+        found.push({ type: "عميل", id: c.id, title: c.name, subtitle: c.phone || "بدون رقم", url: "/customers" });
+      }
+    }
+    for (const p of packages.data ?? []) {
+      if (has(p.name) || has(p.id)) {
+        found.push({ type: "عمرة", id: p.id, title: p.name, subtitle: `انطلاق: ${p.departure ?? "-"}`, url: "/hajj-umrah" });
+      }
+      for (const pilgrim of p.pilgrims ?? []) {
+        if (has(pilgrim.name) || has(pilgrim.passport)) {
+          found.push({ type: "معتمر", id: pilgrim.id, title: pilgrim.name, subtitle: `في رحلة: ${p.name}`, url: "/hajj-umrah" });
+        }
+      }
+    }
+    for (const b of bookings.data ?? []) {
+      if (has(b.customerName) || has(b.pnr) || has(b.id)) {
+        found.push({ type: "حجز", id: b.id, title: `حجز ${b.type} - ${b.customerName}`, subtitle: `PNR: ${b.pnr || "N/A"}`, url: "/bookings" });
+      }
+    }
+    for (const t of finance.data ?? []) {
+      if (has(t.id) || has(t.ref) || has(t.notes)) {
+        found.push({ type: "معاملة", id: t.id, title: t.notes || t.category || "معاملة مالية", subtitle: `القيمة: ${t.amount} DZD`, url: "/finance" });
+      }
+    }
+    return found.slice(0, MAX_RESULTS);
+  }, [searching, term, customers.data, packages.data, bookings.data, finance.data]);
 
   const getIcon = (type: string) => {
     if (type === "عميل" || type === "معتمر") return <Users size={16} className="text-blue-500" />;
@@ -197,14 +153,14 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
           <input 
             type="text" 
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => { setQuery(e.target.value); setShowDropdown(true); }}
             onFocus={() => { if(query.trim().length >= 2) setShowDropdown(true) }}
             placeholder="البحث الذكي: ابحث عن عميل، جواز سفر، حجز، PNR، أو معاملة مالية..." 
             aria-label="البحث"
             className="pl-4 pr-10 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary focus:bg-white w-full transition-all font-medium"
           />
           
-          {showDropdown && query.trim().length >= 2 && (
+          {showDropdown && searching && (
             <div className="absolute top-full mt-2 w-full bg-white border border-gray-100 rounded-xl shadow-2xl overflow-hidden flex flex-col">
               {isSearching ? (
                 <div className="p-4 text-center text-sm text-gray-500">جاري البحث في قاعدة البيانات...</div>
@@ -228,7 +184,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
                   ))}
                 </div>
               ) : (
-                <div className="p-4 text-center text-sm text-gray-500">لا توجد نتائج مطابقة لـ &quot;{query}&quot;</div>
+                <div className="p-4 text-center text-sm text-gray-500">لا توجد نتائج مطابقة لـ &quot;{term}&quot;</div>
               )}
               <div className="bg-gray-50 p-2 text-center text-[10px] text-gray-400 font-bold border-t border-gray-100">
                 البحث الذكي المتطور يبحث في كافة أقسام النظام في نفس الوقت

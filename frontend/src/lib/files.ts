@@ -1,27 +1,19 @@
-import { apiFetch } from "./api";
+import { toast } from "sonner";
+import { api, ApiError, apiFetch, errorMessage } from "./api";
+import type { FilePurpose, StoredFileSummary } from "./api/types";
 import { API_URL } from "./config";
+
+export type { FilePurpose, StoredFileSummary } from "./api/types";
 
 /**
  * Private files (passport scans, photos, attachments, logo).
  *
  * Files are uploaded first (POST /files) and the returned id is saved with
  * the record (customer, booking, settings). They are read with the user's
- * token (GET /files/:id) and shown through short-lived `blob:` URLs: a plain
- * <img src="https://api/..."> cannot send the Authorization header, and the
- * files are no longer public.
+ * access token (GET /files/:id) and shown through short-lived `blob:` URLs:
+ * a plain <img src="/api/files/..."> cannot send the Authorization header
+ * (the token lives in memory, not in a cookie), and files are not public.
  */
-
-export type FilePurpose = "customer_photo" | "customer_passport" | "booking_attachment" | "agency_logo";
-
-/** What the API returns about a file. */
-export interface StoredFileSummary {
-  id: string;
-  purpose: FilePurpose;
-  originalName: string;
-  mimeType: string;
-  size: number;
-  createdAt: string;
-}
 
 /** Same limit as the API (5 MB). */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -29,27 +21,23 @@ const TOO_LARGE = "حجم الملف يتجاوز 5 ميغابايت";
 
 export const isPdf = (file: Pick<StoredFileSummary, "mimeType"> | null | undefined) => file?.mimeType === "application/pdf";
 
-async function apiError(res: Response, fallback: string) {
-  const body = await res.json().catch(() => null);
-  return typeof body?.message === "string" ? body.message : fallback;
-}
-
 /** Uploads one file; throws an Error with an Arabic message on refusal. */
 export async function uploadFile(file: Blob, purpose: FilePurpose, name: string): Promise<StoredFileSummary> {
   if (file.size > MAX_FILE_BYTES) throw new Error(TOO_LARGE);
   const body = new FormData();
   body.append("purpose", purpose);
   body.append("file", file, name);
-  // No Content-Type header: the browser sets multipart/form-data with its boundary.
-  const res = await apiFetch(`${API_URL}/files`, { method: "POST", body });
-  if (!res.ok) throw new Error(await apiError(res, "تعذر رفع الملف. يرجى المحاولة مرة أخرى"));
-  return res.json();
+  return api.post<StoredFileSummary>("/files", body, { fallback: "تعذر رفع الملف. يرجى المحاولة مرة أخرى" });
 }
 
 /** A `blob:` URL for a private file. The caller must URL.revokeObjectURL it when done. */
 export async function fetchFileUrl(id: string): Promise<string> {
+  // A binary reply, so the low-level fetch rather than the JSON client.
   const res = await apiFetch(`${API_URL}/files/${encodeURIComponent(id)}`);
-  if (!res.ok) throw new Error(await apiError(res, "تعذر فتح الملف"));
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(res.status, typeof body?.message === "string" ? body.message : "تعذر فتح الملف", body);
+  }
   return URL.createObjectURL(await res.blob());
 }
 
@@ -73,7 +61,7 @@ export async function openFile(file: Pick<StoredFileSummary, "id" | "originalNam
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (error) {
     tab?.close();
-    alert(error instanceof Error ? error.message : "تعذر فتح الملف");
+    toast.error(errorMessage(error, "تعذر فتح الملف"));
   }
 }
 

@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { RefreshTokensService } from './refresh-tokens.service.js';
 
 // The real bcrypt, with compare observable (ESM namespaces cannot be spied on).
 vi.mock('bcryptjs', async (importOriginal) => {
@@ -20,15 +21,21 @@ const account = (over: object = {}) => ({
 async function serviceWith(user: ReturnType<typeof account> | null) {
   const prisma = { user: { findUnique: vi.fn().mockResolvedValue(user) } };
   const jwt = { sign: vi.fn((payload: object) => `signed:${JSON.stringify(payload)}`) };
-  const service = new AuthService(jwt as unknown as JwtService, prisma as unknown as PrismaService);
+  const refreshTokens = { issue: vi.fn().mockResolvedValue({ token: 'rt', expiresAt: new Date() }) };
+  const service = new AuthService(
+    jwt as unknown as JwtService,
+    prisma as unknown as PrismaService,
+    refreshTokens as unknown as RefreshTokensService,
+  );
   await service.onModuleInit();
   return { service, jwt };
 }
 
 describe('AuthService.login', () => {
-  it('returns a session without the password hash', async () => {
+  it('returns a session without the password hash, and a refresh token for the cookie', async () => {
     const { service } = await serviceWith(account());
-    const session = await service.login('a@example.invalid', PASSWORD);
+    const { body: session, refresh } = await service.login('a@example.invalid', PASSWORD);
+    expect(refresh?.token).toBe('rt');
     expect(session.access_token).toMatch(/^signed:/);
     expect(JSON.stringify(session)).not.toContain(hash);
     expect(session.user).toMatchObject({ id: 'u1', role: 'admin', isSystemAdmin: false });

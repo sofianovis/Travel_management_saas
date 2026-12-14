@@ -5,6 +5,7 @@ import { AuthController } from './auth.controller.js';
 import { SessionController } from './session.controller.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
+import { RefreshTokensService } from './refresh-tokens.service.js';
 import { env } from '../config/env.js';
 import { AuthThrottlerModule } from './auth-throttle.js';
 
@@ -22,7 +23,7 @@ import { AuthThrottlerModule } from './auth-throttle.js';
     }),
   ],
   controllers: [AuthController, SessionController],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, RefreshTokensService],
   // JwtModule is exported so other modules (e.g. system-admin impersonation)
   // sign tokens with the same, single source of configuration.
   exports: [AuthService, JwtModule],

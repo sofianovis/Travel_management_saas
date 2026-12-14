@@ -1,0 +1,64 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Role, AGENCY_ASSIGNABLE_ROLES } from '../auth/roles.js';
+import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
+import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
+import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import { PAYMENT_METHODS as FINANCE_METHODS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/dto/finance.dto.js';
+import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_METHODS as BOOKING_METHODS, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
+import { FILE_PURPOSES } from '../../files/file-types.js';
+import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
+
+/**
+ * The frontend keeps its own copy of the coded values the API accepts
+ * (frontend/src/lib/api/values.ts, roadmap step 12), for its forms and
+ * types. This test fails when a list changes on one side only, so a new
+ * status or method cannot reach the API without the forms knowing it, or
+ * the reverse.
+ *
+ * The frontend file is loaded by path (it is outside the backend's
+ * TypeScript project); vitest compiles it like any test import.
+ */
+const VALUES_FILE = join(process.cwd(), '..', 'frontend', 'src', 'lib', 'api', 'values.ts');
+
+/** Backend list → name of the frontend export that must equal it. */
+const EXPECTED: Record<string, readonly string[]> = {
+  ROLES: Object.values(Role),
+  AGENCY_ASSIGNABLE_ROLES,
+  PLAN_NAMES,
+  CUSTOMER_TYPES,
+  GENDERS,
+  BLOOD_TYPES,
+  BOOKING_TYPES,
+  BOOKING_STATUSES,
+  BOOKING_PAYMENT_STATUSES: PAYMENT_STATUSES,
+  BOOKING_PAYMENT_METHODS: BOOKING_METHODS,
+  TRANSACTION_TYPES,
+  FINANCE_PAYMENT_METHODS: FINANCE_METHODS,
+  TRANSACTION_STATUSES,
+  LEDGER_SOURCES,
+  PACKAGE_STATUSES,
+  ROOM_TYPES,
+  VISA_STATUSES,
+  FILE_PURPOSES,
+};
+
+describe('frontend value lists match the API', () => {
+  let frontend: Record<string, readonly string[]>;
+
+  beforeAll(async () => {
+    expect(existsSync(VALUES_FILE), `missing ${VALUES_FILE}`).toBe(true);
+    frontend = await import(pathToFileURL(VALUES_FILE).href);
+  });
+
+  it.each(Object.keys(EXPECTED))('%s', (name) => {
+    expect(frontend[name], `frontend/src/lib/api/values.ts has no export ${name}`).toBeDefined();
+    // Same values in the same order (the order is the order of the form options).
+    expect([...frontend[name]]).toEqual([...EXPECTED[name]]);
+  });
+
+  it('the frontend has no list the API does not define', () => {
+    expect(Object.keys(frontend).sort()).toEqual(Object.keys(EXPECTED).sort());
+  });
+});

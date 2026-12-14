@@ -1,11 +1,23 @@
 "use client";
-import { apiFetch } from "@/lib/api";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+import {
+  api,
+  errorMessage,
+  MONEY_KEYS,
+  queryKeys,
+  useAirlines,
+  useAirports,
+  useApiAction,
+  useBookings,
+  useCustomers,
+  useHotels,
+  useInvalidate,
+} from "@/lib/api";
 import { Plus, Search, Edit2, Trash2, CalendarCheck, Plane, Building2, Ticket, Car, FileText, Printer, MessageCircle, Download, ChevronLeft, ChevronRight, Paperclip } from "lucide-react";
 import { NewBookingModal } from "@/components/NewBookingModal";
 import { generatePDF } from "@/lib/pdfGenerator";
-import { API_URL } from "@/lib/config";
 import { openFile } from "@/lib/files";
 
 export default function BookingsPage() {
@@ -26,38 +38,30 @@ export default function BookingsPage() {
   const defaultBookings: any[] = [];
 
   
-  const [bookings, setBookings] = useState<any[]>([]);
-  const [lookups, setLookups] = useState({ airlines: [], hotels: [], airports: [] });
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [isMounted, setIsMounted] = useState(false);
-  const [branches, setBranches] = useState<any[]>([]);
-  const [selectedBranch, setSelectedBranch] = useState('all');
-  const [userRole, setUserRole] = useState('employee');
+  // Shared cached lists; a change refetches them (and the ledger, which bookings write to).
+  const { data: bookings = [] } = useBookings();
+  const { data: customers = [] } = useCustomers();
+  const { data: airlines = [] } = useAirlines();
+  const { data: hotels = [] } = useHotels();
+  const { data: airports = [] } = useAirports();
+  const lookups = { airlines, hotels, airports };
+  const run = useApiAction();
+  const invalidate = useInvalidate();
+  const BOOKING_KEYS = [queryKeys.bookings, ...MONEY_KEYS];
 
-  const fetchAllData = async () => {
-    try {
-      const [airRes, hotRes, portRes, bookRes, custRes] = await Promise.all([
-          apiFetch(`${API_URL}/lookups/airlines`),
-          apiFetch(`${API_URL}/lookups/hotels`),
-          apiFetch(`${API_URL}/lookups/airports`),
-        apiFetch(`${API_URL}/bookings`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/customers`, { cache: "no-store" })
-      ]);
-      const bookData = await bookRes.json();
-      const custData = await custRes.json();
-      setBookings(bookData);
-      setCustomers(custData);
-        setLookups({ airlines: airRes.ok ? await airRes.json() : [], hotels: hotRes.ok ? await hotRes.json() : [], airports: portRes.ok ? await portRes.json() : [] });
-    } catch (e) {
-      console.error(e);
-    }
+  /** PATCH one booking; reports failures. */
+  const patchBooking = (id: string, body: object, success?: string) =>
+    run(() => api.patch(`/bookings/${id}`, body), { success, invalidate: BOOKING_KEYS });
+
+  /** Runs one request per selected booking and reports how many failed. */
+  const forSelected = async (request: (id: string) => Promise<unknown>, success: string) => {
+    const results = await Promise.allSettled(selectedIds.map(request));
+    const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed.length === 0) toast.success(success);
+    else toast.error(`تعذر تنفيذ ${failed.length} من ${results.length}: ${errorMessage(failed[0].reason)}`);
+    setSelectedIds([]);
+    void invalidate(...BOOKING_KEYS);
   };
-
-  useEffect(() => {
-    setIsMounted(true);
-    fetchAllData();
-  }, []);
-
 
   const getIcon = (iconText: string, type: string) => {
     if (iconText === "Plane" || type === "طيران") return <Plane size={16}/>;
@@ -67,21 +71,12 @@ export default function BookingsPage() {
   };
 
   const handleSaveBooking = async (booking: any) => {
-    try {
-      const method = booking.id && bookings.find((b: any) => b.id === booking.id) ? "PATCH" : "POST";
-      const url = method === "PATCH" ? `${API_URL}/bookings/${booking.id}` : `${API_URL}/bookings`;
-      const res = await apiFetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(booking)
-      });
-      if (res.ok) {
-        fetchAllData();
-        setIsModalOpen(false);
-      }
-    } catch (e) {
-      console.error(e);
-    }
+    const exists = booking.id && bookings.some((b) => b.id === booking.id);
+    const result = await run(
+      () => (exists ? api.patch(`/bookings/${booking.id}`, booking) : api.post("/bookings", booking)),
+      { success: "تم حفظ الحجز", invalidate: BOOKING_KEYS },
+    );
+    if (result.ok) setIsModalOpen(false);
   };
 
   const handleEdit = (booking: any) => {
@@ -91,14 +86,8 @@ export default function BookingsPage() {
 
   
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من حذف هذا الحجز؟")) {
-      try {
-        await apiFetch(`${API_URL}/bookings/${id}`, { method: "DELETE" });
-        fetchAllData();
-      } catch (e) {
-        console.error(e);
-      }
-    }
+    if (!confirm("هل أنت متأكد من حذف هذا الحجز؟")) return;
+    await run(() => api.del(`/bookings/${id}`), { success: "تم حذف الحجز", invalidate: BOOKING_KEYS });
   };
 
 
@@ -120,68 +109,40 @@ export default function BookingsPage() {
 
   const handleBulkDelete = async () => {
     if (!confirm(`هل أنت متأكد من حذف ${selectedIds.length} حجوزات؟`)) return;
-    try {
-      await Promise.all(selectedIds.map(id => apiFetch(`${API_URL}/bookings/${id}`, { method: "DELETE" })));
-      setSelectedIds([]);
-      fetchAllData();
-    } catch (e) { console.error(e); }
+    await forSelected((id) => api.del(`/bookings/${id}`), "تم حذف الحجوزات المحددة");
   };
 
   const handleBulkStatus = async (status: string) => {
-    try {
-      await Promise.all(selectedIds.map(id => {
-        const b = bookings.find((bk:any) => bk.id === id);
-        return apiFetch(`${API_URL}/bookings/${id}`, {
-          method: "PATCH", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({...b, status})
-        });
-      }));
-      setSelectedIds([]);
-      fetchAllData();
-    } catch (e) { console.error(e); }
+    await forSelected((id) => {
+      const b = bookings.find((bk) => bk.id === id);
+      return api.patch(`/bookings/${id}`, { ...b, status });
+    }, "تم تحديث حالة الحجوزات المحددة");
   };
 
   const submitPartialPayment = async (e: any) => {
     e.preventDefault();
-    try {
-      await apiFetch(`${API_URL}/bookings/${paymentPrompt.booking.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...paymentPrompt.booking, paymentStatus: "مدفوع جزئياً", paidAmount: parseFloat(paidAmountInput) })
-      });
-      setPaymentPrompt({ isOpen: false, booking: null });
-      fetchAllData();
-    } catch(err) { console.error(err); }
+    const result = await patchBooking(
+      paymentPrompt.booking.id,
+      { ...paymentPrompt.booking, paymentStatus: "مدفوع جزئياً", paidAmount: parseFloat(paidAmountInput) },
+      "تم تسجيل الدفعة",
+    );
+    if (result.ok) setPaymentPrompt({ isOpen: false, booking: null });
   };
 
   const handleUpdatePaymentStatus = async (id: string, newStatus: string) => {
-    const booking = bookings.find((b: any) => b.id === id);
+    const booking = bookings.find((b) => b.id === id);
+    if (!booking) return;
     if (newStatus === "مدفوع جزئياً") {
       setPaymentPrompt({ isOpen: true, booking });
       setPaidAmountInput("");
       return;
     }
-    try {
-      await apiFetch(`${API_URL}/bookings/${id}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...booking, paymentStatus: newStatus, paidAmount: newStatus === "مدفوع بالكامل" ? booking.amount : 0 })
-      });
-      fetchAllData();
-    } catch (e) { console.error(e); }
+    await patchBooking(id, { ...booking, paymentStatus: newStatus, paidAmount: newStatus === "مدفوع بالكامل" ? booking.amount : 0 });
   };
 
   const handleUpdateStatus = async (id: string, newStatus: string) => {
-    try {
-      const booking = bookings.find((b: any) => b.id === id);
-      const res = await apiFetch(`${API_URL}/bookings/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...booking, status: newStatus })
-      });
-      if (res.ok) fetchAllData();
-    } catch (e) {
-      console.error(e);
-    }
+    const booking = bookings.find((b) => b.id === id);
+    await patchBooking(id, { ...booking, status: newStatus });
   };
 
   const handleExportCSV = () => {
@@ -201,7 +162,7 @@ export default function BookingsPage() {
   };
 
   const handleWhatsApp = (booking: any) => {
-    if (!booking.phone) return alert("لا يوجد رقم هاتف مسجل لهذا العميل.");
+    if (!booking.phone) return void toast.warning("لا يوجد رقم هاتف مسجل لهذا العميل.");
     const msg = encodeURIComponent(`مرحباً بك ${booking.customerName}،
 هذا تذكير بحجزك:
 نوع الخدمة: ${booking.type} - ${booking.provider || ""}
@@ -278,7 +239,6 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
   const totalPages = Math.ceil(baseFilteredBookings.length / itemsPerPage) || 1;
   const filteredBookings = baseFilteredBookings.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
 
-  if (!isMounted) return null; // Prevent hydration errors
 
   return (
     <div>
@@ -491,11 +451,11 @@ ${booking.pnr && booking.pnr !== "-" ? `رمز الحجز (PNR): ${booking.pnr}`
                           <option value="ملغى">ملغى</option>
                         </select>
                       </td>
-                      <td className="px-6 py-4"><span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-md text-xs font-bold whitespace-nowrap">👤 {b.createdBy?.name || "مدير النظام"}</span></td>
+                      <td className="px-6 py-4"><span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-md text-xs font-bold whitespace-nowrap">👤 {/* The API does not record who created a booking yet. */}—</span></td>
                         <td className="px-6 py-4 text-center">
                         <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                           {b.attachmentFile && (
-                            <button type="button" onClick={() => openFile(b.attachmentFile)} className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded transition" title="مشاهدة المرفق" aria-label={`مشاهدة المرفق: ${b.attachmentFile.originalName}`}>
+                            <button type="button" onClick={() => b.attachmentFile && openFile(b.attachmentFile)} className="p-1.5 text-gray-400 hover:text-purple-600 hover:bg-purple-50 rounded transition" title="مشاهدة المرفق" aria-label={`مشاهدة المرفق: ${b.attachmentFile.originalName}`}>
                               <Paperclip size={16} />
                             </button>
                           )}

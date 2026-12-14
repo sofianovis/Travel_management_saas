@@ -1,43 +1,45 @@
 "use client";
-import { apiFetch, apiErrorMessage } from "@/lib/api";
-
-
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  api,
+  errorMessage,
+  MONEY_KEYS,
+  queryKeys,
+  useAirlines,
+  useAgencySettings,
+  useAirports,
+  useApiAction,
+  useCustomers,
+  useHotels,
+  useUmrahPackages,
+  type UmrahPackage,
+} from "@/lib/api";
 import { UmrahOperationsModal } from "@/components/UmrahOperationsModal";
 import { Moon, Plus, Search, Edit2, Trash2, Users, PlaneTakeoff, Building2, MapPin, CalendarDays, CheckCircle, Clock, MessageCircle, FileText } from "lucide-react";
-import { API_URL } from "@/lib/config";
 
 export default function UmrahPage() {
-  const defaultPackages = [
-    { 
-      id: "UM-24-001", name: "عمرة المولد النبوي الشريف", status: "مفتوح",
-      flight: "الخطوط الجوية الجزائرية (AH)", departure: "2023-10-15", returnDate: "2023-10-30",
-      makkahHotel: "فندق سويس أوتيل المقام", madinahHotel: "فندق دلة طيبة",
-      capacity: 50, booked: 32,
-      prices: { quad: 185000, triple: 210000, double: 245000 }
-    },
-    { 
-      id: "UM-24-002", name: "عمرة نوفمبر (اقتصادية)", status: "مكتمل",
-      flight: "الخطوط السعودية (SV)", departure: "2023-11-05", returnDate: "2023-11-20",
-      makkahHotel: "فندق أبراج الكسوة", madinahHotel: "فندق إشراق المدينة",
-      capacity: 45, booked: 45,
-      prices: { quad: 155000, triple: 175000, double: 205000 }
-    },
-    { 
-      id: "UM-25-001", name: "عمرة شعبان - تجهيز لرمضان", status: "مسودة",
-      flight: "طيران ناس (Flynas)", departure: "2024-02-10", returnDate: "2024-02-25",
-      makkahHotel: "فندق أنجم مكة", madinahHotel: "فندق بولمان زمزم المدينة",
-      capacity: 90, booked: 0,
-      prices: { quad: 195000, triple: 220000, double: 260000 }
-    },
-  ];
+  // Shared cached lists. An error reply used to reach `.map()` and crash the
+  // page into sample data; the typed client now throws and a toast explains.
+  const umrahQuery = useUmrahPackages();
+  const { data: customers = [] } = useCustomers();
+  const { data: airlines = [] } = useAirlines();
+  const { data: hotels = [] } = useHotels();
+  const { data: airports = [] } = useAirports();
+  // Agency details printed on contracts (fresh from the API, never another agency's).
+  const { data: agencySettings } = useAgencySettings();
+  const lookups = { airlines, hotels, airports };
+  const queryClient = useQueryClient();
+  const run = useApiAction();
+  const UMRAH_KEYS = [queryKeys.umrah, ...MONEY_KEYS];
 
-  const [packages, setPackages] = useState<any[]>([]);
-  const [lookups, setLookups] = useState({ airlines: [], hotels: [], airports: [] });
-  const [isMounted, setIsMounted] = useState(false);
-  const [branches, setBranches] = useState<any[]>([]);
-  const [selectedBranch, setSelectedBranch] = useState('all');
-  const [userRole, setUserRole] = useState('employee');
+  // `booked` = seats taken, read throughout the page.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- typed when this page is split (step 14)
+  const packages: any[] = useMemo(
+    () => (umrahQuery.data ?? []).map((p) => ({ ...p, booked: p.pilgrims?.length || 0 })),
+    [umrahQuery.data],
+  );
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<any>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -51,8 +53,6 @@ export default function UmrahPage() {
     costFlight: "", costHotel: "", costVisa: ""
   });
 
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [financeTransactions, setFinanceTransactions] = useState<any[]>([]);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
   const [operationsPkg, setOperationsPkg] = useState<any>(null);
   const [selectedBookingPackage, setSelectedBookingPackage] = useState<any>(null);
@@ -71,47 +71,6 @@ export default function UmrahPage() {
 
   const [isManifestModalOpen, setIsManifestModalOpen] = useState(false);
   const [selectedPackageForManifest, setSelectedPackageForManifest] = useState<any>(null);
-
-  const fetchBranches = async () => {
-    try {
-      const res = await apiFetch(`${API_URL}/settings/branches`);
-      if (res.ok) setBranches(await res.json());
-    } catch(err) {}
-  };
-
-  const fetchAllData = async () => {
-    try {
-      const [airRes, hotRes, portRes, umrahRes, custRes, finRes] = await Promise.all([
-          apiFetch(`${API_URL}/lookups/airlines`),
-          apiFetch(`${API_URL}/lookups/hotels`),
-          apiFetch(`${API_URL}/lookups/airports`),
-          
-        apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/finance`, { cache: "no-store" })
-      ]);
-      const [umrahList, custList, finList] = await Promise.all([
-        umrahRes.json(), custRes.json(), finRes.json()
-      ]);
-      setPackages(umrahList.map((p: any) => ({
-          ...p,
-          booked: p.pilgrims?.length || 0,
-          prices: { quad: p.priceQuad, triple: p.priceTriple, double: p.priceDouble },
-          costs: { flight: p.costFlight, hotel: p.costHotel, visa: p.costVisa }
-        })));
-        setLookups({ airlines: airRes.ok ? await airRes.json() : [], hotels: hotRes.ok ? await hotRes.json() : [], airports: portRes.ok ? await portRes.json() : [] });
-      setCustomers(custList);
-      setFinanceTransactions(finList);
-    } catch (e) {
-      console.error(e);
-      setPackages(defaultPackages);
-    }
-  };
-
-  useEffect(() => {
-    setIsMounted(true);
-    fetchAllData();
-  }, []);
 
   const openNewModal = () => {
     setSelectedPackage(null);
@@ -164,44 +123,23 @@ const handleSavePackage = async (e: React.FormEvent) => {
     }
   };
 
-  try {
-    if (selectedPackage) {
-      const res = await apiFetch(`${API_URL}/umrah/${selectedPackage.id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formattedData)
-      });
-      if (res.ok) fetchAllData();
-    } else {
-      const res = await apiFetch(`${API_URL}/umrah`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formattedData)
-      });
-      if (res.ok) fetchAllData();
-    }
-  } catch (err) {
-    alert("خطأ في الاتصال بالخادم");
-  }
-  setIsModalOpen(false);
+  const result = await run(
+    () => (selectedPackage ? api.patch(`/umrah/${selectedPackage.id}`, formattedData) : api.post("/umrah", formattedData)),
+    { success: "تم حفظ البرنامج", invalidate: [queryKeys.umrah] },
+  );
+  // A refused save (e.g. invalid dates) keeps the form open with what was typed.
+  if (result.ok) setIsModalOpen(false);
 };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من مسح برنامج العمرة هذا؟ لا يمكن التراجع عن هذه العملية.")) {
-      try {
-        const res = await apiFetch(`${API_URL}/umrah/${id}`, { method: 'DELETE' });
-          // 403 (admins only), 404, or 409 (e.g. an automatic entry, a package with pilgrims).
-          if (!res.ok) return alert(await apiErrorMessage(res));
-        fetchAllData();
-      } catch (err) {
-        alert("خطأ");
-      }
-    }
+    if (!confirm("هل أنت متأكد من مسح برنامج العمرة هذا؟ لا يمكن التراجع عن هذه العملية.")) return;
+    // The API explains a refusal: 403 (admins only), 404, or 409 (a package with pilgrims).
+    await run(() => api.del(`/umrah/${id}`), { success: "تم حذف البرنامج", invalidate: UMRAH_KEYS });
   };
 
   const openBookingModal = (pkg: any) => {
     if (pkg.capacity - (pkg.booked || 0) <= 0) {
-      alert("عذراً، هذا البرنامج ممتلئ بالكامل ولا يمكن تسجيل معتمرين إضافيين.");
+      toast.warning("عذراً، هذا البرنامج ممتلئ بالكامل ولا يمكن تسجيل معتمرين إضافيين.");
       return;
     }
     setSelectedBookingPackage(pkg);
@@ -218,7 +156,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
   const handleSavePilgrimBooking = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!bookingData.customerId) {
-      alert("يرجى اختيار عميل أولاً من القائمة.");
+      toast.warning("يرجى اختيار عميل أولاً من القائمة.");
       return;
     }
 
@@ -226,7 +164,8 @@ const handleSavePackage = async (e: React.FormEvent) => {
     if (!mainCustomer) return;
 
     // Gather all customers to book (Main + selected family members)
-    const membersToBook = [mainCustomer];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- typed when this page is split (step 14)
+    const membersToBook: any[] = [mainCustomer];
     if (bookingData.selectedFamilyMembers && bookingData.selectedFamilyMembers.length > 0) {
       bookingData.selectedFamilyMembers.forEach(fid => {
         const fm = customers.find(c => c.id === fid);
@@ -237,57 +176,48 @@ const handleSavePackage = async (e: React.FormEvent) => {
     // Validation
     for (const customer of membersToBook) {
       if (customer?.tags?.includes("محظور (Blacklist)")) {
-        alert(`🚫 فشل الحجز: العميل (${customer.name}) مدرج في القائمة السوداء! يرجى مراجعة ملفه.`);
+        toast.error(`🚫 فشل الحجز: العميل (${customer.name}) مدرج في القائمة السوداء! يرجى مراجعة ملفه.`);
         return;
       }
       const isAlreadyBooked = selectedBookingPackage.pilgrims?.some((p: any) => p.id === customer?.id);
       if (isAlreadyBooked) {
-        alert(`⚠️ العميل (${customer.name}) مسجل بالفعل في هذه الرحلة مسبقاً!`);
+        toast.warning(`⚠️ العميل (${customer.name}) مسجل بالفعل في هذه الرحلة مسبقاً!`);
         return;
       }
     }
 
     // Check Capacity
     if ((selectedBookingPackage.booked || 0) + membersToBook.length > selectedBookingPackage.capacity) {
-      alert("⚠️ لا توجد مقاعد كافية في الرحلة لتسجيل هذه المجموعة.");
+      toast.warning("⚠️ لا توجد مقاعد كافية في الرحلة لتسجيل هذه المجموعة.");
       return;
     }
 
     let pricePerPerson = selectedBookingPackage.prices[bookingData.roomType] || 0;
     
-    try {
-      const res = await apiFetch(`${API_URL}/umrah/${selectedBookingPackage.id}/book`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+    // The API explains a refusal (no seats left, blacklisted customer...).
+    const result = await run(
+      () =>
+        api.post(`/umrah/${selectedBookingPackage.id}/book`, {
           customerId: mainCustomer.id,
           membersToBook,
           roomType: bookingData.roomType,
           isPaid: bookingData.isPaid,
           visaNumber: bookingData.visaNumber,
           pricePerPerson,
-          amount: pricePerPerson * membersToBook.length
-        })
-      });
-      
-      if (res.ok) {
-        alert(`تم تسجيل ${membersToBook.length} معتمرين وخصم المقاعد بنجاح!`);
-        fetchAllData(); // Refresh everything from backend
-        setIsBookingModalOpen(false);
-      } else {
-        // The API explains the refusal (no seats left, blacklisted customer...).
-        const error = await res.json().catch(() => null);
-        alert(typeof error?.message === "string" ? error.message : "حدث خطأ أثناء تسجيل الحجز في الخادم.");
-      }
-    } catch (e) {
-      console.error(e);
-      alert("خطأ في الاتصال بالخادم");
-    }
+          amount: pricePerPerson * membersToBook.length,
+        }),
+      {
+        success: `تم تسجيل ${membersToBook.length} معتمرين وخصم المقاعد بنجاح!`,
+        invalidate: UMRAH_KEYS,
+        fallback: "حدث خطأ أثناء تسجيل الحجز في الخادم.",
+      },
+    );
+    if (result.ok) setIsBookingModalOpen(false);
   };
 
   const openRemovePilgrimModal = (pkg: any) => {
     if ((pkg.booked || 0) <= 0) {
-      alert("هذا البرنامج لا يحتوي على أي معتمرين مسجلين.");
+      toast.info("هذا البرنامج لا يحتوي على أي معتمرين مسجلين.");
       return;
     }
     setSelectedPackageForRemove(pkg);
@@ -304,27 +234,16 @@ const handleSavePackage = async (e: React.FormEvent) => {
     if (confirmCancel && pilgrimIndex !== null) {
       const canceledPilgrim = selectedPackageForRemove.pilgrims[pilgrimIndex];
 
-      try {
-        // The server refunds what this pilgrim actually paid (not the current package price).
-        const res = await apiFetch(`${API_URL}/umrah/${selectedPackageForRemove.id}/cancel-booking`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pilgrimId: canceledPilgrim.id })
-        });
-
-        if (res.ok) {
-          const { refundedAmount = 0 } = await res.json();
-          alert(refundedAmount > 0
-            ? "تم سحب المعتمر وتوليد وصل 'استرجاع أموال' بقيمة " + refundedAmount.toLocaleString() + " د.ج في قسم المالية!"
-            : "تم سحب المعتمر. لم يُسجَّل أي استرجاع مالي لأنه لم يدفع شيئاً.");
-          fetchAllData();
-        } else {
-          const error = await res.json().catch(() => null);
-          alert(typeof error?.message === "string" ? error.message : "حدث خطأ أثناء إلغاء الحجز.");
-        }
-      } catch (err) {
-        console.error(err);
-        alert("خطأ في الاتصال بالخادم");
+      // The server refunds what this pilgrim actually paid (not the current package price).
+      const result = await run(
+        () => api.post<{ refundedAmount?: number }>(`/umrah/${selectedPackageForRemove.id}/cancel-booking`, { pilgrimId: canceledPilgrim.id }),
+        { invalidate: UMRAH_KEYS, fallback: "حدث خطأ أثناء إلغاء الحجز." },
+      );
+      if (result.ok) {
+        const refundedAmount = result.data?.refundedAmount ?? 0;
+        toast.success(refundedAmount > 0
+          ? "تم سحب المعتمر وتوليد وصل 'استرجاع أموال' بقيمة " + refundedAmount.toLocaleString() + " د.ج في قسم المالية!"
+          : "تم سحب المعتمر. لم يُسجَّل أي استرجاع مالي لأنه لم يدفع شيئاً.");
       }
       setIsRemovePilgrimModalOpen(false);
     }
@@ -332,7 +251,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
   const handleExportExcel = (pkg: any) => {
     if (!pkg.pilgrims || pkg.pilgrims.length === 0) {
-      alert("لا يوجد معتمرين لتصديرهم في هذا البرنامج.");
+      toast.info("لا يوجد معتمرين لتصديرهم في هذا البرنامج.");
       return;
     }
     
@@ -372,13 +291,11 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
   
   const handleOperationsUpdate = async (pilgrimId: string, field: string, value: string) => {
-    try {
-      await apiFetch(`${API_URL}/umrah/pilgrims/${pilgrimId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [field]: value })
-      });
-      
+    const result = await run(() => api.patch(`/umrah/pilgrims/${pilgrimId}`, { [field]: value }), {
+      invalidate: [queryKeys.umrah],
+    });
+    if (!result.ok) return;
+    {
       setOperationsPkg((prev: any) => {
         if (!prev) return prev;
         return {
@@ -386,9 +303,6 @@ const handleSavePackage = async (e: React.FormEvent) => {
           pilgrims: prev.pilgrims.map((p: any) => p.id === pilgrimId ? { ...p, [field]: value } : p)
         };
       });
-      fetchAllData();
-    } catch (err) {
-      console.error(err);
     }
   };
 
@@ -398,18 +312,12 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
     const pilgrimId = pkg.pilgrims[pilgrimIndex].id;
 
-    // 1. Update in packages list optimistically
-    const updatedPackages = packages.map(p => {
-      if (p.id === packageId) {
-        const newPilgrims = [...(p.pilgrims || [])];
-        if (newPilgrims[pilgrimIndex]) {
-          newPilgrims[pilgrimIndex] = { ...newPilgrims[pilgrimIndex], [field]: value };
-        }
-        return { ...p, pilgrims: newPilgrims };
-      }
-      return p;
-    });
-    setPackages(updatedPackages);
+    // 1. Update the cached list optimistically (rolled back by a refetch on failure).
+    queryClient.setQueryData<UmrahPackage[]>(queryKeys.umrah, (list) =>
+      list?.map((p) =>
+        p.id === packageId ? { ...p, pilgrims: p.pilgrims.map((pl) => (pl.id === pilgrimId ? { ...pl, [field]: value } : pl)) } : p,
+      ),
+    );
 
     // 2. Update the currently selected package for the modal to reflect UI changes instantly
     setSelectedPackageForManifest((prev: any) => {
@@ -425,19 +333,16 @@ const handleSavePackage = async (e: React.FormEvent) => {
 
     // 3. Send update to backend
     try {
-      await apiFetch(`${API_URL}/umrah/pilgrims/${pilgrimId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [field]: value })
-      });
+      await api.patch(`/umrah/pilgrims/${pilgrimId}`, { [field]: value });
     } catch (err) {
-      console.error(err);
+      toast.error(errorMessage(err, "تعذر حفظ التعديل"));
+      void queryClient.invalidateQueries({ queryKey: queryKeys.umrah });
     }
   };
 
   const handleWhatsAppSinglePilgrim = (pilgrim: any, pkg: any) => {
     const c = customers.find(cust => cust.id === pilgrim.linkedCustomerId);
-    if (!c || !c.phone) return alert('لا يوجد رقم هاتف مسجل لهذا المعتمر.');
+    if (!c || !c.phone) return void toast.warning('لا يوجد رقم هاتف مسجل لهذا المعتمر.');
     
     const msg = encodeURIComponent(`مرحباً بك ${pilgrim.name}،
 تم تأكيد تسجيلك في رحلة: ${pkg.name}
@@ -459,7 +364,7 @@ const handleSavePackage = async (e: React.FormEvent) => {
     }).filter((phone: string) => phone.length > 5);
 
     if (phones.length === 0) {
-      alert("لا يوجد أرقام هواتف مسجلة لمعتمري هذه الرحلة.");
+      toast.warning("لا يوجد أرقام هواتف مسجلة لمعتمري هذه الرحلة.");
       return;
     }
 
@@ -468,8 +373,14 @@ const handleSavePackage = async (e: React.FormEvent) => {
     // Instead of opening 50 tabs, we generate a comma separated list they can paste in a broadcast tool,
     // or open one wa.me link if it's a small group (using api.whatsapp.com/send).
     // For B2B CRM, usually they just copy the list.
-    navigator.clipboard.writeText(phones.join(","));
-    alert(`تم نسخ ${phones.length} رقم هاتف إلى الحافظة (Clipboard) بنجاح!\nيمكنك لصقها في نظام إرسال الرسائل الجماعية الخاص بك.`);
+    navigator.clipboard
+      .writeText(phones.join(","))
+      .then(() =>
+        toast.success(`تم نسخ ${phones.length} رقم هاتف إلى الحافظة (Clipboard) بنجاح!`, {
+          description: "يمكنك لصقها في نظام إرسال الرسائل الجماعية الخاص بك.",
+        }),
+      )
+      .catch(() => toast.error("تعذر النسخ إلى الحافظة"));
   };
   
   // KPIs
@@ -492,7 +403,6 @@ const handleSavePackage = async (e: React.FormEvent) => {
     return "bg-gray-50 text-gray-700 border-gray-200";
   };
 
-  if (!isMounted) return null;
 
   return (
     <>
@@ -1326,20 +1236,13 @@ const handleSavePackage = async (e: React.FormEvent) => {
       {selectedPilgrimForContract && (
         <div className="p-4 border-[6px] border-double border-gray-900 m-2 flex flex-col">
           <div className="text-center mb-4 border-b-2 border-gray-900 pb-2">
-            {(() => {
-              const s = JSON.parse(localStorage.getItem("elnouzalaa_settings") || "{}");
-              return (
-                <>
-                  <h1 className="text-2xl font-black mb-1">{s.agencyName || "وكالة النزلاء للسياحة والسفر"}</h1>
-                  <p className="text-gray-600 font-bold text-xs">العنوان: {s.address || "---"} | الهاتف: {s.phone || "---"}</p>
-                </>
-              );
-            })()}
+            <h1 className="text-2xl font-black mb-1">{agencySettings?.agencyName || "وكالة النزلاء للسياحة والسفر"}</h1>
+            <p className="text-gray-600 font-bold text-xs">العنوان: {agencySettings?.address || "---"} | الهاتف: {agencySettings?.phone || "---"}</p>
             <h2 className="text-xl font-black mt-4 px-4 py-1.5 bg-gray-900 text-white inline-block uppercase tracking-widest rounded">عقد بيع رحلة سياحية (حج / عمرة)</h2>
           </div>
 
           <div className="mb-4">
-            <p className="font-bold text-md mb-2">الطرف الأول (الوكالة): {JSON.parse(localStorage.getItem("elnouzalaa_settings") || "{}").agencyName || "وكالة النزلاء"}</p>
+            <p className="font-bold text-md mb-2">الطرف الأول (الوكالة): {agencySettings?.agencyName || "وكالة النزلاء"}</p>
             <p className="font-bold text-md mb-1">الطرف الثاني (العميل/المعتمر):</p>
             <table className="w-full border-collapse border border-gray-900 mb-4 text-sm">
               <tbody>

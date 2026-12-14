@@ -3,9 +3,10 @@ import { ThrottlerModule } from '@nestjs/throttler';
 /**
  * Rate limits for the public auth endpoints (audit S9). Counters live in
  * memory: correct for one backend process.
+ * `req.ip` is the client, not a proxy, when TRUST_PROXY names the proxy
+ * (see main.ts).
  * TODO(roadmap step 16): shared storage (Redis) if the API runs on several
- * instances, and `trust proxy` behind a reverse proxy so `req.ip` is the
- * client and not the proxy.
+ * instances.
  */
 const MINUTE = 60_000;
 

@@ -55,7 +55,7 @@ export class Api {
   }
 
   /** Starts `node dist/main.js` against the test database and waits until it answers. */
-  static async start(): Promise<Api> {
+  static async start(extraEnv: Record<string, string> = {}): Promise<Api> {
     const settings = inject('e2e');
     const port = await freePort();
     const child = spawn(process.execPath, ['dist/main.js'], {
@@ -68,6 +68,7 @@ export class Api {
         JWT_SECRET: settings.jwtSecret,
         JWT_EXPIRES_IN: '1h',
         FILES_DIR: settings.filesDir,
+        ...extraEnv,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -110,6 +111,29 @@ export class Api {
       json = text;
     }
     return { status: res.status, json, headers: res.headers };
+  }
+
+  /**
+   * A session-endpoint call as the browser makes it: the refresh cookie and
+   * the anti-CSRF header (unless `csrf` is false).
+   */
+  async cookieCall(path: string, cookie: string | null, csrf = true): Promise<Reply & { cookie?: string; setCookie?: string }> {
+    const res = await fetch(this.base + path, {
+      method: 'POST',
+      headers: {
+        ...(cookie ? { Cookie: `${REFRESH_COOKIE}=${cookie}` } : {}),
+        ...(csrf ? { 'X-Requested-With': 'fetch' } : {}),
+      },
+    });
+    const text = await res.text();
+    const setCookie = res.headers.get('set-cookie') ?? undefined;
+    return {
+      status: res.status,
+      json: text ? JSON.parse(text) : undefined,
+      headers: res.headers,
+      setCookie,
+      cookie: refreshCookieOf(setCookie),
+    };
   }
 
   get = <T = any>(path: string, token?: string | null) => this.call<T>('GET', path, token);
@@ -165,7 +189,15 @@ export class Api {
   }
 }
 
-export const startApi = () => Api.start();
+export const startApi = (extraEnv?: Record<string, string>) => Api.start(extraEnv);
+
+export const REFRESH_COOKIE = 'elnouzalaa_rt';
+
+/** The refresh token a Set-Cookie header sets (undefined when it clears it or sets none). */
+export function refreshCookieOf(setCookie: string | null | undefined): string | undefined {
+  const match = setCookie?.match(new RegExp(`${REFRESH_COOKIE}=([^;]*)`));
+  return match && match[1] ? decodeURIComponent(match[1]) : undefined;
+}
 
 /** Signs a token with the test secret, to prove the API ignores forged claims. */
 export function forgeToken(claims: Record<string, unknown>): string {

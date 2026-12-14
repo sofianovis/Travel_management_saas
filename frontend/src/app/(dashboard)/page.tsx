@@ -1,18 +1,28 @@
 "use client";
-import { apiFetch } from "@/lib/api";
 
 import { useState, useEffect } from "react";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
-import { API_URL } from "@/lib/config";
+import { useAgencySettings, useAnnouncements, useBookings, useCustomers, useFinance, useUmrahPackages } from "@/lib/api";
+
+const DEFAULT_MONTHLY_TARGET = 5_000_000;
 
 export default function Home() {
   const [isMounted, setIsMounted] = useState(false);
-  const [financeData, setFinanceData] = useState<any[]>([]);
-  const [dashboardSettings, setDashboardSettings] = useState<any>({ monthlyTarget: 5000000 });
-  const [announcements, setAnnouncements] = useState<any[]>([]);
-  const [customersData, setCustomersData] = useState<any[]>([]);
-  const [packagesData, setPackagesData] = useState<any[]>([]);
+  // Shared cached lists (the same ones the other pages and the search use).
+  const { data: financeData = [] } = useFinance();
+  const { data: customersData = [] } = useCustomers();
+  const { data: umrahPackages = [] } = useUmrahPackages();
+  const { data: bookings = [] } = useBookings();
+  const { data: settings } = useAgencySettings();
+  const { data: announcements = [] } = useAnnouncements();
+  // Umrah packages and general bookings, read together by the KPIs below.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- typed when this page is split (step 14)
+  const packagesData: any[] = [...umrahPackages, ...bookings];
+  const dashboardSettings = {
+    monthlyTarget: settings?.monthlyTarget || DEFAULT_MONTHLY_TARGET,
+    agencyName: settings?.agencyName || "وكالة السياحة",
+  };
   const [timeFilter, setTimeFilter] = useState("الكل"); // الكل, هذا الشهر, هذا الأسبوع, اليوم
   
   // Tasks state
@@ -24,48 +34,6 @@ export default function Home() {
 
   useEffect(() => {
     setIsMounted(true);
-    
-    const fetchDashboardData = async () => {
-      try {
-        const [fRes, cRes, pRes, bRes, sRes, aRes] = await Promise.all([
-          apiFetch(`${API_URL}/finance`, { cache: "no-store" }),
-          apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
-          apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
-          apiFetch(`${API_URL}/bookings`, { cache: "no-store" }),
-          apiFetch(`${API_URL}/settings`, { cache: "no-store" }),
-          apiFetch(`${API_URL}/system-admin/announcements`, { cache: "no-store" })
-        ]);
-        
-        const fData = await fRes.json();
-        const cData = await cRes.json();
-        const pData = await pRes.json();
-        const bData = await bRes.json();
-        const sData = await sRes.json();
-        
-        if (aRes && aRes.ok) {
-          const aData = await aRes.json();
-          if (Array.isArray(aData)) setAnnouncements(aData);
-        }
-
-        setFinanceData(fData);
-        setCustomersData(cData);
-        setPackagesData([...(Array.isArray(pData)?pData:[]), ...(Array.isArray(bData)?bData:[])]);
-        
-        // Save settings to local storage so the rest of the page can use it
-        if(sData) {
-           const finalSettings = {
-             monthlyTarget: sData.monthlyTarget || 5000000,
-             agencyName: sData.agencyName || "وكالة السياحة"
-           };
-           localStorage.setItem("elnouzalaa_settings", JSON.stringify(finalSettings));
-           setDashboardSettings(finalSettings);
-        }
-      } catch (err) {
-        console.error("Dashboard fetch error", err);
-      }
-    };
-    
-    fetchDashboardData();
     
     const tData = JSON.parse(localStorage.getItem("elnouzalaa_tasks") || "null");
     if (tData) setTasks(tData);
@@ -113,7 +81,7 @@ export default function Home() {
   const filteredFinance = financeData.filter(t => filterByDate(t.date));
 
   // 1. KPI Calculations (Filtered)
-  const totalRevenue = filteredFinance.filter(t => t.type === "دخل").reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+  const totalRevenue = filteredFinance.filter(t => t.type === "دخل").reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   const totalCustomers = timeFilter === "الكل" ? customersData.length : customersData.filter((c:any) => filterByDate(c.createdAt)).length;
   const totalPilgrims = timeFilter === "الكل" ? packagesData.reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0) : packagesData.filter((p:any) => filterByDate(p.createdAt)).reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0);
   
@@ -132,7 +100,7 @@ export default function Home() {
       totalRequired += (Number(pkg.amount) || 0);
     });
 
-    const totalPaid = financeData.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + parseFloat(t.amount), 0);
+    const totalPaid = financeData.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
     return { ...c, debt: totalRequired - totalPaid };
   }).filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
   
@@ -140,7 +108,7 @@ export default function Home() {
 
   // VIP Customers (Top 3 by total paid)
   const vipCustomers = customersData.map(c => {
-    const totalPaid = financeData.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + parseFloat(t.amount), 0);
+    const totalPaid = financeData.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
     return { ...c, totalPaid };
   }).filter(c => c.totalPaid > 0).sort((a, b) => b.totalPaid - a.totalPaid).slice(0, 3);
 
@@ -164,19 +132,18 @@ export default function Home() {
   }).reverse();
 
   const chartData = last7Days.map(date => {
-    const dailyIncome = financeData.filter(t => t.type === "دخل" && t.date === date).reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+    const dailyIncome = financeData.filter(t => t.type === "دخل" && t.date === date).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
     return { date: date.split('-').slice(1).join('/'), amount: dailyIncome };
   });
   const maxChartValue = Math.max(...chartData.map(d => d.amount), 10000); 
 
   // Monthly Sales Target (Read from settings)
-  const settingsObj = dashboardSettings;
-  const monthlyTarget = parseFloat(settingsObj.monthlyTarget) || 5000000;
+  const monthlyTarget = dashboardSettings.monthlyTarget;
   const currentMonthRevenue = financeData.filter(t => {
     const d = new Date(t.date);
     const now = new Date();
     return t.type === "دخل" && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  }).reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+  }).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   const targetPercentage = Math.min(Math.round((currentMonthRevenue / monthlyTarget) * 100), 100);
 
   return (

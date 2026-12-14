@@ -14,7 +14,12 @@ describe('parseEnv', () => {
       PORT: 4000,
       DATABASE_URL: VALID.DATABASE_URL,
       JWT_SECRET: VALID.JWT_SECRET,
-      JWT_EXPIRES_IN: '7d',
+      JWT_EXPIRES_IN: '15m',
+      REFRESH_TOKEN_DAYS: 7,
+      SESSION_MAX_DAYS: 30,
+      REFRESH_REUSE_GRACE_SECONDS: 30,
+      AUTH_COOKIE_PATH: '/api/auth',
+      TRUST_PROXY: 'loopback',
       CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:3001'],
       FILES_DIR: resolve('storage'),
     });
@@ -59,5 +64,17 @@ describe('parseEnv', () => {
       expect(error).toBeInstanceOf(EnvValidationError);
       expect((error as EnvValidationError).problems).toHaveLength(4);
     }
+  });
+
+  it('parses TRUST_PROXY as Express expects', () => {
+    expect(parseEnv({ ...VALID, TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(parseEnv({ ...VALID, TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(parseEnv({ ...VALID, TRUST_PROXY: 'loopback, 10.0.0.0/8' }).TRUST_PROXY).toBe('loopback, 10.0.0.0/8');
+  });
+
+  it('rejects inconsistent session lifetimes and a relative cookie path', () => {
+    expect(() => parseEnv({ ...VALID, REFRESH_TOKEN_DAYS: '40', SESSION_MAX_DAYS: '30' })).toThrow(/SESSION_MAX_DAYS/);
+    expect(() => parseEnv({ ...VALID, REFRESH_TOKEN_DAYS: '0' })).toThrow(/REFRESH_TOKEN_DAYS/);
+    expect(() => parseEnv({ ...VALID, AUTH_COOKIE_PATH: 'api/auth' })).toThrow(/AUTH_COOKIE_PATH/);
   });
 });

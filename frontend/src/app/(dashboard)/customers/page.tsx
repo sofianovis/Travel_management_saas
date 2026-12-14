@@ -1,27 +1,19 @@
 "use client";
-import { apiFetch } from "@/lib/api";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api, queryKeys, useApiAction, useCustomers, useFinance, useUmrahPackages } from "@/lib/api";
 import { Users, UserPlus, Search, Edit2, Trash2, Phone, Briefcase, Crown, User, ShieldAlert, CheckCircle, Download, History, Paperclip, Users2, Eye, Copy, X, CreditCard, FileText, Activity, PlaneTakeoff, Plus, MinusCircle, Link as LinkIcon } from "lucide-react";
-import { API_URL } from "@/lib/config";
 import { SecureImage } from "@/components/SecureImage";
 import { asJpegName, isPdf, openFile, resizeImage, uploadFile, type StoredFileSummary } from "@/lib/files";
 
-/** The API's explanation of a refused save (Arabic), or a generic message. */
-async function saveErrorOf(res: Response) {
-  const body = await res.json().catch(() => null);
-  return typeof body?.message === "string" ? body.message : "تعذر حفظ بيانات العميل";
-}
-
 export default function CustomersPage() {
-  const defaultCustomers = [
-    { id: "C-001", name: "أحمد بن علي", phone: "0555123456", email: "ahmed@example.com", type: "VIP", passport: "123456789", passportExpiry: "2028-10-15", nationality: "جزائري", bookings: 4 },
-    { id: "C-002", name: "شركة الأفق للاستيراد", phone: "0777987654", email: "contact@alofoq.dz", type: "Corporate", passport: "-", passportExpiry: "-", nationality: "جزائري", bookings: 12 },
-    { id: "C-003", name: "ياسين إبراهيم", phone: "0666112233", email: "yacine@example.com", type: "Regular", passport: "987654321", passportExpiry: "2024-01-20", nationality: "جزائري", bookings: 1 },
-  ];
-
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [isMounted, setIsMounted] = useState(false);
+  // Shared cached lists. A failed load shows an error toast; it no longer
+  // falls back to made-up sample customers.
+  const { data: customers = [] } = useCustomers();
+  const { data: umrahPackages = [] } = useUmrahPackages();
+  const { data: financeTransactions = [] } = useFinance();
+  const run = useApiAction();
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState('all');
   const [userRole, setUserRole] = useState('employee');
@@ -50,33 +42,6 @@ export default function CustomersPage() {
     mahramName: "", mahramRelation: "", healthIssues: "", notes: "",
     tags: [] as string[], photoFileId: "", passportFileId: "", followUps: [] as any[]
   });
-
-  const [umrahPackages, setUmrahPackages] = useState<any[]>([]);
-  const [financeTransactions, setFinanceTransactions] = useState<any[]>([]);
-
-  const fetchAllData = async () => {
-    try {
-      const [custRes, umrahRes, finRes] = await Promise.all([
-        apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/finance`, { cache: "no-store" })
-      ]);
-      const [custList, umrahList, finList] = await Promise.all([
-        custRes.json(), umrahRes.json(), finRes.json()
-      ]);
-      setCustomers(custList);
-      setUmrahPackages(umrahList);
-      setFinanceTransactions(finList);
-    } catch (e) {
-      console.error(e);
-      setCustomers(defaultCustomers);
-    }
-  };
-
-  useEffect(() => {
-    setIsMounted(true);
-    fetchAllData();
-  }, []);
 
   const openNewModal = () => {
     setSelectedCustomer(null);
@@ -140,7 +105,7 @@ export default function CustomersPage() {
   const handleSaveCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (uploading) {
-      alert("يرجى الانتظار حتى يكتمل رفع الملف");
+      toast.warning("يرجى الانتظار حتى يكتمل رفع الملف");
       return;
     }
     
@@ -154,73 +119,47 @@ export default function CustomersPage() {
       nameLatin: fullNameLatin
     };
 
-    try {
-      if (selectedCustomer) {
-        const res = await apiFetch(`${API_URL}/customers/${selectedCustomer.id}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formattedData)
-        });
-        if (!res.ok) return alert(await saveErrorOf(res));
-        fetchAllData();
-      } else {
-        const res = await apiFetch(`${API_URL}/customers`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(formattedData)
-        });
-        if (!res.ok) return alert(await saveErrorOf(res));
-        fetchAllData();
-      }
-    } catch (err) {
-      alert("خطأ في الاتصال بالخادم");
-    }
-    setIsModalOpen(false);
+    const result = await run(
+      () => (selectedCustomer ? api.patch(`/customers/${selectedCustomer.id}`, formattedData) : api.post("/customers", formattedData)),
+      { success: "تم حفظ بيانات العميل", invalidate: [queryKeys.customers], fallback: "تعذر حفظ بيانات العميل" },
+    );
+    // On a refusal the form stays open with what was typed.
+    if (result.ok) setIsModalOpen(false);
   };
 
-  const linkFamilyMember = (targetCustomerId: string, relation: string = "قريب") => {
+  // Family links are saved at once (they used to live only in the page
+  // and were lost on reload).
+  const linkFamilyMember = async (targetCustomerId: string, relation: string = "قريب") => {
     if (!selectedCustomer) return;
     const currentFamilyId = selectedCustomer.familyId || selectedCustomer.id;
-    
-    setCustomers(customers.map(c => {
-      if (c.id === targetCustomerId) {
-        return { ...c, familyId: currentFamilyId, familyRelation: relation };
-      }
-      if (c.id === selectedCustomer.id && !c.familyId) {
-        // Also set the current user as the head implicitly if they weren't linked before
-        return { ...c, familyId: currentFamilyId, familyRelation: "رب العائلة" };
-      }
-      return c;
-    }));
-    
-    // Update local selectedCustomer state to reflect changes instantly in the UI
-    if (!selectedCustomer.familyId) {
+    const result = await run(
+      async () => {
+        await api.patch(`/customers/${targetCustomerId}`, { familyId: currentFamilyId, familyRelation: relation });
+        // The current customer becomes the head of the family if not linked yet.
+        if (!selectedCustomer.familyId) {
+          await api.patch(`/customers/${selectedCustomer.id}`, { familyId: currentFamilyId, familyRelation: "رب العائلة" });
+        }
+      },
+      { success: "تم ربط فرد العائلة", invalidate: [queryKeys.customers] },
+    );
+    if (result.ok && !selectedCustomer.familyId) {
       setSelectedCustomer({ ...selectedCustomer, familyId: currentFamilyId, familyRelation: "رب العائلة" });
     }
   };
 
-  const unlinkFamilyMember = (targetCustomerId: string) => {
-    setCustomers(customers.map(c => 
-      c.id === targetCustomerId ? { ...c, familyId: c.id, familyRelation: "" } : c
-    ));
-  };
+  const unlinkFamilyMember = (targetCustomerId: string) =>
+    run(() => api.patch(`/customers/${targetCustomerId}`, { familyId: targetCustomerId, familyRelation: "" }), {
+      success: "تم فك الارتباط العائلي",
+      invalidate: [queryKeys.customers],
+    });
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من مسح ملف هذا العميل؟")) {
-      try {
-        const res = await apiFetch(`${API_URL}/customers/${id}`, { method: 'DELETE' });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
-        fetchAllData();
-      } catch (e) {
-        alert("خطأ في الاتصال");
-      }
-    }
+    if (!confirm("هل أنت متأكد من مسح ملف هذا العميل؟")) return;
+    // Deleting is admin-only: the API's 403 message is shown as is.
+    await run(() => api.del(`/customers/${id}`), { success: "تم حذف العميل", invalidate: [queryKeys.customers] });
   };
 
-  const openWhatsApp = (phone: string) => {
+  const openWhatsApp = (phone: string | null) => {
     if (!phone) return;
     const formattedPhone = phone.startsWith('0') ? `+213${phone.substring(1)}` : phone;
     window.open(`https://wa.me/${formattedPhone}`, '_blank');
@@ -365,7 +304,6 @@ export default function CustomersPage() {
     )
   );
 
-  if (!isMounted) return null;
 
   return (
     <div>
@@ -671,7 +609,7 @@ export default function CustomersPage() {
                               </div>
                               <div>
                                 <h4 className="font-bold text-gray-800 text-sm">{pkg.name}</h4>
-                                <p className="text-xs text-gray-500 mt-0.5">الرحلة: <span dir="ltr">{pkg.departureDate || pkg.departure}</span></p>
+                                <p className="text-xs text-gray-500 mt-0.5">الرحلة: <span dir="ltr">{pkg.departure}</span></p>
                               </div>
                             </div>
                             <span className="text-xs font-bold text-green-700 bg-green-100 px-3 py-1 rounded-full">مؤكدة</span>
@@ -1250,7 +1188,7 @@ export default function CustomersPage() {
                       <div key={idx} className="border border-gray-100 rounded-xl p-4 bg-gray-50 flex justify-between items-center">
                         <div>
                           <h4 className="font-bold text-gray-900">{pkg.name}</h4>
-                          <p className="text-xs text-gray-500 mt-1">تاريخ الرحلة: <span dir="ltr">{pkg.departureDate || pkg.departure}</span></p>
+                          <p className="text-xs text-gray-500 mt-1">تاريخ الرحلة: <span dir="ltr">{pkg.departure}</span></p>
                         </div>
                         <span className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-xs font-bold">رحلة مؤكدة</span>
                       </div>

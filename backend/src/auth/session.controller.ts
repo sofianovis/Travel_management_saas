@@ -1,11 +1,16 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
+import { Public } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { sendSession } from './auth.controller.js';
+import { assertCsrfHeader, clearRefreshCookie, readRefreshCookie } from './session-cookie.js';
 
 /**
- * Signed-in endpoints under /auth. Kept apart from AuthController, which is
- * public and rate limited as a whole.
+ * Session endpoints under /auth. Kept apart from AuthController, whose
+ * password-guessing rate limits must not count the refresh calls every
+ * page load makes (a refresh token is 256 random bits: nothing to guess).
  */
 @Controller('auth')
 export class SessionController {
@@ -15,5 +20,29 @@ export class SessionController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.authService.currentUser(user);
+  }
+
+  /** New access token from the refresh cookie (called on page load and when the access token expires). */
+  @Public()
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    assertCsrfHeader(req);
+    try {
+      return sendSession(res, await this.authService.refresh(readRefreshCookie(req)));
+    } catch (error) {
+      clearRefreshCookie(res); // a dead cookie is not sent again
+      throw error;
+    }
+  }
+
+  /** Signs out: revokes the refresh token and deletes the cookie. */
+  @Public()
+  @Post('logout')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    assertCsrfHeader(req);
+    await this.authService.logout(readRefreshCookie(req));
+    clearRefreshCookie(res);
   }
 }

@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Building2, Mail, Lock, User, Globe, Activity } from "lucide-react";
-import { API_URL } from "@/lib/config";
-import { saveSession } from "@/lib/session";
+import { startSession } from "@/lib/session";
+import { api, errorMessage, type SessionResponse } from "@/lib/api";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -25,22 +25,11 @@ export default function RegisterPage() {
     setLoading(true);
 
     try {
-      const res = await fetch(`${API_URL}/auth/register`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json();
-        throw new Error(errData.message || "حدث خطأ أثناء التسجيل");
-      }
-
-      const data = await res.json();
-      saveSession(data.access_token, data.user);
+      const session = await api.post<SessionResponse>("/auth/register", formData, { fallback: "حدث خطأ أثناء التسجيل" });
+      startSession(session);
       router.replace("/");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "حدث خطأ أثناء التسجيل");
+      setError(errorMessage(err, "حدث خطأ أثناء التسجيل"));
     } finally {
       setLoading(false);
     }

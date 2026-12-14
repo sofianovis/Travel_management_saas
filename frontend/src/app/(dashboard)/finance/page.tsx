@@ -1,24 +1,40 @@
 "use client";
-import { apiFetch, apiErrorMessage } from "@/lib/api";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { toast } from "sonner";
+import {
+  api,
+  errorMessage,
+  isAgencyAdmin,
+  MONEY_KEYS,
+  useAgencySettings,
+  useApiAction,
+  useBranches,
+  useCurrentShift,
+  useCustomers,
+  useFinance,
+  useInvalidate,
+  useShifts,
+  useUmrahPackages,
+} from "@/lib/api";
+import { SecureImage } from "@/components/SecureImage";
+import { useSessionUser } from "@/components/shell/SessionContext";
 import { generatePDF } from "@/lib/pdfGenerator";
 import { Wallet, ArrowDownToLine, ArrowUpToLine, FileText, Plus, Search, Trash2, Printer, CheckCircle, Clock, PieChart, Landmark, Download, AlertCircle } from "lucide-react";
-import { API_URL } from "@/lib/config";
 
 export default function FinancePage() {
-  const defaultTransactions = [
-    { id: "TRX-101", type: "دخل", category: "مبيعات طيران", amount: 45000, method: "BaridiMob", date: "2023-10-25", ref: "B-1042", notes: "تذكرة الخطوط الجوية", status: "مؤكد" },
-    { id: "TRX-102", type: "دخل", category: "خدمات تأشيرة", amount: 15000, method: "CIB", date: "2023-10-26", ref: "B-1044", notes: "تأشيرة دبي - سياحة", status: "مؤكد" },
-    { id: "TRX-103", type: "مصروف", category: "مدفوعات للموردين", amount: 43000, method: "Bank Transfer", date: "2023-10-26", ref: "INV-88", notes: "دفع لشركة Amadeus", status: "مؤكد", supplierName: "Amadeus" },
-    { id: "TRX-104", type: "مصروف", category: "مصاريف تشغيلية", amount: 12000, method: "Cash", date: "2023-10-27", ref: "-", notes: "فواتير إنترنت وكهرباء", status: "مؤكد" },
-    { id: "TRX-105", type: "دخل", category: "برامج عمرة", amount: 120000, method: "Cash", date: "2023-10-28", ref: "G-UM-24", notes: "تسبيق عمرة المولد", status: "قيد المراجعة" },
-  ];
-
-  const [transactions, setTransactions] = useState<any[]>([]);
-  const [branches, setBranches] = useState<any[]>([]);
   const [selectedBranch, setSelectedBranch] = useState<string>("all");
-  const [isMounted, setIsMounted] = useState(false);
+  // Shared cached lists. A failed load shows an error toast; it no longer
+  // falls back to made-up sample transactions.
+  const { data: transactions = [] } = useFinance(true, selectedBranch === "all" ? undefined : selectedBranch);
+  const { data: branches = [] } = useBranches(isAgencyAdmin(useSessionUser()));
+  const { data: customers = [] } = useCustomers();
+  const { data: packages = [] } = useUmrahPackages();
+  const { data: currentShift = null } = useCurrentShift();
+  const { data: shiftsHistory = [] } = useShifts();
+  const { data: agencySettings } = useAgencySettings();
+  const run = useApiAction();
+  const invalidate = useInvalidate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState("");
@@ -38,52 +54,11 @@ export default function FinancePage() {
     supplierName: ""
   });
 
-  const [customers, setCustomers] = useState<any[]>([]);
-  const [packages, setPackages] = useState<any[]>([]);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
-  const [currentShift, setCurrentShift] = useState<any>(null);
-  const [shiftsHistory, setShiftsHistory] = useState<any[]>([]);
   const [actualEndingCash, setActualEndingCash] = useState<string>('');
   const [startingCash, setStartingCash] = useState<string>('');
   const [isDebtsModalOpen, setIsDebtsModalOpen] = useState(false);
-
-  const fetchAllData = async () => {
-    try {
-      const branchRes = await apiFetch(`${API_URL}/settings/branches`, { cache: "no-store" }).catch(() => null);
-      if (branchRes && branchRes.ok) setBranches(await branchRes.json());
-      
-      const finUrl = selectedBranch === "all" ? `${API_URL}/finance` : `${API_URL}/finance?branchId=${selectedBranch}`;
-      const [finRes, custRes, umrahRes, currentShiftRes, shiftsRes] = await Promise.all([
-        apiFetch(finUrl, { cache: "no-store" }),
-        apiFetch(`${API_URL}/customers`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/umrah`, { cache: "no-store" }),
-        apiFetch(`${API_URL}/shifts/current`, { cache: "no-store" }).catch(()=>null),
-        apiFetch(`${API_URL}/shifts`, { cache: "no-store" }).catch(()=>null)
-      ]);
-      const [finList, custList, umrahList, currentShiftData, shiftsList] = await Promise.all([
-        finRes.json(), custRes.json(), umrahRes.json(),
-          currentShiftRes && currentShiftRes.ok ? await currentShiftRes.text().then(t => t ? JSON.parse(t) : null) : null,
-          shiftsRes && shiftsRes.ok ? await shiftsRes.text().then(t => t ? JSON.parse(t) : []) : []
-      ]);
-      setTransactions(finList);
-      setCustomers(custList);
-      setPackages(umrahList);
-        setCurrentShift(currentShiftData);
-        setShiftsHistory(shiftsList);
-    } catch (e) {
-      console.error(e);
-      setTransactions(defaultTransactions);
-    }
-  };
-
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  useEffect(() => {
-    fetchAllData();
-  }, [selectedBranch]);
 
   const handleTypeChange = (newType: string) => {
     setFormData({
@@ -113,7 +88,7 @@ export default function FinancePage() {
     try {
       const formattedData = {
           ...formData,
-          amount: parseFloat(formData.amount) || 0,
+          amount: Number(formData.amount) || 0,
           branchId: selectedBranch !== 'all' ? selectedBranch : undefined,
           customerId: formData.customerId || undefined,
           supplierName: formData.supplierName || undefined,
@@ -121,79 +96,41 @@ export default function FinancePage() {
           notes: formData.notes || undefined
         };
       
-      const res = await apiFetch(`${API_URL}/finance`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formattedData)
-      });
-      if (res.ok) {
-        fetchAllData();
-        closeTransactionModal();
-        setFormData({ type: "دخل", category: "مبيعات طيران", amount: "", method: "Cash", date: new Date().toISOString().split('T')[0], ref: "", notes: "", status: "مؤكد", customerId: "", supplierName: "" });
-      } else {
-        // The API returns one readable Arabic message in `message`.
-        const data = await res.json().catch(() => null);
-        setFormError(typeof data?.message === "string" ? data.message : "تعذّر حفظ العملية، يرجى المحاولة مرة أخرى");
-      }
+      await api.post("/finance", formattedData);
+      void invalidate(...MONEY_KEYS);
+      toast.success("تم تسجيل العملية");
+      closeTransactionModal();
+      setFormData({ type: "دخل", category: "مبيعات طيران", amount: "", method: "Cash", date: new Date().toISOString().split('T')[0], ref: "", notes: "", status: "مؤكد", customerId: "", supplierName: "" });
     } catch (err) {
-      setFormError("خطأ في الاتصال بالخادم");
+      // Shown inside the form, which stays open with what was typed.
+      setFormError(errorMessage(err, "تعذّر حفظ العملية، يرجى المحاولة مرة أخرى"));
     } finally {
       setIsSaving(false);
     }
   };
 
   const handleOpenShift = async () => {
-    if(!startingCash) return alert("يرجى إدخال الرصيد الافتتاحي");
-    try {
-      const res = await apiFetch(`${API_URL}/shifts/open`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ startingCash: parseFloat(startingCash), branchId: selectedBranch === 'all' ? undefined : selectedBranch })
-      });
-      if(res.ok) {
-        fetchAllData();
-      } else {
-        const error = await res.json();
-        alert(error.message || "حدث خطأ أثناء فتح الوردية");
-      }
-    } catch(e) {
-      alert("تعذر الاتصال بالخادم");
-    }
+    if (!startingCash) return void toast.warning("يرجى إدخال الرصيد الافتتاحي");
+    await run(
+      () => api.post("/shifts/open", { startingCash: parseFloat(startingCash), branchId: selectedBranch === 'all' ? undefined : selectedBranch }),
+      { success: "تم فتح الوردية", invalidate: MONEY_KEYS, fallback: "حدث خطأ أثناء فتح الوردية" },
+    );
   };
 
   const handleCloseShift = async () => {
     if(!currentShift) return;
-    if(actualEndingCash === '') return alert("يرجى إدخال المبلغ الفعلي الموجود في الدرج");
-    try {
-      const res = await apiFetch(`${API_URL}/shifts/${currentShift.id}/close`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actualEndingCash: parseFloat(actualEndingCash) })
-      });
-      if(res.ok) {
-        alert("تم إغلاق الوردية بنجاح");
-        setIsShiftModalOpen(false);
-        fetchAllData();
-      } else {
-        const error = await res.json();
-        alert(error.message || "حدث خطأ");
-      }
-    } catch(e) {
-      alert("تعذر الاتصال بالخادم");
-    }
+    if (actualEndingCash === '') return void toast.warning("يرجى إدخال المبلغ الفعلي الموجود في الدرج");
+    const result = await run(
+      () => api.patch(`/shifts/${currentShift.id}/close`, { actualEndingCash: parseFloat(actualEndingCash) }),
+      { success: "تم إغلاق الوردية بنجاح", invalidate: MONEY_KEYS },
+    );
+    if (result.ok) setIsShiftModalOpen(false);
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm("هل أنت متأكد من مسح هذه الحركة المالية؟ سيؤثر هذا على الميزانية العامة.")) {
-      try {
-        const res = await apiFetch(`${API_URL}/finance/${id}`, { method: 'DELETE' });
-          // 403 (admins only), 404, or 409 (e.g. an automatic entry, a package with pilgrims).
-          if (!res.ok) return alert(await apiErrorMessage(res));
-        fetchAllData();
-      } catch (err) {
-        alert("خطأ في الاتصال بالخادم");
-      }
-    }
+    if (!confirm("هل أنت متأكد من مسح هذه الحركة المالية؟ سيؤثر هذا على الميزانية العامة.")) return;
+    // The API explains a refusal: 403 (admins only), 404, or 409 (e.g. an automatic entry).
+    await run(() => api.del(`/finance/${id}`), { success: "تم حذف الحركة", invalidate: MONEY_KEYS });
   };
 
   const [selectedTrxForPrint, setSelectedTrxForPrint] = useState<any>(null);
@@ -211,21 +148,21 @@ export default function FinancePage() {
   const incomeTrx = transactions.filter(t => t.type === "دخل" && (t.status || "مؤكد") === "مؤكد");
   const expenseTrx = transactions.filter(t => t.type === "مصروف" && (t.status || "مؤكد") === "مؤكد");
   
-  const totalIncome = incomeTrx.reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
-  const totalExpense = expenseTrx.reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+  const totalIncome = incomeTrx.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const totalExpense = expenseTrx.reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   const netBalance = totalIncome - totalExpense;
 
   // Breakdown by Method
   const getBalanceByMethod = (method: string) => {
-    const inc = incomeTrx.filter(t => t.method === method || (method === "Bank" && (t.method === "CIB" || t.method === "Bank Transfer"))).reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
-    const exp = expenseTrx.filter(t => t.method === method || (method === "Bank" && (t.method === "CIB" || t.method === "Bank Transfer"))).reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+    const inc = incomeTrx.filter(t => t.method === method || (method === "Bank" && (t.method === "CIB" || t.method === "Bank Transfer"))).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+    const exp = expenseTrx.filter(t => t.method === method || (method === "Bank" && (t.method === "CIB" || t.method === "Bank Transfer"))).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
     return inc - exp;
   };
   const cashBalance = getBalanceByMethod("Cash");
   const bankBalance = getBalanceByMethod("Bank");
   const baridiBalance = getBalanceByMethod("BaridiMob");
 
-  const pendingIncome = transactions.filter(t => t.type === "دخل" && t.status === "قيد المراجعة").reduce((sum, t) => sum + (parseFloat(t.amount) || 0), 0);
+  const pendingIncome = transactions.filter(t => t.type === "دخل" && t.status === "قيد المراجعة").reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
 
   // Filter Logic
   const filteredTransactions = transactions.filter(t => {
@@ -263,7 +200,6 @@ export default function FinancePage() {
     link.click();
   };
 
-  if (!isMounted) return null;
 
   return (
     <>
@@ -435,7 +371,7 @@ export default function FinancePage() {
                         <p className="text-xs font-medium text-gray-600">{trx.category}</p>
                       </td>
                       <td className="px-6 py-4 text-sm font-bold text-gray-900" dir="ltr">
-                        {trx.type === 'دخل' ? '+' : '-'}{(parseFloat(trx.amount) || 0).toLocaleString()}
+                        {trx.type === 'دخل' ? '+' : '-'}{(Number(trx.amount) || 0).toLocaleString()}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600 font-medium">{trx.method}</td>
                       <td className="px-6 py-4">
@@ -454,10 +390,10 @@ export default function FinancePage() {
                             </span>
                           </div>
                         )}
-                        <p className="text-xs text-gray-400 mt-1 truncate max-w-[150px]" title={trx.notes}>{trx.notes}</p>
+                        <p className="text-xs text-gray-400 mt-1 truncate max-w-[150px]" title={trx.notes ?? undefined}>{trx.notes}</p>
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-500 font-mono text-xs">{trx.date}</td>
-                      <td className="px-6 py-4"><span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-md text-xs font-bold whitespace-nowrap">👤 {trx.createdBy?.name || "مدير النظام"}</span></td>
+                      <td className="px-6 py-4"><span className="px-2 py-1 bg-gray-100 text-gray-700 rounded-md text-xs font-bold whitespace-nowrap">👤 {/* The API does not record who entered a transaction yet. */}—</span></td>
                         <td className="px-6 py-4 text-center">
                         <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
                           <button onClick={() => handleExportPDF(trx)} className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded transition" title="طباعة الإيصال">
@@ -510,7 +446,7 @@ export default function FinancePage() {
                 )}
                 <tr>
                   <td style={{ padding: '12px 0', borderTop: '1px solid #E5E7EB', fontWeight: 'bold', color: '#4B5563' }}>المبلغ (DZD):</td>
-                  <td style={{ padding: '12px 0', borderTop: '1px solid #E5E7EB', fontWeight: '900', fontSize: '20px' }} dir="ltr">{parseFloat(pdfTrx.amount).toLocaleString()} DZD</td>
+                  <td style={{ padding: '12px 0', borderTop: '1px solid #E5E7EB', fontWeight: '900', fontSize: '20px' }} dir="ltr">{Number(pdfTrx.amount).toLocaleString()} DZD</td>
                 </tr>
                 <tr>
                   <td style={{ padding: '12px 0', borderTop: '1px solid #E5E7EB', fontWeight: 'bold', color: '#4B5563' }}>التصنيف:</td>
@@ -882,12 +818,12 @@ export default function FinancePage() {
                 let totalRequired = 0;
                 packages.forEach(pkg => {
                   // Find ALL pilgrims linked to this customer (themselves or family)
-                  const customerPilgrims = pkg.pilgrims?.filter((p: any) => p.id === c.id || p.linkedCustomerId === c.id) || [];
-                  customerPilgrims.forEach((p: any) => {
+                  const customerPilgrims = pkg.pilgrims?.filter((p) => p.id === c.id || p.linkedCustomerId === c.id) || [];
+                  customerPilgrims.forEach((p) => {
                     totalRequired += (pkg.prices?.[p.roomType] || 0);
                   });
                 });
-                const totalPaid = transactions.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + parseFloat(t.amount), 0);
+                const totalPaid = transactions.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
                 return { ...c, totalRequired, totalPaid, debt: totalRequired - totalPaid };
               }).filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
 
@@ -933,23 +869,17 @@ export default function FinancePage() {
       <div className="hidden print:block p-8 bg-white" dir="rtl">
         <div className="flex justify-between items-start border-b-2 border-gray-800 pb-6 mb-8">
           <div className="flex items-center gap-4">
-            {(() => {
-              const s = JSON.parse(localStorage.getItem("elnouzalaa_settings") || "{}");
-              if (s.logo) return <img src={s.logo} alt="Logo" className="w-20 h-20 object-contain" />;
-              return null;
-            })()}
+            {agencySettings?.logoFileId && (
+              <SecureImage fileId={agencySettings.logoFileId} alt="Logo" className="w-20 h-20 object-contain" />
+            )}
             <div>
               <h1 className="text-3xl font-black text-gray-900 mb-2">
-                {(() => {
-                  const s = JSON.parse(localStorage.getItem("elnouzalaa_settings") || "{}");
-                  return s.agencyName || "وكالة النزلاء للسياحة والسفر";
-                })()}
+                {agencySettings?.agencyName || "وكالة النزلاء للسياحة والسفر"}
               </h1>
               <p className="text-gray-600 font-medium">
-                {(() => {
-                  const s = JSON.parse(localStorage.getItem("elnouzalaa_settings") || "{}");
-                  return s.address ? `${s.address} - الهاتف: ${s.phone || ""}` : `الجزائر العاصمة - الهاتف: ${s.phone || "0555000000"}`;
-                })()}
+                {agencySettings?.address
+                  ? `${agencySettings.address} - الهاتف: ${agencySettings.phone || ""}`
+                  : `الهاتف: ${agencySettings?.phone || ""}`}
               </p>
             </div>
           </div>
@@ -981,7 +911,7 @@ export default function FinancePage() {
               )}
               <tr>
                 <td className="py-3 border-t border-gray-200 font-bold text-gray-700 w-1/4">المبلغ (أرقام):</td>
-                <td className="py-3 border-t border-gray-200 font-black text-xl" dir="ltr">{parseFloat(selectedTrxForPrint.amount).toLocaleString()} DZD</td>
+                <td className="py-3 border-t border-gray-200 font-black text-xl" dir="ltr">{Number(selectedTrxForPrint.amount).toLocaleString()} DZD</td>
               </tr>
               <tr>
                 <td className="py-3 border-t border-gray-200 font-bold text-gray-700">التصنيف:</td>
@@ -1015,10 +945,7 @@ export default function FinancePage() {
         </div>
         
         <div className="mt-8 pt-4 border-t border-gray-200 text-center text-xs text-gray-500 font-mono">
-          {(() => {
-            const s = JSON.parse(localStorage.getItem("elnouzalaa_settings") || "{}");
-            return s.rcNumber && s.nifNumber ? `RC: ${s.rcNumber} | NIF: ${s.nifNumber}` : "";
-          })()}
+          {agencySettings?.rc && agencySettings?.nif ? `RC: ${agencySettings.rc} | NIF: ${agencySettings.nif}` : ""}
         </div>
       </div>
     )}

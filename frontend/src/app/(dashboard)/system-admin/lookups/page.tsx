@@ -1,123 +1,50 @@
 "use client";
 
-import { useState, useEffect } from 'react';
-import { Settings, Plus, Trash2, Plane, Building, MapPin } from 'lucide-react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
-import { API_URL } from "@/lib/config";
+import { Settings, Plus, Trash2, Plane, Building, MapPin } from 'lucide-react';
+import { api, queryKeys, useAirlines, useAirports, useApiAction, useHotels } from '@/lib/api';
 
+/** Reference lists shared by every agency (platform admins only; the app shell guards the page). */
 export default function LookupsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('airlines'); // airlines, hotels, airports
-  
-  const [airlines, setAirlines] = useState<any[]>([]);
-  const [hotels, setHotels] = useState<any[]>([]);
-  const [airports, setAirports] = useState<any[]>([]);
+
+  const { data: airlines = [] } = useAirlines();
+  const { data: hotels = [] } = useHotels();
+  const { data: airports = [] } = useAirports();
+  const run = useApiAction();
 
   const [newAirline, setNewAirline] = useState({ name: '', code: '' });
   const [newHotel, setNewHotel] = useState({ name: '', city: '', stars: 3 });
   const [newAirport, setNewAirport] = useState({ name: '', code: '', city: '', country: '' });
 
-  useEffect(() => {
-    const user = localStorage.getItem("user");
-    if (!user) {
-      router.push('/');
-      return;
-    }
-    const parsed = JSON.parse(user);
-    if (!parsed.isSystemAdmin) {
-      router.push('/');
-      return;
-    }
-    fetchLookups();
-  }, []);
-
-  const fetchLookups = async () => {
-    try {
-      const [aRes, hRes, apRes] = await Promise.all([
-        apiFetch(`${API_URL}/lookups/airlines`),
-        apiFetch(`${API_URL}/lookups/hotels`),
-        apiFetch(`${API_URL}/lookups/airports`)
-      ]);
-      if(aRes.ok) setAirlines(await aRes.json());
-      if(hRes.ok) setHotels(await hRes.json());
-      if(apRes.ok) setAirports(await apRes.json());
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   const handleAddAirline = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await apiFetch(`${API_URL}/lookups/airlines`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newAirline)
-      });
-      setNewAirline({ name: '', code: '' });
-      fetchLookups();
-    } catch(err) { console.error(err); }
+    const result = await run(() => api.post('/lookups/airlines', newAirline), { invalidate: [queryKeys.airlines] });
+    if (result.ok) setNewAirline({ name: '', code: '' });
   };
 
-  const handleDeleteAirline = async (id: string) => {
-    try {
-      const res = await apiFetch(`${API_URL}/lookups/airlines/${id}`, { method: 'DELETE' });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
-      fetchLookups();
-    } catch(err) { console.error(err); }
-  };
+  const handleDeleteAirline = (id: string) =>
+    run(() => api.del(`/lookups/airlines/${id}`), { invalidate: [queryKeys.airlines] });
 
   const handleAddHotel = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await apiFetch(`${API_URL}/lookups/hotels`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newHotel)
-      });
-      setNewHotel({ name: '', city: '', stars: 3 });
-      fetchLookups();
-    } catch(err) { console.error(err); }
+    const result = await run(() => api.post('/lookups/hotels', newHotel), { invalidate: [queryKeys.hotels] });
+    if (result.ok) setNewHotel({ name: '', city: '', stars: 3 });
   };
 
-  const handleDeleteHotel = async (id: string) => {
-    try {
-      const res = await apiFetch(`${API_URL}/lookups/hotels/${id}`, { method: 'DELETE' });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
-      fetchLookups();
-    } catch(err) { console.error(err); }
-  };
+  const handleDeleteHotel = (id: string) =>
+    run(() => api.del(`/lookups/hotels/${id}`), { invalidate: [queryKeys.hotels] });
 
   const handleAddAirport = async (e: React.FormEvent) => {
     e.preventDefault();
-    try {
-      await apiFetch(`${API_URL}/lookups/airports`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(newAirport)
-      });
-      setNewAirport({ name: '', code: '', city: '', country: '' });
-      fetchLookups();
-    } catch(err) { console.error(err); }
+    const result = await run(() => api.post('/lookups/airports', newAirport), { invalidate: [queryKeys.airports] });
+    if (result.ok) setNewAirport({ name: '', code: '', city: '', country: '' });
   };
 
-  const handleDeleteAirport = async (id: string) => {
-    try {
-      const res = await apiFetch(`${API_URL}/lookups/airports/${id}`, { method: 'DELETE' });
-          if (res.status === 403) {
-            alert("غير مصرح لك بإجراء هذه العملية. الصلاحية لمدير النظام فقط.");
-            return;
-          }
-      fetchLookups();
-    } catch(err) { console.error(err); }
-  };
+  const handleDeleteAirport = (id: string) =>
+    run(() => api.del(`/lookups/airports/${id}`), { invalidate: [queryKeys.airports] });
 
   return (
     <div>
@@ -235,7 +162,8 @@ export default function LookupsPage() {
                       <tr key={h.id} className="hover:bg-gray-50">
                         <td className="p-4 font-bold text-gray-900">{h.name}</td>
                         <td className="p-4 text-center text-gray-600">{h.city}</td>
-                        <td className="p-4 text-center text-yellow-500 font-black">{h.stars} ★</td>
+                        {/* Not stored by the API (no column); the field goes with the step 14 form rework. */}
+                        <td className="p-4 text-center text-gray-400">—</td>
                         <td className="p-4 text-center">
                           <button onClick={() => handleDeleteHotel(h.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"><Trash2 size={16}/></button>
                         </td>
@@ -290,7 +218,8 @@ export default function LookupsPage() {
                       <tr key={a.id} className="hover:bg-gray-50">
                         <td className="p-4 font-bold text-gray-900">{a.name}</td>
                         <td className="p-4 text-center font-mono text-gray-600">{a.code}</td>
-                        <td className="p-4 text-center text-gray-500">{a.city}، {a.country}</td>
+                        {/* Not stored by the API (no column); the fields go with the step 14 form rework. */}
+                        <td className="p-4 text-center text-gray-400">—</td>
                         <td className="p-4 text-center">
                           <button onClick={() => handleDeleteAirport(a.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition"><Trash2 size={16}/></button>
                         </td>
