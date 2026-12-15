@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./rules";
+import { DATE_ONLY_PATTERN, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from "./rules";
 
 /**
  * Reusable zod fields with Arabic messages, matching the API's rules.
@@ -36,3 +36,31 @@ export const newPassword = z
   .min(1, "كلمة المرور مطلوبة")
   .min(PASSWORD_MIN_LENGTH, `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل`)
   .max(PASSWORD_MAX_LENGTH, tooLong(PASSWORD_MAX_LENGTH));
+
+/** Optional trimmed text; "" means "no value" (the API stores null). */
+export const optionalText = (max: number) => z.string().trim().max(max, tooLong(max));
+
+/** Optional phone number. */
+export const optionalPhone = z
+  .string()
+  .trim()
+  .refine((value) => value === "" || PHONE_PATTERN.test(value), "رقم الهاتف غير صالح");
+
+/** Required phone number. */
+export const requiredPhone = z
+  .string()
+  .trim()
+  .min(1, "رقم الهاتف مطلوب")
+  .refine((value) => PHONE_PATTERN.test(value), "رقم الهاتف غير صالح");
+
+/** Optional email address. */
+export const optionalEmail = z
+  .string()
+  .trim()
+  .max(EMAIL_MAX_LENGTH, tooLong(EMAIL_MAX_LENGTH))
+  .refine((value) => value === "" || z.email().safeParse(value).success, "البريد الإلكتروني غير صالح");
+
+/** Optional calendar date from `<input type="date">` (YYYY-MM-DD). */
+export const optionalDate = z
+  .string()
+  .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), "التاريخ غير صالح");

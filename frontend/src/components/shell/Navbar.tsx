@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CreditCard, LogOut, Menu, Plane, Search, Ticket, Users } from "lucide-react";
-import { useBookings, useBranches, useCustomers, useFinance, useUmrahPackages } from "@/lib/api";
+import { useBookings, useBranches, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
 import {
   getServerSessionSnapshot,
   getSessionSnapshot,
@@ -86,7 +86,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   }, [query]);
 
   const searching = term.length >= 2;
-  const customers = useCustomers(searching);
+  const customers = useCustomerSummary(searching);
   const packages = useUmrahPackages(searching);
   const bookings = useBookings(searching);
   const finance = useFinance(searching);

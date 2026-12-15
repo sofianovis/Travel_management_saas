@@ -9,7 +9,7 @@ import { PAYMENT_METHODS as FINANCE_METHODS, TRANSACTION_STATUSES, TRANSACTION_T
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_METHODS as BOOKING_METHODS, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
 import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
+import { DATE_ONLY_PATTERN, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
 
 /**
  * The frontend keeps its own copy of the coded values the API accepts
@@ -86,6 +86,11 @@ describe('frontend form rules match the API', () => {
   it('subdomain pattern and reserved names', () => {
     expect(String(rules.SUBDOMAIN_PATTERN)).toBe(String(SUBDOMAIN_PATTERN));
     expect(rules.RESERVED_SUBDOMAINS).toEqual(RESERVED_SUBDOMAINS);
+  });
+
+  it('phone and date patterns', () => {
+    expect(String(rules.PHONE_PATTERN)).toBe(String(PHONE_PATTERN));
+    expect(String(rules.DATE_ONLY_PATTERN)).toBe(String(DATE_ONLY_PATTERN));
   });
 
   it('email length (the @MaxLength on every email field)', () => {

@@ -151,7 +151,7 @@ model Customer {
   email    String?
 
   // Classification
-  type   String   @default("عادي")
+  type   String   @default("Regular")
   tags   String[] @default([])
   joined DateTime @default(now())
 
@@ -195,6 +195,7 @@ model Customer {
   generalBookings     GeneralBooking[]
 
   @@index([agencyId, branchId])
+  @@index([agencyId, joined])
 }
 
 // ====================================================

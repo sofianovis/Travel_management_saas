@@ -1,0 +1,72 @@
+"use client";
+
+import { useId, type ReactNode } from "react";
+import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+/** Radix selects cannot hold "", so "no value" travels as this and maps back to "". */
+const NONE = "__none__";
+
+export type SelectFieldProps<T extends FieldValues> = {
+  control: Control<T>;
+  name: FieldPath<T>;
+  label: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  /** Adds a first option that stores "" (e.g. "غير محدد"). */
+  emptyLabel?: string;
+  placeholder?: string;
+  description?: ReactNode;
+  className?: string;
+};
+
+/** One labelled select bound to a react-hook-form field, with its validation message. */
+export function SelectField<T extends FieldValues>({
+  control,
+  name,
+  label,
+  options,
+  emptyLabel,
+  placeholder,
+  description,
+  className,
+}: SelectFieldProps<T>) {
+  const id = useId();
+
+  return (
+    <Controller
+      control={control}
+      name={name}
+      render={({ field, fieldState }) => (
+        <Field data-invalid={fieldState.invalid} className={className}>
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Select
+            name={field.name}
+            value={field.value === "" ? (emptyLabel ? NONE : "") : field.value}
+            onValueChange={(value) => field.onChange(value === NONE ? "" : value)}
+          >
+            <SelectTrigger
+              id={id}
+              ref={field.ref}
+              onBlur={field.onBlur}
+              aria-invalid={fieldState.invalid}
+              className="w-full bg-card data-[size=default]:h-10"
+            >
+              <SelectValue placeholder={placeholder} />
+            </SelectTrigger>
+            <SelectContent>
+              {emptyLabel && <SelectItem value={NONE}>{emptyLabel}</SelectItem>}
+              {options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {description && <FieldDescription>{description}</FieldDescription>}
+          <FieldError errors={[fieldState.error]} />
+        </Field>
+      )}
+    />
+  );
+}

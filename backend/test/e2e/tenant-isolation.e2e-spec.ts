@@ -63,10 +63,12 @@ describe("another agency cannot touch A's records", () => {
   });
 
   it("does not list A's records", async () => {
-    for (const path of ['/customers', '/bookings', '/finance', '/shifts', '/umrah', '/activity']) {
+    for (const path of ['/customers', '/customers/summary', '/bookings', '/finance', '/shifts', '/umrah', '/activity']) {
       const res = await api.get(path, b.token);
       expect(res.status, path).toBe(200);
-      const ids = (res.json as Array<{ id: string }>).map((r) => r.id);
+      // Paged lists answer { items, total, ... }; the others a plain array.
+      const rows = (Array.isArray(res.json) ? res.json : res.json.items) as Array<{ id: string }>;
+      const ids = rows.map((r) => r.id);
       expect(ids, path).not.toContain(owned.customer);
       expect(ids, path).not.toContain(owned.booking);
       expect(ids, path).not.toContain(owned.finance);

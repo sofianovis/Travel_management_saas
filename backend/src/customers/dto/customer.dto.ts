@@ -13,7 +13,8 @@ import {
   MaxLength,
   ValidateNested,
 } from 'class-validator';
-import { Trim, TrimToNull } from '../../common/validation/transforms.js';
+import { Trim, TrimToNull, TrimToUndefined } from '../../common/validation/transforms.js';
+import { PageQueryDto } from '../../common/pagination.js';
 import { MSG } from '../../common/validation/rules.js';
 import {
   OptionalChoice,
@@ -25,14 +26,13 @@ import {
 } from '../../common/validation/fields.js';
 
 /**
- * Allowed values, matching the customers page selects.
- * Stored as text and guarded by a database CHECK that must list exactly
- * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
- * Arabic labels come with the page rewrites (roadmap steps 12-14).
- * 'عادي' is the legacy schema default, kept so old rows can still be edited.
+ * Allowed values. Stored as English keys (the page shows Arabic labels) and
+ * guarded by a database CHECK that must list exactly these values
+ * (prisma/MIGRATIONS.md; db-guards.spec.ts). The legacy 'عادي' type and the
+ * Arabic genders were rewritten by the step 14 migration.
  */
-export const CUSTOMER_TYPES = ['Regular', 'VIP', 'Corporate', 'عادي'] as const;
-export const GENDERS = ['ذكر', 'أنثى'] as const;
+export const CUSTOMER_TYPES = ['Regular', 'VIP', 'Corporate'] as const;
+export const GENDERS = ['male', 'female'] as const;
 export const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as const;
 
 const MAX_TAGS = 20;
@@ -141,3 +141,15 @@ export class CreateCustomerDto {
 
 /** Every field optional; omitted fields are left unchanged. */
 export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {}
+
+/** `GET /customers`: one page of the agency's customers, newest first. */
+export class ListCustomersQueryDto extends PageQueryDto {
+  /** Matches the Arabic or Latin name, phone, WhatsApp, email, passport or NIN (case-insensitive). */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(100, { message: MSG.tooLong(100) })
+  search?: string;
+
+  @OptionalChoice(CUSTOMER_TYPES) type?: string;
+}

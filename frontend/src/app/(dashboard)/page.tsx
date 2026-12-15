@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
-import { useAgencySettings, useAnnouncements, useBookings, useCustomers, useFinance, useUmrahPackages } from "@/lib/api";
+import { useAgencySettings, useAnnouncements, useBookings, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
 
 const DEFAULT_MONTHLY_TARGET = 5_000_000;
 
@@ -11,7 +11,7 @@ export default function Home() {
   const [isMounted, setIsMounted] = useState(false);
   // Shared cached lists (the same ones the other pages and the search use).
   const { data: financeData = [] } = useFinance();
-  const { data: customersData = [] } = useCustomers();
+  const { data: customersData = [] } = useCustomerSummary();
   const { data: umrahPackages = [] } = useUmrahPackages();
   const { data: bookings = [] } = useBookings();
   const { data: settings } = useAgencySettings();
@@ -82,7 +82,7 @@ export default function Home() {
 
   // 1. KPI Calculations (Filtered)
   const totalRevenue = filteredFinance.filter(t => t.type === "دخل").reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  const totalCustomers = timeFilter === "الكل" ? customersData.length : customersData.filter((c:any) => filterByDate(c.createdAt)).length;
+  const totalCustomers = timeFilter === "الكل" ? customersData.length : customersData.filter((c) => filterByDate(c.joined)).length;
   const totalPilgrims = timeFilter === "الكل" ? packagesData.reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0) : packagesData.filter((p:any) => filterByDate(p.createdAt)).reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0);
   
   // Calculate Debts (Global, not filtered by time because debts are absolute)

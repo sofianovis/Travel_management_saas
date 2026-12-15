@@ -130,6 +130,7 @@ export interface Customer {
   whatsapp: string | null;
   email: string | null;
   type: CustomerType;
+  tags: string[];
   joined: Timestamp;
   gender: Gender | null;
   address: string | null;
@@ -153,6 +154,44 @@ export interface Customer {
   photoFile: StoredFileSummary | null;
   passportFile: StoredFileSummary | null;
   followUps: FollowUp[] | null;
+}
+
+/** GET /customers/summary: light fields for pickers and name lookups on other pages. */
+export type CustomerSummary = Pick<
+  Customer,
+  "id" | "name" | "nameLatin" | "phone" | "passport" | "type" | "tags" | "familyId" | "familyRelation" | "joined"
+>;
+
+/** An Umrah place the customer booked (GET /customers/:id). */
+export interface CustomerTrip {
+  id: string;
+  name: string;
+  roomType: RoomType;
+  visaStatus: VisaStatus;
+  package: { id: string; name: string; departure: DateOnly; returnDate: DateOnly | null; status: PackageStatus };
+}
+
+/** GET /customers/:id: the customer with their own payments and trips. */
+export interface CustomerDetail extends Customer {
+  financeTransactions: FinanceTransaction[];
+  pilgrims: CustomerTrip[];
+}
+
+/** GET /customers/stats: the customers page header. */
+export interface CustomerStats {
+  total: number;
+  vip: number;
+  corporate: number;
+  /** Passports expiring within 180 days (not already expired). */
+  passportsExpiring: number;
+}
+
+/** One page of a paged list (`?page=&pageSize=`). */
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 // --- Bookings -------------------------------------------------------------

@@ -1,13 +1,13 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { CustomersService } from './customers.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { AdminOnly } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { CreateCustomerDto, UpdateCustomerDto } from './dto/customer.dto.js';
+import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './dto/customer.dto.js';
 
 /**
- * Customers are shared by the agency's branches (the table has no branch
- * column), so every role sees the whole agency's customer base.
+ * Customers are shared by the agency's branches (`branchId` only records where
+ * they were added), so every role sees the whole agency's customer base.
  */
 @Controller('customers')
 export class CustomersController {
@@ -19,10 +19,25 @@ export class CustomersController {
     return this.service.create(dto, user.agencyId, user.branchId, user.userId);
   }
 
+  /** One page of customers: `?page=&pageSize=&search=&type=`. */
   @Get()
-  findAll(@CurrentUser() user: AuthUser) {
-    return this.service.findAll(user.agencyId);
+  findPage(@Query() query: ListCustomersQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.findPage(user.agencyId, query);
   }
+
+  /** Every customer, light fields only, for pickers and name lookups on other pages. */
+  @Get('summary')
+  findSummary(@CurrentUser() user: AuthUser) {
+    return this.service.findSummary(user.agencyId);
+  }
+
+  /** Counts for the customers page header. */
+  @Get('stats')
+  stats(@CurrentUser() user: AuthUser) {
+    return this.service.stats(user.agencyId);
+  }
+
+  // Static routes above must stay before ':id'.
 
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {

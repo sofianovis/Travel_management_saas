@@ -11,7 +11,7 @@ import {
   useAgencySettings,
   useAirports,
   useApiAction,
-  useCustomers,
+  useCustomerSummary,
   useHotels,
   useUmrahPackages,
   type UmrahPackage,
@@ -23,7 +23,7 @@ export default function UmrahPage() {
   // Shared cached lists. An error reply used to reach `.map()` and crash the
   // page into sample data; the typed client now throws and a toast explains.
   const umrahQuery = useUmrahPackages();
-  const { data: customers = [] } = useCustomers();
+  const { data: customers = [] } = useCustomerSummary();
   const { data: airlines = [] } = useAirlines();
   const { data: hotels = [] } = useHotels();
   const { data: airports = [] } = useAirports();

@@ -9,7 +9,7 @@
  * The admin's branch filter is applied by apiFetch; changing it reloads
  * the page, so it is not part of the keys.
  */
-import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { toast } from "sonner";
 import { api, errorMessage } from "./client";
@@ -24,8 +24,13 @@ import type {
   Branch,
   CurrentShift,
   Customer,
+  CustomerDetail,
+  CustomerStats,
+  CustomerSummary,
+  CustomerType,
   FinanceTransaction,
   Hotel,
+  Page,
   ShiftSummary,
   StaffUser,
   SubscriptionInvoice,
@@ -37,7 +42,10 @@ export const queryKeys = {
   settings: ["settings"],
   branches: ["settings", "branches"],
   staff: ["settings", "users"],
+  /** Root of every customer query: invalidating it refreshes all of them. */
   customers: ["customers"],
+  customerSummary: ["customers", "summary"],
+  customerStats: ["customers", "stats"],
   bookings: ["bookings"],
   finance: ["finance"],
   umrah: ["umrah"],
@@ -116,8 +124,39 @@ export const useBranches = (enabled = true) =>
 export const useStaff = (enabled = true) =>
   useQuery({ queryKey: queryKeys.staff, queryFn: list<StaffUser>("/settings/users"), enabled });
 
-export const useCustomers = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.customers, queryFn: list<Customer>("/customers"), enabled });
+/** Filters of the customers table; they also live in the page URL. */
+export interface CustomerListParams {
+  page: number;
+  search: string;
+  type: CustomerType | "";
+}
+
+/** One page of the customers table. The previous page stays on screen while the next loads. */
+export const useCustomerPage = (params: CustomerListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "page", params],
+    queryFn: ({ signal }) =>
+      api.get<Page<Customer>>("/customers", { query: { page: params.page, search: params.search, type: params.type }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/**
+ * Every customer with light fields, for the pickers and name lookups of the
+ * other pages until each moves to search-as-you-type (step 14).
+ */
+export const useCustomerSummary = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.customerSummary, queryFn: list<CustomerSummary>("/customers/summary"), enabled });
+
+export const useCustomerStats = () =>
+  useQuery({ queryKey: queryKeys.customerStats, queryFn: () => api.get<CustomerStats>("/customers/stats") });
+
+/** One customer with their payments and trips; idle while `id` is null. */
+export const useCustomer = (id: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "detail", id],
+    queryFn: () => api.get<CustomerDetail>(`/customers/${id}`),
+    enabled: id !== null,
+  });
 
 export const useBookings = (enabled = true) =>
   useQuery({ queryKey: queryKeys.bookings, queryFn: list<Booking>("/bookings"), enabled });

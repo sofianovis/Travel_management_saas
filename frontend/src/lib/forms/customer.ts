@@ -1,0 +1,133 @@
+import { z } from "zod";
+import type { Customer } from "@/lib/api/types";
+import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
+import { optionalDate, optionalEmail, optionalPhone, optionalText, requiredPhone, requiredText } from "./fields";
+
+/** Tags the agency uses on customers. The blacklist tag also blocks Umrah bookings in the API. */
+export const BLACKLIST_TAG = "محظور (Blacklist)";
+export const CUSTOMER_TAGS = ["VIP", BLACKLIST_TAG, "معتمر وفي", "عائلة"] as const;
+
+const followUp = z.object({
+  id: z.string(),
+  text: z.string().trim().min(1).max(1000),
+  date: z.string(),
+  isDone: z.boolean(),
+});
+export type FollowUpValue = z.infer<typeof followUp>;
+
+/**
+ * The customer form; mirrors the API's CreateCustomerDto. The API keeps one
+ * full `name` (Arabic) and `nameLatin`, built from the first and last names
+ * on save (`toCustomerPayload`).
+ */
+export const customerSchema = z.object({
+  type: z.enum(CUSTOMER_TYPES),
+  firstName: requiredText("الاسم", { max: 100 }),
+  lastName: requiredText("اللقب", { max: 100 }),
+  firstNameLatin: optionalText(100),
+  lastNameLatin: optionalText(100),
+  gender: z.enum(GENDERS),
+  phone: requiredPhone,
+  whatsapp: optionalPhone,
+  email: optionalEmail,
+  address: optionalText(300),
+  wilaya: optionalText(100),
+  dateOfBirth: optionalDate,
+  placeOfBirth: optionalText(100),
+  nationality: optionalText(50),
+  nin: optionalText(30),
+  passport: optionalText(30),
+  passportIssue: optionalDate,
+  passportExpiry: optionalDate,
+  mahramName: optionalText(200),
+  mahramRelation: optionalText(50),
+  bloodType: z.union([z.enum(BLOOD_TYPES), z.literal("")]),
+  healthIssues: optionalText(2000),
+  notes: optionalText(5000),
+  tags: z.array(z.string()),
+  photoFileId: z.string(),
+  passportFileId: z.string(),
+  followUps: z.array(followUp).max(200),
+});
+
+export type CustomerFormValues = z.input<typeof customerSchema>;
+
+export const emptyCustomer: CustomerFormValues = {
+  type: "Regular",
+  firstName: "",
+  lastName: "",
+  firstNameLatin: "",
+  lastNameLatin: "",
+  gender: "male",
+  phone: "",
+  whatsapp: "",
+  email: "",
+  address: "",
+  wilaya: "",
+  dateOfBirth: "",
+  placeOfBirth: "",
+  nationality: "جزائري",
+  nin: "",
+  passport: "",
+  passportIssue: "",
+  passportExpiry: "",
+  mahramName: "",
+  mahramRelation: "",
+  bloodType: "",
+  healthIssues: "",
+  notes: "",
+  tags: [],
+  photoFileId: "",
+  passportFileId: "",
+  followUps: [],
+};
+
+/** First word, and the rest: for customers saved before first/last names existed. */
+const splitName = (full: string | null) => {
+  const [first = "", ...rest] = (full ?? "").trim().split(/\s+/);
+  return [first, rest.join(" ")] as const;
+};
+
+/** Form values for editing a stored customer (nulls become ""). */
+export function toCustomerFormValues(customer: Customer): CustomerFormValues {
+  const [first, last] = splitName(customer.name);
+  const [firstLatin, lastLatin] = splitName(customer.nameLatin);
+  return {
+    type: customer.type,
+    firstName: customer.firstName ?? first,
+    lastName: customer.lastName ?? last,
+    firstNameLatin: customer.firstNameLatin ?? firstLatin,
+    lastNameLatin: customer.lastNameLatin ?? lastLatin,
+    gender: customer.gender ?? "male",
+    phone: customer.phone ?? "",
+    whatsapp: customer.whatsapp ?? "",
+    email: customer.email ?? "",
+    address: customer.address ?? "",
+    wilaya: customer.wilaya ?? "",
+    dateOfBirth: customer.dateOfBirth ?? "",
+    placeOfBirth: customer.placeOfBirth ?? "",
+    nationality: customer.nationality ?? "",
+    nin: customer.nin ?? "",
+    passport: customer.passport ?? "",
+    passportIssue: customer.passportIssue ?? "",
+    passportExpiry: customer.passportExpiry ?? "",
+    mahramName: customer.mahramName ?? "",
+    mahramRelation: customer.mahramRelation ?? "",
+    bloodType: customer.bloodType ?? "",
+    healthIssues: customer.healthIssues ?? "",
+    notes: customer.notes ?? "",
+    tags: customer.tags ?? [],
+    photoFileId: customer.photoFileId ?? "",
+    passportFileId: customer.passportFileId ?? "",
+    followUps: customer.followUps ?? [],
+  };
+}
+
+/** The request body: the API turns "" into null and builds nothing itself. */
+export function toCustomerPayload(values: z.output<typeof customerSchema>) {
+  return {
+    ...values,
+    name: `${values.firstName} ${values.lastName}`.trim(),
+    nameLatin: `${values.firstNameLatin} ${values.lastNameLatin}`.trim(),
+  };
+}

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell src/components/providers src/components/ui src/components/form src/components/auth \"src/app/(dashboard)/layout.tsx\" src/app/layout.tsx src/app/login src/app/register",
+    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell src/components/providers src/components/ui src/components/form src/components/auth src/components/customers src/components/data \"src/app/(dashboard)/layout.tsx\" \"src/app/(dashboard)/customers\" src/app/layout.tsx src/app/login src/app/register",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

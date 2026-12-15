@@ -20,7 +20,7 @@ async function errorsOf(dto: new () => unknown, payload: unknown) {
 const pagePayload = {
   firstName: 'محمد', lastName: 'بن علي', firstNameLatin: 'Mohamed', lastNameLatin: 'Benali',
   phone: '0555 12 34 56', whatsapp: '', email: '', type: 'Regular',
-  gender: 'ذكر', address: '', wilaya: 'وهران', bloodType: '',
+  gender: 'male', address: '', wilaya: 'وهران', bloodType: '',
   passport: '', passportIssue: '', passportExpiry: '',
   nationality: 'جزائري', dateOfBirth: '1980-05-17', placeOfBirth: '', nin: '',
   mahramName: '', mahramRelation: '', healthIssues: '', notes: '',

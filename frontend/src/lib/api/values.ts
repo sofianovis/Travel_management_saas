@@ -12,8 +12,8 @@ export const ROLES = ["superadmin", "admin", "branch_manager", "employee"] as co
 export const AGENCY_ASSIGNABLE_ROLES = ["admin", "branch_manager", "employee"] as const;
 export const PLAN_NAMES = ["basic", "pro", "enterprise"] as const;
 
-export const CUSTOMER_TYPES = ["Regular", "VIP", "Corporate", "عادي"] as const;
-export const GENDERS = ["ذكر", "أنثى"] as const;
+export const CUSTOMER_TYPES = ["Regular", "VIP", "Corporate"] as const;
+export const GENDERS = ["male", "female"] as const;
 export const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;
 
 export const BOOKING_TYPES = ["طيران", "فندق", "فيزا", "نقل"] as const;

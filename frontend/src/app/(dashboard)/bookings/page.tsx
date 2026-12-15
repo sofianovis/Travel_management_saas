@@ -11,7 +11,7 @@ import {
   useAirports,
   useApiAction,
   useBookings,
-  useCustomers,
+  useCustomerSummary,
   useHotels,
   useInvalidate,
 } from "@/lib/api";
@@ -40,7 +40,7 @@ export default function BookingsPage() {
   
   // Shared cached lists; a change refetches them (and the ledger, which bookings write to).
   const { data: bookings = [] } = useBookings();
-  const { data: customers = [] } = useCustomers();
+  const { data: customers = [] } = useCustomerSummary();
   const { data: airlines = [] } = useAirlines();
   const { data: hotels = [] } = useHotels();
   const { data: airports = [] } = useAirports();

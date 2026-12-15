@@ -20,7 +20,7 @@ describe('customers', () => {
   // What the customers page sends today, including fields the API ignores.
   const pagePayload = {
     firstName: 'محمد', lastName: 'بن علي', firstNameLatin: 'Mohamed', lastNameLatin: 'Benali',
-    phone: '0555 12 34 56', whatsapp: '', email: '', type: 'Regular', gender: 'ذكر', address: '', wilaya: 'وهران',
+    phone: '0555 12 34 56', whatsapp: '', email: '', type: 'Regular', gender: 'male', address: '', wilaya: 'وهران',
     bloodType: '', passport: '', passportIssue: '', passportExpiry: '', nationality: 'جزائري', dateOfBirth: '1980-05-17',
     placeOfBirth: '', nin: '', mahramName: '', mahramRelation: '', healthIssues: '', notes: '', tags: ['حج'],
     passportImageName: '', personalPhotoName: '', personalPhotoData: '', passportImageData: '',

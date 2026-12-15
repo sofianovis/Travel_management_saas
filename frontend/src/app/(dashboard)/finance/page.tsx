@@ -11,7 +11,7 @@ import {
   useApiAction,
   useBranches,
   useCurrentShift,
-  useCustomers,
+  useCustomerSummary,
   useFinance,
   useInvalidate,
   useShifts,
@@ -28,7 +28,7 @@ export default function FinancePage() {
   // falls back to made-up sample transactions.
   const { data: transactions = [] } = useFinance(true, selectedBranch === "all" ? undefined : selectedBranch);
   const { data: branches = [] } = useBranches(isAgencyAdmin(useSessionUser()));
-  const { data: customers = [] } = useCustomers();
+  const { data: customers = [] } = useCustomerSummary();
   const { data: packages = [] } = useUmrahPackages();
   const { data: currentShift = null } = useCurrentShift();
   const { data: shiftsHistory = [] } = useShifts();

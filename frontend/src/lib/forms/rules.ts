@@ -20,3 +20,9 @@ export const RESERVED_SUBDOMAINS = ["www", "api", "app", "admin", "mail", "stati
 
 /** Longest accepted email address. */
 export const EMAIL_MAX_LENGTH = 254;
+
+/** Loose phone check: digits with optional +, spaces, dashes, dots, parentheses. */
+export const PHONE_PATTERN = /^\+?[0-9\s().-]{6,20}$/;
+
+/** Calendar date as sent by `<input type="date">`. */
+export const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
