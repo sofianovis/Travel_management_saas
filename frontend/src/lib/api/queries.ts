@@ -43,7 +43,13 @@ import type {
   StaffUser,
   SubscriptionInvoice,
   SubscriptionPlan,
+  PackageSort,
+  PackageStatus,
+  UmrahBookingSummary,
   UmrahPackage,
+  UmrahPackageDetail,
+  UmrahPackageSummary,
+  UmrahStats,
 } from "./types";
 
 export const queryKeys = {
@@ -59,7 +65,11 @@ export const queryKeys = {
   bookingSummary: ["bookings", "summary"],
   bookingStats: ["bookings", "stats"],
   finance: ["finance"],
+  /** Root of every Umrah query. */
   umrah: ["umrah"],
+  umrahSummary: ["umrah", "summary"],
+  umrahBookings: ["umrah", "bookings"],
+  umrahStats: ["umrah", "stats"],
   currentShift: ["shifts", "current"],
   shifts: ["shifts", "history"],
   activity: ["activity"],
@@ -215,8 +225,37 @@ export const useFinance = (enabled = true, branchId?: string) =>
     enabled,
   });
 
-export const useUmrahPackages = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.umrah, queryFn: list<UmrahPackage>("/umrah"), enabled });
+/** Filters of the Umrah packages table; they also live in the page URL. "" means "all". */
+export interface PackageListParams {
+  page: number;
+  search: string;
+  status: PackageStatus | "";
+  sort: PackageSort;
+  direction: "asc" | "desc";
+}
+
+/** One page of the packages table. The previous page stays on screen while the next loads. */
+export const useUmrahPage = (params: PackageListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.umrah, "page", params],
+    queryFn: ({ signal }) => api.get<Page<UmrahPackage>>("/umrah", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** One package with its bookings and manifest. */
+export const umrahPackageKey = (id: string) => [...queryKeys.umrah, "detail", id];
+export const useUmrahPackage = (id: string) =>
+  useQuery({ queryKey: umrahPackageKey(id), queryFn: () => api.get<UmrahPackageDetail>(`/umrah/${encodeURIComponent(id)}`) });
+
+/** Every package with light fields, for the dashboard and the navbar search. */
+export const useUmrahSummary = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.umrahSummary, queryFn: list<UmrahPackageSummary>("/umrah/summary"), enabled });
+
+/** Every Umrah booking with its balance, for debts, the dashboard and the navbar search. */
+export const useUmrahBookings = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.umrahBookings, queryFn: list<UmrahBookingSummary>("/umrah/bookings"), enabled });
+
+export const useUmrahStats = () => useQuery({ queryKey: queryKeys.umrahStats, queryFn: () => api.get<UmrahStats>("/umrah/stats") });
 
 /** The caller's open till shift, or null. */
 export const useCurrentShift = (enabled = true) =>

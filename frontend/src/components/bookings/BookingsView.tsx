@@ -22,6 +22,7 @@ import { isAgencyAdmin, useApiAction, useBookingPage, useInvalidate, type Bookin
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
 import { formatMoney } from "@/lib/format";
+import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { BOOKING_KEYS, exportBookingsCsv } from "./booking-utils";
 import { BookingCancelDialog } from "./BookingCancelDialog";
 import { BookingFilters } from "./BookingFilters";
@@ -31,11 +32,6 @@ import { BookingReceipt } from "./BookingReceipt";
 import { BookingStats } from "./BookingStats";
 import { BookingTable } from "./BookingTable";
 
-/** `value` when it is one of the allowed ones, else the fallback (the URL can hold anything). */
-function oneOf<T extends string, F extends string>(value: string | null, allowed: readonly T[], fallback: F): T | F {
-  return (allowed as readonly string[]).includes(value ?? "") ? (value as T) : fallback;
-}
-
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [BookingListParams, (next: Partial<BookingListParams>) => void] {
   const url = useSearchParams();
@@ -43,7 +39,7 @@ function useListParams(): [BookingListParams, (next: Partial<BookingListParams>)
   const pathname = usePathname();
 
   const params: BookingListParams = {
-    page: Math.max(1, Number.parseInt(url.get("page") ?? "1", 10) || 1),
+    page: pageFrom(url.get("page")),
     search: url.get("q") ?? "",
     type: oneOf(url.get("type"), BOOKING_TYPES, ""),
     status: oneOf(url.get("status"), BOOKING_STATUSES, ""),
@@ -88,30 +84,8 @@ export function BookingsView() {
   const { data, isFetching, isPending } = useBookingPage(params);
   const bookings = data?.items ?? [];
 
-  // The search box updates the URL 300 ms after typing stops. When the URL
-  // changes by itself (a result picked in the navbar search), the box follows.
-  const [searchText, setSearchText] = useState(params.search);
-  const [syncedSearch, setSyncedSearch] = useState(params.search);
-  if (params.search !== syncedSearch) {
-    setSyncedSearch(params.search);
-    if (params.search !== searchText.trim()) setSearchText(params.search);
-  }
-  const applySearch = useEffectEvent((value: string) => {
-    if (value !== params.search) setParams({ search: value, page: 1 });
-  });
-  useEffect(() => {
-    const timer = setTimeout(() => applySearch(searchText.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [searchText]);
-
-  // A page past the end (e.g. after deleting its last row) falls back to the last page.
-  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : undefined;
-  const goToLastPage = useEffectEvent((last: number) => {
-    if (params.page > last) setParams({ page: last });
-  });
-  useEffect(() => {
-    if (lastPage !== undefined) goToLastPage(lastPage);
-  }, [lastPage]);
+  const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
+  useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
   const [formTarget, setFormTarget] = useState<BookingFormTarget | null>(null);
   const [paying, setPaying] = useState<Booking | null>(null);

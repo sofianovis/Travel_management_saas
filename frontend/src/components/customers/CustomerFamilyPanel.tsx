@@ -8,29 +8,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction, useCustomerSummary } from "@/lib/api/queries";
 import type { Customer, CustomerSummary } from "@/lib/api/types";
-
-const RELATIONS = ["زوجة", "زوج", "ابن", "ابنة", "أب", "أم", "أخ", "أخت", "قريب"] as const;
-const HEAD = "رب العائلة";
-
-/**
- * A family is the customers sharing one `familyId`: the id of the customer
- * who started it (the head). A customer not linked yet is a family of one,
- * keyed by their own id.
- */
-const familyKey = (customer: Pick<Customer, "id" | "familyId">) => customer.familyId || customer.id;
-
-export function familyMembersOf(customer: Pick<Customer, "id" | "familyId">, everyone: CustomerSummary[]) {
-  const key = familyKey(customer);
-  // The head's familyId is their own id, so this includes them too.
-  return everyone.filter((c) => c.id !== customer.id && c.familyId === key);
-}
+import { FAMILY_HEAD, FAMILY_RELATIONS, familyKey, familyMembersOf } from "@/lib/family";
 
 /** Links and unlinks family members. Saved at once, not with the form. */
 export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
   const run = useApiAction();
   const { data: everyone = [] } = useCustomerSummary();
   const [query, setQuery] = useState("");
-  const [relation, setRelation] = useState<string>(RELATIONS[0]);
+  const [relation, setRelation] = useState<string>(FAMILY_RELATIONS[0]);
   const key = familyKey(customer);
   const members = familyMembersOf(customer, everyone);
 
@@ -48,7 +33,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
       async () => {
         await api.patch(`/customers/${target.id}`, { familyId: key, familyRelation: relation });
         // The current customer becomes the head when they start the family.
-        if (!customer.familyId) await api.patch(`/customers/${customer.id}`, { familyId: key, familyRelation: HEAD });
+        if (!customer.familyId) await api.patch(`/customers/${customer.id}`, { familyId: key, familyRelation: FAMILY_HEAD });
       },
       { success: `تم ربط ${target.name} بالعائلة`, invalidate: [queryKeys.customers] },
     ).then((result) => result.ok && setQuery(""));
@@ -85,7 +70,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {RELATIONS.map((r) => (
+              {FAMILY_RELATIONS.map((r) => (
                 <SelectItem key={r} value={r}>
                   {r}
                 </SelectItem>

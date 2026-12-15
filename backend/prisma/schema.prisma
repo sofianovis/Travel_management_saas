@@ -25,6 +25,7 @@ model Agency {
   settings            AgencySettings?
   customers           Customer[]
   umrahPackages       UmrahPackage[]
+  umrahBookings       UmrahBooking[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
   bookingCounters     BookingCounter[]
@@ -52,6 +53,7 @@ model Branch {
   tillShifts          TillShift[]          @relation("BranchToTillShift")
   customers           Customer[]
   umrahPackages       UmrahPackage[]
+  umrahBookings       UmrahBooking[]
 
   @@index([agencyId])
 }
@@ -74,6 +76,7 @@ model User {
   activityLogs  ActivityLog[]    @relation("UserToActivityLog")
   refreshTokens RefreshToken[]
   bookings      GeneralBooking[] @relation("BookingCreator")
+  umrahBookings UmrahBooking[]   @relation("UmrahBookingCreator")
 
   @@index([agencyId])
   @@index([branchId])
@@ -193,7 +196,9 @@ model Customer {
   followUps Json?
 
   financeTransactions FinanceTransaction[]
+  /// Places this customer travels on, whoever paid for them.
   pilgrims            Pilgrim[]
+  umrahBookings       UmrahBooking[]       @relation("UmrahPayer")
   generalBookings     GeneralBooking[]
 
   @@index([agencyId, branchId])
@@ -213,7 +218,7 @@ model UmrahPackage {
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
   name          String
-  status        String    @default("مسودة")
+  status        String    @default("draft") // draft, open, closed, completed
   flight        String?
   departure     DateTime? @db.Date
   departureTime String?
@@ -239,9 +244,52 @@ model UmrahPackage {
   madinahHotel String?
   guideName    String?
 
+  bookings UmrahBooking[]
   pilgrims Pilgrim[]
 
   @@index([agencyId, branchId])
+  @@index([agencyId, departure])
+}
+
+/// Places sold together on a package: one payer, one balance (step 14).
+/// Owed = its pilgrims' prices + cancellationFees - paidAmount. A booking
+/// whose pilgrims all withdrew stays, with any money kept as a fee.
+model UmrahBooking {
+  id        String @id @default(uuid())
+  /// Number shown to staff and customers, per agency and year (U-2026-0001).
+  reference String
+  agencyId  String
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  /// Branch that made the booking. Information only: Umrah is agency-wide.
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  packageId String
+  package   UmrahPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  /// Who pays; they may or may not travel. The database checks this link when
+  /// the transaction ends (DEFERRABLE, see the migration).
+  customerId String
+  customer   Customer @relation("UmrahPayer", fields: [customerId], references: [id], onDelete: NoAction)
+
+  paidAmount       Decimal @default(0) @db.Decimal(14, 2)
+  /// Money kept when pilgrims withdrew.
+  cancellationFees Decimal @default(0) @db.Decimal(14, 2)
+  paymentMethod    String? // last method used
+  notes            String?
+
+  createdAt   DateTime @default(now())
+  createdById String?
+  createdBy   User?    @relation("UmrahBookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  pilgrims      Pilgrim[]
+  ledgerEntries FinanceTransaction[]
+
+  @@unique([agencyId, reference])
+  @@index([packageId])
+  @@index([customerId])
+  @@index([createdById])
 }
 
 // ====================================================
@@ -252,25 +300,27 @@ model Pilgrim {
   packageId String
   package   UmrahPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
 
-  linkedCustomerId String?
-  customer         Customer? @relation(fields: [linkedCustomerId], references: [id])
+  bookingId String
+  booking   UmrahBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
-  name        String
-  dateOfBirth DateTime? @db.Date
-  nationality String    @default("جزائري")
-  passport    String?
+  /// The pilgrim's own customer file: name, passport and birth date are read
+  /// from it. Checked when the transaction ends, like UmrahBooking.customerId.
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: NoAction)
 
-  visaStatus String  @default("قيد المعالجة")
+  visaStatus String  @default("pending") // pending, passport_received, at_embassy, ready, delivered, rejected
   visaNumber String?
 
   roomType   String  @default("quad")
   roomNumber String?
   busNumber  String?
 
-  pricePaid Decimal @default(0) @db.Decimal(14, 2)
+  /// Agreed at booking; later changes of the package's price do not touch it.
+  price Decimal @db.Decimal(14, 2)
 
   @@index([packageId])
-  @@index([linkedCustomerId])
+  @@index([bookingId])
+  @@index([customerId])
 }
 
 // ====================================================
@@ -311,24 +361,30 @@ model FinanceTransaction {
   bookingId String?
   booking   GeneralBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
 
+  /// Same, for an Umrah booking (step 14).
+  umrahBookingId String?
+  umrahBooking   UmrahBooking? @relation(fields: [umrahBookingId], references: [id], onDelete: SetNull)
+
   @@index([agencyId, branchId])
   @@index([agencyId, date])
   @@index([customerId])
   @@index([shiftId])
   @@index([bookingId])
+  @@index([umrahBookingId])
 }
 
 // ====================================================
 // 6. General Bookings (Flights, Hotels, Visas)
 // ====================================================
-/// Last booking number given out, per agency and year (see BookingsService).
+/// Last booking number given out, per agency, series and year (common/references.ts).
 model BookingCounter {
   agencyId   String
   agency     Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  series     String // B: general bookings, U: Umrah
   year       Int
   lastNumber Int
 
-  @@id([agencyId, year])
+  @@id([agencyId, series, year])
 }
 
 model GeneralBooking {

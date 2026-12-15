@@ -11,7 +11,7 @@ let a: Session;
 let b: Session;
 
 /** One record of each kind, owned by agency A. */
-const owned = {} as { customer: string; booking: string; finance: string; shift: string; pkg: string; pilgrim: string };
+const owned = {} as { customer: string; booking: string; finance: string; shift: string; pkg: string; pilgrim: string; umrahBooking: string };
 
 beforeAll(async () => {
   api = await startApi();
@@ -22,11 +22,11 @@ beforeAll(async () => {
   owned.booking = (await api.post('/bookings', a.token, { customerName: 'عميل أ', type: 'flight', amount: 1000 })).json.id;
   owned.finance = (await api.post('/finance', a.token, { type: 'دخل', category: 'أخرى', amount: 50, date: '2026-12-13' })).json.id;
   owned.shift = (await api.post('/shifts/open', a.token, { startingCash: 0 })).json.id;
-  owned.pkg = (await api.post('/umrah', a.token, { name: 'عمرة أ', capacity: 5, prices: { quad: 1000 } })).json.id;
-  const booked = await api.post(`/umrah/${owned.pkg}/book`, a.token, {
-    customerId: owned.customer, membersToBook: [{ id: owned.customer, name: 'عميل أ' }], roomType: 'quad', isPaid: false,
-  });
-  owned.pilgrim = booked.json.pilgrims[0].id;
+  owned.pkg = (await api.post('/umrah', a.token, { name: 'عمرة أ', status: 'open', capacity: 5, priceQuad: 1000 })).json.id;
+  owned.umrahBooking = (await api.post(`/umrah/${owned.pkg}/bookings`, a.token, {
+    customerId: owned.customer, pilgrims: [{ customerId: owned.customer, roomType: 'quad' }],
+  })).json.id;
+  owned.pilgrim = (await api.get(`/umrah/${owned.pkg}`, a.token)).json.pilgrims[0].id;
 });
 afterAll(() => api?.stop());
 
@@ -47,7 +47,9 @@ describe("another agency cannot touch A's records", () => {
     ['GET Umrah package', () => ['GET', `/umrah/${owned.pkg}`]],
     ['PATCH Umrah package', () => ['PATCH', `/umrah/${owned.pkg}`, { name: 'x' }]],
     ['DELETE Umrah package', () => ['DELETE', `/umrah/${owned.pkg}`]],
-    ['PATCH pilgrim', () => ['PATCH', `/umrah/pilgrims/${owned.pilgrim}`, { name: 'x' }]],
+    ['PATCH pilgrim', () => ['PATCH', `/umrah/pilgrims/${owned.pilgrim}`, { busNumber: '1' }]],
+    ['Umrah payment', () => ['POST', `/umrah/bookings/${owned.umrahBooking}/payments`, { direction: 'payment', amount: 1, method: 'Cash' }]],
+    ['Umrah withdrawal', () => ['POST', `/umrah/bookings/${owned.umrahBooking}/withdraw`, { pilgrimIds: [owned.pilgrim], refundAmount: 0 }]],
   ];
 
   it.each(cases)('%s -> 404', async (_label, request) => {
@@ -56,16 +58,18 @@ describe("another agency cannot touch A's records", () => {
     expect(res.status).toBe(404);
   });
 
-  it("cannot remove A's pilgrim through B's own package", async () => {
-    const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', prices: { quad: 1 } })).json.id;
-    expect((await api.del(`/umrah/${pkgB}/pilgrims/${owned.pilgrim}`, b.token)).status).toBe(404);
-    expect((await api.post(`/umrah/${pkgB}/cancel-booking`, b.token, { pilgrimId: owned.pilgrim })).status).toBe(404);
+  it("cannot withdraw A's pilgrim through B's own booking", async () => {
+    const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', status: 'open', priceQuad: 1 })).json.id;
+    const custB = (await api.post('/customers', b.token, { name: 'معتمر ب' })).json.id;
+    const bookingB = (await api.post(`/umrah/${pkgB}/bookings`, b.token, { customerId: custB, pilgrims: [{ customerId: custB, roomType: 'quad' }] })).json.id;
+    const res = await api.post(`/umrah/bookings/${bookingB}/withdraw`, b.token, { pilgrimIds: [owned.pilgrim], refundAmount: 0 });
+    expect(res.status).toBe(404);
     const { rowCount } = await api.db.query('SELECT 1 FROM "Pilgrim" WHERE id = $1', [owned.pilgrim]);
     expect(rowCount).toBe(1);
   });
 
   it("does not list A's records", async () => {
-    for (const path of ['/customers', '/customers/summary', '/bookings', '/bookings/summary', '/finance', '/shifts', '/umrah', '/activity']) {
+    for (const path of ['/customers', '/customers/summary', '/bookings', '/bookings/summary', '/finance', '/shifts', '/umrah', '/umrah/summary', '/umrah/bookings', '/activity']) {
       const res = await api.get(path, b.token);
       expect(res.status, path).toBe(200);
       // Paged lists answer { items, total, ... }; the others a plain array.
@@ -75,6 +79,7 @@ describe("another agency cannot touch A's records", () => {
       expect(ids, path).not.toContain(owned.booking);
       expect(ids, path).not.toContain(owned.finance);
       expect(ids, path).not.toContain(owned.pkg);
+      expect(ids, path).not.toContain(owned.umrahBooking);
     }
     expect((await api.get('/settings/users', b.token)).json.map((u: { email: string }) => u.email)).not.toContain(a.user.email);
   });
@@ -91,11 +96,12 @@ describe("B cannot reference A's records from its own", () => {
   it("refuses A's customer on a booking, finance entry or Umrah booking", async () => {
     expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'flight', amount: 1, customerId: owned.customer })).status).toBe(400);
     expect((await api.post('/finance', b.token, { type: 'دخل', category: 'أخرى', amount: 1, date: '2026-12-13', customerId: owned.customer })).status).toBe(400);
-    const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', prices: { quad: 1 } })).json.id;
-    const res = await api.post(`/umrah/${pkgB}/book`, b.token, {
-      customerId: owned.customer, membersToBook: [{ id: owned.customer }], roomType: 'quad', isPaid: false,
-    });
-    expect(res.status).toBe(400);
+    const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', status: 'open', priceQuad: 1 })).json.id;
+    const custB = (await api.post('/customers', b.token, { name: 'دافع ب' })).json.id;
+    const book = (payer: string, traveller: string) =>
+      api.post(`/umrah/${pkgB}/bookings`, b.token, { customerId: payer, pilgrims: [{ customerId: traveller, roomType: 'quad' }] });
+    expect((await book(owned.customer, custB)).status).toBe(400);
+    expect((await book(custB, owned.customer)).status).toBe(400);
   });
 
   it("refuses A's branch on a booking or a till shift", async () => {
@@ -105,8 +111,8 @@ describe("B cannot reference A's records from its own", () => {
 
   it("refuses booking onto A's package", async () => {
     const custB = (await api.post('/customers', b.token, { name: 'عميل ب' })).json.id;
-    const res = await api.post(`/umrah/${owned.pkg}/book`, b.token, { customerId: custB, membersToBook: [{ id: custB }], roomType: 'quad', isPaid: false });
-    expect([400, 404]).toContain(res.status);
+    const res = await api.post(`/umrah/${owned.pkg}/bookings`, b.token, { customerId: custB, pilgrims: [{ customerId: custB, roomType: 'quad' }] });
+    expect(res.status).toBe(404);
   });
 
   it('ignores agencyId in request bodies', async () => {

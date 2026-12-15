@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Booking, BookingType, PaymentMethod } from "@/lib/api/types";
+import type { Booking, BookingType } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { amountText, optionalDate, optionalPhone, optionalText, requiredText } from "./fields";
 
@@ -99,11 +99,3 @@ export function toBookingPayload(values: z.output<typeof bookingSchema>, editing
   };
 }
 
-/** One payment or refund, at most `max` (what is still due, or what was paid). */
-export const paymentSchema = (max: number, tooMuch: string) =>
-  z.object({
-    amount: amountText("المبلغ", { positive: true }).refine((value) => !(Number(value) > max), tooMuch),
-    method: z.enum(PAYMENT_METHODS),
-  });
-
-export type PaymentFormValues = { amount: string; method: PaymentMethod };

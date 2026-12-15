@@ -11,12 +11,13 @@ import {
   ListBookingsQueryDto,
   UpdateBookingDto,
 } from './dto/booking.dto.js';
-import { bookingTypeName, formatReference, paymentStatusOf, periodRange } from './booking-rules.js';
+import { bookingTypeName, paymentStatusOf, periodRange } from './booking-rules.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { addDays, businessDate, businessDayStart, dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
+import { nextReference } from '../common/references.js';
 
 /** Returned with a booking: attachment metadata (bytes come from GET /files/:id) and who made it. */
 const BOOKING_DETAILS = {
@@ -72,7 +73,7 @@ export class BookingsService {
           ...this.toData(dto),
           customerName: dto.customerName,
           type: dto.type,
-          reference: await this.nextReference(tx, agencyId),
+          reference: await nextReference(tx, 'B', agencyId),
           paidAmount,
           paymentStatus: paymentStatusOf(amount, paidAmount),
           paymentMethod: paidAmount > 0 ? (dto.paymentMethod ?? DEFAULT_METHOD) : null,
@@ -273,21 +274,6 @@ export class BookingsService {
       }));
     }
     return where;
-  }
-
-  /**
-   * The agency's next booking number for the current year in Algiers. The
-   * upsert locks the counter row until the transaction ends: a booking saved
-   * at the same moment waits, then gets the following number, and a failed
-   * save gives its number back.
-   */
-  private async nextReference(tx: Prisma.TransactionClient, agencyId: string): Promise<string> {
-    const year = Number(businessDate().slice(0, 4));
-    const [row] = await tx.$queryRaw<Array<{ lastNumber: number }>>`
-      INSERT INTO "BookingCounter" ("agencyId", "year", "lastNumber") VALUES (${agencyId}, ${year}, 1)
-      ON CONFLICT ("agencyId", "year") DO UPDATE SET "lastNumber" = "BookingCounter"."lastNumber" + 1
-      RETURNING "lastNumber"`;
-    return formatReference(year, row.lastNumber);
   }
 
   /** Saves a new "amount paid" with its status and ledger entry. */

@@ -89,14 +89,16 @@ describe('delete rights on business records (decision: admins only)', () => {
     const { rolesGuardAllows } = await import('./testing.js');
     const deletes: [new (...args: never[]) => object, string][] = [
       [BookingsController, 'remove'], [FinanceController, 'remove'], [CustomersController, 'remove'],
-      [UmrahController, 'remove'], [UmrahController, 'removePilgrim'],
+      [UmrahController, 'remove'],
     ];
     for (const [controller, method] of deletes) {
       expect(rolesGuardAllows(controller, method, user('branch_manager'))).toBe(false);
       expect(rolesGuardAllows(controller, method, user('employee'))).toBe(false);
       expect(rolesGuardAllows(controller, method, user('admin'))).toBe(true);
     }
-    // Cancelling an Umrah booking is daily work, not a delete: staff keep it.
-    expect(rolesGuardAllows(UmrahController, 'cancelBooking', user('employee'))).toBe(true);
+    // Booking, taking money and withdrawing a pilgrim are daily work: staff keep them.
+    for (const method of ['book', 'recordPayment', 'withdraw', 'updatePilgrim']) {
+      expect(rolesGuardAllows(UmrahController, method, user('employee'))).toBe(true);
+    }
   });
 });

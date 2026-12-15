@@ -20,6 +20,8 @@ export type TextFieldProps<T extends FieldValues> = InputProps & {
   normalize?: (value: string) => string;
   /** Content drawn next to the input in the same row (e.g. a domain suffix). */
   addon?: ReactNode;
+  /** Keeps the label for screen readers only (rows of a list, whose meaning is clear on screen). */
+  hideLabel?: boolean;
 };
 
 /**
@@ -38,6 +40,7 @@ export function TextField<T extends FieldValues>({
   description,
   normalize,
   addon,
+  hideLabel = false,
   className,
   ...inputProps
 }: TextFieldProps<T>) {
@@ -49,7 +52,9 @@ export function TextField<T extends FieldValues>({
       name={name}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid} className={className}>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <FieldLabel htmlFor={id} className={hideLabel ? "sr-only" : undefined}>
+            {label}
+          </FieldLabel>
           {/* With an addon, the row follows the input's direction, so an
               address reads "agency-name .elnouzalaa.com" left to right. */}
           <div className="flex items-stretch gap-2" dir={addon ? inputProps.dir : undefined}>

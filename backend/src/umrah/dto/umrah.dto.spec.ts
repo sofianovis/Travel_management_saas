@@ -1,6 +1,6 @@
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
 import { createValidationPipe } from '../../common/validation/validation.pipe.js';
-import { BookPackageDto, CancelBookingDto, CreatePackageDto, UpdatePilgrimDto } from './umrah.dto.js';
+import { CreatePackageDto, CreateUmrahBookingDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './umrah.dto.js';
 
 const pipe = createValidationPipe();
 const validate = <T>(dto: new () => T, payload: unknown) =>
@@ -21,80 +21,73 @@ async function fieldsOf(dto: new () => unknown, payload: unknown) {
 const A = '3f1c2b7e-8a4d-4c1e-9b2a-6d5e4f3a2b1c';
 const B = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 
-/** What handleSavePackage sends (empty fields as "", prices parsed with `|| 0`). */
+/** What the package form sends (empty fields as ""). */
 const packagePayload = {
-  name: 'عمرة رمضان', status: 'مفتوح للتسجيل', flight: 'Air Algérie', departure: '2027-02-20', returnDate: '2027-03-06',
+  name: 'عمرة رمضان', status: 'open', flight: 'Air Algérie', departure: '2027-02-20', returnDate: '2027-03-06',
   departurePort: '', arrivalPort: '', departureTime: '', returnTime: '', guideName: '',
-  makkahHotel: 'فندق مكة', madinahHotel: '', capacity: 45,
-  prices: { quad: 195000, triple: 220000, double: 0 },
-  costs: { flight: 90000, hotel: 0, visa: 25000 },
+  makkahHotel: 'فندق مكة', madinahHotel: '', capacity: 45, priceQuad: 195000, priceTriple: 220000.5, costFlight: 90000,
 };
 
 describe('CreatePackageDto', () => {
-  it('accepts the Umrah page payload; empty text becomes null', async () => {
-    const dto = await validate(CreatePackageDto, packagePayload);
-    expect(dto).toMatchObject({ name: 'عمرة رمضان', capacity: 45, madinahHotel: null, prices: { quad: 195000 } });
+  it('accepts the form; empty text becomes null', async () => {
+    expect(await validate(CreatePackageDto, packagePayload)).toMatchObject({ name: 'عمرة رمضان', capacity: 45, madinahHotel: null, priceTriple: 220000.5 });
   });
 
-  it('requires a name and refuses bad values, including nested prices', async () => {
+  it('requires a name and refuses bad values, including the old Arabic statuses', async () => {
     expect(
-      await fieldsOf(CreatePackageDto, {
-        ...packagePayload, name: ' ', status: 'منتهي', capacity: 0, departure: '20/02/2027',
-        prices: { quad: -1 },
-      }),
-    ).toEqual(['capacity', 'departure', 'name', 'prices.quad', 'status']);
+      await fieldsOf(CreatePackageDto, { ...packagePayload, name: ' ', status: 'مفتوح للتسجيل', capacity: 0, departure: '20/02/2027', priceQuad: -1 }),
+    ).toEqual(['capacity', 'departure', 'name', 'priceQuad', 'status']);
   });
 
-  it('strips agencyId and flat price columns sent by a client', async () => {
-    const dto = await validate(CreatePackageDto, { name: 'x', agencyId: B, priceQuad: 1, id: A });
-    expect(dto).toEqual({ name: 'x' });
+  it('strips agencyId and id sent by a client', async () => {
+    expect(await validate(CreatePackageDto, { name: 'x', agencyId: B, id: A })).toEqual({ name: 'x' });
   });
 });
 
-describe('BookPackageDto', () => {
-  /** handleSavePilgrimBooking sends whole customer objects and its own prices. */
-  const bookingPayload = {
-    customerId: A,
-    membersToBook: [
-      { id: A, name: 'أحمد', tags: [], passportImageData: 'data:...' },
-      { id: B, name: 'فاطمة', phone: '0555' },
-    ],
-    roomType: 'quad', isPaid: true, visaNumber: '', pricePerPerson: 1, amount: 2,
-  };
+describe('CreateUmrahBookingDto', () => {
+  const booking = { customerId: A, pilgrims: [{ customerId: A, roomType: 'quad' }, { customerId: B, roomType: 'double', price: 50000 }] };
 
-  it('accepts the page payload and keeps only member ids; client prices are dropped', async () => {
-    const dto = await validate(BookPackageDto, bookingPayload);
-    expect(dto.membersToBook.map((m) => ({ ...m }))).toEqual([{ id: A }, { id: B }]);
-    expect(dto).not.toHaveProperty('pricePerPerson');
-    expect(dto).not.toHaveProperty('amount');
-    expect(dto.visaNumber).toBeNull();
+  it('keeps only known fields, also inside each pilgrim', async () => {
+    const dto = await validate(CreateUmrahBookingDto, { ...booking, total: 1, pilgrims: [{ ...booking.pilgrims[0], name: 'x', price: 5 }] });
+    expect(JSON.parse(JSON.stringify(dto))).toEqual({ customerId: A, pilgrims: [{ customerId: A, roomType: 'quad', price: 5 }] });
   });
 
-  it('requires a customer, at least one valid member, a room type and the paid flag', async () => {
-    expect(await fieldsOf(BookPackageDto, {})).toEqual(['customerId', 'isPaid', 'membersToBook', 'roomType']);
-    expect(
-      await fieldsOf(BookPackageDto, { ...bookingPayload, membersToBook: [{ id: 'C-001' }], roomType: 'suite' }),
-    ).toEqual(['membersToBook.0.id', 'roomType']);
+  it('requires a payer and at least one valid traveller, each once', async () => {
+    expect(await fieldsOf(CreateUmrahBookingDto, {})).toEqual(['customerId', 'pilgrims']);
+    expect(await fieldsOf(CreateUmrahBookingDto, { ...booking, pilgrims: [] })).toEqual(['pilgrims']);
+    expect(await fieldsOf(CreateUmrahBookingDto, { ...booking, pilgrims: [booking.pilgrims[0], booking.pilgrims[0]] })).toEqual(['pilgrims']);
+    expect(await fieldsOf(CreateUmrahBookingDto, { ...booking, pilgrims: [{ customerId: 'C-1', roomType: 'suite', price: -1 }] })).toEqual([
+      'pilgrims.0.customerId', 'pilgrims.0.price', 'pilgrims.0.roomType',
+    ]);
+  });
+
+  it('refuses a list that is not a list of pilgrims', async () => {
+    expect(await fieldsOf(CreateUmrahBookingDto, { ...booking, pilgrims: 'x' })).toEqual(['pilgrims']);
+    expect((await fieldsOf(CreateUmrahBookingDto, { ...booking, pilgrims: [null] }))[0]).toMatch(/^pilgrims/);
   });
 });
 
-describe('CancelBookingDto', () => {
-  it('only takes the pilgrim id: the refund amount is decided by the server', async () => {
-    const dto = await validate(CancelBookingDto, { pilgrimId: A, amountToRefund: 999999, pilgrimName: 'x', roomType: 'quad' });
-    expect(dto).toEqual({ pilgrimId: A });
+describe('money on a booking', () => {
+  it('a payment says which way, how much and how', async () => {
+    expect(await fieldsOf(UmrahPaymentDto, { direction: 'gift', amount: 0 })).toEqual(['amount', 'direction', 'method']);
+  });
+
+  it('a withdrawal always states the refund', async () => {
+    expect(await fieldsOf(WithdrawPilgrimsDto, { pilgrimIds: [A] })).toEqual(['refundAmount']);
+    expect(await fieldsOf(WithdrawPilgrimsDto, { pilgrimIds: [A, A], refundAmount: 0 })).toEqual(['pilgrimIds']);
+    await expect(validate(WithdrawPilgrimsDto, { pilgrimIds: [A], refundAmount: 0 })).resolves.toEqual({ pilgrimIds: [A], refundAmount: 0 });
   });
 });
 
 describe('UpdatePilgrimDto', () => {
-  it('accepts each manifest field the page edits', async () => {
-    for (const [field, value] of [['visaNumber', 'V123'], ['visaStatus', 'في السفارة'], ['roomNumber', '412'], ['busNumber', '2']]) {
+  it('accepts each manifest field on its own', async () => {
+    for (const [field, value] of [['visaNumber', 'V123'], ['visaStatus', 'at_embassy'], ['roomNumber', '412'], ['busNumber', '2'], ['price', 5]]) {
       await expect(validate(UpdatePilgrimDto, { [field]: value })).resolves.toEqual({ [field]: value });
     }
   });
 
-  it('refuses an unknown visa status and never changes money or package', async () => {
+  it('refuses an unknown visa status and never moves a pilgrim', async () => {
     expect(await fieldsOf(UpdatePilgrimDto, { visaStatus: 'ok' })).toEqual(['visaStatus']);
-    const dto = await validate(UpdatePilgrimDto, { pricePaid: 0, packageId: A, linkedCustomerId: B });
-    expect(dto).toEqual({});
+    expect(await validate(UpdatePilgrimDto, { packageId: A, customerId: B, bookingId: A })).toEqual({});
   });
 });

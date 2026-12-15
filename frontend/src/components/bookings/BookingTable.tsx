@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
+import { Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
+import { SortHead } from "@/components/data/SortHead";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -236,32 +237,5 @@ function BookingRow({
         </div>
       </TableCell>
     </TableRow>
-  );
-}
-
-/** A column header that sorts the whole list (on the server), not just this page. */
-function SortHead({
-  column,
-  label,
-  sort,
-  onSort,
-}: {
-  column: BookingSort;
-  label: string;
-  sort: Pick<BookingListParams, "sort" | "direction">;
-  onSort: (sort: BookingSort) => void;
-}) {
-  const active = sort.sort === column;
-  const Icon = !active ? ArrowUpDown : sort.direction === "asc" ? ArrowUp : ArrowDown;
-  return (
-    <TableHead aria-sort={active ? (sort.direction === "asc" ? "ascending" : "descending") : "none"}>
-      <button
-        type="button"
-        onClick={() => onSort(column)}
-        className={cn("flex items-center gap-1 hover:text-primary", active && "font-bold text-primary")}
-      >
-        {label} <Icon aria-hidden className="size-3" />
-      </button>
-    </TableHead>
   );
 }

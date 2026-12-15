@@ -48,6 +48,7 @@ export interface LedgerEntry {
   notes: string;
   ref?: string | null;
   bookingId?: string | null;
+  umrahBookingId?: string | null;
   customerId?: string | null;
 }
 
@@ -62,6 +63,7 @@ export interface PaymentChange {
   notes: { payment: string; refund: string };
   ref?: string | null;
   bookingId?: string | null;
+  umrahBookingId?: string | null;
   customerId?: string | null;
 }
 
@@ -111,6 +113,7 @@ export class LedgerService {
       notes: income ? change.notes.payment : change.notes.refund,
       ref: change.ref,
       bookingId: change.bookingId,
+      umrahBookingId: change.umrahBookingId,
       customerId: change.customerId,
     });
   }

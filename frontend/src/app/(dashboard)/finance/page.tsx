@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -15,7 +16,7 @@ import {
   useFinance,
   useInvalidate,
   useShifts,
-  useUmrahPackages,
+  useUmrahBookings,
 } from "@/lib/api";
 import { SecureImage } from "@/components/SecureImage";
 import { useSessionUser } from "@/components/shell/SessionContext";
@@ -29,7 +30,7 @@ export default function FinancePage() {
   const { data: transactions = [] } = useFinance(true, selectedBranch === "all" ? undefined : selectedBranch);
   const { data: branches = [] } = useBranches(isAgencyAdmin(useSessionUser()));
   const { data: customers = [] } = useCustomerSummary();
-  const { data: packages = [] } = useUmrahPackages();
+  const { data: umrahBookings = [] } = useUmrahBookings();
   const { data: currentShift = null } = useCurrentShift();
   const { data: shiftsHistory = [] } = useShifts();
   const { data: agencySettings } = useAgencySettings();
@@ -808,24 +809,13 @@ export default function FinancePage() {
           <div className="bg-orange-50 border-b border-orange-100 p-6 flex justify-between items-center shrink-0">
             <div>
               <h2 className="text-xl font-bold text-orange-900 flex items-center gap-2"><AlertCircle size={20}/> متابعة الديون والأقساط</h2>
-              <p className="text-xs text-orange-700 mt-1">العملاء الذين لديهم مبالغ متبقية (ديون غير مسددة) من برامج العمرة.</p>
+              <p className="text-xs text-orange-700 mt-1">حجوزات العمرة التي لم تُسدد بالكامل. افتح البرنامج لتسجيل دفعة على الحجز.</p>
             </div>
           </div>
           
           <div className="p-0 overflow-y-auto">
             {(() => {
-              const customerDebts = customers.map(c => {
-                let totalRequired = 0;
-                packages.forEach(pkg => {
-                  // Find ALL pilgrims linked to this customer (themselves or family)
-                  const customerPilgrims = pkg.pilgrims?.filter((p) => p.id === c.id || p.linkedCustomerId === c.id) || [];
-                  customerPilgrims.forEach((p) => {
-                    totalRequired += (pkg.prices?.[p.roomType] || 0);
-                  });
-                });
-                const totalPaid = transactions.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
-                return { ...c, totalRequired, totalPaid, debt: totalRequired - totalPaid };
-              }).filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
+              const debts = umrahBookings.filter((b) => b.remaining > 0).sort((a, b) => b.remaining - a.remaining);
 
               return (
                 <table className="w-full text-right text-sm">
@@ -839,16 +829,21 @@ export default function FinancePage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
-                    {customerDebts.length === 0 ? (
+                    {debts.length === 0 ? (
                       <tr><td colSpan={5} className="px-6 py-10 text-center text-gray-500 font-bold">لا يوجد ديون مسجلة. جميع العملاء قاموا بتسديد مستحقاتهم بالكامل. 🎉</td></tr>
                     ) : (
-                      customerDebts.map((c, idx) => (
-                        <tr key={idx} className="hover:bg-orange-50/50 transition">
-                          <td className="px-6 py-4 font-bold text-gray-900">{c.name}</td>
-                          <td className="px-6 py-4 text-gray-500 font-mono" dir="ltr">{c.phone || "---"}</td>
-                          <td className="px-6 py-4 text-center font-bold text-gray-600" dir="ltr">{c.totalRequired.toLocaleString()}</td>
-                          <td className="px-6 py-4 text-center font-bold text-green-600" dir="ltr">{c.totalPaid.toLocaleString()}</td>
-                          <td className="px-6 py-4 text-center font-black text-red-600 bg-red-50/30" dir="ltr">{c.debt.toLocaleString()} DZD</td>
+                      debts.map((b) => (
+                        <tr key={b.id} className="hover:bg-orange-50/50 transition">
+                          <td className="px-6 py-4 font-bold text-gray-900">
+                            {b.customerName}
+                            <Link href={`/hajj-umrah/${b.package.id}`} className="block text-xs font-normal text-primary hover:underline">
+                              <span dir="ltr">{b.reference}</span> · {b.package.name}
+                            </Link>
+                          </td>
+                          <td className="px-6 py-4 text-gray-500 font-mono" dir="ltr">{b.phone || "---"}</td>
+                          <td className="px-6 py-4 text-center font-bold text-gray-600" dir="ltr">{b.total.toLocaleString()}</td>
+                          <td className="px-6 py-4 text-center font-bold text-green-600" dir="ltr">{b.paidAmount.toLocaleString()}</td>
+                          <td className="px-6 py-4 text-center font-black text-red-600 bg-red-50/30" dir="ltr">{b.remaining.toLocaleString()} DZD</td>
                         </tr>
                       ))
                     )}

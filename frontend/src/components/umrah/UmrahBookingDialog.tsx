@@ -1,0 +1,350 @@
+"use client";
+
+import { useState } from "react";
+import { useFieldArray, useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CheckCircle, Loader2, Plus, UserPlus, X } from "lucide-react";
+import { toast } from "sonner";
+import { CustomerPicker } from "@/components/form/CustomerPicker";
+import { SelectField } from "@/components/form/SelectField";
+import { TextField } from "@/components/form/TextField";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api/client";
+import { useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
+import type { Customer, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import { ROOM_TYPES } from "@/lib/api/values";
+import { familyMembersOf } from "@/lib/family";
+import { BLACKLIST_TAG } from "@/lib/forms/customer";
+import { packagePrice, sumPrices, toUmrahBookingPayload, umrahBookingSchema, type UmrahBookingFormValues } from "@/lib/forms/umrah";
+import { formatMoney } from "@/lib/format";
+import { PAYMENT_METHOD_OPTIONS, ROOM_TYPE_LABELS, ROOM_TYPE_OPTIONS } from "@/lib/labels";
+import { QuickCustomer } from "./QuickCustomer";
+import { UMRAH_KEYS, freeSeats } from "./umrah-utils";
+
+/** Books places on a package for a payer and their travellers, with the first payment. */
+export function UmrahBookingDialog({ packageId, onClose }: { packageId: string | null; onClose: () => void }) {
+  return (
+    <Dialog open={packageId !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        // A click outside must not discard typed data.
+        onInteractOutside={(e) => e.preventDefault()}
+        // Escape closes the customer suggestions first, then the dialog.
+        onEscapeKeyDown={(e) => {
+          if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
+        }}
+        className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+      >
+        {packageId && <Loader key={packageId} packageId={packageId} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The package with its pilgrims: the form needs to know who is already on the trip. */
+function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }) {
+  const { data: pkg } = useUmrahPackage(packageId);
+  if (pkg) return <BookingForm pkg={pkg} onDone={onDone} />;
+  return (
+    <div className="space-y-4 p-6">
+      <DialogTitle>حجز جديد</DialogTitle>
+      <DialogDescription className="sr-only">جارٍ تحميل البرنامج</DialogDescription>
+      <Skeleton className="h-40 w-full" />
+    </div>
+  );
+}
+
+type Person = Pick<Customer, "id" | "name" | "tags">;
+
+function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => void }) {
+  const run = useApiAction();
+  const { data: everyone = [] } = useCustomerSummary();
+  const seats = freeSeats(pkg);
+  const onTrip = new Set(pkg.pilgrims.map((p) => p.customerId));
+  // New travellers start in the first room type the package sells.
+  const defaultRoom: RoomType = ROOM_TYPES.find((room) => packagePrice(pkg, room) !== null) ?? "quad";
+  const priceText = (room: RoomType) => String(packagePrice(pkg, room) ?? "");
+
+  const { control, handleSubmit, setValue, formState } = useForm<UmrahBookingFormValues>({
+    resolver: zodResolver(umrahBookingSchema),
+    defaultValues: { customerId: "", customerName: "", pilgrims: [], paidAmount: "", paymentMethod: "Cash", notes: "" },
+    mode: "onTouched",
+  });
+  const { fields, append, remove } = useFieldArray({ control, name: "pilgrims" });
+  const [customerId, customerName, pilgrims, paidAmount] = useWatch({ control, name: ["customerId", "customerName", "pilgrims", "paidAmount"] });
+  const total = sumPrices(pilgrims);
+
+  const [travellerName, setTravellerName] = useState("");
+  /** The quick file being typed: for the payer, or for a traveller. */
+  const [creating, setCreating] = useState<"payer" | "traveller" | null>(null);
+
+  const payer = everyone.find((c) => c.id === customerId) ?? null;
+  const chosen = new Set(pilgrims.map((p) => p.customerId));
+  const relatives = payer ? familyMembersOf(payer, everyone).filter((c) => !chosen.has(c.id) && !onTrip.has(c.id)) : [];
+
+  /** The API refuses these too; saying so now saves filling in the rest. */
+  const refusal = (person: Person, travelling: boolean): string | null => {
+    if (person.tags.includes(BLACKLIST_TAG)) return `${person.name} مدرج في القائمة السوداء`;
+    if (travelling && onTrip.has(person.id)) return `${person.name} مسجل في هذه الرحلة من قبل`;
+    if (travelling && chosen.has(person.id)) return `${person.name} مضاف إلى هذا الحجز`;
+    return null;
+  };
+
+  const addTraveller = (person: Person) => {
+    const reason = refusal(person, true);
+    if (reason) return void toast.warning(reason);
+    append({ customerId: person.id, name: person.name, roomType: defaultRoom, price: priceText(defaultRoom) }, { shouldFocus: false });
+  };
+
+  const choosePayer = (person: Person) => {
+    const reason = refusal(person, false);
+    if (reason) return void toast.warning(reason);
+    setValue("customerId", person.id, { shouldDirty: true, shouldValidate: true });
+    setValue("customerName", person.name, { shouldDirty: true });
+    // Most payers travel too; staff can remove them from the list.
+    if (refusal(person, true) === null) addTraveller(person);
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    const result = await run(() => api.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, toUmrahBookingPayload(values)), {
+      invalidate: UMRAH_KEYS,
+      fallback: "تعذر تسجيل الحجز",
+    });
+    if (!result.ok) return;
+    toast.success(`تم تسجيل الحجز ${result.data.reference}`);
+    onDone();
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
+        <DialogTitle className="text-xl font-bold">حجز جديد في {pkg.name}</DialogTitle>
+        <DialogDescription className="text-xs">المقاعد المتبقية: {seats}. حجز واحد ورصيد واحد لكل من يدفع عنهم نفس العميل.</DialogDescription>
+      </DialogHeader>
+
+      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        <FieldGroup>
+          <FieldSet>
+            <FieldLegend>العميل الدافع</FieldLegend>
+            {creating === "payer" ? (
+              <QuickCustomer
+                payer={null}
+                onCancel={() => setCreating(null)}
+                onCreated={(customer) => {
+                  setCreating(null);
+                  choosePayer(customer);
+                }}
+              />
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div className="flex-1">
+                  <CustomerPicker
+                    label="العميل"
+                    name={customerName}
+                    linked={customerId !== ""}
+                    error={formState.errors.customerId}
+                    hint="اختر العميل من القائمة، أو أنشئ له ملفاً جديداً."
+                    linkedHint="يُسجل الحجز والدفعات باسمه."
+                    onNameChange={(name) => setValue("customerName", name)}
+                    onPick={choosePayer}
+                    onUnlink={() => {
+                      setValue("customerId", "", { shouldDirty: true });
+                      setValue("customerName", "");
+                    }}
+                  />
+                </div>
+                {customerId === "" && (
+                  <Button type="button" variant="outline" className="h-10 sm:mt-8" onClick={() => setCreating("payer")}>
+                    <UserPlus aria-hidden /> ملف جديد
+                  </Button>
+                )}
+              </div>
+            )}
+          </FieldSet>
+
+          <FieldSet>
+            <FieldLegend>المعتمرون ({fields.length})</FieldLegend>
+            {fields.length > 0 && (
+              <ul className="divide-y rounded-xl border">
+                {fields.map((field, i) => (
+                  <li key={field.id} className="flex flex-wrap items-start gap-3 p-3">
+                    <p className="min-w-40 flex-1 self-center font-bold">{field.name}</p>
+                    <RoomSelect
+                      value={pilgrims[i]?.roomType ?? field.roomType}
+                      label={`غرفة ${field.name}`}
+                      onChange={(room) => {
+                        setValue(`pilgrims.${i}.roomType`, room, { shouldDirty: true });
+                        // The room's own price; staff can then agree another one.
+                        setValue(`pilgrims.${i}.price`, priceText(room), { shouldDirty: true, shouldValidate: formState.isSubmitted });
+                      }}
+                    />
+                    <PriceField control={control} index={i} name={field.name} listed={packagePrice(pkg, pilgrims[i]?.roomType ?? field.roomType)} />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="mt-1"
+                      onClick={() => remove(i)}
+                      aria-label={`إزالة ${field.name}`}
+                    >
+                      <X aria-hidden />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <FieldError errors={[formState.errors.pilgrims?.root ?? (formState.errors.pilgrims as { message?: string } | undefined)]} />
+            {fields.length > seats && (
+              <p role="alert" className="text-sm text-destructive">
+                عدد المعتمرين أكبر من المقاعد المتبقية ({seats}).
+              </p>
+            )}
+
+            {relatives.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted-foreground">من العائلة:</span>
+                {relatives.map((c) => (
+                  <Button key={c.id} type="button" variant="outline" size="sm" onClick={() => addTraveller(c)}>
+                    <Plus aria-hidden /> {c.name} {c.familyRelation && <span className="text-muted-foreground">({c.familyRelation})</span>}
+                  </Button>
+                ))}
+              </div>
+            )}
+
+            {creating === "traveller" ? (
+              <QuickCustomer
+                payer={payer}
+                onCancel={() => setCreating(null)}
+                onCreated={(customer) => {
+                  setCreating(null);
+                  addTraveller(customer);
+                }}
+              />
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div className="flex-1">
+                  <CustomerPicker
+                    label="إضافة معتمر"
+                    name={travellerName}
+                    linked={false}
+                    hint="ابحث عن ملفه ثم اختره من القائمة."
+                    onNameChange={setTravellerName}
+                    onPick={(customer) => {
+                      setTravellerName("");
+                      addTraveller(customer);
+                    }}
+                    onUnlink={() => undefined}
+                  />
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-10 sm:mt-8"
+                  onClick={() => setCreating("traveller")}
+                  disabled={!payer}
+                  title={payer ? undefined : "اختر العميل الدافع أولاً"}
+                >
+                  <UserPlus aria-hidden /> ملف جديد
+                </Button>
+              </div>
+            )}
+          </FieldSet>
+
+          <FieldSet>
+            <FieldLegend>الدفع</FieldLegend>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="self-start rounded-lg bg-muted px-3 py-2">
+                <p className="text-xs text-muted-foreground">ثمن الحجز</p>
+                <p className="text-lg font-bold">{formatMoney(total)}</p>
+              </div>
+              <TextField
+                control={control}
+                name="paidAmount"
+                label="المبلغ المدفوع الآن (اختياري)"
+                inputMode="decimal"
+                dir="ltr"
+                placeholder="0"
+                autoComplete="off"
+                addon={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10"
+                    onClick={() => setValue("paidAmount", String(total), { shouldDirty: true, shouldValidate: true })}
+                  >
+                    كامل المبلغ
+                  </Button>
+                }
+              />
+              {Number(paidAmount) > 0 && <SelectField control={control} name="paymentMethod" label="طريقة الدفع" options={PAYMENT_METHOD_OPTIONS} />}
+            </div>
+            <TextField control={control} name="notes" label="ملاحظات (اختياري)" />
+          </FieldSet>
+        </FieldGroup>
+      </div>
+
+      <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
+        <Button type="button" variant="outline" onClick={onDone}>
+          إلغاء
+        </Button>
+        <Button type="submit" disabled={formState.isSubmitting || creating !== null || fields.length > seats}>
+          {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
+          تسجيل الحجز
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+function RoomSelect({ value, label, onChange }: { value: RoomType; label: string; onChange: (room: RoomType) => void }) {
+  return (
+    <Select value={value} onValueChange={(room) => onChange(room as RoomType)}>
+      <SelectTrigger aria-label={label} className="w-32 bg-card data-[size=default]:h-10">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {ROOM_TYPE_OPTIONS.map((option) => (
+          <SelectItem key={option.value} value={option.value}>
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** The agreed price, with the package's own price under it when they differ. */
+function PriceField({
+  control,
+  index,
+  name,
+  listed,
+}: {
+  control: ReturnType<typeof useForm<UmrahBookingFormValues>>["control"];
+  index: number;
+  name: string;
+  listed: number | null;
+}) {
+  const [price, room] = useWatch({ control, name: [`pilgrims.${index}.price`, `pilgrims.${index}.roomType`] });
+  const special = listed !== null && price !== "" && Number(price) !== listed;
+  return (
+    <div className="w-40">
+      <TextField
+        control={control}
+        name={`pilgrims.${index}.price`}
+        label={`سعر ${name}`}
+        hideLabel
+        inputMode="decimal"
+        dir="ltr"
+        placeholder="السعر"
+        autoComplete="off"
+        description={
+          listed === null ? `لا سعر للغرفة ال${ROOM_TYPE_LABELS[room]} في البرنامج` : special ? `سعر البرنامج: ${formatMoney(listed)}` : undefined
+        }
+      />
+    </div>
+  );
+}

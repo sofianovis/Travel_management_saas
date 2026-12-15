@@ -23,6 +23,8 @@ export function CustomerPicker({
   onNameChange,
   onPick,
   onUnlink,
+  hint = "اختر عميلاً من القائمة لربط الحجز بملفه، أو اترك الاسم كما كتبته.",
+  linkedHint = "الحجز مرتبط بملف هذا العميل.",
 }: {
   label: string;
   /** The text shown: a linked customer's name, or what was typed. */
@@ -33,6 +35,9 @@ export function CustomerPicker({
   onPick: (customer: Customer) => void;
   /** Back to free text; the name stays. */
   onUnlink: () => void;
+  /** Help under the search box, and under the linked customer. */
+  hint?: string;
+  linkedHint?: string;
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -82,7 +87,7 @@ export function CustomerPicker({
             تغيير
           </Button>
         </div>
-        <FieldDescription>الحجز مرتبط بملف هذا العميل.</FieldDescription>
+        <FieldDescription>{linkedHint}</FieldDescription>
       </Field>
     );
   }
@@ -139,7 +144,7 @@ export function CustomerPicker({
           ))}
         </ul>
       </div>
-      <FieldDescription>اختر عميلاً من القائمة لربط الحجز بملفه، أو اترك الاسم كما كتبته.</FieldDescription>
+      <FieldDescription>{hint}</FieldDescription>
       <FieldError errors={[error]} />
     </Field>
   );

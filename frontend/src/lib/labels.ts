@@ -1,4 +1,4 @@
-import type { BloodType, BookingPaymentStatus, BookingStatus, BookingType, CustomerType, Gender, PaymentMethod } from "@/lib/api/types";
+import type { BloodType, BookingPaymentStatus, BookingStatus, BookingType, CustomerType, Gender, PackageStatus, PaymentMethod, RoomType, VisaStatus } from "@/lib/api/types";
 import {
   BLOOD_TYPES,
   BOOKING_PAYMENT_STATUSES,
@@ -7,7 +7,10 @@ import {
   CUSTOMER_TYPES,
   GENDERS,
   OPEN_BOOKING_STATUSES,
+  PACKAGE_STATUSES,
   PAYMENT_METHODS,
+  ROOM_TYPES,
+  VISA_STATUSES,
 } from "@/lib/api/values";
 
 /**
@@ -53,6 +56,28 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   Cheque: "شيك",
 };
 
+export const PACKAGE_STATUS_LABELS: Record<PackageStatus, string> = {
+  draft: "مسودة",
+  open: "مفتوح للتسجيل",
+  closed: "مغلق",
+  completed: "مكتمل",
+};
+
+export const ROOM_TYPE_LABELS: Record<RoomType, string> = {
+  quad: "رباعية",
+  triple: "ثلاثية",
+  double: "ثنائية",
+};
+
+export const VISA_STATUS_LABELS: Record<VisaStatus, string> = {
+  pending: "قيد المعالجة",
+  passport_received: "جواز مستلم",
+  at_embassy: "في السفارة",
+  ready: "جاهزة",
+  delivered: "تم التسليم",
+  rejected: "مرفوضة",
+};
+
 /** `{ value, label }` pairs in the API's order, for selects and filter tabs. */
 export const options = <K extends string>(values: readonly K[], labels: Record<K, string>) =>
   values.map((value) => ({ value, label: labels[value] }));
@@ -63,6 +88,9 @@ export const BOOKING_TYPE_OPTIONS = options(BOOKING_TYPES, BOOKING_TYPE_LABELS);
 export const BOOKING_STATUS_OPTIONS = options(BOOKING_STATUSES, BOOKING_STATUS_LABELS);
 export const OPEN_BOOKING_STATUS_OPTIONS = options(OPEN_BOOKING_STATUSES, BOOKING_STATUS_LABELS);
 export const BOOKING_PAYMENT_STATUS_OPTIONS = options(BOOKING_PAYMENT_STATUSES, BOOKING_PAYMENT_STATUS_LABELS);
+export const PACKAGE_STATUS_OPTIONS = options(PACKAGE_STATUSES, PACKAGE_STATUS_LABELS);
+export const ROOM_TYPE_OPTIONS = options(ROOM_TYPES, ROOM_TYPE_LABELS);
+export const VISA_STATUS_OPTIONS = options(VISA_STATUSES, VISA_STATUS_LABELS);
 export const PAYMENT_METHOD_OPTIONS = options(PAYMENT_METHODS, PAYMENT_METHOD_LABELS);
 /** Blood groups read the same in every language. */
 export const BLOOD_TYPE_OPTIONS = BLOOD_TYPES.map((value: BloodType) => ({ value, label: value }));

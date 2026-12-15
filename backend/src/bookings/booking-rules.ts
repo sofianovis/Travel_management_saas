@@ -52,6 +52,3 @@ export function periodRange(
   const nextMonth = `${addDays(from, 31).slice(0, 7)}-01`;
   return { from, to: addDays(nextMonth, -1) };
 }
-
-/** "B-2026-0001". Four digits at least; a busier year simply uses more. */
-export const formatReference = (year: number, number: number): string => `B-${year}-${String(number).padStart(4, '0')}`;

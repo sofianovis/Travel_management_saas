@@ -27,6 +27,7 @@ export type TransactionType = ValueOf<typeof V.TRANSACTION_TYPES>;
 export type TransactionStatus = ValueOf<typeof V.TRANSACTION_STATUSES>;
 export type LedgerSource = ValueOf<typeof V.LEDGER_SOURCES>;
 export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
+export type PackageSort = ValueOf<typeof V.PACKAGE_SORTS>;
 export type RoomType = ValueOf<typeof V.ROOM_TYPES>;
 export type VisaStatus = ValueOf<typeof V.VISA_STATUSES>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
@@ -164,19 +165,30 @@ export type CustomerSummary = Pick<
   "id" | "name" | "nameLatin" | "phone" | "passport" | "type" | "tags" | "familyId" | "familyRelation" | "joined"
 >;
 
-/** An Umrah place the customer booked (GET /customers/:id). */
+/** An Umrah trip the customer travels on, whoever pays (GET /customers/:id). */
 export interface CustomerTrip {
   id: string;
-  name: string;
   roomType: RoomType;
   visaStatus: VisaStatus;
-  package: { id: string; name: string; departure: DateOnly; returnDate: DateOnly | null; status: PackageStatus };
+  package: { id: string; name: string; departure: DateOnly | null; returnDate: DateOnly | null; status: PackageStatus };
+}
+
+/** An Umrah booking the customer pays for (GET /customers/:id). */
+export interface CustomerUmrahBooking {
+  id: string;
+  reference: string;
+  places: number;
+  total: number;
+  paidAmount: number;
+  remaining: number;
+  package: { id: string; name: string };
 }
 
 /** GET /customers/:id: the customer with their own payments and trips. */
 export interface CustomerDetail extends Customer {
   financeTransactions: FinanceTransaction[];
   pilgrims: CustomerTrip[];
+  umrahBookings: CustomerUmrahBooking[];
 }
 
 /** GET /customers/stats: the customers page header. */
@@ -266,25 +278,10 @@ export interface FinanceTransaction {
   shiftId: string | null;
   source: LedgerSource;
   bookingId: string | null;
+  umrahBookingId: string | null;
 }
 
 // --- Umrah ----------------------------------------------------------------
-
-export interface Pilgrim {
-  id: string;
-  packageId: string;
-  linkedCustomerId: string | null;
-  name: string;
-  dateOfBirth: DateOnly | null;
-  nationality: string;
-  passport: string | null;
-  visaStatus: VisaStatus;
-  visaNumber: string | null;
-  roomType: RoomType;
-  roomNumber: string | null;
-  busNumber: string | null;
-  pricePaid: number;
-}
 
 export interface UmrahPackage {
   id: string;
@@ -300,19 +297,95 @@ export interface UmrahPackage {
   returnTime: string | null;
   arrivalPort: string | null;
   capacity: number;
+  /** Places taken. */
+  booked: number;
+  /** Price per person; null or 0 when the package has no such room. */
   priceQuad: number | null;
   priceTriple: number | null;
   priceDouble: number | null;
+  /** Cost per registered pilgrim. */
   costFlight: number | null;
   costHotel: number | null;
   costVisa: number | null;
   makkahHotel: string | null;
   madinahHotel: string | null;
   guideName: string | null;
+}
+
+/** GET /umrah/summary: what the dashboard and the search need. */
+export type UmrahPackageSummary = Pick<UmrahPackage, "id" | "name" | "status" | "departure" | "capacity" | "booked">;
+
+/** One line of the manifest; personal details come from the pilgrim's own customer file. */
+export interface Pilgrim {
+  id: string;
+  packageId: string;
+  bookingId: string;
+  customerId: string;
+  name: string;
+  nameLatin: string | null;
+  phone: string | null;
+  whatsapp: string | null;
+  gender: Gender | null;
+  dateOfBirth: DateOnly | null;
+  nationality: string | null;
+  passport: string | null;
+  passportExpiry: DateOnly | null;
+  visaStatus: VisaStatus;
+  visaNumber: string | null;
+  roomType: RoomType;
+  roomNumber: string | null;
+  busNumber: string | null;
+  /** Agreed when booking. */
+  price: number;
+}
+
+/** Places sold together: one payer, one balance. */
+export interface UmrahBooking {
+  id: string;
+  /** Number shown to staff and customers, e.g. "U-2026-0001". */
+  reference: string;
+  packageId: string;
+  customerId: string;
+  customer: { id: string; name: string; phone: string | null };
+  /** Pilgrims still on it; 0 when all withdrew. */
+  places: number;
+  /** The pilgrims' prices plus the cancellation fees. */
+  total: number;
+  paidAmount: number;
+  remaining: number;
+  /** Money kept when pilgrims withdrew. */
+  cancellationFees: number;
+  paymentStatus: BookingPaymentStatus;
+  /** Method of the last payment or refund. */
+  paymentMethod: PaymentMethod | null;
+  notes: string | null;
+  createdAt: Timestamp;
+  createdBy: { id: string; name: string } | null;
+}
+
+/** GET /umrah/:id. */
+export interface UmrahPackageDetail extends UmrahPackage {
+  bookings: UmrahBooking[];
   pilgrims: Pilgrim[];
-  /** The same prices and costs, grouped (the API adds these for the Umrah page). */
-  prices: Record<RoomType, number | null>;
-  costs: { flight: number | null; hotel: number | null; visa: number | null };
+}
+
+/** GET /umrah/bookings: every balance with the travellers' names. */
+export interface UmrahBookingSummary
+  extends Pick<UmrahBooking, "id" | "reference" | "customerId" | "total" | "paidAmount" | "remaining" | "createdAt"> {
+  customerName: string;
+  phone: string | null;
+  package: { id: string; name: string; departure: DateOnly | null };
+  pilgrims: Array<{ name: string; passport: string | null }>;
+}
+
+/** GET /umrah/stats: the Umrah page header. */
+export interface UmrahStats {
+  /** Packages open for booking, and their free seats. */
+  open: number;
+  freeSeats: number;
+  pilgrims: number;
+  /** Still to be paid, over every booking. */
+  outstanding: number;
 }
 
 // --- Till shifts ----------------------------------------------------------

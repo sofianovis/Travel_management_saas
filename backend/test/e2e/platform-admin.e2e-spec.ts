@@ -90,7 +90,12 @@ describe('agency management', () => {
     await api.db.query('DELETE FROM "SubscriptionInvoice" WHERE id = $1', [invoice]);
   });
 
-  it('deletes an agency with all its data', async () => {
+  it('deletes an agency with all its data, Umrah bookings included', async () => {
+    // Customers on a booking cannot be deleted one by one, but must not block this (deferred keys).
+    const x = (await api.post('/customers', b.token, { name: 'معتمر' })).json.id;
+    const pkg = (await api.post('/umrah', b.token, { name: 'عمرة', status: 'open', priceQuad: 10 })).json.id;
+    const booked = await api.post(`/umrah/${pkg}/bookings`, b.token, { customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }], paidAmount: 5 });
+    expect(booked.status).toBe(201);
     expect((await api.del(`/system-admin/agencies/${B()}`, platform.token)).status).toBe(200);
     const left = (await api.db.query(
       `SELECT (SELECT count(*) FROM "Agency" WHERE id = $1)::int a, (SELECT count(*) FROM "FinanceTransaction" WHERE "agencyId" = $1)::int f`,

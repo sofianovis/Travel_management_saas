@@ -34,6 +34,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   GeneralBooking_paymentStatus_check: PAYMENT_STATUSES,
   // Bookings store the ledger's own methods (step 14).
   GeneralBooking_paymentMethod_check: PAYMENT_METHODS,
+  UmrahBooking_paymentMethod_check: PAYMENT_METHODS,
   TillShift_status_check: [SHIFT_OPEN, SHIFT_CLOSED],
   StoredFile_purpose_check: FILE_PURPOSES,
   FinanceTransaction_source_check: LEDGER_SOURCES,

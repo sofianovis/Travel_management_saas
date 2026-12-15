@@ -3,69 +3,58 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  ArrayUnique,
   IsArray,
-  IsBoolean,
   IsIn,
   IsInt,
-  IsObject,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   Max,
+  MaxLength,
   Min,
   ValidateNested,
 } from 'class-validator';
-import { Trim } from '../../common/validation/transforms.js';
-import { stack } from '../../common/validation/stack.js';
+import { Trim, TrimToUndefined } from '../../common/validation/transforms.js';
+import { PageQueryDto } from '../../common/pagination.js';
 import { MSG } from '../../common/validation/rules.js';
 import {
   OptionalAmount,
+  OptionalChoice,
   OptionalDate,
-  OptionalTime,
-  OptionalId,
   OptionalRequiredChoice,
   OptionalText,
+  OptionalTime,
+  RequiredAmount,
 } from '../../common/validation/fields.js';
+import { PAYMENT_METHODS } from '../../finance/dto/finance.dto.js';
+import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 
 /**
- * Allowed values, from the Umrah page selects and the stored rows.
- * Stored as text and guarded by a database CHECK that must list exactly
- * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
- * Arabic labels come with the page rewrites (roadmap steps 12-14).
- * 'مكتمل' appears in the page's sample data and is kept as valid.
+ * Allowed values. Stored as English keys (the page shows Arabic labels) and
+ * guarded by a database CHECK that must list exactly these values
+ * (prisma/MIGRATIONS.md; db-guards.spec.ts).
  */
-export const PACKAGE_STATUSES = ['مسودة', 'مفتوح للتسجيل', 'مغلق', 'مكتمل'] as const;
+export const PACKAGE_STATUSES = ['draft', 'open', 'closed', 'completed'] as const;
 export const ROOM_TYPES = ['quad', 'triple', 'double'] as const;
-export const VISA_STATUSES = ['قيد المعالجة', 'جواز مستلم', 'في السفارة', 'جاهزة', 'تم التسليم'] as const;
+/** In the order a visa moves; `rejected` ends it. */
+export const VISA_STATUSES = ['pending', 'passport_received', 'at_embassy', 'ready', 'delivered', 'rejected'] as const;
+
+/** Sorting of the packages table (not stored). */
+export const PACKAGE_SORTS = ['departure', 'name'] as const;
 
 /** Largest group booked in one request, and largest package. */
 export const MAX_GROUP_SIZE = 50;
 export const MAX_CAPACITY = 10_000;
 
-/** Required, trimmed text for a NOT NULL column; omitted on update = unchanged. */
-const NonEmptyText = (max: number, message: string) =>
-  stack(Trim(), IsString({ message: MSG.string }), Length(1, max, { message }));
-
 // ---------------------------------------------------------------------------
 // Packages
 
-/** Price per person, by room type. */
-export class RoomPricesDto {
-  @OptionalAmount('سعر الغرفة الرباعية') quad?: number;
-  @OptionalAmount('سعر الغرفة الثلاثية') triple?: number;
-  @OptionalAmount('سعر الغرفة الثنائية') double?: number;
-}
-
-/** Cost per person, by item (used for the package margin). */
-export class PackageCostsDto {
-  @OptionalAmount('تكلفة الطيران') flight?: number;
-  @OptionalAmount('تكلفة الفندق') hotel?: number;
-  @OptionalAmount('تكلفة التأشيرة') visa?: number;
-}
-
 export class CreatePackageDto {
-  @NonEmptyText(200, 'اسم البرنامج مطلوب (200 حرف كحد أقصى)')
+  @Trim()
+  @IsString({ message: MSG.string })
+  @Length(1, 200, { message: 'اسم البرنامج مطلوب (200 حرف كحد أقصى)' })
   name: string;
 
   @OptionalRequiredChoice(PACKAGE_STATUSES) status?: string;
@@ -89,90 +78,109 @@ export class CreatePackageDto {
   @Max(MAX_CAPACITY, { message: 'السعة كبيرة جداً' })
   capacity?: number;
 
-  @IsOptional()
-  @IsObject({ message: 'الأسعار غير صالحة' })
-  @ValidateNested()
-  @Type(() => RoomPricesDto)
-  prices?: RoomPricesDto;
+  /** Price per person, by room type. Changing it does not touch places already booked. */
+  @OptionalAmount('سعر الغرفة الرباعية') priceQuad?: number;
+  @OptionalAmount('سعر الغرفة الثلاثية') priceTriple?: number;
+  @OptionalAmount('سعر الغرفة الثنائية') priceDouble?: number;
 
-  @IsOptional()
-  @IsObject({ message: 'التكاليف غير صالحة' })
-  @ValidateNested()
-  @Type(() => PackageCostsDto)
-  costs?: PackageCostsDto;
+  /** Cost per registered pilgrim, by item (used for the expected profit). */
+  @OptionalAmount('تكلفة الطيران') costFlight?: number;
+  @OptionalAmount('تكلفة الفندق') costHotel?: number;
+  @OptionalAmount('تكلفة التأشيرة') costVisa?: number;
 }
 
 export class UpdatePackageDto extends PartialType(CreatePackageDto) {}
 
-// ---------------------------------------------------------------------------
-// Booking customers onto a package
+/** `GET /umrah`: one page of the agency's packages. */
+export class ListPackagesQueryDto extends PageQueryDto {
+  /** Matches the package, airline, guide, hotels, or a pilgrim or booking on it (case-insensitive). */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(100, { message: MSG.tooLong(100) })
+  search?: string;
 
-/** Only the id is read: names, passports... are loaded from the customer file. */
-export class BookingMemberDto {
-  @IsUUID('all', { message: 'العميل غير صالح' })
-  id: string;
+  @OptionalRequiredChoice(PACKAGE_STATUSES) status?: string;
+  @OptionalRequiredChoice(PACKAGE_SORTS) sort?: (typeof PACKAGE_SORTS)[number];
+  @OptionalRequiredChoice(SORT_DIRECTIONS) direction?: (typeof SORT_DIRECTIONS)[number];
 }
 
-/**
- * What the page sends to book a customer and selected family members.
- * `pricePerPerson` and `amount` are no longer trusted: the server takes the
- * package's price for the room type.
- */
-export class BookPackageDto {
-  /** The paying customer; pilgrims are linked to this customer's file. */
+// ---------------------------------------------------------------------------
+// Bookings
+
+/** One traveller. Names and passports come from their customer file. */
+export class NewPilgrimDto {
+  @IsUUID('all', { message: 'المعتمر غير صالح' })
+  customerId: string;
+
+  @IsIn(ROOM_TYPES, { message: 'نوع الغرفة غير صالح' })
+  roomType: string;
+
+  /** A price agreed for this person (child, discount); the package's price when left out. */
+  @OptionalAmount('سعر المعتمر') price?: number;
+}
+
+/** `POST /umrah/:id/bookings`: places for one or more people, paid by one customer. */
+export class CreateUmrahBookingDto {
+  /** Who pays. They travel only if they are also listed in `pilgrims`. */
   @IsUUID('all', { message: 'يرجى اختيار العميل' })
   customerId: string;
 
   @IsArray({ message: 'قائمة المعتمرين غير صالحة' })
   @ArrayMinSize(1, { message: 'يرجى اختيار معتمر واحد على الأقل' })
   @ArrayMaxSize(MAX_GROUP_SIZE, { message: `لا يمكن تسجيل أكثر من ${MAX_GROUP_SIZE} معتمراً في عملية واحدة` })
-  @ValidateNested({ each: true })
-  @Type(() => BookingMemberDto)
-  membersToBook: BookingMemberDto[];
+  @ArrayUnique((p: NewPilgrimDto) => p?.customerId, { message: 'لا يمكن تسجيل المعتمر نفسه مرتين' })
+  @ValidateNested({ each: true, message: 'قائمة المعتمرين غير صالحة' })
+  @Type(() => NewPilgrimDto)
+  pilgrims: NewPilgrimDto[];
 
-  @IsIn(ROOM_TYPES, { message: 'نوع الغرفة غير صالح' })
-  roomType: string;
-
-  /** Paid now (an income entry is recorded) or later. */
-  @IsBoolean({ message: 'حالة الدفع غير صالحة' })
-  isPaid: boolean;
-
-  @OptionalText(50) visaNumber?: string | null;
+  /** Received now; later payments go to POST /umrah/bookings/:id/payments. */
+  @OptionalAmount('المبلغ المدفوع') paidAmount?: number;
+  @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
+  @OptionalText(5000) notes?: string | null;
 }
 
-/** Cancelling one pilgrim; the refund is what that pilgrim actually paid. */
-export class CancelBookingDto {
-  @IsUUID('all', { message: 'المعتمر غير صالح' })
-  pilgrimId: string;
+/** `POST /umrah/bookings/:id/payments`: money received from, or given back to, the payer now. */
+export class UmrahPaymentDto {
+  @IsIn(MONEY_DIRECTIONS, { message: 'نوع العملية غير صالح' })
+  direction: (typeof MONEY_DIRECTIONS)[number];
+
+  /** The amount of this movement, not the new total. */
+  @RequiredAmount('المبلغ', { positive: true })
+  amount: number;
+
+  @IsIn(PAYMENT_METHODS, { message: 'طريقة الدفع غير صالحة' })
+  method: string;
 }
 
-// ---------------------------------------------------------------------------
-// Pilgrims (manifest)
+/**
+ * `POST /umrah/bookings/:id/withdraw`: frees the places of some or all of
+ * the booking's pilgrims. What was paid beyond the price of those who stay
+ * is refunded or kept as a fee.
+ */
+export class WithdrawPilgrimsDto {
+  @IsArray({ message: 'قائمة المعتمرين غير صالحة' })
+  @ArrayMinSize(1, { message: 'يرجى اختيار معتمر واحد على الأقل' })
+  @ArrayMaxSize(MAX_GROUP_SIZE, { message: 'قائمة المعتمرين طويلة جداً' })
+  @ArrayUnique({ message: 'المعتمر مكرر في القائمة' })
+  @IsUUID('all', { each: true, message: 'المعتمر غير صالح' })
+  pilgrimIds: string[];
 
-/** Manifest fields shared by create and update. Money and package changes are not edits. */
-class PilgrimFieldsDto {
-  @OptionalDate() dateOfBirth?: string | null;
-  @IsOptional() @NonEmptyText(100, MSG.tooLong(100)) nationality?: string;
-  @OptionalText(50) passport?: string | null;
+  /** Required even when 0, so keeping the money is always a choice. */
+  @RequiredAmount('مبلغ الاسترجاع')
+  refundAmount: number;
+
+  /** How the refund is paid out; the booking's last method when left out. */
+  @OptionalChoice(PAYMENT_METHODS) method?: string | null;
+}
+
+/** `PATCH /umrah/pilgrims/:id`: visa, room, bus or price. Personal details are edited on the customer file. */
+export class UpdatePilgrimDto {
   @OptionalRequiredChoice(VISA_STATUSES) visaStatus?: string;
   @OptionalText(50) visaNumber?: string | null;
+  /** Changing the type clears the room number unless a new one is sent. */
   @OptionalRequiredChoice(ROOM_TYPES) roomType?: string;
   @OptionalText(20) roomNumber?: string | null;
   @OptionalText(20) busNumber?: string | null;
-}
-
-/** Editing a manifest line (visa, room, bus...). */
-export class UpdatePilgrimDto extends PilgrimFieldsDto {
-  @IsOptional() @NonEmptyText(200, 'اسم المعتمر مطلوب (200 حرف كحد أقصى)') name?: string;
-}
-
-/** Adding one pilgrim by hand (API only; the page books through customers). */
-export class CreatePilgrimDto extends PilgrimFieldsDto {
-  @NonEmptyText(200, 'اسم المعتمر مطلوب (200 حرف كحد أقصى)')
-  name: string;
-
-  @OptionalId('العميل غير صالح') linkedCustomerId?: string | null;
-
-  /** Amount received now; recorded as an income entry. */
-  @OptionalAmount('المبلغ المدفوع') pricePaid?: number;
+  @OptionalAmount('سعر المعتمر') price?: number;
 }

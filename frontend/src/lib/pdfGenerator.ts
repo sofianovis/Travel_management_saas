@@ -20,7 +20,6 @@ export const generatePDF = async (elementId: string, filename: string) => {
     printWindow.document.write(`
       <html dir="rtl">
         <head>
-          <title>${filename}</title>
           <style>
             @media print {
               @page { margin: 0; size: auto; }
@@ -38,6 +37,8 @@ export const generatePDF = async (elementId: string, filename: string) => {
     `);
 
     printWindow.document.close();
+    // Set as text: a name typed by staff must not be read as HTML.
+    printWindow.document.title = filename;
     printWindow.focus();
     
     // Give it a tiny delay to load fonts and images before printing

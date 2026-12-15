@@ -91,8 +91,8 @@ describe('staff without a branch', () => {
     expect((await api.get('/customers', lost.token)).status).toBe(200);
 
     const cust = (await api.post('/customers', admin.token, { name: 'معتمر' })).json;
-    const pkg = (await api.post('/umrah', admin.token, { name: 'عمرة', capacity: 5, prices: { quad: 100 } })).json;
-    const pay = await api.post(`/umrah/${pkg.id}/book`, lost.token, { customerId: cust.id, membersToBook: [{ id: cust.id }], roomType: 'quad', isPaid: true });
+    const pkg = (await api.post('/umrah', admin.token, { name: 'عمرة', status: 'open', capacity: 5, priceQuad: 100 })).json;
+    const pay = await api.post(`/umrah/${pkg.id}/bookings`, lost.token, { customerId: cust.id, pilgrims: [{ customerId: cust.id, roomType: 'quad' }], paidAmount: 100 });
     expect(pay.status).toBe(403);
     expect((await api.del(`/umrah/${pkg.id}`, mgr1.token)).status).toBe(403);
   });

@@ -6,6 +6,7 @@ import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './d
 import { pageArgs, type Page } from '../common/pagination.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { dateOnly } from '../common/dates.js';
+import { bookingTotals } from '../umrah/umrah-rules.js';
 
 /** File metadata returned with a customer; the bytes come from GET /files/:id. */
 const CUSTOMER_FILES = {
@@ -109,10 +110,9 @@ export class CustomersService {
   }
 
   /**
-   * One customer with their own history: payments (newest first) and the
-   * Umrah places they booked. Pilgrims record the booking customer, not
-   * each family member (a gap left for the umrah split), so trips are
-   * "booked by this customer".
+   * One customer with their own history: payments (newest first), the Umrah
+   * trips they travel on (`pilgrims`, whoever pays) and the Umrah bookings
+   * they pay for (`umrahBookings`, with their balance).
    */
   async findOne(id: string, agencyId: string) {
     const customer = await this.prisma.customer.findFirst({
@@ -123,16 +123,34 @@ export class CustomersService {
         pilgrims: {
           select: {
             id: true,
-            name: true,
             roomType: true,
             visaStatus: true,
             package: { select: { id: true, name: true, departure: true, returnDate: true, status: true } },
           },
+          orderBy: [{ package: { departure: { sort: 'desc', nulls: 'last' } } }, { id: 'asc' }],
+        },
+        umrahBookings: {
+          select: {
+            id: true,
+            reference: true,
+            paidAmount: true,
+            cancellationFees: true,
+            package: { select: { id: true, name: true } },
+            pilgrims: { select: { price: true } },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         },
       },
     });
     if (!customer) throw new NotFoundException('العميل غير موجود');
-    return customer;
+    return {
+      ...customer,
+      umrahBookings: customer.umrahBookings.map(({ pilgrims, ...booking }) => ({
+        ...booking,
+        places: pilgrims.length,
+        ...bookingTotals({ ...booking, pilgrims }),
+      })),
+    };
   }
 
   async update(id: string, dto: UpdateCustomerDto, agencyId: string) {
@@ -157,12 +175,12 @@ export class CustomersService {
     const existing = await this.findFiles(id, agencyId);
     const history = await this.prisma.customer.findUnique({
       where: { id },
-      select: { _count: { select: { generalBookings: true, financeTransactions: true, pilgrims: true } } },
+      select: { _count: { select: { generalBookings: true, financeTransactions: true, pilgrims: true, umrahBookings: true } } },
     });
     const counts = history?._count;
-    if (counts && counts.generalBookings + counts.financeTransactions + counts.pilgrims > 0) {
+    if (counts && counts.generalBookings + counts.financeTransactions + counts.pilgrims + counts.umrahBookings > 0) {
       throw new ConflictException(
-        `لا يمكن حذف العميل لأن له سجلاً (حجوزات: ${counts.generalBookings}، مدفوعات: ${counts.financeTransactions}، مقاعد عمرة: ${counts.pilgrims})`,
+        `لا يمكن حذف العميل لأن له سجلاً (حجوزات: ${counts.generalBookings}، مدفوعات: ${counts.financeTransactions}، رحلات عمرة: ${counts.pilgrims}، حجوزات عمرة: ${counts.umrahBookings})`,
       );
     }
     const deleted = await this.prisma.customer.delete({ where: { id } });

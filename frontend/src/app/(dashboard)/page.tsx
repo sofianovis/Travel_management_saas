@@ -3,7 +3,8 @@
 import { useState, useEffect } from "react";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
-import { useAgencySettings, useAnnouncements, useBookingSummary, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
+import { useAgencySettings, useAnnouncements, useBookingSummary, useCustomerSummary, useFinance, useUmrahBookings, useUmrahSummary } from "@/lib/api";
+import { businessToday } from "@/lib/format";
 
 const DEFAULT_MONTHLY_TARGET = 5_000_000;
 
@@ -12,13 +13,11 @@ export default function Home() {
   // Shared cached lists (the same ones the other pages and the search use).
   const { data: financeData = [] } = useFinance();
   const { data: customersData = [] } = useCustomerSummary();
-  const { data: umrahPackages = [] } = useUmrahPackages();
+  const { data: packagesData = [] } = useUmrahSummary();
+  const { data: umrahBookings = [] } = useUmrahBookings();
   const { data: bookings = [] } = useBookingSummary();
   const { data: settings } = useAgencySettings();
   const { data: announcements = [] } = useAnnouncements();
-  // Untyped until the Umrah split: its KPIs below still read fields the API does not send.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- typed when this page is split (step 14)
-  const packagesData: any[] = umrahPackages;
   const dashboardSettings = {
     monthlyTarget: settings?.monthlyTarget || DEFAULT_MONTHLY_TARGET,
     agencyName: settings?.agencyName || "وكالة السياحة",
@@ -83,7 +82,8 @@ export default function Home() {
   // 1. KPI Calculations (Filtered)
   const totalRevenue = filteredFinance.filter(t => t.type === "دخل").reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
   const totalCustomers = timeFilter === "الكل" ? customersData.length : customersData.filter((c) => filterByDate(c.joined)).length;
-  const totalPilgrims = timeFilter === "الكل" ? packagesData.reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0) : packagesData.filter((p:any) => filterByDate(p.createdAt)).reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0);
+  // Pilgrims booked in the period, whenever they travel.
+  const totalPilgrims = umrahBookings.filter((b) => filterByDate(b.createdAt)).reduce((sum, b) => sum + b.pilgrims.length, 0);
   
   // Calculate Debts (Global, not filtered by time because debts are absolute)
   const linkedDebts = customersData.map(c => {
@@ -92,19 +92,9 @@ export default function Home() {
       .filter(b => b.customerId === c.id && b.status !== "cancelled")
       .reduce((sum, b) => sum + (b.amount - b.paidAmount), 0);
 
-    let totalRequired = 0;
-    
-    // Check Hajj Packages
-    packagesData.filter(pkg => pkg.pilgrims).forEach(pkg => {
-      const customerPilgrims = pkg.pilgrims?.filter((p: any) => p.id === c.id || p.linkedCustomerId === c.id) || [];
-      customerPilgrims.forEach((p: any) => totalRequired += (pkg.prices?.[p.roomType] || 0));
-    });
-
-    // Booking payments are already counted above; they must not pay for Umrah places.
-    const totalPaid = financeData
-      .filter(t => t.customerId === c.id && t.type === "دخل" && t.source !== "booking")
-      .reduce((sum, t) => sum + Number(t.amount), 0);
-    return { name: c.name, phone: c.phone, debt: bookingDebt + Math.max(0, totalRequired - totalPaid) };
+    // Umrah bookings carry their own balance, agreed prices included.
+    const umrahDebt = umrahBookings.filter(b => b.customerId === c.id).reduce((sum, b) => sum + b.remaining, 0);
+    return { name: c.name, phone: c.phone, debt: bookingDebt + umrahDebt };
   });
   // Bookings under a typed name, without a customer file: one debt per name and phone.
   const unlinkedDebts = new Map<string, { name: string; phone: string | null; debt: number }>();
@@ -130,10 +120,10 @@ export default function Home() {
     .slice(0, 4);
 
   // 2. Upcoming Flights
-  const todayDateStr = new Date().toISOString().split('T')[0];
-  const upcomingFlights = [...packagesData]
-    .filter(p => p.departure >= todayDateStr)
-    .sort((a, b) => new Date(a.departure).getTime() - new Date(b.departure).getTime())
+  const todayDateStr = businessToday();
+  const upcomingFlights = packagesData
+    .filter((p) => p.departure !== null && p.departure >= todayDateStr && p.status !== "draft")
+    .sort((a, b) => (a.departure ?? "").localeCompare(b.departure ?? ""))
     .slice(0, 3);
 
   // 3. Analytics Chart (Last 7 Days Revenue)
@@ -247,7 +237,7 @@ export default function Home() {
               <div className="p-3 rounded-lg bg-purple-50 text-purple-600 group-hover:scale-110 transition-transform"><Plane size={24} /></div>
             </div>
             <h3 className="text-gray-500 text-sm mb-1 font-medium">المسافرون ({timeFilter})</h3>
-            <div className="text-2xl font-black text-gray-800">{totalPilgrims} <span className="text-sm text-gray-400 font-normal">حجز</span></div>
+            <div className="text-2xl font-black text-gray-800">{totalPilgrims} <span className="text-sm text-gray-400 font-normal">معتمر</span></div>
           </div>
         </div>
 
@@ -399,7 +389,7 @@ export default function Home() {
                   <div key={i} className="bg-white/10 p-3 rounded-xl border border-white/5 hover:bg-white/20 transition">
                     <div className="flex justify-between items-start mb-2">
                       <p className="font-bold text-sm text-white truncate max-w-[150px]">{p.name}</p>
-                      <span className="bg-primary px-2 py-0.5 rounded text-[10px] font-bold shrink-0">{p.capacity} مقعد</span>
+                      <span className="bg-primary px-2 py-0.5 rounded text-[10px] font-bold shrink-0">{p.booked} / {p.capacity} مقعد</span>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-white/70 font-mono">
                       <Calendar size={12} /> {p.departure}

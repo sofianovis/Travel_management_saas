@@ -51,9 +51,9 @@ describe('dates and blanks', () => {
   });
 
   it('keeps Umrah dates, times and decimal prices', async () => {
-    const pkg = await api.post('/umrah', a.token, { name: 'عمرة', departure: '2027-01-10', returnDate: '2027-01-25', departureTime: '09:30', returnTime: '', prices: { quad: 185000.5 } });
+    const pkg = await api.post('/umrah', a.token, { name: 'عمرة', departure: '2027-01-10', returnDate: '2027-01-25', departureTime: '09:30', returnTime: '', priceQuad: 185000.5 });
     expect(pkg.json).toMatchObject({ departure: '2027-01-10', departureTime: '09:30', returnTime: null });
-    expect(pkg.json.prices.quad).toBe(185000.5);
+    expect(pkg.json.priceQuad).toBe(185000.5);
     expect((await api.patch(`/umrah/${pkg.json.id}`, a.token, { departureTime: '9h30' })).status).toBe(400);
     expect((await api.patch(`/umrah/${pkg.json.id}`, a.token, { returnDate: '2027-01-01' })).status).toBe(400);
   });
@@ -69,7 +69,7 @@ describe('database guards', () => {
   ])('refuse an invalid %s even outside the API', async (_label, sql) => {
     // Seed one row of each kind so the UPDATE has something to hit.
     await api.post('/bookings', a.token, { customerName: 'x', type: 'flight', amount: 1 });
-    await api.post('/umrah', a.token, { name: 'x', prices: { quad: 1 } });
+    await api.post('/umrah', a.token, { name: 'x', priceQuad: 1 });
     await expect(api.db.query(sql)).rejects.toMatchObject({ code: '23514' }); // check_violation
   });
 });

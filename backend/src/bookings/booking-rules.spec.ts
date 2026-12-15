@@ -1,4 +1,4 @@
-import { BOOKING_TYPE_NAMES, formatReference, paymentStatusOf, periodRange } from './booking-rules.js';
+import { BOOKING_TYPE_NAMES, paymentStatusOf, periodRange } from './booking-rules.js';
 import { BOOKING_TYPES } from './dto/booking.dto.js';
 
 describe('paymentStatusOf', () => {
@@ -31,13 +31,6 @@ describe('periodRange', () => {
     ['2026-04-30', '2026-04-01', '2026-04-30'],
   ])('the calendar month of %s', (today, from, to) => {
     expect(periodRange('month', 'booked', today)).toEqual({ from, to });
-  });
-});
-
-describe('formatReference', () => {
-  it('pads to four digits and keeps longer numbers whole', () => {
-    expect(formatReference(2026, 1)).toBe('B-2026-0001');
-    expect(formatReference(2026, 12345)).toBe('B-2026-12345');
   });
 });
 

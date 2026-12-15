@@ -155,23 +155,24 @@ describe('till shifts', () => {
 });
 
 describe('Umrah money', () => {
-  it('refunds a pilgrim removed from the manifest', async () => {
-    const pkg = (await api.post('/umrah', a.token, { name: 'برنامج دفتر', prices: { quad: 150000 } })).json;
-    const pil = (await api.post(`/umrah/${pkg.id}/pilgrims`, a.token, { name: 'معتمر', pricePaid: 150000 })).json;
+  it('refunds a withdrawn pilgrim; its entries are kept when the package goes', async () => {
+    const x = (await api.post('/customers', a.token, { name: 'معتمر' })).json.id;
+    const pkg = (await api.post('/umrah', a.token, { name: 'برنامج دفتر', status: 'open', priceQuad: 150000 })).json.id;
+    const bk = (await api.post(`/umrah/${pkg}/bookings`, a.token, {
+      customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }], paidAmount: 150000,
+    })).json;
+    const entry = (await api.get('/finance', a.token)).json.find((t: { ref: string }) => t.ref === bk.reference);
+    // Written by the booking: the finance page cannot edit or delete it.
+    expect((await api.patch(`/finance/${entry.id}`, a.token, { amount: 1 })).status).toBe(409);
+    expect((await api.del(`/finance/${entry.id}`, a.token)).status).toBe(409);
 
-    const blocked = await api.del(`/umrah/${pkg.id}`, a.token);
-    expect(blocked.status).toBe(409);
-    expect(blocked.json.message).toMatch(/معتمر/);
+    const pilgrimId = (await api.get(`/umrah/${pkg}`, a.token)).json.pilgrims[0].id;
+    expect((await api.post(`/umrah/bookings/${bk.id}/withdraw`, a.token, { pilgrimIds: [pilgrimId], refundAmount: 150000 })).status).toBe(200);
+    expect((await api.del(`/umrah/${pkg}`, a.token)).status).toBe(200);
 
-    const removed = await api.del(`/umrah/${pkg.id}/pilgrims/${pil.id}`, a.token);
-    expect(removed.status).toBe(200);
-    expect(removed.json.id).toBe(pil.id);
-    const rows = await ledgerFor(api, pil.id);
+    const rows = await ledgerFor(api, bk.reference, a.user.agencyId);
     expect(rows).toHaveLength(2);
     expect(netOf(rows)).toBe(0);
     expect(rows.every((r) => r.source === 'umrah')).toBe(true);
-
-    expect((await api.del(`/umrah/${pkg.id}`, a.token)).status).toBe(200);
-    expect((await api.del(`/umrah/${pkg.id}`, a.token)).status).toBe(404);
   });
 });

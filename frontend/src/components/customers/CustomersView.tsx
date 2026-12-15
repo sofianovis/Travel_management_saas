@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, Loader2, Search, UserPlus, Users } from "lucide-react";
@@ -27,6 +27,7 @@ import { CUSTOMER_TYPE_OPTIONS } from "@/lib/labels";
 import { exportCustomersCsv } from "./customer-utils";
 import { CustomerFormDialog, type CustomerFormTarget } from "./CustomerFormDialog";
 import { CustomerProfileDialog } from "./CustomerProfileDialog";
+import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { CustomerStats } from "./CustomerStats";
 import { CustomerTable } from "./CustomerTable";
 
@@ -38,10 +39,11 @@ function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams
   const router = useRouter();
   const pathname = usePathname();
 
-  const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
-  const rawType = searchParams.get("type") ?? "";
-  const type = (CUSTOMER_TYPES as readonly string[]).includes(rawType) ? (rawType as CustomerType) : "";
-  const params: CustomerListParams = { page, search: searchParams.get("q") ?? "", type };
+  const params: CustomerListParams = {
+    page: pageFrom(searchParams.get("page")),
+    search: searchParams.get("q") ?? "",
+    type: oneOf(searchParams.get("type"), CUSTOMER_TYPES, ""),
+  };
 
   const update = (next: Partial<CustomerListParams>) => {
     const merged = { ...params, ...next };
@@ -63,22 +65,8 @@ export function CustomersView() {
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useCustomerPage(params);
 
-  // The search box updates the URL 300 ms after typing stops, from page 1.
-  const [searchText, setSearchText] = useState(params.search);
-  useEffect(() => {
-    const value = searchText.trim();
-    if (value === params.search) return;
-    const timer = setTimeout(() => setParams({ search: value, page: 1 }), 300);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only typing should trigger this
-  }, [searchText]);
-
-  // A page past the end (e.g. after deleting its last row) falls back to the last page.
-  const lastPage = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  useEffect(() => {
-    if (data && params.page > lastPage) setParams({ page: lastPage });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reacts to the loaded total only
-  }, [data, lastPage]);
+  const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
+  useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [formTarget, setFormTarget] = useState<CustomerFormTarget | null>(null);

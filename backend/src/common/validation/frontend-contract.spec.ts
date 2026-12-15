@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { Role, AGENCY_ASSIGNABLE_ROLES } from '../auth/roles.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
-import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import { PACKAGE_SORTS, PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
 import { PAYMENT_METHODS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/dto/finance.dto.js';
 import {
   BOOKING_SORTS,
@@ -52,6 +52,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   TRANSACTION_STATUSES,
   LEDGER_SOURCES,
   PACKAGE_STATUSES,
+  PACKAGE_SORTS,
   ROOM_TYPES,
   VISA_STATUSES,
   FILE_PURPOSES,

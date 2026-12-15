@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CreditCard, LogOut, Menu, Plane, Search, Ticket, Users } from "lucide-react";
-import { useBookingSummary, useBranches, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
+import { useBookingSummary, useBranches, useCustomerSummary, useFinance, useUmrahBookings, useUmrahSummary } from "@/lib/api";
 import { BOOKING_TYPE_LABELS } from "@/lib/labels";
 import {
   getServerSessionSnapshot,
@@ -88,10 +88,11 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
 
   const searching = term.length >= 2;
   const customers = useCustomerSummary(searching);
-  const packages = useUmrahPackages(searching);
+  const packages = useUmrahSummary(searching);
+  const umrahBookings = useUmrahBookings(searching);
   const bookings = useBookingSummary(searching);
   const finance = useFinance(searching);
-  const isSearching = searching && [customers, packages, bookings, finance].some((q) => q.isPending);
+  const isSearching = searching && [customers, packages, umrahBookings, bookings, finance].some((q) => q.isPending);
 
   const results = useMemo<SearchResult[]>(() => {
     if (!searching) return [];
@@ -106,13 +107,19 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
     }
     for (const p of packages.data ?? []) {
       if (has(p.name) || has(p.id)) {
-        found.push({ type: "عمرة", id: p.id, title: p.name, subtitle: `انطلاق: ${p.departure ?? "-"}`, url: "/hajj-umrah" });
+        found.push({ type: "عمرة", id: p.id, title: p.name, subtitle: `انطلاق: ${p.departure ?? "-"}`, url: `/hajj-umrah/${p.id}` });
       }
-      for (const pilgrim of p.pilgrims ?? []) {
+    }
+    for (const b of umrahBookings.data ?? []) {
+      const url = `/hajj-umrah/${b.package.id}`;
+      if (has(b.reference)) {
+        found.push({ type: "عمرة", id: b.id, title: `حجز عمرة ${b.reference}`, subtitle: `${b.customerName} · ${b.package.name}`, url });
+      }
+      b.pilgrims.forEach((pilgrim, i) => {
         if (has(pilgrim.name) || has(pilgrim.passport)) {
-          found.push({ type: "معتمر", id: pilgrim.id, title: pilgrim.name, subtitle: `في رحلة: ${p.name}`, url: "/hajj-umrah" });
+          found.push({ type: "معتمر", id: `${b.id}-${i}`, title: pilgrim.name, subtitle: `في رحلة: ${b.package.name}`, url });
         }
-      }
+      });
     }
     for (const b of bookings.data ?? []) {
       if (has(b.customerName) || has(b.pnr) || has(b.reference)) {
@@ -125,7 +132,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
       }
     }
     return found.slice(0, MAX_RESULTS);
-  }, [searching, term, customers.data, packages.data, bookings.data, finance.data]);
+  }, [searching, term, customers.data, packages.data, umrahBookings.data, bookings.data, finance.data]);
 
   const getIcon = (type: string) => {
     if (type === "عميل" || type === "معتمر") return <Users size={16} className="text-blue-500" />;

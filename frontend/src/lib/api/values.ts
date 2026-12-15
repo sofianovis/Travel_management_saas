@@ -1,8 +1,8 @@
 /**
  * The values the API accepts for coded fields, copied from the backend DTOs.
  *
- * Customers and bookings store English keys, labelled in lib/labels.ts; the
- * other Arabic lists change with their page (step 14). Keep this file free of imports:
+ * Customers, bookings and Umrah store English keys, labelled in lib/labels.ts;
+ * the finance lists change with their page (step 14). Keep this file free of imports:
  * the backend's contract test (backend/src/common/validation/frontend-contract.spec.ts)
  * loads it and fails when a list here differs from the backend's.
  */
@@ -35,8 +35,11 @@ export const TRANSACTION_STATUSES = ["مؤكد", "قيد المراجعة", "م�
 /** Where a ledger entry came from: typed in on the finance page, or written by a booking / Umrah payment. */
 export const LEDGER_SOURCES = ["manual", "booking", "umrah"] as const;
 
-export const PACKAGE_STATUSES = ["مسودة", "مفتوح للتسجيل", "مغلق", "مكتمل"] as const;
+export const PACKAGE_STATUSES = ["draft", "open", "closed", "completed"] as const;
+/** Sorting of the packages table. */
+export const PACKAGE_SORTS = ["departure", "name"] as const;
 export const ROOM_TYPES = ["quad", "triple", "double"] as const;
-export const VISA_STATUSES = ["قيد المعالجة", "جواز مستلم", "في السفارة", "جاهزة", "تم التسليم"] as const;
+/** In the order a visa moves; "rejected" ends it. */
+export const VISA_STATUSES = ["pending", "passport_received", "at_embassy", "ready", "delivered", "rejected"] as const;
 
 export const FILE_PURPOSES = ["customer_photo", "customer_passport", "booking_attachment", "agency_logo"] as const;

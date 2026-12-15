@@ -24,14 +24,14 @@ describe('serializeForResponse', () => {
       {
         pricePaid: new Prisma.Decimal(210000),
         customer: { dateOfBirth: day('1990-01-31'), passportExpiry: day('2030-05-01') },
-        pilgrims: [{ dateOfBirth: day('1985-07-15'), pricePaid: new Prisma.Decimal('0.1') }],
+        pilgrims: [{ dateOfBirth: day('1985-07-15'), price: new Prisma.Decimal('0.1') }],
       },
     ];
     expect(serializeForResponse(body)).toEqual([
       {
         pricePaid: 210000,
         customer: { dateOfBirth: '1990-01-31', passportExpiry: '2030-05-01' },
-        pilgrims: [{ dateOfBirth: '1985-07-15', pricePaid: 0.1 }],
+        pilgrims: [{ dateOfBirth: '1985-07-15', price: 0.1 }],
       },
     ]);
   });

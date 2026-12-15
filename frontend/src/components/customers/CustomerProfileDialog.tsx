@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   Activity,
@@ -23,13 +24,13 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCustomer, useCustomerSummary } from "@/lib/api/queries";
-import type { CustomerDetail } from "@/lib/api/types";
+import type { CustomerDetail, PaymentMethod } from "@/lib/api/types";
+import { familyMembersOf } from "@/lib/family";
 import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { formatMoney as money, whatsappUrl } from "@/lib/format";
-import { GENDER_LABELS } from "@/lib/labels";
+import { GENDER_LABELS, PAYMENT_METHOD_LABELS, ROOM_TYPE_LABELS, VISA_STATUS_LABELS } from "@/lib/labels";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
-import { familyMembersOf } from "./CustomerFamilyPanel";
 
 /** Read-only customer card: identity, trips, money, family, contact, health, notes, files. */
 export function CustomerProfileDialog({
@@ -146,23 +147,47 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
               </div>
             </Section>
 
-            <Section icon={<History className="text-blue-500" />} title="رحلات العمرة التي حجزها">
+            <Section icon={<History className="text-blue-500" />} title="رحلات العمرة">
               {customer.pilgrims.length === 0 ? (
-                <Empty icon={<PlaneTakeoff />}>لم يحجز هذا العميل أي برنامج عمرة بعد.</Empty>
+                <Empty icon={<PlaneTakeoff />}>هذا العميل غير مسجل في أي رحلة عمرة.</Empty>
               ) : (
                 <ul className="space-y-3">
                   {customer.pilgrims.map((trip) => (
                     <li key={trip.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3">
                       <div>
-                        <p className="text-sm font-bold text-gray-800">{trip.package.name}</p>
+                        <Link href={`/hajj-umrah/${trip.package.id}`} className="text-sm font-bold text-gray-800 hover:text-primary">
+                          {trip.package.name}
+                        </Link>
                         <p className="mt-0.5 text-xs text-gray-500">
-                          المعتمر: {trip.name} • الذهاب: <span dir="ltr">{trip.package.departure}</span>
+                          الذهاب: <span dir="ltr">{trip.package.departure ?? "—"}</span> • غرفة {ROOM_TYPE_LABELS[trip.roomType]}
                         </p>
                       </div>
-                      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">{trip.visaStatus}</span>
+                      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
+                        التأشيرة: {VISA_STATUS_LABELS[trip.visaStatus]}
+                      </span>
                     </li>
                   ))}
                 </ul>
+              )}
+              {customer.umrahBookings.length > 0 && (
+                <div className="mt-4 border-t border-gray-100 pt-4">
+                  <h4 className="mb-2 text-xs font-bold text-gray-500">حجوزات عمرة يدفعها</h4>
+                  <ul className="space-y-2">
+                    {customer.umrahBookings.map((booking) => (
+                      <li key={booking.id} className="flex items-center justify-between gap-3 text-sm">
+                        <Link href={`/hajj-umrah/${booking.package.id}`} className="hover:text-primary">
+                          <span dir="ltr" className="font-mono font-bold">
+                            {booking.reference}
+                          </span>{" "}
+                          {booking.package.name} (عدد المعتمرين: {booking.places})
+                        </Link>
+                        <span className={booking.remaining > 0 ? "font-bold text-red-600" : "text-green-700"}>
+                          {booking.remaining > 0 ? `المتبقي: ${money(booking.remaining)}` : "مسدد"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
             </Section>
 
@@ -184,7 +209,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                             {trx.category} {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
                           </p>
                           <p dir="ltr" className="mt-0.5 text-end text-[10px] text-gray-500">
-                            {[trx.date, trx.method, trx.ref].filter(Boolean).join(" • ")}
+                            {[trx.date, PAYMENT_METHOD_LABELS[trx.method as PaymentMethod] ?? trx.method, trx.ref].filter(Boolean).join(" • ")}
                           </p>
                         </div>
                         <span
