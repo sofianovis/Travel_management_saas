@@ -101,7 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => void restoreSession()}
-          className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-white hover:bg-primary-dark"
+          className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-white hover:bg-primary-hover"
         >
           <RefreshCw size={18} aria-hidden /> إعادة المحاولة
         </button>

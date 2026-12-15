@@ -9,6 +9,7 @@ import { PAYMENT_METHODS as FINANCE_METHODS, TRANSACTION_STATUSES, TRANSACTION_T
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_METHODS as BOOKING_METHODS, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
 import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
 
 /**
  * The frontend keeps its own copy of the coded values the API accepts
@@ -60,5 +61,34 @@ describe('frontend value lists match the API', () => {
 
   it('the frontend has no list the API does not define', () => {
     expect(Object.keys(frontend).sort()).toEqual(Object.keys(EXPECTED).sort());
+  });
+});
+
+/**
+ * The frontend's forms (roadmap step 13) check a few rules before sending:
+ * frontend/src/lib/forms/rules.ts must keep them equal to the API's.
+ */
+const RULES_FILE = join(process.cwd(), '..', 'frontend', 'src', 'lib', 'forms', 'rules.ts');
+
+describe('frontend form rules match the API', () => {
+  let rules: Record<string, unknown>;
+
+  beforeAll(async () => {
+    expect(existsSync(RULES_FILE), `missing ${RULES_FILE}`).toBe(true);
+    rules = await import(pathToFileURL(RULES_FILE).href);
+  });
+
+  it('password lengths', () => {
+    expect(rules.PASSWORD_MIN_LENGTH).toBe(PASSWORD_MIN_LENGTH);
+    expect(rules.PASSWORD_MAX_LENGTH).toBe(PASSWORD_MAX_LENGTH);
+  });
+
+  it('subdomain pattern and reserved names', () => {
+    expect(String(rules.SUBDOMAIN_PATTERN)).toBe(String(SUBDOMAIN_PATTERN));
+    expect(rules.RESERVED_SUBDOMAINS).toEqual(RESERVED_SUBDOMAINS);
+  });
+
+  it('email length (the @MaxLength on every email field)', () => {
+    expect(rules.EMAIL_MAX_LENGTH).toBe(254);
   });
 });

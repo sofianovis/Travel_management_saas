@@ -119,12 +119,12 @@ export default function SettingsPage() {
               </div>
               
               {activeTab === 'branches' && (
-                <button onClick={() => { setBranchForm({id: '', name: '', address: '', phone: ''}); setShowBranchModal(true); }} className="bg-primary hover:bg-primary-dark text-white px-6 py-3 rounded-xl flex items-center gap-2 font-bold shadow-lg shadow-primary/30 transition">
+                <button onClick={() => { setBranchForm({id: '', name: '', address: '', phone: ''}); setShowBranchModal(true); }} className="bg-primary hover:bg-primary-hover text-white px-6 py-3 rounded-xl flex items-center gap-2 font-bold shadow-lg shadow-primary/30 transition">
                   <Plus size={20} /> إضافة فرع جديد
                 </button>
               )}
               {activeTab === 'users' && (
-                <button onClick={() => { setUserForm({id: '', name: '', email: '', password: '', role: 'employee', branchId: branches[0]?.id || ''}); setShowUserModal(true); }} className="bg-primary hover:bg-primary-dark text-white px-6 py-3 rounded-xl flex items-center gap-2 font-bold shadow-lg shadow-primary/30 transition">
+                <button onClick={() => { setUserForm({id: '', name: '', email: '', password: '', role: 'employee', branchId: branches[0]?.id || ''}); setShowUserModal(true); }} className="bg-primary hover:bg-primary-hover text-white px-6 py-3 rounded-xl flex items-center gap-2 font-bold shadow-lg shadow-primary/30 transition">
                   <UserPlus size={20} /> إضافة موظف جديد
                 </button>
               )}
@@ -318,7 +318,7 @@ export default function SettingsPage() {
 
                 {/* Actions */}
                 <div className="flex justify-end pt-4 pb-12">
-                  <button type="submit" className="bg-primary text-white px-10 py-4 rounded-2xl font-bold hover:bg-primary-dark transition shadow-xl shadow-primary/30 flex items-center gap-3 text-lg">
+                  <button type="submit" className="bg-primary text-white px-10 py-4 rounded-2xl font-bold hover:bg-primary-hover transition shadow-xl shadow-primary/30 flex items-center gap-3 text-lg">
                     <Save size={24} />
                     حفظ كافة التعديلات
                   </button>
@@ -457,7 +457,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowBranchModal(false)} className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition">إلغاء</button>
-                <button type="submit" className="flex-1 px-4 py-3 bg-primary text-white font-bold rounded-xl shadow-lg shadow-primary/30 hover:bg-primary-dark transition">حفظ الفرع</button>
+                <button type="submit" className="flex-1 px-4 py-3 bg-primary text-white font-bold rounded-xl shadow-lg shadow-primary/30 hover:bg-primary-hover transition">حفظ الفرع</button>
               </div>
             </form>
           </div>
@@ -504,7 +504,7 @@ export default function SettingsPage() {
               </div>
               <div className="flex gap-4 pt-4">
                 <button type="button" onClick={() => setShowUserModal(false)} className="flex-1 px-4 py-3 bg-gray-100 text-gray-700 font-bold rounded-xl hover:bg-gray-200 transition">إلغاء</button>
-                <button type="submit" className="flex-1 px-4 py-3 bg-primary text-white font-bold rounded-xl shadow-lg shadow-primary/30 hover:bg-primary-dark transition">حفظ الموظف</button>
+                <button type="submit" className="flex-1 px-4 py-3 bg-primary text-white font-bold rounded-xl shadow-lg shadow-primary/30 hover:bg-primary-hover transition">حفظ الموظف</button>
               </div>
             </form>
           </div>

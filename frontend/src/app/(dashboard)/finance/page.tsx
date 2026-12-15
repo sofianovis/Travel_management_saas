@@ -677,7 +677,7 @@ export default function FinancePage() {
                   <div className="max-w-xs mx-auto">
                     <label className="block text-sm font-bold text-gray-700 mb-2 text-right">المبلغ الافتتاحي في الدرج (د.ج)</label>
                     <input type="number" value={startingCash} onChange={(e) => setStartingCash(e.target.value)} className="w-full border p-3 rounded-lg mb-4 text-left font-mono" placeholder="0.00" />
-                    <button onClick={handleOpenShift} className="w-full bg-primary text-white py-3 rounded-lg font-bold shadow hover:bg-primary-dark">
+                    <button onClick={handleOpenShift} className="w-full bg-primary text-white py-3 rounded-lg font-bold shadow hover:bg-primary-hover">
                       فتح وردية جديدة
                     </button>
                   </div>

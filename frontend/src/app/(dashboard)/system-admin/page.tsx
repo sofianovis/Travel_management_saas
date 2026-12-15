@@ -286,7 +286,7 @@ export default function SystemAdminPage() {
                     <option value="warning">تحذير هام (Warning)</option>
                   </select>
                 </div>
-                <button type="submit" className="w-full bg-primary hover:bg-primary-dark text-white rounded-lg px-4 py-2 text-sm font-bold transition">نشر الإعلان الآن</button>
+                <button type="submit" className="w-full bg-primary hover:bg-primary-hover text-white rounded-lg px-4 py-2 text-sm font-bold transition">نشر الإعلان الآن</button>
               </form>
             </div>
             

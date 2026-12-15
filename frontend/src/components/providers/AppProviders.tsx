@@ -2,6 +2,7 @@
 
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { Direction } from "radix-ui";
 import { toast, Toaster } from "sonner";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import { getSessionSnapshot, subscribeSession } from "@/lib/session";
@@ -55,9 +56,13 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [client]);
 
   return (
-    <QueryClientProvider client={client}>
-      {children}
-      <Toaster dir="rtl" position="top-center" richColors closeButton toastOptions={{ className: "font-sans" }} />
-    </QueryClientProvider>
+    // Radix components (menus, selects, dialogs) read the text direction from
+    // this provider for keyboard navigation and placement; the app is Arabic.
+    <Direction.Provider dir="rtl">
+      <QueryClientProvider client={client}>
+        {children}
+        <Toaster dir="rtl" position="top-center" richColors closeButton toastOptions={{ className: "font-sans" }} />
+      </QueryClientProvider>
+    </Direction.Provider>
   );
 }

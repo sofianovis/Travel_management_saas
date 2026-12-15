@@ -7,16 +7,23 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell src/components/providers \"src/app/(dashboard)/layout.tsx\" src/app/layout.tsx src/app/login src/app/register",
+    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell src/components/providers src/components/ui src/components/form src/components/auth \"src/app/(dashboard)/layout.tsx\" src/app/layout.tsx src/app/login src/app/register",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@hookform/resolvers": "^5.9.2",
     "@tanstack/react-query": "^5.108.7",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
     "lucide-react": "^1.47.0",
     "next": "16.3.6",
+    "radix-ui": "^1.8.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "sonner": "^2.0.8"
+    "react-hook-form": "^7.93.0",
+    "sonner": "^2.0.8",
+    "tw-animate-css": "^1.5.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -25,6 +32,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
+    "shadcn": "^4.24.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   }

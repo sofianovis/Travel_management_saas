@@ -1,0 +1,38 @@
+import { z } from "zod";
+import { EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./rules";
+
+/**
+ * Reusable zod fields with Arabic messages, matching the API's rules.
+ * Page schemas are built from these so the same field is checked the same
+ * way everywhere, and the messages match what the API would answer.
+ */
+
+const tooLong = (max: number) => `النص طويل جداً (الحد الأقصى ${max} حرف)`;
+
+/** Trimmed text that must not be empty. */
+export function requiredText(label: string, { min = 1, max }: { min?: number; max: number }) {
+  const lengthMessage =
+    min > 1 ? `${label} يجب أن يكون بين ${min} و ${max} حرفاً` : `${label} مطلوب`;
+  return z.string().trim().min(min, lengthMessage).max(max, min > 1 ? lengthMessage : tooLong(max));
+}
+
+/** Trimmed email address. */
+export const email = z
+  .string()
+  .trim()
+  .min(1, "البريد الإلكتروني مطلوب")
+  .max(EMAIL_MAX_LENGTH, tooLong(EMAIL_MAX_LENGTH))
+  .pipe(z.email("البريد الإلكتروني غير صالح"));
+
+/** Password typed at sign-in: no strength rule, since older accounts may predate it. */
+export const currentPassword = z
+  .string()
+  .min(1, "كلمة المرور مطلوبة")
+  .max(PASSWORD_MAX_LENGTH, tooLong(PASSWORD_MAX_LENGTH));
+
+/** A password being set: the API's length policy. Never trimmed. */
+export const newPassword = z
+  .string()
+  .min(1, "كلمة المرور مطلوبة")
+  .min(PASSWORD_MIN_LENGTH, `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل`)
+  .max(PASSWORD_MAX_LENGTH, tooLong(PASSWORD_MAX_LENGTH));

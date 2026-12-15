@@ -92,7 +92,7 @@ export default function LookupsPage() {
                       <label className="block text-sm font-bold text-gray-700 mb-1">الرمز (Code)</label>
                       <input required type="text" value={newAirline.code} onChange={e => setNewAirline({...newAirline, code: e.target.value})} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary" dir="ltr" />
                     </div>
-                    <button type="submit" className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary-dark transition flex items-center justify-center gap-2">
+                    <button type="submit" className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary-hover transition flex items-center justify-center gap-2">
                       <Plus size={18} /> إضافة
                     </button>
                   </div>
@@ -141,7 +141,7 @@ export default function LookupsPage() {
                       <label className="block text-sm font-bold text-gray-700 mb-1">النجوم</label>
                       <input type="number" min="1" max="5" value={newHotel.stars} onChange={e => setNewHotel({...newHotel, stars: parseInt(e.target.value)})} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary" />
                     </div>
-                    <button type="submit" className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary-dark transition flex items-center justify-center gap-2">
+                    <button type="submit" className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary-hover transition flex items-center justify-center gap-2">
                       <Plus size={18} /> إضافة
                     </button>
                   </div>
@@ -197,7 +197,7 @@ export default function LookupsPage() {
                       <label className="block text-sm font-bold text-gray-700 mb-1">الدولة</label>
                       <input required type="text" value={newAirport.country} onChange={e => setNewAirport({...newAirport, country: e.target.value})} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:border-primary" />
                     </div>
-                    <button type="submit" className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary-dark transition flex items-center justify-center gap-2">
+                    <button type="submit" className="w-full py-2 bg-primary text-white rounded-lg font-bold hover:bg-primary-hover transition flex items-center justify-center gap-2">
                       <Plus size={18} /> إضافة
                     </button>
                   </div>
