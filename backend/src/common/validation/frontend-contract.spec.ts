@@ -5,8 +5,16 @@ import { Role, AGENCY_ASSIGNABLE_ROLES } from '../auth/roles.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
-import { PAYMENT_METHODS as FINANCE_METHODS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/dto/finance.dto.js';
-import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_METHODS as BOOKING_METHODS, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
+import { PAYMENT_METHODS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/dto/finance.dto.js';
+import {
+  BOOKING_SORTS,
+  BOOKING_STATUSES,
+  BOOKING_TYPES,
+  DATE_FIELDS,
+  OPEN_BOOKING_STATUSES,
+  PAYMENT_STATUSES,
+  PERIODS,
+} from '../../bookings/dto/booking.dto.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
 import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
 import { DATE_ONLY_PATTERN, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
@@ -33,10 +41,14 @@ const EXPECTED: Record<string, readonly string[]> = {
   BLOOD_TYPES,
   BOOKING_TYPES,
   BOOKING_STATUSES,
+  OPEN_BOOKING_STATUSES,
   BOOKING_PAYMENT_STATUSES: PAYMENT_STATUSES,
-  BOOKING_PAYMENT_METHODS: BOOKING_METHODS,
+  BOOKING_SORTS,
+  BOOKING_PERIODS: PERIODS,
+  BOOKING_DATE_FIELDS: DATE_FIELDS,
   TRANSACTION_TYPES,
-  FINANCE_PAYMENT_METHODS: FINANCE_METHODS,
+  /** Shared by the finance page and bookings. */
+  PAYMENT_METHODS,
   TRANSACTION_STATUSES,
   LEDGER_SOURCES,
   PACKAGE_STATUSES,

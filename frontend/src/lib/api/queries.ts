@@ -21,6 +21,14 @@ import type {
   Airline,
   Airport,
   Booking,
+  BookingDateField,
+  BookingPaymentStatus,
+  BookingPeriod,
+  BookingSort,
+  BookingStats,
+  BookingStatus,
+  BookingSummary,
+  BookingType,
   Branch,
   CurrentShift,
   Customer,
@@ -46,7 +54,10 @@ export const queryKeys = {
   customers: ["customers"],
   customerSummary: ["customers", "summary"],
   customerStats: ["customers", "stats"],
+  /** Root of every booking query. */
   bookings: ["bookings"],
+  bookingSummary: ["bookings", "summary"],
+  bookingStats: ["bookings", "stats"],
   finance: ["finance"],
   umrah: ["umrah"],
   currentShift: ["shifts", "current"],
@@ -158,8 +169,43 @@ export const useCustomer = (id: string | null) =>
     enabled: id !== null,
   });
 
-export const useBookings = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.bookings, queryFn: list<Booking>("/bookings"), enabled });
+/** Suggestions while typing a customer's name, phone or passport; idle under two characters. */
+export const useCustomerSearch = (search: string) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "search", search],
+    queryFn: ({ signal }) => api.get<Page<Customer>>("/customers", { query: { search, pageSize: 8 }, signal }),
+    enabled: search.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+
+/** Filters of the bookings table; they also live in the page URL. "" means "all". */
+export interface BookingListParams {
+  page: number;
+  search: string;
+  type: BookingType | "";
+  status: BookingStatus | "";
+  paymentStatus: BookingPaymentStatus | "";
+  period: BookingPeriod | "";
+  /** The date `period` looks at. */
+  dateField: BookingDateField;
+  sort: BookingSort;
+  direction: "asc" | "desc";
+}
+
+/** One page of the bookings table. The previous page stays on screen while the next loads. */
+export const useBookingPage = (params: BookingListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.bookings, "page", params],
+    queryFn: ({ signal }) => api.get<Page<Booking>>("/bookings", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Every booking with light fields, for the dashboard and the navbar search. */
+export const useBookingSummary = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.bookingSummary, queryFn: list<BookingSummary>("/bookings/summary"), enabled });
+
+export const useBookingStats = () =>
+  useQuery({ queryKey: queryKeys.bookingStats, queryFn: () => api.get<BookingStats>("/bookings/stats") });
 
 /** The ledger; `branchId` narrows it to one branch (finance page filter). */
 export const useFinance = (enabled = true, branchId?: string) =>

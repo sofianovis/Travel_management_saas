@@ -6,7 +6,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Customer } from "@/lib/api/types";
 import { cn } from "cn";
-import { CustomerTypeBadge, passportState, whatsappUrl } from "./customer-utils";
+import { whatsappUrl } from "@/lib/format";
+import { CustomerTypeBadge, passportState } from "./customer-utils";
 
 /** One page of customers. Actions are always visible (touch screens, keyboards). */
 export function CustomerTable({

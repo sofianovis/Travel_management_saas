@@ -17,20 +17,29 @@ afterAll(() => api?.stop());
 
 describe('booking payments', () => {
   let id: string;
+  let reference: string;
+  const rowsOf = () => ledgerFor(api, reference, a.user.agencyId);
+  const move = (direction: string, amount: number, method = 'BaridiMob') =>
+    api.post(`/bookings/${id}/payments`, a.token, { direction, amount, method });
 
   it('records the payment on create, dated the day received (not the travel date)', async () => {
-    const res = await api.post('/bookings', a.token, { customerName: 'مسافر', type: 'طيران', date: '2027-03-01', amount: 100000, paidAmount: 50000, paymentMethod: 'بريدي موب' });
+    const res = await api.post('/bookings', a.token, { customerName: 'مسافر', type: 'flight', date: '2027-03-01', amount: 100000, paidAmount: 50000, paymentMethod: 'BaridiMob' });
     expect(res.status).toBe(201);
-    id = res.json.id;
-    const rows = await ledgerFor(api, id);
+    ({ id, reference } = res.json);
+    expect(res.json.paymentStatus).toBe('partial');
+    const rows = await rowsOf();
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ type: 'دخل', amount: '50000.00', source: 'booking', bookingId: id, method: 'BaridiMob', date: businessToday(), branchId: a.user.branchId });
+    // Categories stay Arabic: the finance page groups income by them.
+    expect(rows[0]).toMatchObject({ type: 'دخل', category: 'مبيعات طيران', amount: '50000.00', source: 'booking', bookingId: id, method: 'BaridiMob', date: businessToday(), branchId: a.user.branchId });
   });
 
-  it('appends income for an increase and a refund for a decrease', async () => {
-    expect((await api.patch(`/bookings/${id}`, a.token, { paidAmount: 80000 })).status).toBe(200);
-    await api.patch(`/bookings/${id}`, a.token, { paidAmount: 30000 });
-    const rows = await ledgerFor(api, id);
+  it('appends income for a payment and an expense for a refund, each with its own method', async () => {
+    const paid = await move('payment', 30000, 'Cash');
+    expect(paid.status).toBe(200);
+    expect(paid.json).toMatchObject({ paidAmount: 80000, paymentStatus: 'partial', paymentMethod: 'Cash' });
+    expect((await move('refund', 50000)).json).toMatchObject({ paidAmount: 30000, paymentStatus: 'partial' });
+    const rows = await rowsOf();
+    expect(rows.map((r) => r.method)).toEqual(['BaridiMob', 'Cash', 'BaridiMob']);
     expect(rows.map((r) => [r.type, r.amount])).toEqual([
       ['دخل', '50000.00'],
       ['دخل', '30000.00'],
@@ -40,17 +49,31 @@ describe('booking payments', () => {
     expect(netOf(rows)).toBe(30000);
   });
 
-  it('writes nothing when the amount does not change', async () => {
-    await api.patch(`/bookings/${id}`, a.token, { notes: 'بدون تغيير المبلغ' });
-    expect(await ledgerFor(api, id)).toHaveLength(3);
+  it('editing the booking never moves money', async () => {
+    const res = await api.patch(`/bookings/${id}`, a.token, { notes: 'بدون تغيير المبلغ', paidAmount: 1, paymentStatus: 'paid' });
+    expect(res.json).toMatchObject({ paidAmount: 30000, paymentStatus: 'partial' });
+    expect(await rowsOf()).toHaveLength(3);
   });
 
-  it('refuses paid > price', async () => {
-    expect((await api.patch(`/bookings/${id}`, a.token, { paidAmount: 100001 })).status).toBe(400);
+  it('refuses paying more than is due and refunding more than was paid', async () => {
+    expect((await move('payment', 70000.01)).status).toBe(400);
+    expect((await move('refund', 30000.01)).status).toBe(400);
+    expect((await move('payment', 0)).status).toBe(400);
+    expect((await move('payment', 10, 'نقداً')).status).toBe(400);
+    expect(await rowsOf()).toHaveLength(3);
+  });
+
+  it('adds up payments taken at the same moment', async () => {
+    const res = await api.post('/bookings', a.token, { customerName: 'متزامن', type: 'hotel', amount: 1000 });
+    await Promise.all(
+      Array.from({ length: 8 }, () => api.post(`/bookings/${res.json.id}/payments`, a.token, { direction: 'payment', amount: 100, method: 'CIB' })),
+    );
+    expect((await api.get(`/bookings/${res.json.id}`, a.token)).json.paidAmount).toBe(800);
+    expect(netOf(await ledgerFor(api, res.json.reference, a.user.agencyId))).toBe(800);
   });
 
   it('locks automatic entries on the finance page; manual ones stay editable', async () => {
-    const auto = (await api.db.query('SELECT id FROM "FinanceTransaction" WHERE ref = $1 LIMIT 1', [id])).rows[0].id;
+    const auto = (await api.db.query('SELECT id FROM "FinanceTransaction" WHERE "bookingId" = $1 LIMIT 1', [id])).rows[0].id;
     const del = await api.del(`/finance/${auto}`, a.token);
     expect(del.status).toBe(409);
     expect(del.json.message).toMatch(/الحجز/);
@@ -63,7 +86,7 @@ describe('booking payments', () => {
 
   it('records a refund when a paid booking is deleted, keeping the history', async () => {
     expect((await api.del(`/bookings/${id}`, a.token)).status).toBe(200);
-    const rows = await ledgerFor(api, id);
+    const rows = await rowsOf();
     expect(rows).toHaveLength(4);
     expect(rows[3]).toMatchObject({ type: 'مصروف', amount: '30000.00' });
     expect(netOf(rows)).toBe(0);
@@ -71,21 +94,60 @@ describe('booking payments', () => {
   });
 });
 
+describe('cancelling a booking', () => {
+  const paidBooking = async () =>
+    (await api.post('/bookings', a.token, { customerName: 'ملغي', type: 'visa', amount: 10000, paidAmount: 6000, paymentMethod: 'Cash' })).json;
+  const cancel = (id: string, body: object) => api.post(`/bookings/${id}/cancel`, a.token, body);
+
+  it('refunds the chosen part and keeps the rest as a fee', async () => {
+    const b = await paidBooking();
+    const res = await cancel(b.id, { refundAmount: 4000, method: 'Bank Transfer' });
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject({ status: 'cancelled', paidAmount: 2000 });
+    const rows = await ledgerFor(api, b.reference, a.user.agencyId);
+    expect(rows[1]).toMatchObject({ type: 'مصروف', category: 'إرجاع أموال', amount: '4000.00', method: 'Bank Transfer' });
+    expect(netOf(rows)).toBe(2000);
+
+    expect((await cancel(b.id, { refundAmount: 0 })).status).toBe(409);
+    // No new money on a cancelled booking, but the fee can still be given back.
+    const move = (direction: string) => api.post(`/bookings/${b.id}/payments`, a.token, { direction, amount: 500, method: 'Cash' });
+    expect((await move('payment')).status).toBe(409);
+    expect((await move('refund')).json.paidAmount).toBe(1500);
+  });
+
+  it('needs an explicit amount, at most what was paid, and has no other way in', async () => {
+    const b = await paidBooking();
+    expect((await cancel(b.id, {})).status).toBe(400);
+    expect((await cancel(b.id, { refundAmount: 6001 })).status).toBe(400);
+    expect((await api.patch(`/bookings/${b.id}`, a.token, { status: 'cancelled' })).status).toBe(400);
+    expect((await api.get(`/bookings/${b.id}`, a.token)).json).toMatchObject({ status: 'pending', paidAmount: 6000 });
+  });
+
+  it('keeps all the money when nothing is refunded, and can be reopened', async () => {
+    const b = await paidBooking();
+    await cancel(b.id, { refundAmount: 0 });
+    expect(await ledgerFor(api, b.reference, a.user.agencyId)).toHaveLength(1);
+    const reopened = await api.patch(`/bookings/${b.id}`, a.token, { status: 'confirmed' });
+    expect(reopened.json).toMatchObject({ status: 'confirmed', paidAmount: 6000, paymentStatus: 'partial' });
+  });
+});
+
 describe('till shifts', () => {
   it('links cash payments and refunds to the open shift and counts them at close', async () => {
     const shift = (await api.post('/shifts/open', a.token, { startingCash: 1000 })).json;
-    const bk = (await api.post('/bookings', a.token, { customerName: 'نقدي', type: 'فيزا', amount: 5000, paidAmount: 5000, paymentMethod: 'نقداً' })).json;
-    await api.patch(`/bookings/${bk.id}`, a.token, { paidAmount: 3000 });
-    let rows = await ledgerFor(api, bk.id);
+    const bk = (await api.post('/bookings', a.token, { customerName: 'نقدي', type: 'visa', amount: 5000, paidAmount: 5000, paymentMethod: 'Cash' })).json;
+    const move = (direction: string) => api.post(`/bookings/${bk.id}/payments`, a.token, { direction, amount: 2000, method: 'Cash' });
+    await move('refund');
+    let rows = await ledgerFor(api, bk.reference, a.user.agencyId);
     expect(rows.every((r) => r.shiftId === shift.id && r.method === 'Cash')).toBe(true);
 
     const closed = (await api.patch(`/shifts/${shift.id}/close`, a.token, { actualEndingCash: 4000 })).json;
     expect(closed.expectedEndingCash).toBe(4000); // 1000 + 5000 - 2000
     expect(closed.discrepancy).toBe(0);
 
-    // After closing, edits still work and never touch the closed shift.
-    await api.patch(`/bookings/${bk.id}`, a.token, { paidAmount: 5000 });
-    rows = await ledgerFor(api, bk.id);
+    // After closing, payments still work and never touch the closed shift.
+    await move('payment');
+    rows = await ledgerFor(api, bk.reference, a.user.agencyId);
     expect(rows).toHaveLength(3);
     expect(rows[0].shiftId).toBe(shift.id);
     expect(rows[2].shiftId).toBeNull();

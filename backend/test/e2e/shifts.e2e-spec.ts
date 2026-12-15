@@ -37,8 +37,8 @@ describe('a till shift', () => {
     await api.post('/finance', a.token, entry({ type: 'مصروف', category: 'مصاريف تشغيلية', amount: 12000 }));
     await api.post('/finance', a.token, entry({ amount: 5000, method: 'CIB' }));
 
-    const transfer = (await api.post('/bookings', a.token, { customerName: 'عميل', type: 'طيران', amount: 20000, paidAmount: 20000, paymentMethod: 'تحويل بنكي' })).json;
-    await api.post('/bookings', a.token, { customerName: 'عميل', type: 'فندق', amount: 3000, paidAmount: 3000, paymentMethod: 'نقداً' });
+    const transfer = (await api.post('/bookings', a.token, { customerName: 'عميل', type: 'flight', amount: 20000, paidAmount: 20000, paymentMethod: 'Bank Transfer' })).json;
+    await api.post('/bookings', a.token, { customerName: 'عميل', type: 'hotel', amount: 3000, paidAmount: 3000, paymentMethod: 'Cash' });
     const row = (await api.db.query('SELECT method, "shiftId" FROM "FinanceTransaction" WHERE "bookingId" = $1', [transfer.id])).rows[0];
     expect(row).toEqual({ method: 'Bank Transfer', shiftId });
 

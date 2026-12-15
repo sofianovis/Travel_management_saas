@@ -42,3 +42,13 @@ export const today = (): Date => dateOnly(businessDate());
 /** True when `end` is a day before `start`; false if either is missing. */
 export const endsBeforeStart = (start?: Date | null, end?: Date | null): boolean =>
   !!start && !!end && end.getTime() < start.getTime();
+
+/** The instant a business day starts ("YYYY-MM-DD" at 00:00 in Algiers), to filter timestamps by day. */
+export const businessDayStart = (day: string): Date => new Date(`${day}T00:00:00.000+01:00`);
+
+/** The day `days` after (or before) `day`, as "YYYY-MM-DD". */
+export function addDays(day: string, days: number): string {
+  const date = dateOnly(day);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}

@@ -1,51 +1,49 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { randomInt } from 'crypto';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
-import { CreateBookingDto, UpdateBookingDto } from './dto/booking.dto.js';
+import {
+  BookingPaymentDto,
+  CancelBookingDto,
+  CreateBookingDto,
+  ListBookingsQueryDto,
+  UpdateBookingDto,
+} from './dto/booking.dto.js';
+import { bookingTypeName, formatReference, paymentStatusOf, periodRange } from './booking-rules.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { dateOnly, endsBeforeStart } from '../common/dates.js';
+import { addDays, businessDate, businessDayStart, dateOnly, endsBeforeStart } from '../common/dates.js';
+import { pageArgs, type Page } from '../common/pagination.js';
 
-/** Attachment metadata returned with a booking; the bytes come from GET /files/:id. */
-const BOOKING_FILES = { attachmentFile: { select: FILE_SUMMARY } } as const;
+/** Returned with a booking: attachment metadata (bytes come from GET /files/:id) and who made it. */
+const BOOKING_DETAILS = {
+  attachmentFile: { select: FILE_SUMMARY },
+  createdBy: { select: { id: true, name: true } },
+} as const satisfies Prisma.GeneralBookingInclude;
 
-/** Unambiguous characters for booking references (no 0/O, 1/I/L). */
-const REFERENCE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
-const REFERENCE_LENGTH = 8;
+/** The light fields the dashboard and the navbar search need. */
+const BOOKING_SUMMARY = {
+  id: true,
+  reference: true,
+  customerId: true,
+  customerName: true,
+  phone: true,
+  type: true,
+  pnr: true,
+  date: true,
+  status: true,
+  amount: true,
+  paidAmount: true,
+  createdAt: true,
+} as const satisfies Prisma.GeneralBookingSelect;
 
-/**
- * Booking references look like "B-7K3QX9M2". The id is the table's primary
- * key, shared by all agencies, so it is generated here instead of by the
- * browser: the page used "B-" + 5 random digits, which collides quickly.
- * 31^8 ≈ 850 billion combinations makes a collision practically impossible.
- * TODO(roadmap step 14, decided 2026-12-13): per-agency sequential numbers
- * (e.g. B-2026-0001) in a separate display column.
- */
-function newBookingReference(): string {
-  let ref = 'B-';
-  for (let i = 0; i < REFERENCE_LENGTH; i++) ref += REFERENCE_ALPHABET[randomInt(REFERENCE_ALPHABET.length)];
-  return ref;
-}
+/** Payment method when none was recorded. */
+const DEFAULT_METHOD = 'Cash';
 
-/**
- * Booking payment method (Arabic, from the booking form) → finance method.
- * The automatic payment entry used to be 'Cash' whatever the customer paid
- * with, which would make a till shift expect cash that never came in.
- */
-const FINANCE_METHOD_BY_BOOKING_METHOD: Record<string, string> = {
-  'نقداً': 'Cash',
-  'تحويل بنكي': 'Bank Transfer',
-  'بريدي موب': 'BaridiMob',
-  'شيك': 'Cheque',
-};
-/** No method chosen on the booking: treated as cash, as before. */
-const financeMethodOf = (paymentMethod: string | null) =>
-  (paymentMethod && FINANCE_METHOD_BY_BOOKING_METHOD[paymentMethod]) || 'Cash';
+type StoredBooking = Prisma.GeneralBookingGetPayload<object>;
 
 @Injectable()
 export class BookingsService {
@@ -61,107 +59,283 @@ export class BookingsService {
   async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await this.assertBranchInAgency(branchId, agencyId);
-    this.assertConsistent(dto.amount ?? 0, dto.paidAmount ?? 0, dateOnly(dto.date), dateOnly(dto.returnDate));
+    const amount = dto.amount ?? 0;
+    const paidAmount = dto.paidAmount ?? 0;
+    this.assertPaidWithinPrice(amount, paidAmount);
+    this.assertDatesInOrder(dateOnly(dto.date), dateOnly(dto.returnDate));
     const attachment = await this.filesService.prepareLink(agencyId, 'booking_attachment', dto.attachmentFileId, null);
 
-    // Booking and its payment are written together, or not at all.
+    // Booking, its number and its payment are written together, or not at all.
     const booking = await this.prisma.$transaction(async (tx) => {
       const created = await tx.generalBooking.create({
         data: {
           ...this.toData(dto),
-          id: newBookingReference(),
           customerName: dto.customerName,
           type: dto.type,
+          reference: await this.nextReference(tx, agencyId),
+          paidAmount,
+          paymentStatus: paymentStatusOf(amount, paidAmount),
+          paymentMethod: paidAmount > 0 ? (dto.paymentMethod ?? DEFAULT_METHOD) : null,
           agencyId,
           branchId,
+          createdById: userId,
           attachmentFileId: attachment.value,
         },
-        include: BOOKING_FILES,
+        include: BOOKING_DETAILS,
       });
 
       // Dated today (the day the money is received), not the travel date.
-      await this.recordPaymentChange(tx, { userId, agencyId, branchId }, created, ZERO);
+      await this.recordPaymentChange(tx, { userId, agencyId, branchId }, created, ZERO, created.paymentMethod);
       return created;
     });
 
-    this.activityService
-      .logAction(userId, agencyId, branchId, 'حجز جديد', `تم تسجيل حجز جديد للعميل ${booking.customerName}`)
-      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
-
+    this.logActivity(userId, agencyId, branchId, 'حجز جديد', `تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`);
     return booking;
   }
 
-  findAll(scope: ReadScope) {
+  /** One page of bookings, newest first unless another order is asked for. */
+  async findPage(scope: ReadScope, query: ListBookingsQueryDto): Promise<Page<unknown>> {
+    const where = this.listWhere(scope, query);
+    const direction = query.direction ?? 'desc';
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.generalBooking.findMany({
+        where,
+        include: BOOKING_DETAILS,
+        orderBy: [
+          // Bookings with no travel date go last either way.
+          query.sort === 'date' ? { date: { sort: direction, nulls: 'last' } } : { [query.sort ?? 'createdAt']: direction },
+          // id breaks ties, so rows never move between pages.
+          { id: 'asc' },
+        ],
+        ...pageArgs(query),
+      }),
+      this.prisma.generalBooking.count({ where }),
+    ]);
+    return { items, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /** Every booking in scope, light fields only, newest first. */
+  findSummary(scope: ReadScope) {
     return this.prisma.generalBooking.findMany({
       where: scopeWhere(scope),
-      include: BOOKING_FILES,
-      orderBy: { createdAt: 'desc' },
+      select: BOOKING_SUMMARY,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
     });
+  }
+
+  /**
+   * The numbers on top of the bookings page, counted by the database.
+   * Cancelled bookings owe nothing: what was kept on them is a fee.
+   */
+  async stats(scope: ReadScope, now = new Date()) {
+    const where = scopeWhere(scope);
+    const [bookedToday, pending, open] = await this.prisma.$transaction([
+      this.prisma.generalBooking.count({ where: { ...where, createdAt: { gte: businessDayStart(businessDate(now)) } } }),
+      this.prisma.generalBooking.count({ where: { ...where, status: 'pending' } }),
+      this.prisma.generalBooking.aggregate({
+        where: { ...where, status: { not: 'cancelled' } },
+        _sum: { amount: true, paidAmount: true },
+      }),
+    ]);
+    return { bookedToday, pending, outstanding: money(open._sum.amount ?? 0).minus(open._sum.paidAmount ?? 0) };
   }
 
   async findOne(id: string, scope: ReadScope) {
     const booking = await this.prisma.generalBooking.findFirst({
       where: { id, ...scopeWhere(scope) },
-      include: BOOKING_FILES,
+      include: BOOKING_DETAILS,
     });
     if (!booking) throw new NotFoundException('الحجز غير موجود');
     return booking;
   }
 
   /**
-   * A change of paidAmount is recorded in the ledger as an adjustment or a
-   * refund by the user making it (audit B4), in the same transaction.
+   * Edits the booking itself. Money already received is not touched, but a
+   * new price can change the payment status. A cancelled booking is reopened
+   * by setting its status back to confirmed or pending.
    */
-  async update(id: string, dto: UpdateBookingDto, scope: ReadScope, user: AuthUser) {
-    const existing = await this.findInScope(id, scope);
+  async update(id: string, dto: UpdateBookingDto, scope: ReadScope) {
+    const found = await this.findInScope(this.prisma, id, scope);
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
-    this.assertConsistent(
-      dto.amount ?? existing.amount,
-      dto.paidAmount ?? existing.paidAmount,
-      dto.date === undefined ? existing.date : dateOnly(dto.date),
-      dto.returnDate === undefined ? existing.returnDate : dateOnly(dto.returnDate),
-    );
-
     const attachment = await this.filesService.prepareLink(
-      scope.agencyId, 'booking_attachment', dto.attachmentFileId, existing.attachmentFileId,
+      scope.agencyId, 'booking_attachment', dto.attachmentFileId, found.attachmentFileId,
     );
 
     const booking = await this.prisma.$transaction(async (tx) => {
-      const updated = await tx.generalBooking.update({
+      // Read again under a lock: a payment may have arrived meanwhile.
+      const existing = await this.lockInScope(tx, id, scope);
+      const amount = dto.amount ?? existing.amount;
+      this.assertPaidWithinPrice(amount, existing.paidAmount);
+      this.assertDatesInOrder(
+        dto.date === undefined ? existing.date : dateOnly(dto.date),
+        dto.returnDate === undefined ? existing.returnDate : dateOnly(dto.returnDate),
+      );
+      return tx.generalBooking.update({
         where: { id },
-        data: { ...this.toData(dto), customerName: dto.customerName, attachmentFileId: attachment.value },
-        include: BOOKING_FILES,
+        data: {
+          ...this.toData(dto),
+          customerName: dto.customerName,
+          paymentStatus: paymentStatusOf(amount, existing.paidAmount),
+          attachmentFileId: attachment.value,
+        },
+        include: BOOKING_DETAILS,
       });
-      await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount);
-      return updated;
     });
     await this.filesService.discard([attachment.replaced]);
     return booking;
   }
 
+  /**
+   * Adds a payment to, or takes a refund from, what the customer has paid,
+   * and writes it in the ledger with its own method (step 14: instalments in
+   * cash and by transfer must reach the till correctly).
+   */
+  async recordPayment(id: string, dto: BookingPaymentDto, scope: ReadScope, user: AuthUser) {
+    const refund = dto.direction === 'refund';
+    const booking = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockInScope(tx, id, scope);
+      if (!refund && existing.status === 'cancelled') {
+        throw new ConflictException('الحجز ملغى؛ أعد فتحه أولاً لتسجيل دفعة');
+      }
+      if (refund) this.assertRefundWithinPaid(existing, dto.amount);
+      const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
+      // Also refuses paying more than what is still due.
+      if (!refund) this.assertPaidWithinPrice(existing.amount, paidAmount);
+      return this.settle(tx, existing, paidAmount, dto.method, user);
+    });
+    this.logActivity(
+      user.userId, user.agencyId, booking.branchId,
+      refund ? 'استرجاع دفعة' : 'دفعة حجز',
+      `${refund ? 'استرجاع' : 'دفعة'} ${dto.amount} د.ج على الحجز ${booking.reference} (${booking.customerName})`,
+    );
+    return booking;
+  }
+
+  /**
+   * Cancels a booking. `refundAmount` (0 to all that was paid) goes back to
+   * the customer through the ledger; the rest stays paid as a cancellation
+   * fee (decided 2026-12-15).
+   */
+  async cancel(id: string, dto: CancelBookingDto, scope: ReadScope, user: AuthUser) {
+    const booking = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockInScope(tx, id, scope);
+      if (existing.status === 'cancelled') throw new ConflictException('الحجز ملغى من قبل');
+      this.assertRefundWithinPaid(existing, dto.refundAmount);
+      const method = dto.method ?? existing.paymentMethod;
+      return this.settle(tx, existing, existing.paidAmount.minus(dto.refundAmount), method, user, { status: 'cancelled' });
+    });
+    this.logActivity(
+      user.userId, user.agencyId, booking.branchId, 'إلغاء حجز',
+      `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج`,
+    );
+    return booking;
+  }
+
   /** Deleting a paid booking refunds what was paid (decision 2026-12-13), then deletes it. */
   async remove(id: string, scope: ReadScope, user: AuthUser) {
-    const existing = await this.findInScope(id, scope);
     const deleted = await this.prisma.$transaction(async (tx) => {
-      await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), { ...existing, paidAmount: ZERO }, existing.paidAmount);
+      const existing = await this.lockInScope(tx, id, scope);
+      await this.recordPaymentChange(
+        tx, this.actorFor(user, existing.branchId), { ...existing, paidAmount: ZERO }, existing.paidAmount, existing.paymentMethod,
+      );
       // Its ledger entries stay, with bookingId set to NULL and ref naming it.
       return tx.generalBooking.delete({ where: { id } });
     });
-    await this.filesService.discard([existing.attachmentFileId]);
+    await this.filesService.discard([deleted.attachmentFileId]);
     return deleted;
   }
 
   // ---------------------------------------------------------------------------
+
+  private listWhere(scope: ReadScope, query: ListBookingsQueryDto): Prisma.GeneralBookingWhereInput {
+    const where: Prisma.GeneralBookingWhereInput = {
+      ...scopeWhere(scope),
+      type: query.type,
+      status: query.status,
+      paymentStatus: query.paymentStatus,
+    };
+    // "Unpaid" and "partly paid" are for chasing money; cancelled bookings
+    // owe none, so they only show when asked for by status.
+    if (!query.status && (query.paymentStatus === 'unpaid' || query.paymentStatus === 'partial')) {
+      where.status = { not: 'cancelled' };
+    }
+    if (query.period) {
+      const dateField = query.dateField ?? 'travel';
+      const { from, to } = periodRange(query.period, dateField, businessDate());
+      if (dateField === 'travel') where.date = { gte: dateOnly(from), lte: dateOnly(to) };
+      else where.createdAt = { gte: businessDayStart(from), lt: businessDayStart(addDays(to, 1)) };
+    }
+    if (query.search) {
+      const contains = { contains: query.search, mode: 'insensitive' as const };
+      // `id` too: receipts printed before step 14 carry it as the booking number.
+      where.OR = (['reference', 'customerName', 'phone', 'pnr', 'destination', 'provider', 'id'] as const).map((field) => ({
+        [field]: contains,
+      }));
+    }
+    return where;
+  }
+
+  /**
+   * The agency's next booking number for the current year in Algiers. The
+   * upsert locks the counter row until the transaction ends: a booking saved
+   * at the same moment waits, then gets the following number, and a failed
+   * save gives its number back.
+   */
+  private async nextReference(tx: Prisma.TransactionClient, agencyId: string): Promise<string> {
+    const year = Number(businessDate().slice(0, 4));
+    const [row] = await tx.$queryRaw<Array<{ lastNumber: number }>>`
+      INSERT INTO "BookingCounter" ("agencyId", "year", "lastNumber") VALUES (${agencyId}, ${year}, 1)
+      ON CONFLICT ("agencyId", "year") DO UPDATE SET "lastNumber" = "BookingCounter"."lastNumber" + 1
+      RETURNING "lastNumber"`;
+    return formatReference(year, row.lastNumber);
+  }
+
+  /** Saves a new "amount paid" with its status and ledger entry. */
+  private async settle(
+    tx: Prisma.TransactionClient,
+    existing: StoredBooking,
+    paidAmount: MoneyInput,
+    method: string | null,
+    user: AuthUser,
+    changes: { status?: string } = {},
+  ) {
+    const updated = await tx.generalBooking.update({
+      where: { id: existing.id },
+      data: {
+        ...changes,
+        paidAmount,
+        paymentStatus: paymentStatusOf(existing.amount, paidAmount),
+        // The last method used: the default for the next payment or refund.
+        paymentMethod: method,
+      },
+      include: BOOKING_DETAILS,
+    });
+    await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount, method);
+    return updated;
+  }
 
   /**
    * Loads a booking the caller may see (agency, and branch for staff).
    * No closed-shift lock: corrections never rewrite past ledger entries, they
    * add new ones in the current shift, so a closed shift's totals are safe.
    */
-  private async findInScope(id: string, scope: ReadScope) {
-    const booking = await this.prisma.generalBooking.findFirst({ where: { id, ...scopeWhere(scope) } });
+  private async findInScope(
+    db: Pick<Prisma.TransactionClient, 'generalBooking'>,
+    id: string,
+    scope: ReadScope,
+  ): Promise<StoredBooking> {
+    const booking = await db.generalBooking.findFirst({ where: { id, ...scopeWhere(scope) } });
     if (!booking) throw new NotFoundException('الحجز غير موجود');
     return booking;
+  }
+
+  /**
+   * Same, holding the row until the transaction ends, so two payments taken
+   * at once are added one after the other instead of one overwriting the other.
+   */
+  private async lockInScope(tx: Prisma.TransactionClient, id: string, scope: ReadScope) {
+    await tx.$queryRaw`SELECT "id" FROM "GeneralBooking" WHERE "id" = ${id} AND "agencyId" = ${scope.agencyId} FOR UPDATE`;
+    return this.findInScope(tx, id, scope);
   }
 
   /** The user moving the money; their own branch, or the booking's when they have none (agency admin). */
@@ -173,33 +347,43 @@ export class BookingsService {
   private recordPaymentChange(
     tx: Prisma.TransactionClient,
     actor: LedgerActor,
-    booking: { id: string; type: string; customerName: string; customerId: string | null; paymentMethod: string | null; paidAmount: MoneyInput },
+    booking: Pick<StoredBooking, 'id' | 'reference' | 'type' | 'customerName' | 'customerId'> & { paidAmount: MoneyInput },
     previous: MoneyInput,
+    method: string | null,
   ) {
+    const type = bookingTypeName(booking.type);
     return this.ledger.recordPaymentChange(tx, actor, {
       source: 'booking',
       previous,
       current: booking.paidAmount,
-      incomeCategory: 'مبيعات ' + booking.type,
-      method: financeMethodOf(booking.paymentMethod),
+      incomeCategory: 'مبيعات ' + type,
+      method: method ?? DEFAULT_METHOD,
       notes: {
-        payment: `دفعة حجز تلقائية: ${booking.customerName} - ${booking.type}`,
-        refund: `استرجاع دفعة حجز: ${booking.customerName} - ${booking.type} (${booking.id})`,
+        payment: `دفعة حجز تلقائية: ${booking.customerName} - ${type}`,
+        refund: `استرجاع دفعة حجز: ${booking.customerName} - ${type} (${booking.reference})`,
       },
-      ref: booking.id,
+      ref: booking.reference,
       bookingId: booking.id,
       customerId: booking.customerId,
     });
   }
 
-  /** Business rules that span several fields. */
-  private assertConsistent(amount: MoneyInput, paidAmount: MoneyInput, date?: Date | null, returnDate?: Date | null) {
-    if (money(paidAmount).gt(amount)) {
-      throw new BadRequestException('المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز');
-    }
-    if (endsBeforeStart(date, returnDate)) {
-      throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب');
-    }
+  private logActivity(userId: string, agencyId: string, branchId: string | null, action: string, details: string) {
+    this.activityService
+      .logAction(userId, agencyId, branchId, action, details)
+      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
+  }
+
+  private assertPaidWithinPrice(amount: MoneyInput, paidAmount: MoneyInput) {
+    if (money(paidAmount).gt(amount)) throw new BadRequestException('المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز');
+  }
+
+  private assertRefundWithinPaid(booking: StoredBooking, refund: MoneyInput) {
+    if (booking.paidAmount.lt(refund)) throw new BadRequestException('مبلغ الاسترجاع يتجاوز ما دفعه العميل');
+  }
+
+  private assertDatesInOrder(date?: Date | null, returnDate?: Date | null) {
+    if (endsBeforeStart(date, returnDate)) throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب');
   }
 
   private async assertCustomerInAgency(customerId: string, agencyId: string) {
@@ -228,11 +412,8 @@ export class BookingsService {
       returnDate: dateOnly(dto.returnDate),
       pnr: dto.pnr,
       status: dto.status,
-      paymentStatus: dto.paymentStatus,
       amount: dto.amount,
-      paidAmount: dto.paidAmount,
       cost: dto.cost,
-      paymentMethod: dto.paymentMethod,
       passengers: dto.passengers,
       notes: dto.notes,
     } satisfies Prisma.GeneralBookingUncheckedUpdateInput;

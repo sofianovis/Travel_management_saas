@@ -68,7 +68,7 @@ describe('database guards', () => {
     ['package time', `UPDATE "UmrahPackage" SET "departureTime" = '25:00'`],
   ])('refuse an invalid %s even outside the API', async (_label, sql) => {
     // Seed one row of each kind so the UPDATE has something to hit.
-    await api.post('/bookings', a.token, { customerName: 'x', type: 'طيران', amount: 1 });
+    await api.post('/bookings', a.token, { customerName: 'x', type: 'flight', amount: 1 });
     await api.post('/umrah', a.token, { name: 'x', prices: { quad: 1 } });
     await expect(api.db.query(sql)).rejects.toMatchObject({ code: '23514' }); // check_violation
   });

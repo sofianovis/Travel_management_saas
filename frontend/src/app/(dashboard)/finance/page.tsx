@@ -355,7 +355,7 @@ export default function FinancePage() {
                       <td className="px-6 py-4">
                         <span className="text-sm font-bold text-gray-800">{trx.id}</span>
                         <div className="flex items-center gap-1 mt-1">
-                          {trx.status === "مؤكد" ? (
+                          {trx.status !== "قيد المراجعة" ? (
                             <span className="text-[10px] text-green-600 flex items-center gap-0.5"><CheckCircle size={10}/> معتمد</span>
                           ) : (
                             <span className="text-[10px] text-orange-500 flex items-center gap-0.5"><Clock size={10}/> قيد المراجعة</span>

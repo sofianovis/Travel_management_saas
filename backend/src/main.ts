@@ -45,6 +45,13 @@ async function bootstrap() {
     credentials: true,
   });
 
+  // The Next.js proxy keeps idle connections for 5 s, the same as Node's server
+  // default: it could reuse one at the moment this side closes it, and the
+  // request failed with a 500. The side receiving requests must close last.
+  const server = app.getHttpServer();
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
+
   await app.listen(config.PORT);
   new Logger('Bootstrap').log(`Backend listening on port ${config.PORT} (${config.NODE_ENV})`);
 }

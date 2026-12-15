@@ -1,17 +1,10 @@
 import { Briefcase, Crown, User } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { api } from "@/lib/api/client";
-import type { Customer, CustomerType, Page } from "@/lib/api/types";
+import type { Customer, CustomerType } from "@/lib/api/types";
 import type { CustomerListParams } from "@/lib/api/queries";
+import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
 import { CUSTOMER_TYPE_LABELS } from "@/lib/labels";
 import { cn } from "cn";
-
-/** wa.me link for an Algerian number (0XXXXXXXXX becomes +213XXXXXXXXX). */
-export function whatsappUrl(phone: string | null): string | null {
-  const digits = phone?.replace(/[^\d+]/g, "");
-  if (!digits) return null;
-  return `https://wa.me/${digits.startsWith("0") ? `213${digits.slice(1)}` : digits.replace(/^\+/, "")}`;
-}
 
 const DAY = 86_400_000;
 /** "expired" / "soon" (within 180 days) / null, for colouring the passport expiry. */
@@ -39,7 +32,7 @@ export function CustomerTypeBadge({ type, className }: { type: CustomerType; cla
   );
 }
 
-const CSV_COLUMNS: Array<[string, (c: Customer) => string | null]> = [
+const CSV_COLUMNS: CsvColumn<Customer>[] = [
   ["الاسم بالعربية", (c) => c.firstName ?? c.name],
   ["اللقب بالعربية", (c) => c.lastName],
   ["الاسم باللاتينية", (c) => c.firstNameLatin ?? c.nameLatin],
@@ -56,32 +49,6 @@ const CSV_COLUMNS: Array<[string, (c: Customer) => string | null]> = [
   ["ملاحظات طبية", (c) => c.healthIssues],
 ];
 
-const csvCell = (value: string | null) => `"${(value ?? "").replace(/"/g, '""')}"`;
-
-/**
- * Downloads the customers matching the current search and type as CSV
- * (opens in Excel; the BOM keeps Arabic readable). Fetches every page,
- * 100 rows at a time.
- */
-export async function exportCustomersCsv(filters: Omit<CustomerListParams, "page">): Promise<number> {
-  const rows: Customer[] = [];
-  for (let page = 1; ; page++) {
-    const result = await api.get<Page<Customer>>("/customers", {
-      query: { page, pageSize: 100, search: filters.search, type: filters.type },
-    });
-    rows.push(...result.items);
-    if (rows.length >= result.total || result.items.length === 0) break;
-  }
-  const lines = [
-    CSV_COLUMNS.map(([header]) => csvCell(header)).join(","),
-    ...rows.map((c) => CSV_COLUMNS.map(([, read]) => csvCell(read(c))).join(",")),
-  ];
-  const blob = new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `customers_${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
-  return rows.length;
-}
+/** Downloads the customers matching the current search and type as CSV. */
+export const exportCustomersCsv = (filters: Omit<CustomerListParams, "page">) =>
+  exportPagedCsv("/customers", { search: filters.search, type: filters.type }, CSV_COLUMNS, "customers");

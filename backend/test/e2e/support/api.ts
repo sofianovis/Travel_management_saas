@@ -23,7 +23,7 @@ export interface Reply<T = any> {
 
 export interface Session {
   token: string;
-  user: { id: string; email: string; agencyId: string; branchId: string | null; role: string };
+  user: { id: string; name: string; email: string; agencyId: string; branchId: string | null; role: string };
 }
 
 function freePort(): Promise<number> {
@@ -228,12 +228,15 @@ export interface LedgerRow {
   date: string;
 }
 
-/** Finance entries whose `ref` is a booking or pilgrim id, oldest first. */
-export async function ledgerFor(api: Api, ref: string): Promise<LedgerRow[]> {
+/**
+ * Finance entries whose `ref` is a pilgrim id or a booking number, oldest
+ * first. Booking numbers repeat between agencies: pass the agency too.
+ */
+export async function ledgerFor(api: Api, ref: string, agencyId?: string): Promise<LedgerRow[]> {
   const { rows } = await api.db.query<LedgerRow>(
     `SELECT type, category, amount::text AS amount, method, source, "bookingId", "shiftId", "branchId", date::text AS date
-       FROM "FinanceTransaction" WHERE ref = $1 ORDER BY "createdAt"`,
-    [ref],
+       FROM "FinanceTransaction" WHERE ref = $1 AND ($2::text IS NULL OR "agencyId" = $2) ORDER BY "createdAt"`,
+    [ref, agencyId ?? null],
   );
   return rows;
 }

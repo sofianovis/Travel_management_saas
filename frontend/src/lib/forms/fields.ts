@@ -64,3 +64,21 @@ export const optionalEmail = z
 export const optionalDate = z
   .string()
   .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), "التاريخ غير صالح");
+
+/** Largest money amount the API accepts. */
+const MAX_AMOUNT = 10_000_000_000;
+
+/**
+ * Money typed in a form, kept as text until it is sent ("" when `optional`).
+ * Same limits as the API: not negative, at most two decimals.
+ */
+export const amountText = (label: string, { optional = false, positive = false } = {}) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => value !== "" || optional, `${label} مطلوب`)
+    .refine((value) => value === "" || Number.isFinite(Number(value)), `${label} يجب أن يكون رقماً`)
+    .refine((value) => !(Number(value) < 0), `${label} لا يمكن أن يكون سالباً`)
+    .refine((value) => value === "" || !positive || Number(value) !== 0, `${label} يجب أن يكون أكبر من صفر`)
+    .refine((value) => !(Number(value) > MAX_AMOUNT), `${label} كبير جداً`)
+    .refine((value) => !/\.\d{3,}$/.test(value), `${label} يقبل رقمين بعد الفاصلة على الأكثر`);

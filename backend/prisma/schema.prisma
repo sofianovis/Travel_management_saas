@@ -27,6 +27,7 @@ model Agency {
   umrahPackages       UmrahPackage[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
+  bookingCounters     BookingCounter[]
   tillShifts          TillShift[]           @relation("AgencyToTillShift")
   activityLogs        ActivityLog[]         @relation("AgencyToActivityLog")
   files               StoredFile[]
@@ -63,15 +64,16 @@ model User {
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  email         String         @unique
+  email         String           @unique
   password      String // Hashed
-  role          String         @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
+  role          String           @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
   name          String
-  isActive      Boolean        @default(true)
-  createdAt     DateTime       @default(now())
-  tillShifts    TillShift[]    @relation("UserToTillShift")
-  activityLogs  ActivityLog[]  @relation("UserToActivityLog")
+  isActive      Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  tillShifts    TillShift[]      @relation("UserToTillShift")
+  activityLogs  ActivityLog[]    @relation("UserToActivityLog")
   refreshTokens RefreshToken[]
+  bookings      GeneralBooking[] @relation("BookingCreator")
 
   @@index([agencyId])
   @@index([branchId])
@@ -319,10 +321,22 @@ model FinanceTransaction {
 // ====================================================
 // 6. General Bookings (Flights, Hotels, Visas)
 // ====================================================
+/// Last booking number given out, per agency and year (see BookingsService).
+model BookingCounter {
+  agencyId   String
+  agency     Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  year       Int
+  lastNumber Int
+
+  @@id([agencyId, year])
+}
+
 model GeneralBooking {
-  id       String @id @default(uuid())
-  agencyId String
-  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  id        String @id @default(uuid())
+  /// Number shown to staff and customers, per agency and year (B-2026-0001).
+  reference String
+  agencyId  String
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -339,8 +353,8 @@ model GeneralBooking {
   returnDate  DateTime? @db.Date
   pnr         String?
 
-  status           String      @default("قيد المعالجة")
-  paymentStatus    String      @default("غير مدفوع")
+  status           String      @default("pending") // confirmed, pending, cancelled
+  paymentStatus    String      @default("unpaid") // unpaid, partial, paid: set by the API from the two amounts
   amount           Decimal     @default(0) @db.Decimal(14, 2)
   paidAmount       Decimal     @default(0) @db.Decimal(14, 2)
   cost             Decimal     @default(0) @db.Decimal(14, 2)
@@ -353,11 +367,17 @@ model GeneralBooking {
   /// Payments, adjustments and refunds recorded for this booking (step 9).
   ledgerEntries FinanceTransaction[]
 
-  createdAt DateTime   @default(now())
-  shiftId   String?
-  shift     TillShift? @relation(fields: [shiftId], references: [id])
+  createdAt   DateTime   @default(now())
+  /// Who made the booking (unknown before step 14, or when the user was deleted).
+  createdById String?
+  createdBy   User?      @relation("BookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  shiftId     String?
+  shift       TillShift? @relation(fields: [shiftId], references: [id])
 
+  @@unique([agencyId, reference])
   @@index([agencyId, branchId])
+  @@index([agencyId, createdAt])
+  @@index([createdById])
   @@index([agencyId, date])
   @@index([customerId])
   @@index([shiftId])

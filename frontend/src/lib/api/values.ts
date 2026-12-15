@@ -1,8 +1,8 @@
 /**
  * The values the API accepts for coded fields, copied from the backend DTOs.
  *
- * They are Arabic (or English) display strings stored as-is; moving to
- * language-neutral keys is a later step. Keep this file free of imports:
+ * Customers and bookings store English keys, labelled in lib/labels.ts; the
+ * other Arabic lists change with their page (step 14). Keep this file free of imports:
  * the backend's contract test (backend/src/common/validation/frontend-contract.spec.ts)
  * loads it and fails when a list here differs from the backend's.
  */
@@ -16,13 +16,21 @@ export const CUSTOMER_TYPES = ["Regular", "VIP", "Corporate"] as const;
 export const GENDERS = ["male", "female"] as const;
 export const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;
 
-export const BOOKING_TYPES = ["طيران", "فندق", "فيزا", "نقل"] as const;
-export const BOOKING_STATUSES = ["مؤكد", "قيد الانتظار", "ملغى", "قيد المعالجة"] as const;
-export const BOOKING_PAYMENT_STATUSES = ["غير مدفوع", "مدفوع جزئياً", "مدفوع بالكامل"] as const;
-export const BOOKING_PAYMENT_METHODS = ["نقداً", "تحويل بنكي", "بريدي موب", "شيك"] as const;
+export const BOOKING_TYPES = ["flight", "hotel", "visa", "transport"] as const;
+export const BOOKING_STATUSES = ["confirmed", "pending", "cancelled"] as const;
+/** Statuses a form may set; cancelling is its own request (POST /bookings/:id/cancel). */
+export const OPEN_BOOKING_STATUSES = ["confirmed", "pending"] as const;
+/** Worked out by the API from the price and the amount paid. */
+export const BOOKING_PAYMENT_STATUSES = ["unpaid", "partial", "paid"] as const;
+/** Filters and sorting of the bookings table. */
+export const BOOKING_SORTS = ["createdAt", "date", "customerName", "amount"] as const;
+export const BOOKING_PERIODS = ["today", "week", "month"] as const;
+export const BOOKING_DATE_FIELDS = ["travel", "booked"] as const;
+
+/** How money changes hands, on the finance page and on bookings. */
+export const PAYMENT_METHODS = ["Cash", "CIB", "BaridiMob", "Bank Transfer", "Cheque"] as const;
 
 export const TRANSACTION_TYPES = ["دخل", "مصروف"] as const;
-export const FINANCE_PAYMENT_METHODS = ["Cash", "CIB", "BaridiMob", "Bank Transfer", "Cheque"] as const;
 export const TRANSACTION_STATUSES = ["مؤكد", "قيد المراجعة", "منجز"] as const;
 /** Where a ledger entry came from: typed in on the finance page, or written by a booking / Umrah payment. */
 export const LEDGER_SOURCES = ["manual", "booking", "umrah"] as const;

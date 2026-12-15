@@ -1,10 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { Briefcase, Crown, ShieldAlert, Users } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard } from "@/components/data/StatCard";
 import { useCustomerStats } from "@/lib/api/queries";
-import { cn } from "cn";
 
 /** The four counts on top of the customers page, counted by the API. */
 export function CustomerStats() {
@@ -22,22 +20,6 @@ export function CustomerStats() {
         tone="bg-red-50 text-red-600"
         warn
       />
-    </div>
-  );
-}
-
-function StatCard({ icon, label, value, tone, warn = false }: { icon: ReactNode; label: string; value?: number; tone: string; warn?: boolean }) {
-  return (
-    <div className={cn("flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-sm md:p-6", warn ? "border-red-100" : "border-gray-100")}>
-      <div className={cn("rounded-xl p-3 md:p-4 [&_svg]:size-6", tone)}>{icon}</div>
-      <div>
-        <p className={cn("mb-1 text-sm", warn ? "font-medium text-red-500" : "text-muted-foreground")}>{label}</p>
-        {value === undefined ? (
-          <Skeleton className="h-8 w-12" />
-        ) : (
-          <p className={cn("text-2xl font-bold", warn ? "text-red-700" : "text-gray-900")}>{value}</p>
-        )}
-      </div>
     </div>
   );
 }

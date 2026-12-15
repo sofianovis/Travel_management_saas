@@ -64,7 +64,7 @@ describe('tokens are not trusted for role or branch', () => {
     const emp = await api.addStaff(adminB, 'employee', branchB1);
 
     await api.patch(`/settings/users/${emp.user.id}`, adminB.token, { branchId: branchB2 });
-    const booking = await api.post('/bookings', emp.token, { customerName: 'عميل', type: 'طيران', amount: 100 });
+    const booking = await api.post('/bookings', emp.token, { customerName: 'عميل', type: 'flight', amount: 100 });
     expect(booking.json.branchId).toBe(branchB2);
 
     await api.patch(`/settings/users/${emp.user.id}`, adminB.token, { role: 'admin' });

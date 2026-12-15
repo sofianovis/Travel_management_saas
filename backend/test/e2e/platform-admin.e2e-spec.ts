@@ -78,7 +78,7 @@ describe('agency management', () => {
   it('refuses to delete an agency with invoices, without deleting anything', async () => {
     expect((await api.del(`/system-admin/agencies/${a.user.agencyId}`, platform.token)).status).toBe(400);
     await api.post('/customers', b.token, { name: 'عميل' });
-    await api.post('/bookings', b.token, { customerName: 'عميل', type: 'طيران', amount: 100, paidAmount: 100 });
+    await api.post('/bookings', b.token, { customerName: 'عميل', type: 'flight', amount: 100, paidAmount: 100 });
     const invoice = `e2e-${uniqueTag()}`;
     await api.db.query(
       `INSERT INTO "SubscriptionInvoice" (id, "agencyId", amount, "planName", status, "dueDate", "createdAt", "updatedAt")

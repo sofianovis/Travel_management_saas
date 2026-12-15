@@ -26,11 +26,10 @@ import { useCustomer, useCustomerSummary } from "@/lib/api/queries";
 import type { CustomerDetail } from "@/lib/api/types";
 import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
+import { formatMoney as money, whatsappUrl } from "@/lib/format";
 import { GENDER_LABELS } from "@/lib/labels";
-import { CustomerTypeBadge, passportState, whatsappUrl } from "./customer-utils";
+import { CustomerTypeBadge, passportState } from "./customer-utils";
 import { familyMembersOf } from "./CustomerFamilyPanel";
-
-const money = (value: number) => `${value.toLocaleString("ar-DZ")} دج`;
 
 /** Read-only customer card: identity, trips, money, family, contact, health, notes, files. */
 export function CustomerProfileDialog({

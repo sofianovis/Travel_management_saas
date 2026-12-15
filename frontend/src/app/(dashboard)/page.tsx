@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
-import { useAgencySettings, useAnnouncements, useBookings, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
+import { useAgencySettings, useAnnouncements, useBookingSummary, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
 
 const DEFAULT_MONTHLY_TARGET = 5_000_000;
 
@@ -13,12 +13,12 @@ export default function Home() {
   const { data: financeData = [] } = useFinance();
   const { data: customersData = [] } = useCustomerSummary();
   const { data: umrahPackages = [] } = useUmrahPackages();
-  const { data: bookings = [] } = useBookings();
+  const { data: bookings = [] } = useBookingSummary();
   const { data: settings } = useAgencySettings();
   const { data: announcements = [] } = useAnnouncements();
-  // Umrah packages and general bookings, read together by the KPIs below.
+  // Untyped until the Umrah split: its KPIs below still read fields the API does not send.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- typed when this page is split (step 14)
-  const packagesData: any[] = [...umrahPackages, ...bookings];
+  const packagesData: any[] = umrahPackages;
   const dashboardSettings = {
     monthlyTarget: settings?.monthlyTarget || DEFAULT_MONTHLY_TARGET,
     agencyName: settings?.agencyName || "وكالة السياحة",
@@ -86,7 +86,12 @@ export default function Home() {
   const totalPilgrims = timeFilter === "الكل" ? packagesData.reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0) : packagesData.filter((p:any) => filterByDate(p.createdAt)).reduce((sum, pkg) => sum + (pkg.pilgrims?.length || 0), 0);
   
   // Calculate Debts (Global, not filtered by time because debts are absolute)
-  const customerDebts = customersData.map(c => {
+  const linkedDebts = customersData.map(c => {
+    // Bookings know what is still due on them; cancelled ones owe nothing.
+    const bookingDebt = bookings
+      .filter(b => b.customerId === c.id && b.status !== "cancelled")
+      .reduce((sum, b) => sum + (b.amount - b.paidAmount), 0);
+
     let totalRequired = 0;
     
     // Check Hajj Packages
@@ -95,14 +100,21 @@ export default function Home() {
       customerPilgrims.forEach((p: any) => totalRequired += (pkg.prices?.[p.roomType] || 0));
     });
 
-    // Check General Bookings (they don't have pilgrims array, just customerId and amount)
-    packagesData.filter(pkg => !pkg.pilgrims && pkg.customerId === c.id).forEach(pkg => {
-      totalRequired += (Number(pkg.amount) || 0);
-    });
-
-    const totalPaid = financeData.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
-    return { ...c, debt: totalRequired - totalPaid };
-  }).filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
+    // Booking payments are already counted above; they must not pay for Umrah places.
+    const totalPaid = financeData
+      .filter(t => t.customerId === c.id && t.type === "دخل" && t.source !== "booking")
+      .reduce((sum, t) => sum + Number(t.amount), 0);
+    return { name: c.name, phone: c.phone, debt: bookingDebt + Math.max(0, totalRequired - totalPaid) };
+  });
+  // Bookings under a typed name, without a customer file: one debt per name and phone.
+  const unlinkedDebts = new Map<string, { name: string; phone: string | null; debt: number }>();
+  for (const b of bookings) {
+    if (b.customerId || b.status === "cancelled") continue;
+    const key = `${b.customerName}|${b.phone ?? ""}`;
+    const debt = (unlinkedDebts.get(key)?.debt ?? 0) + b.amount - b.paidAmount;
+    unlinkedDebts.set(key, { name: b.customerName, phone: b.phone, debt });
+  }
+  const customerDebts = [...linkedDebts, ...unlinkedDebts.values()].filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
   
   const totalDebt = customerDebts.reduce((sum, c) => sum + c.debt, 0);
 

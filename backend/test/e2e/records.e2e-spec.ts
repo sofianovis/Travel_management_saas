@@ -3,7 +3,7 @@
  * finance entries, with the exact payloads the current pages send
  * (audit B6, B7, Q6, Q7). Cross-agency access is in tenant-isolation.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, businessToday, Session, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -65,12 +65,12 @@ describe('bookings', () => {
 
   beforeAll(async () => {
     customerId = (await api.post('/customers', a.token, { name: 'عميل أ' })).json.id;
-    // What the booking modal sends today.
+    // A full booking form, plus fields the API must ignore.
     modal = {
-      customerId, customerName: 'عميل أ', phone: '0661 22 33 44', type: 'طيران',
+      customerId, customerName: 'عميل أ', phone: '0661 22 33 44', type: 'flight',
       destination: 'إسطنبول', provider: 'Air Algérie', date: '2027-01-10', returnDate: '2027-01-20', pnr: 'X7Y8Z9',
-      cost: 42000, amount: 55000, paidAmount: 55000, paymentStatus: 'مدفوع بالكامل', paymentMethod: 'نقداً',
-      passengers: '', attachments: '', notes: '', id: 'B-12345', status: 'مؤكد',
+      cost: 42000, amount: 55000, paidAmount: 55000, paymentStatus: 'unpaid', paymentMethod: 'Cash',
+      passengers: '', attachments: '', notes: '', id: 'B-12345', reference: 'B-1999-0001', status: 'confirmed',
     };
   });
 
@@ -78,7 +78,11 @@ describe('bookings', () => {
     const res = await api.post('/bookings', a.token, modal);
     expect(res.status).toBe(201);
     id = res.json.id;
-    expect(id).toMatch(/^B-[2-9A-HJ-NP-Z]{8}$/);
+    expect(id).not.toBe('B-12345');
+    expect(res.json.reference).toBe(`B-${businessToday().slice(0, 4)}-0001`);
+    // Worked out from the amounts, whatever the client claims.
+    expect(res.json.paymentStatus).toBe('paid');
+    expect(res.json.createdBy).toEqual({ id: a.user.id, name: a.user.name });
     expect(res.json).toMatchObject({ agencyId: a.user.agencyId, branchId: a.user.branchId, amount: 55000 });
   });
 
@@ -91,13 +95,13 @@ describe('bookings', () => {
 
   it('accepts the whole booking back on a status change, ignoring agency and branch', async () => {
     const current = (await api.get(`/bookings/${id}`, a.token)).json;
-    const res = await api.patch(`/bookings/${id}`, a.token, { ...current, status: 'ملغى', branchId: b.user.branchId, agencyId: b.user.agencyId });
+    const res = await api.patch(`/bookings/${id}`, a.token, { ...current, status: 'pending', branchId: b.user.branchId, agencyId: b.user.agencyId });
     expect(res.status).toBe(200);
-    expect(res.json).toMatchObject({ status: 'ملغى', branchId: a.user.branchId, agencyId: a.user.agencyId });
+    expect(res.json).toMatchObject({ status: 'pending', branchId: a.user.branchId, agencyId: a.user.agencyId });
   });
 
-  it('checks paid <= price against the stored price on partial updates', async () => {
-    expect((await api.patch(`/bookings/${id}`, a.token, { paidAmount: 70000 })).status).toBe(400);
+  it('refuses a price below what was already paid', async () => {
+    expect((await api.patch(`/bookings/${id}`, a.token, { amount: 50000 })).status).toBe(400);
   });
 
   it('deletes, then 404', async () => {

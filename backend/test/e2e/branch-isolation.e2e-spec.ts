@@ -15,7 +15,7 @@ let lost: Session; // employee with no branch
 let b1: string;
 let b2: string;
 
-const book = (s: Session, extra: object = {}) => api.post('/bookings', s.token, { customerName: 'عميل', type: 'طيران', amount: 1000, ...extra });
+const book = (s: Session, extra: object = {}) => api.post('/bookings', s.token, { customerName: 'عميل', type: 'flight', amount: 1000, ...extra });
 
 beforeAll(async () => {
   api = await startApi();
@@ -41,18 +41,24 @@ describe('bookings are branch-scoped for staff', () => {
   });
 
   it('staff list only their branch, even with ?branchId=all', async () => {
-    const list = (await api.get('/bookings?branchId=all', emp1.token)).json as Array<{ id: string }>;
+    const list = (await api.get('/bookings?branchId=all', emp1.token)).json.items as Array<{ id: string }>;
     expect(list.map((x) => x.id)).toEqual([k1]);
+    for (const path of ['summary', 'stats']) {
+      const json = (await api.get(`/bookings/${path}?branchId=all`, emp1.token)).json;
+      expect(path === 'summary' ? json.map((x: { id: string }) => x.id) : json.bookedToday, path).toEqual(path === 'summary' ? [k1] : 1);
+    }
   });
 
   it("staff cannot read or edit another branch's booking (404)", async () => {
     expect((await api.get(`/bookings/${k2}`, emp1.token)).status).toBe(404);
     expect((await api.patch(`/bookings/${k2}`, emp1.token, { notes: 'x' })).status).toBe(404);
+    expect((await api.post(`/bookings/${k2}/payments`, emp1.token, { direction: 'payment', amount: 1, method: 'Cash' })).status).toBe(404);
+    expect((await api.post(`/bookings/${k2}/cancel`, emp1.token, { refundAmount: 0 })).status).toBe(404);
   });
 
   it('admins see every branch and can filter one', async () => {
-    expect((await api.get('/bookings', admin.token)).json).toHaveLength(2);
-    expect((await api.get(`/bookings?branchId=${b2}`, admin.token)).json).toHaveLength(1);
+    expect((await api.get('/bookings', admin.token)).json.total).toBe(2);
+    expect((await api.get(`/bookings?branchId=${b2}`, admin.token)).json.total).toBe(1);
   });
 
   it('only admins delete', async () => {

@@ -19,7 +19,7 @@ beforeAll(async () => {
   b = await api.registerAgency('b');
 
   owned.customer = (await api.post('/customers', a.token, { name: 'عميل أ' })).json.id;
-  owned.booking = (await api.post('/bookings', a.token, { customerName: 'عميل أ', type: 'طيران', amount: 1000 })).json.id;
+  owned.booking = (await api.post('/bookings', a.token, { customerName: 'عميل أ', type: 'flight', amount: 1000 })).json.id;
   owned.finance = (await api.post('/finance', a.token, { type: 'دخل', category: 'أخرى', amount: 50, date: '2026-12-13' })).json.id;
   owned.shift = (await api.post('/shifts/open', a.token, { startingCash: 0 })).json.id;
   owned.pkg = (await api.post('/umrah', a.token, { name: 'عمرة أ', capacity: 5, prices: { quad: 1000 } })).json.id;
@@ -37,6 +37,8 @@ describe("another agency cannot touch A's records", () => {
     ['DELETE customer', () => ['DELETE', `/customers/${owned.customer}`]],
     ['GET booking', () => ['GET', `/bookings/${owned.booking}`]],
     ['PATCH booking', () => ['PATCH', `/bookings/${owned.booking}`, { notes: 'x' }]],
+    ['booking payment', () => ['POST', `/bookings/${owned.booking}/payments`, { direction: 'payment', amount: 1, method: 'Cash' }]],
+    ['booking cancel', () => ['POST', `/bookings/${owned.booking}/cancel`, { refundAmount: 0 }]],
     ['DELETE booking', () => ['DELETE', `/bookings/${owned.booking}`]],
     ['GET finance entry', () => ['GET', `/finance/${owned.finance}`]],
     ['PATCH finance entry', () => ['PATCH', `/finance/${owned.finance}`, { notes: 'x' }]],
@@ -63,7 +65,7 @@ describe("another agency cannot touch A's records", () => {
   });
 
   it("does not list A's records", async () => {
-    for (const path of ['/customers', '/customers/summary', '/bookings', '/finance', '/shifts', '/umrah', '/activity']) {
+    for (const path of ['/customers', '/customers/summary', '/bookings', '/bookings/summary', '/finance', '/shifts', '/umrah', '/activity']) {
       const res = await api.get(path, b.token);
       expect(res.status, path).toBe(200);
       // Paged lists answer { items, total, ... }; the others a plain array.
@@ -87,7 +89,7 @@ describe("another agency cannot touch A's records", () => {
 
 describe("B cannot reference A's records from its own", () => {
   it("refuses A's customer on a booking, finance entry or Umrah booking", async () => {
-    expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'طيران', amount: 1, customerId: owned.customer })).status).toBe(400);
+    expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'flight', amount: 1, customerId: owned.customer })).status).toBe(400);
     expect((await api.post('/finance', b.token, { type: 'دخل', category: 'أخرى', amount: 1, date: '2026-12-13', customerId: owned.customer })).status).toBe(400);
     const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', prices: { quad: 1 } })).json.id;
     const res = await api.post(`/umrah/${pkgB}/book`, b.token, {
@@ -97,7 +99,7 @@ describe("B cannot reference A's records from its own", () => {
   });
 
   it("refuses A's branch on a booking or a till shift", async () => {
-    expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'طيران', amount: 1, branchId: a.user.branchId })).status).toBe(400);
+    expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'flight', amount: 1, branchId: a.user.branchId })).status).toBe(400);
     expect((await api.post('/shifts/open', b.token, { startingCash: 0, branchId: a.user.branchId })).status).toBe(400);
   });
 

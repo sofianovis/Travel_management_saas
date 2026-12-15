@@ -1,6 +1,7 @@
 import { OmitType, PartialType } from '@nestjs/mapped-types';
-import { IsIn, IsString, Length } from 'class-validator';
-import { Trim } from '../../common/validation/transforms.js';
+import { IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { Trim, TrimToUndefined } from '../../common/validation/transforms.js';
+import { PageQueryDto } from '../../common/pagination.js';
 import { MSG } from '../../common/validation/rules.js';
 import {
   OptionalAmount,
@@ -10,24 +11,34 @@ import {
   OptionalPhone,
   OptionalRequiredChoice,
   OptionalText,
+  RequiredAmount,
 } from '../../common/validation/fields.js';
+import { PAYMENT_METHODS } from '../../finance/dto/finance.dto.js';
 
 /**
- * Allowed values, matching the bookings page and booking modal.
- * Stored as text and guarded by a database CHECK that must list exactly
- * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
- * Arabic labels come with the page rewrites (roadmap steps 12-14).
- * 'قيد المعالجة' is the schema default, kept so legacy rows stay editable.
+ * Allowed values. Stored as English keys (the page shows Arabic labels) and
+ * guarded by a database CHECK that must list exactly these values
+ * (prisma/MIGRATIONS.md; db-guards.spec.ts). Payment methods are the finance
+ * ledger's own list, so a booking payment needs no translation.
  */
-export const BOOKING_TYPES = ['طيران', 'فندق', 'فيزا', 'نقل'] as const;
-export const BOOKING_STATUSES = ['مؤكد', 'قيد الانتظار', 'ملغى', 'قيد المعالجة'] as const;
-export const PAYMENT_STATUSES = ['غير مدفوع', 'مدفوع جزئياً', 'مدفوع بالكامل'] as const;
-export const PAYMENT_METHODS = ['نقداً', 'تحويل بنكي', 'بريدي موب', 'شيك'] as const;
+export const BOOKING_TYPES = ['flight', 'hotel', 'visa', 'transport'] as const;
+export const BOOKING_STATUSES = ['confirmed', 'pending', 'cancelled'] as const;
+/** Statuses a form may set. Cancelling has its own request, because it settles the money. */
+export const OPEN_BOOKING_STATUSES = ['confirmed', 'pending'] as const;
+/** Worked out by the API from the price and the amount paid; never accepted from the client. */
+export const PAYMENT_STATUSES = ['unpaid', 'partial', 'paid'] as const;
+
+/** Filters, sorting and request options (not stored). */
+export const PERIODS = ['today', 'week', 'month'] as const;
+export const DATE_FIELDS = ['travel', 'booked'] as const;
+export const BOOKING_SORTS = ['createdAt', 'date', 'customerName', 'amount'] as const;
+export const SORT_DIRECTIONS = ['asc', 'desc'] as const;
+export const MONEY_DIRECTIONS = ['payment', 'refund'] as const;
 
 /**
- * Booking fields a user may set. Not accepted from the client: `id` (the
- * server generates the booking reference), `agencyId`, `shiftId`,
- * `createdAt` and relations.
+ * Booking fields a user may set. Not accepted from the client: `id` and
+ * `reference` (the server numbers bookings), `paymentStatus`, `agencyId`,
+ * `createdById`, `shiftId`, `createdAt` and relations.
  */
 export class CreateBookingDto {
   /** Must be a customer of the caller's agency (checked in the service). */
@@ -54,11 +65,11 @@ export class CreateBookingDto {
   /** Airline booking reference. */
   @OptionalText(50) pnr?: string | null;
 
-  @OptionalRequiredChoice(BOOKING_STATUSES) status?: string;
-  @OptionalRequiredChoice(PAYMENT_STATUSES) paymentStatus?: string;
+  @OptionalRequiredChoice(OPEN_BOOKING_STATUSES) status?: string;
   @OptionalAmount('السعر') amount?: number;
-  @OptionalAmount('المبلغ المدفوع') paidAmount?: number;
   @OptionalAmount('التكلفة') cost?: number;
+  /** Received when the booking is made; later payments go to POST /bookings/:id/payments. */
+  @OptionalAmount('المبلغ المدفوع') paidAmount?: number;
   @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
 
   @OptionalText(2000) passengers?: string | null;
@@ -75,8 +86,60 @@ export class CreateBookingDto {
 }
 
 /**
- * Every field optional. The branch of an existing booking cannot be changed
- * here: the page sends the whole booking back (including its branchId) on
- * status changes, and moving bookings between branches is not a feature.
+ * Every field optional. Money already received is not edited here: it moves
+ * through payments, refunds and cancelling, so each movement says how much
+ * changed hands and how. The branch of a booking cannot be changed.
  */
-export class UpdateBookingDto extends PartialType(OmitType(CreateBookingDto, ['branchId'] as const)) {}
+export class UpdateBookingDto extends PartialType(
+  OmitType(CreateBookingDto, ['branchId', 'paidAmount', 'paymentMethod'] as const),
+) {}
+
+/** `POST /bookings/:id/payments`: money received from, or given back to, the customer now. */
+export class BookingPaymentDto {
+  @IsIn(MONEY_DIRECTIONS, { message: 'نوع العملية غير صالح' })
+  direction: (typeof MONEY_DIRECTIONS)[number];
+
+  /** The amount of this movement, not the new total. */
+  @RequiredAmount('المبلغ', { positive: true })
+  amount: number;
+
+  @IsIn(PAYMENT_METHODS, { message: 'طريقة الدفع غير صالحة' })
+  method: string;
+}
+
+/** `POST /bookings/:id/cancel`. What is not refunded stays as a cancellation fee. */
+export class CancelBookingDto {
+  /** Required even when 0, so keeping the money is always a choice. */
+  @RequiredAmount('مبلغ الاسترجاع')
+  refundAmount: number;
+
+  /** How the refund is paid out; the booking's own method when left out. */
+  @OptionalChoice(PAYMENT_METHODS) method?: string | null;
+}
+
+/** `GET /bookings`: one page of the bookings the caller may see. */
+export class ListBookingsQueryDto extends PageQueryDto {
+  /** Admins only: one branch, or "all". Staff always see their own (readScope). */
+  @IsOptional()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  branchId?: string;
+
+  /** Matches the booking number, customer, phone, PNR, destination or provider (case-insensitive). */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(100, { message: MSG.tooLong(100) })
+  search?: string;
+
+  @OptionalRequiredChoice(BOOKING_TYPES) type?: string;
+  @OptionalRequiredChoice(BOOKING_STATUSES) status?: string;
+  @OptionalRequiredChoice(PAYMENT_STATUSES) paymentStatus?: string;
+
+  @OptionalRequiredChoice(PERIODS) period?: (typeof PERIODS)[number];
+  /** The date `period` looks at: travel date (default) or the day the booking was made. */
+  @OptionalRequiredChoice(DATE_FIELDS) dateField?: (typeof DATE_FIELDS)[number];
+
+  @OptionalRequiredChoice(BOOKING_SORTS) sort?: (typeof BOOKING_SORTS)[number];
+  @OptionalRequiredChoice(SORT_DIRECTIONS) direction?: (typeof SORT_DIRECTIONS)[number];
+}

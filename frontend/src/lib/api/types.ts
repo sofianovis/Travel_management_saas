@@ -19,9 +19,11 @@ export type BloodType = ValueOf<typeof V.BLOOD_TYPES>;
 export type BookingType = ValueOf<typeof V.BOOKING_TYPES>;
 export type BookingStatus = ValueOf<typeof V.BOOKING_STATUSES>;
 export type BookingPaymentStatus = ValueOf<typeof V.BOOKING_PAYMENT_STATUSES>;
-export type BookingPaymentMethod = ValueOf<typeof V.BOOKING_PAYMENT_METHODS>;
+export type BookingSort = ValueOf<typeof V.BOOKING_SORTS>;
+export type BookingPeriod = ValueOf<typeof V.BOOKING_PERIODS>;
+export type BookingDateField = ValueOf<typeof V.BOOKING_DATE_FIELDS>;
+export type PaymentMethod = ValueOf<typeof V.PAYMENT_METHODS>;
 export type TransactionType = ValueOf<typeof V.TRANSACTION_TYPES>;
-export type FinancePaymentMethod = ValueOf<typeof V.FINANCE_PAYMENT_METHODS>;
 export type TransactionStatus = ValueOf<typeof V.TRANSACTION_STATUSES>;
 export type LedgerSource = ValueOf<typeof V.LEDGER_SOURCES>;
 export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
@@ -198,6 +200,8 @@ export interface Page<T> {
 
 export interface Booking {
   id: string;
+  /** Number shown to staff and customers, e.g. "B-2026-0001". */
+  reference: string;
   agencyId: string;
   branchId: string | null;
   customerId: string | null;
@@ -215,12 +219,30 @@ export interface Booking {
   paidAmount: number;
   cost: number;
   notes: string | null;
-  paymentMethod: BookingPaymentMethod | null;
+  /** Method of the last payment or refund. */
+  paymentMethod: PaymentMethod | null;
   passengers: string | null;
   attachmentFileId: string | null;
   attachmentFile: StoredFileSummary | null;
   createdAt: Timestamp;
+  createdById: string | null;
+  /** Null for bookings made before step 14, or when that user was deleted. */
+  createdBy: { id: string; name: string } | null;
   shiftId: string | null;
+}
+
+/** GET /bookings/summary: what the dashboard and the search need. */
+export type BookingSummary = Pick<
+  Booking,
+  "id" | "reference" | "customerId" | "customerName" | "phone" | "type" | "pnr" | "date" | "status" | "amount" | "paidAmount" | "createdAt"
+>;
+
+/** GET /bookings/stats. */
+export interface BookingStats {
+  bookedToday: number;
+  pending: number;
+  /** Still to be paid, over bookings that are not cancelled. */
+  outstanding: number;
 }
 
 // --- Finance --------------------------------------------------------------
@@ -234,7 +256,6 @@ export interface FinanceTransaction {
   category: string;
   amount: number;
   cost: number;
-  /** Finance entries use FINANCE_PAYMENT_METHODS; booking and Umrah entries use the Arabic booking methods. */
   method: string;
   status: TransactionStatus;
   ref: string | null;

@@ -3,7 +3,8 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CreditCard, LogOut, Menu, Plane, Search, Ticket, Users } from "lucide-react";
-import { useBookings, useBranches, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
+import { useBookingSummary, useBranches, useCustomerSummary, useFinance, useUmrahPackages } from "@/lib/api";
+import { BOOKING_TYPE_LABELS } from "@/lib/labels";
 import {
   getServerSessionSnapshot,
   getSessionSnapshot,
@@ -88,7 +89,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const searching = term.length >= 2;
   const customers = useCustomerSummary(searching);
   const packages = useUmrahPackages(searching);
-  const bookings = useBookings(searching);
+  const bookings = useBookingSummary(searching);
   const finance = useFinance(searching);
   const isSearching = searching && [customers, packages, bookings, finance].some((q) => q.isPending);
 
@@ -114,8 +115,8 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
       }
     }
     for (const b of bookings.data ?? []) {
-      if (has(b.customerName) || has(b.pnr) || has(b.id)) {
-        found.push({ type: "حجز", id: b.id, title: `حجز ${b.type} - ${b.customerName}`, subtitle: `PNR: ${b.pnr || "N/A"}`, url: "/bookings" });
+      if (has(b.customerName) || has(b.pnr) || has(b.reference)) {
+        found.push({ type: "حجز", id: b.id, title: `حجز ${BOOKING_TYPE_LABELS[b.type]} - ${b.customerName}`, subtitle: [b.reference, b.pnr].filter(Boolean).join(" · "), url: `/bookings?q=${b.reference}` });
       }
     }
     for (const t of finance.data ?? []) {

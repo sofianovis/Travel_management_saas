@@ -95,7 +95,7 @@ describe('a booking attachment', () => {
   });
 
   it("once attached, follows the booking's branch scope", async () => {
-    const booking = (await api.post('/bookings', emp1.token, { customerName: 'عميل', type: 'طيران', amount: 1000, attachmentFileId: fileId })).json;
+    const booking = (await api.post('/bookings', emp1.token, { customerName: 'عميل', type: 'flight', amount: 1000, attachmentFileId: fileId })).json;
     bookingId = booking.id;
     expect(booking.attachmentFile.id).toBe(fileId);
     expect((await download(emp1.token, fileId)).status).toBe(200);
@@ -105,7 +105,7 @@ describe('a booking attachment', () => {
   });
 
   it('cannot be attached twice', async () => {
-    const res = await api.post('/bookings', emp1.token, { customerName: 'عميل 2', type: 'طيران', amount: 1, attachmentFileId: fileId });
+    const res = await api.post('/bookings', emp1.token, { customerName: 'عميل 2', type: 'flight', amount: 1, attachmentFileId: fileId });
     expect(res.status).toBe(400);
   });
 
