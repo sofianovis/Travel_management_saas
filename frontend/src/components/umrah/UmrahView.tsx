@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Armchair, Moon, PlaneTakeoff, Plus, Search, Users, Wallet } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
 import { StatCard } from "@/components/data/StatCard";
 import { useSessionUser } from "@/components/shell/SessionContext";
@@ -12,15 +13,13 @@ import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { isAgencyAdmin, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
-import { formatMoney } from "@/lib/format";
-import { PACKAGE_STATUS_OPTIONS } from "@/lib/labels";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useOptions } from "@/lib/i18n/use-options";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
 import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
 import { PackageTable } from "./PackageTable";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
-
-const STATUS_CHOICES: Array<{ value: PackageStatus | ""; label: string }> = [{ value: "", label: "الكل" }, ...PACKAGE_STATUS_OPTIONS];
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [PackageListParams, (next: Partial<PackageListParams>) => void] {
@@ -54,6 +53,14 @@ function useListParams(): [PackageListParams, (next: Partial<PackageListParams>)
 
 /** The Umrah page: numbers, filters and the paged list of packages. Each package has its own page. */
 export function UmrahView() {
+  const t = useTranslations("umrah");
+  const common = useTranslations("common");
+  const money = useMoney();
+  const options = useOptions();
+  const statuses: Array<{ value: PackageStatus | ""; label: string }> = [
+    { value: "", label: common("all") },
+    ...options("packageStatus", PACKAGE_STATUSES),
+  ];
   const admin = isAgencyAdmin(useSessionUser());
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useUmrahPage(params);
@@ -76,39 +83,39 @@ export function UmrahView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Moon className="text-primary" aria-hidden /> رحلات الحج والعمرة
+            <Moon className="text-primary" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">البرامج والحجوزات والتأشيرات وتسكين المعتمرين.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <Button onClick={() => setFormTarget({ kind: "create" })}>
-          <Plus aria-hidden /> برنامج جديد
+          <Plus aria-hidden /> {t("new")}
         </Button>
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
-        <StatCard icon={<PlaneTakeoff aria-hidden />} label="برامج مفتوحة للتسجيل" value={stats?.open} tone="bg-green-50 text-green-700" />
-        <StatCard icon={<Armchair aria-hidden />} label="مقاعد شاغرة فيها" value={stats?.freeSeats} tone="bg-amber-50 text-amber-600" />
-        <StatCard icon={<Users aria-hidden />} label="المعتمرون المسجلون" value={stats?.pilgrims} tone="bg-blue-50 text-blue-600" />
+        <StatCard icon={<PlaneTakeoff aria-hidden />} label={t("stats.open")} value={stats?.open} tone="bg-green-50 text-green-700" />
+        <StatCard icon={<Armchair aria-hidden />} label={t("stats.freeSeats")} value={stats?.freeSeats} tone="bg-amber-50 text-amber-600" />
+        <StatCard icon={<Users aria-hidden />} label={t("stats.pilgrims")} value={stats?.pilgrims} tone="bg-blue-50 text-blue-600" />
         <StatCard
           icon={<Wallet aria-hidden />}
-          label="مستحقات لم تُدفع بعد"
-          value={stats && formatMoney(stats.outstanding)}
+          label={t("stats.outstanding")}
+          value={stats && money(stats.outstanding)}
           tone="bg-red-50 text-red-600"
           warn
         />
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label="قائمة البرامج">
+      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
         <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
-          <ChoiceButtons label="حالة البرنامج" options={STATUS_CHOICES} value={params.status} onChange={(status) => setParams({ status, page: 1 })} />
+          <ChoiceButtons label={t("status")} options={statuses} value={params.status} onChange={(status) => setParams({ status, page: 1 })} />
           <div className="relative w-full md:w-96">
             <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="البرنامج، الفندق، اسم معتمر، جواز، رقم حجز..."
-              aria-label="البحث في برامج العمرة"
+              placeholder={t("searchHint")}
+              aria-label={t("search")}
               className="ps-9"
             />
           </div>

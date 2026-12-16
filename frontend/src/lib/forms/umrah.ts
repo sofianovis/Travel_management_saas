@@ -1,7 +1,8 @@
 import { z } from "zod";
 import type { RoomType, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_STATUSES, PAYMENT_METHODS, ROOM_TYPES } from "@/lib/api/values";
-import { amountText, optionalDate, optionalPhone, optionalText, requiredText } from "./fields";
+import { tr } from "@/lib/i18n/browser";
+import { amountText, optionalDate, optionalPhone, optionalText, requiredText, type FieldLabel } from "./fields";
 
 /** The API's limits (backend: umrah.dto.ts). */
 const MAX_CAPACITY = 10_000;
@@ -11,12 +12,12 @@ const MAX_GROUP_SIZE = 50;
 export const packagePrice = (pkg: Pick<UmrahPackage, "priceQuad" | "priceTriple" | "priceDouble">, room: RoomType): number | null =>
   ({ quad: pkg.priceQuad, triple: pkg.priceTriple, double: pkg.priceDouble })[room] || null;
 
-const price = (label: string) => amountText(label, { optional: true });
+const price = (label: FieldLabel) => amountText(label, { optional: true });
 
 /** The package form; mirrors the API's CreatePackageDto. A draft may be incomplete; a package on sale may not. */
 export const packageSchema = z
   .object({
-    name: requiredText("اسم البرنامج", { max: 200 }),
+    name: requiredText(() => tr("umrah.form.name"), { max: 200 }),
     status: z.enum(PACKAGE_STATUSES),
     guideName: optionalText(200),
     flight: optionalText(200),
@@ -31,24 +32,24 @@ export const packageSchema = z
     capacity: z
       .string()
       .trim()
-      .regex(/^\d+$/, "السعة يجب أن تكون عدداً صحيحاً")
-      .refine((v) => Number(v) >= 1, "السعة يجب أن تكون مقعداً واحداً على الأقل")
-      .refine((v) => Number(v) <= MAX_CAPACITY, "السعة كبيرة جداً"),
-    priceQuad: price("سعر الغرفة الرباعية"),
-    priceTriple: price("سعر الغرفة الثلاثية"),
-    priceDouble: price("سعر الغرفة الثنائية"),
-    costFlight: price("تكلفة الطيران"),
-    costHotel: price("تكلفة الفندق"),
-    costVisa: price("تكلفة التأشيرة"),
+      .regex(/^\d+$/, { error: () => tr("umrah.rules.capacityWhole") })
+      .refine((v) => Number(v) >= 1, { error: () => tr("umrah.rules.capacityMin") })
+      .refine((v) => Number(v) <= MAX_CAPACITY, { error: () => tr("umrah.rules.capacityMax") }),
+    priceQuad: price(() => tr("umrah.rules.priceQuad")),
+    priceTriple: price(() => tr("umrah.rules.priceTriple")),
+    priceDouble: price(() => tr("umrah.rules.priceDouble")),
+    costFlight: price(() => tr("umrah.rules.costFlight")),
+    costHotel: price(() => tr("umrah.rules.costHotel")),
+    costVisa: price(() => tr("umrah.rules.costVisa")),
   })
   .refine((v) => !v.departure || !v.returnDate || v.returnDate >= v.departure, {
     path: ["returnDate"],
-    message: "تاريخ العودة لا يمكن أن يسبق تاريخ الانطلاق",
+    error: () => tr("umrah.rules.returnBefore"),
   })
-  .refine((v) => v.status !== "open" || v.departure !== "", { path: ["departure"], message: "حدد تاريخ الانطلاق قبل فتح التسجيل" })
+  .refine((v) => v.status !== "open" || v.departure !== "", { path: ["departure"], error: () => tr("umrah.rules.openDeparture") })
   .refine((v) => v.status !== "open" || [v.priceQuad, v.priceTriple, v.priceDouble].some((p) => Number(p) > 0), {
     path: ["priceQuad"],
-    message: "حدد سعر نوع واحد من الغرف على الأقل قبل فتح التسجيل",
+    error: () => tr("umrah.rules.openPrice"),
   });
 
 export type PackageFormValues = z.input<typeof packageSchema>;
@@ -117,19 +118,19 @@ export const toPackagePayload = (values: z.output<typeof packageSchema>) => ({
 /** The booking form: one payer, the travellers with their room and price, and what is paid now. */
 export const umrahBookingSchema = z
   .object({
-    customerId: z.string().min(1, "اختر العميل الدافع من القائمة"),
+    customerId: z.string().min(1, { error: () => tr("umrah.rules.payer") }),
     customerName: z.string(),
     pilgrims: z
-      .array(z.object({ customerId: z.string(), name: z.string(), roomType: z.enum(ROOM_TYPES), price: amountText("السعر") }))
-      .min(1, "أضف معتمراً واحداً على الأقل")
-      .max(MAX_GROUP_SIZE, `لا يمكن تسجيل أكثر من ${MAX_GROUP_SIZE} معتمراً في عملية واحدة`),
-    paidAmount: amountText("المبلغ المدفوع", { optional: true }),
+      .array(z.object({ customerId: z.string(), name: z.string(), roomType: z.enum(ROOM_TYPES), price: amountText(() => tr("umrah.rules.price")) }))
+      .min(1, { error: () => tr("umrah.rules.onePilgrim") })
+      .max(MAX_GROUP_SIZE, { error: () => tr("umrah.rules.tooMany", { max: String(MAX_GROUP_SIZE) }) }),
+    paidAmount: amountText(() => tr("umrah.rules.paid"), { optional: true }),
     paymentMethod: z.enum(PAYMENT_METHODS),
     notes: optionalText(5000),
   })
   .refine((v) => !(Number(v.paidAmount) > sumPrices(v.pilgrims)), {
     path: ["paidAmount"],
-    message: "المبلغ المدفوع لا يمكن أن يتجاوز ثمن الحجز",
+    error: () => tr("umrah.rules.paidTooMuch"),
   });
 
 export type UmrahBookingFormValues = z.input<typeof umrahBookingSchema>;
@@ -149,7 +150,7 @@ export const toUmrahBookingPayload = ({ customerId, pilgrims, paidAmount, paymen
 
 /** A customer file created while booking; the rest is completed later on the customers page. */
 export const quickCustomerSchema = z.object({
-  name: requiredText("الاسم الكامل", { max: 200 }),
+  name: requiredText(() => tr("umrah.rules.fullName"), { max: 200 }),
   phone: optionalPhone,
   passport: optionalText(30),
   dateOfBirth: optionalDate,

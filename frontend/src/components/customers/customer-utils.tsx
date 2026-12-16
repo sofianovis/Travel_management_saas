@@ -5,6 +5,7 @@ import type { Customer, CustomerType } from "@/lib/api/types";
 import type { CustomerListParams } from "@/lib/api/queries";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
 import { tr } from "@/lib/i18n/browser";
+import { isAlgerian } from "@/lib/nationality";
 import { cn } from "cn";
 
 const DAY = 86_400_000;
@@ -47,7 +48,7 @@ const csvColumns = (): CsvColumn<Customer>[] => [
   [tr("customers.csv.phone"), (c) => c.phone],
   [tr("customers.csv.email"), (c) => c.email],
   [tr("customers.csv.birth"), (c) => c.dateOfBirth],
-  [tr("customers.csv.nationality"), (c) => c.nationality],
+  [tr("customers.csv.nationality"), (c) => (isAlgerian(c.nationality) ? tr("labels.nationality.algerian") : c.nationality)],
   [tr("customers.csv.blood"), (c) => c.bloodType],
   [tr("customers.csv.health"), (c) => c.healthIssues],
 ];

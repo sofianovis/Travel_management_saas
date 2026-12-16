@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,13 +19,15 @@ import { UMRAH_KEYS } from "./umrah-utils";
 
 /** Confirms deleting a package. The API refuses while it has pilgrims or money kept on it, and says why. */
 export function PackageDeleteDialog({ pkg, onClose }: { pkg: Pick<UmrahPackage, "id" | "name"> | null; onClose: () => void }) {
+  const t = useTranslations("umrah.delete");
+  const common = useTranslations("common");
   const run = useApiAction();
   const [busy, setBusy] = useState(false);
 
   const remove = async () => {
     if (!pkg) return;
     setBusy(true);
-    await run(() => api.del(`/umrah/${pkg.id}`), { success: "تم حذف البرنامج", invalidate: UMRAH_KEYS });
+    await run(() => api.del(`/umrah/${pkg.id}`), { success: t("done"), invalidate: UMRAH_KEYS });
     setBusy(false);
     onClose();
   };
@@ -33,11 +36,11 @@ export function PackageDeleteDialog({ pkg, onClose }: { pkg: Pick<UmrahPackage, 
     <AlertDialog open={pkg !== null} onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>حذف برنامج {pkg?.name}؟</AlertDialogTitle>
-          <AlertDialogDescription>الحذف نهائي، ولا يمكن حذف برنامج ما زال فيه معتمرون أو رسوم إلغاء محتفظ بها.</AlertDialogDescription>
+          <AlertDialogTitle>{t("title", { name: pkg?.name ?? "" })}</AlertDialogTitle>
+          <AlertDialogDescription>{t("body")}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>رجوع</AlertDialogCancel>
+          <AlertDialogCancel>{common("back")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={busy}
@@ -47,7 +50,7 @@ export function PackageDeleteDialog({ pkg, onClose }: { pkg: Pick<UmrahPackage, 
               void remove();
             }}
           >
-            حذف
+            {common("delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

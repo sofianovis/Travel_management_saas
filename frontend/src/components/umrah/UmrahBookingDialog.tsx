@@ -5,6 +5,7 @@ import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2, Plus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
+import { useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
@@ -16,12 +17,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
 import type { Customer, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { ROOM_TYPES } from "@/lib/api/values";
+import { PAYMENT_METHODS, ROOM_TYPES } from "@/lib/api/values";
 import { familyMembersOf } from "@/lib/family";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { packagePrice, sumPrices, toUmrahBookingPayload, umrahBookingSchema, type UmrahBookingFormValues } from "@/lib/forms/umrah";
-import { formatMoney } from "@/lib/format";
-import { PAYMENT_METHOD_OPTIONS, ROOM_TYPE_LABELS, ROOM_TYPE_OPTIONS } from "@/lib/labels";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useOptions } from "@/lib/i18n/use-options";
+import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { QuickCustomer } from "./QuickCustomer";
 import { UMRAH_KEYS, freeSeats } from "./umrah-utils";
 
@@ -46,12 +48,13 @@ export function UmrahBookingDialog({ packageId, onClose }: { packageId: string |
 
 /** The package with its pilgrims: the form needs to know who is already on the trip. */
 function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }) {
+  const t = useTranslations("umrah.booking");
   const { data: pkg } = useUmrahPackage(packageId);
   if (pkg) return <BookingForm pkg={pkg} onDone={onDone} />;
   return (
     <div className="space-y-4 p-6">
-      <DialogTitle>حجز جديد</DialogTitle>
-      <DialogDescription className="sr-only">جارٍ تحميل البرنامج</DialogDescription>
+      <DialogTitle>{t("new")}</DialogTitle>
+      <DialogDescription className="sr-only">{t("loading")}</DialogDescription>
       <Skeleton className="h-40 w-full" />
     </div>
   );
@@ -60,6 +63,12 @@ function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }
 type Person = Pick<Customer, "id" | "name" | "tags">;
 
 function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => void }) {
+  const t = useTranslations("umrah.booking");
+  const common = useTranslations("common");
+  const payments = useTranslations("payments");
+  const money = useMoney();
+  const options = useOptions();
+  const stored = useStoredLabels();
   const run = useApiAction();
   const { data: everyone = [] } = useCustomerSummary();
   const seats = freeSeats(pkg);
@@ -87,9 +96,9 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
 
   /** The API refuses these too; saying so now saves filling in the rest. */
   const refusal = (person: Person, travelling: boolean): string | null => {
-    if (person.tags.includes(BLACKLIST_TAG)) return `${person.name} مدرج في القائمة السوداء`;
-    if (travelling && onTrip.has(person.id)) return `${person.name} مسجل في هذه الرحلة من قبل`;
-    if (travelling && chosen.has(person.id)) return `${person.name} مضاف إلى هذا الحجز`;
+    if (person.tags.includes(BLACKLIST_TAG)) return t("blacklisted", { name: person.name });
+    if (travelling && onTrip.has(person.id)) return t("onTrip", { name: person.name });
+    if (travelling && chosen.has(person.id)) return t("alreadyAdded", { name: person.name });
     return null;
   };
 
@@ -111,24 +120,24 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
   const onSubmit = handleSubmit(async (values) => {
     const result = await run(() => api.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, toUmrahBookingPayload(values)), {
       invalidate: UMRAH_KEYS,
-      fallback: "تعذر تسجيل الحجز",
+      fallback: t("saveFailed"),
     });
     if (!result.ok) return;
-    toast.success(`تم تسجيل الحجز ${result.data.reference}`);
+    toast.success(t("saved", { reference: result.data.reference }));
     onDone();
   });
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
       <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
-        <DialogTitle className="text-xl font-bold">حجز جديد في {pkg.name}</DialogTitle>
-        <DialogDescription className="text-xs">المقاعد المتبقية: {seats}. حجز واحد ورصيد واحد لكل من يدفع عنهم نفس العميل.</DialogDescription>
+        <DialogTitle className="text-xl font-bold">{t("title", { name: pkg.name })}</DialogTitle>
+        <DialogDescription className="text-xs">{t("description", { seats })}</DialogDescription>
       </DialogHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <FieldGroup>
           <FieldSet>
-            <FieldLegend>العميل الدافع</FieldLegend>
+            <FieldLegend>{t("payer")}</FieldLegend>
             {creating === "payer" ? (
               <QuickCustomer
                 payer={null}
@@ -142,12 +151,12 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <div className="flex-1">
                   <CustomerPicker
-                    label="العميل"
+                    label={t("customer")}
                     name={customerName}
                     linked={customerId !== ""}
                     error={formState.errors.customerId}
-                    hint="اختر العميل من القائمة، أو أنشئ له ملفاً جديداً."
-                    linkedHint="يُسجل الحجز والدفعات باسمه."
+                    hint={t("payerHint")}
+                    linkedHint={t("payerLinked")}
                     onNameChange={(name) => setValue("customerName", name)}
                     onPick={choosePayer}
                     onUnlink={() => {
@@ -158,7 +167,7 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
                 </div>
                 {customerId === "" && (
                   <Button type="button" variant="outline" className="h-10 sm:mt-8" onClick={() => setCreating("payer")}>
-                    <UserPlus aria-hidden /> ملف جديد
+                    <UserPlus aria-hidden /> {t("newFile")}
                   </Button>
                 )}
               </div>
@@ -166,7 +175,7 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>المعتمرون ({fields.length})</FieldLegend>
+            <FieldLegend>{t("pilgrims", { count: fields.length })}</FieldLegend>
             {fields.length > 0 && (
               <ul className="divide-y rounded-xl border">
                 {fields.map((field, i) => (
@@ -174,7 +183,7 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
                     <p className="min-w-40 flex-1 self-center font-bold">{field.name}</p>
                     <RoomSelect
                       value={pilgrims[i]?.roomType ?? field.roomType}
-                      label={`غرفة ${field.name}`}
+                      label={t("roomOf", { name: field.name })}
                       onChange={(room) => {
                         setValue(`pilgrims.${i}.roomType`, room, { shouldDirty: true });
                         // The room's own price; staff can then agree another one.
@@ -188,7 +197,7 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
                       size="icon-sm"
                       className="mt-1"
                       onClick={() => remove(i)}
-                      aria-label={`إزالة ${field.name}`}
+                      aria-label={t("remove", { name: field.name })}
                     >
                       <X aria-hidden />
                     </Button>
@@ -199,16 +208,17 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
             <FieldError errors={[formState.errors.pilgrims?.root ?? (formState.errors.pilgrims as { message?: string } | undefined)]} />
             {fields.length > seats && (
               <p role="alert" className="text-sm text-destructive">
-                عدد المعتمرين أكبر من المقاعد المتبقية ({seats}).
+                {t("tooMany", { seats })}
               </p>
             )}
 
             {relatives.length > 0 && (
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">من العائلة:</span>
+                <span className="text-xs text-muted-foreground">{t("family")}</span>
                 {relatives.map((c) => (
                   <Button key={c.id} type="button" variant="outline" size="sm" onClick={() => addTraveller(c)}>
-                    <Plus aria-hidden /> {c.name} {c.familyRelation && <span className="text-muted-foreground">({c.familyRelation})</span>}
+                    <Plus aria-hidden /> {c.name}{" "}
+                    {c.familyRelation && <span className="text-muted-foreground">({stored.relation(c.familyRelation)})</span>}
                   </Button>
                 ))}
               </div>
@@ -227,10 +237,10 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <div className="flex-1">
                   <CustomerPicker
-                    label="إضافة معتمر"
+                    label={t("add")}
                     name={travellerName}
                     linked={false}
-                    hint="ابحث عن ملفه ثم اختره من القائمة."
+                    hint={t("addHint")}
                     onNameChange={setTravellerName}
                     onPick={(customer) => {
                       setTravellerName("");
@@ -245,25 +255,25 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
                   className="h-10 sm:mt-8"
                   onClick={() => setCreating("traveller")}
                   disabled={!payer}
-                  title={payer ? undefined : "اختر العميل الدافع أولاً"}
+                  title={payer ? undefined : t("payerFirst")}
                 >
-                  <UserPlus aria-hidden /> ملف جديد
+                  <UserPlus aria-hidden /> {t("newFile")}
                 </Button>
               </div>
             )}
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>الدفع</FieldLegend>
+            <FieldLegend>{t("payment")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="self-start rounded-lg bg-muted px-3 py-2">
-                <p className="text-xs text-muted-foreground">ثمن الحجز</p>
-                <p className="text-lg font-bold">{formatMoney(total)}</p>
+                <p className="text-xs text-muted-foreground">{t("total")}</p>
+                <p className="text-lg font-bold">{money(total)}</p>
               </div>
               <TextField
                 control={control}
                 name="paidAmount"
-                label="المبلغ المدفوع الآن (اختياري)"
+                label={t("paidNow")}
                 inputMode="decimal"
                 dir="ltr"
                 placeholder="0"
@@ -275,24 +285,26 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
                     className="h-10"
                     onClick={() => setValue("paidAmount", String(total), { shouldDirty: true, shouldValidate: true })}
                   >
-                    كامل المبلغ
+                    {t("fullAmount")}
                   </Button>
                 }
               />
-              {Number(paidAmount) > 0 && <SelectField control={control} name="paymentMethod" label="طريقة الدفع" options={PAYMENT_METHOD_OPTIONS} />}
+              {Number(paidAmount) > 0 && (
+                <SelectField control={control} name="paymentMethod" label={payments("method")} options={options("paymentMethod", PAYMENT_METHODS)} />
+              )}
             </div>
-            <TextField control={control} name="notes" label="ملاحظات (اختياري)" />
+            <TextField control={control} name="notes" label={t("notes")} />
           </FieldSet>
         </FieldGroup>
       </div>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
         <Button type="button" variant="outline" onClick={onDone}>
-          إلغاء
+          {common("cancel")}
         </Button>
         <Button type="submit" disabled={formState.isSubmitting || creating !== null || fields.length > seats}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
-          تسجيل الحجز
+          {t("submit")}
         </Button>
       </DialogFooter>
     </form>
@@ -300,13 +312,14 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
 }
 
 function RoomSelect({ value, label, onChange }: { value: RoomType; label: string; onChange: (room: RoomType) => void }) {
+  const options = useOptions();
   return (
     <Select value={value} onValueChange={(room) => onChange(room as RoomType)}>
       <SelectTrigger aria-label={label} className="w-32 bg-card data-[size=default]:h-10">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {ROOM_TYPE_OPTIONS.map((option) => (
+        {options("roomType", ROOM_TYPES).map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
           </SelectItem>
@@ -328,6 +341,9 @@ function PriceField({
   name: string;
   listed: number | null;
 }) {
+  const t = useTranslations("umrah.booking");
+  const labels = useTranslations("labels");
+  const money = useMoney();
   const [price, room] = useWatch({ control, name: [`pilgrims.${index}.price`, `pilgrims.${index}.roomType`] });
   const special = listed !== null && price !== "" && Number(price) !== listed;
   return (
@@ -335,14 +351,14 @@ function PriceField({
       <TextField
         control={control}
         name={`pilgrims.${index}.price`}
-        label={`سعر ${name}`}
+        label={t("priceOf", { name })}
         hideLabel
         inputMode="decimal"
         dir="ltr"
-        placeholder="السعر"
+        placeholder={t("price")}
         autoComplete="off"
         description={
-          listed === null ? `لا سعر للغرفة ال${ROOM_TYPE_LABELS[room]} في البرنامج` : special ? `سعر البرنامج: ${formatMoney(listed)}` : undefined
+          listed === null ? t("noPrice", { room: labels(`roomType.${room}`) }) : special ? t("listed", { amount: money(listed) }) : undefined
         }
       />
     </div>

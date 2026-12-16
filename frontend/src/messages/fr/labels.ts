@@ -56,7 +56,7 @@ export default {
     refunds: "Remboursements aux clients",
     other_expense: "Autres dépenses",
   },
-  packageStatus: { draft: "Brouillon", open: "Inscriptions ouvertes", closed: "Fermé", completed: "Terminé" },
+  packageStatus: { draft: "Brouillon", open: "Ouvert", closed: "Fermé", completed: "Terminé" },
   roomType: { quad: "Quadruple", triple: "Triple", double: "Double" },
   visaStatus: {
     pending: "En traitement",

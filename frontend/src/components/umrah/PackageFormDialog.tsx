@@ -3,6 +3,7 @@
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,9 @@ import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAirlines, useAirports, useApiAction, useHotels } from "@/lib/api/queries";
 import type { UmrahPackage } from "@/lib/api/types";
+import { PACKAGE_STATUSES } from "@/lib/api/values";
 import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload } from "@/lib/forms/umrah";
-import { PACKAGE_STATUS_OPTIONS } from "@/lib/labels";
+import { useOptions } from "@/lib/i18n/use-options";
 
 export type PackageFormTarget = { kind: "create" } | { kind: "edit"; pkg: UmrahPackage };
 
@@ -31,6 +33,9 @@ export function PackageFormDialog({ target, onClose }: { target: PackageFormTarg
   );
 }
 
+/** As the platform writes them in its list of hotels. */
+const CITY = { makkah: "مكة", madinah: "المدينة" };
+
 /**
  * Names to choose from, each once. The value already stored stays in the
  * list even when the platform's list no longer has it, so saving the form
@@ -44,6 +49,10 @@ function nameOptions(items: ReadonlyArray<{ name: string; detail?: string | null
 
 function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: () => void }) {
   const editing = target.kind === "edit" ? target.pkg : null;
+  const t = useTranslations("umrah.form");
+  const common = useTranslations("common");
+  const labels = useTranslations("labels");
+  const options = useOptions();
   const run = useApiAction();
   const { data: airlines = [] } = useAirlines();
   const { data: airports = [] } = useAirports();
@@ -62,9 +71,9 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
   const onSubmit = handleSubmit(async (values) => {
     const payload = toPackagePayload(values);
     const result = await run(() => (editing ? api.patch(`/umrah/${editing.id}`, payload) : api.post("/umrah", payload)), {
-      success: editing ? "تم حفظ التعديلات" : "تم إنشاء البرنامج",
+      success: editing ? t("saved") : t("created"),
       invalidate: [queryKeys.umrah],
-      fallback: "تعذر حفظ البرنامج",
+      fallback: t("saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
     if (result.ok) onDone();
@@ -74,7 +83,7 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
     name: "flight" | "departurePort" | "arrivalPort" | "makkahHotel" | "madinahHotel",
     label: string,
     items: Parameters<typeof nameOptions>[0],
-  ) => <SelectField control={control} name={name} label={label} options={nameOptions(items, editing?.[name] ?? "")} emptyLabel="غير محدد" />;
+  ) => <SelectField control={control} name={name} label={label} options={nameOptions(items, editing?.[name] ?? "")} emptyLabel={t("unset")} />;
   const amount = (name: "priceQuad" | "priceTriple" | "priceDouble" | "costFlight" | "costHotel" | "costVisa", label: string) => (
     <TextField control={control} name={name} label={label} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
   );
@@ -82,65 +91,63 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
       <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
-        <DialogTitle className="text-xl font-bold">{editing ? `تعديل ${editing.name}` : "برنامج عمرة جديد"}</DialogTitle>
-        <DialogDescription className="text-xs">يمكن حفظ المسودة ناقصة، وتُستقبل الحجوزات بعد فتح التسجيل.</DialogDescription>
+        <DialogTitle className="text-xl font-bold">{editing ? t("edit", { name: editing.name }) : t("create")}</DialogTitle>
+        <DialogDescription className="text-xs">{t("description")}</DialogDescription>
       </DialogHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <FieldGroup>
           <FieldSet>
-            <FieldLegend>البيانات الأساسية</FieldLegend>
+            <FieldLegend>{t("basics")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-              <TextField control={control} name="name" label="اسم البرنامج" placeholder="مثال: عمرة رمضان - 15 يوم" className="md:col-span-2" />
-              <SelectField control={control} name="status" label="الحالة" options={PACKAGE_STATUS_OPTIONS} />
-              <TextField control={control} name="capacity" label="عدد المقاعد" inputMode="numeric" dir="ltr" autoComplete="off" />
+              <TextField control={control} name="name" label={t("name")} placeholder={t("nameHint")} className="md:col-span-2" />
+              <SelectField control={control} name="status" label={t("status")} options={options("packageStatus", PACKAGE_STATUSES)} />
+              <TextField control={control} name="capacity" label={t("capacity")} inputMode="numeric" dir="ltr" autoComplete="off" />
             </div>
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>الرحلة</FieldLegend>
+            <FieldLegend>{t("trip")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-              <TextField control={control} name="departure" label="تاريخ الذهاب" type="date" />
-              <TextField control={control} name="departureTime" label="وقت الذهاب" type="time" />
-              <TextField control={control} name="returnDate" label="تاريخ العودة" type="date" min={departure || undefined} />
-              <TextField control={control} name="returnTime" label="وقت العودة" type="time" />
+              <TextField control={control} name="departure" label={t("departure")} type="date" />
+              <TextField control={control} name="departureTime" label={t("departureTime")} type="time" />
+              <TextField control={control} name="returnDate" label={t("return")} type="date" min={departure || undefined} />
+              <TextField control={control} name="returnTime" label={t("returnTime")} type="time" />
               {select(
                 "flight",
-                "الخطوط الجوية",
+                t("airline"),
                 airlines.map((a) => ({ name: a.name, detail: a.code })),
               )}
-              {select("departurePort", "مطار الإقلاع", airportItems)}
-              {select("arrivalPort", "مطار الوصول", airportItems)}
-              <TextField control={control} name="guideName" label="مشرف الرحلة" />
+              {select("departurePort", t("departurePort"), airportItems)}
+              {select("arrivalPort", t("arrivalPort"), airportItems)}
+              <TextField control={control} name="guideName" label={t("guide")} />
             </div>
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>الفنادق</FieldLegend>
+            <FieldLegend>{t("hotels")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {select("makkahHotel", "فندق مكة المكرمة", hotelsIn("مكة"))}
-              {select("madinahHotel", "فندق المدينة المنورة", hotelsIn("المدينة"))}
+              {select("makkahHotel", t("makkahHotel"), hotelsIn(CITY.makkah))}
+              {select("madinahHotel", t("madinahHotel"), hotelsIn(CITY.madinah))}
             </div>
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>سعر البيع للشخص حسب الغرفة</FieldLegend>
+            <FieldLegend>{t("prices")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {amount("priceQuad", "رباعية")}
-              {amount("priceTriple", "ثلاثية")}
-              {amount("priceDouble", "ثنائية")}
+              {amount("priceQuad", labels("roomType.quad"))}
+              {amount("priceTriple", labels("roomType.triple"))}
+              {amount("priceDouble", labels("roomType.double"))}
             </div>
-            {editing && editing.booked > 0 && (
-              <p className="text-xs text-muted-foreground">السعر الجديد يخص الحجوزات القادمة فقط. المعتمرون المسجلون يحتفظون بالسعر المتفق عليه.</p>
-            )}
+            {editing && editing.booked > 0 && <p className="text-xs text-muted-foreground">{t("priceNote")}</p>}
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>تكلفة المعتمر الواحد (لحساب الربح المتوقع)</FieldLegend>
+            <FieldLegend>{t("costs")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {amount("costFlight", "الطيران")}
-              {amount("costHotel", "الفنادق")}
-              {amount("costVisa", "التأشيرة والنقل")}
+              {amount("costFlight", t("flight"))}
+              {amount("costHotel", t("hotel"))}
+              {amount("costVisa", t("visa"))}
             </div>
           </FieldSet>
         </FieldGroup>
@@ -148,11 +155,11 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
         <Button type="button" variant="outline" onClick={onDone}>
-          إلغاء
+          {common("cancel")}
         </Button>
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
-          {editing ? "حفظ التعديلات" : "إنشاء البرنامج"}
+          {editing ? common("saveChanges") : t("submit")}
         </Button>
       </DialogFooter>
     </form>

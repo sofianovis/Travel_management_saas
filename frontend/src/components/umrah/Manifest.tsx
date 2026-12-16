@@ -4,6 +4,7 @@ import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTable
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -11,15 +12,18 @@ import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
 import { queryKeys, umrahPackageKey, useApiAction } from "@/lib/api/queries";
 import type { Pilgrim, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
-import { VISA_STATUSES } from "@/lib/api/values";
+import { ROOM_TYPES, VISA_STATUSES } from "@/lib/api/values";
 import { amountText } from "@/lib/forms/fields";
-import { ROOM_TYPE_OPTIONS, VISA_STATUS_LABELS, VISA_STATUS_OPTIONS } from "@/lib/labels";
+import { tr } from "@/lib/i18n/browser";
+import { useOptions } from "@/lib/i18n/use-options";
+import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { cn } from "cn";
 import { UMRAH_KEYS, VISA_STATUS_STYLE } from "./umrah-utils";
 
 type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "roomType" | "roomNumber" | "busNumber" | "price">>;
 
-const priceRule = amountText("السعر");
+/** Checked only while someone is typing, so always in the browser. */
+const priceRule = amountText(() => tr("umrah.rules.price"));
 
 /**
  * The travellers with their visa, room, bus and price, edited in place. Each
@@ -27,6 +31,10 @@ const priceRule = amountText("السعر");
  * stored one, with the API's reason in a toast.
  */
 export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContract: (pilgrim: Pilgrim) => void }) {
+  const t = useTranslations("umrah.manifest");
+  const labels = useTranslations("labels");
+  const options = useOptions();
+  const stored = useStoredLabels();
   const client = useQueryClient();
   const run = useApiAction();
   const [query, setQuery] = useState("");
@@ -50,12 +58,12 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
     (p) => (!visa || p.visaStatus === visa) && [p.name, p.nameLatin, p.passport].some((value) => value?.toLowerCase().includes(term)),
   );
 
-  if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">لا يوجد معتمرون مسجلون بعد.</p>;
+  if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
   return (
     <div>
       <div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="التصفية حسب حالة التأشيرة">
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("filter")}>
           {VISA_STATUSES.map((status) => {
             const count = pkg.pilgrims.filter((p) => p.visaStatus === status).length;
             if (count === 0 && visa !== status) return null;
@@ -67,7 +75,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
                 onClick={() => setVisa(visa === status ? null : status)}
                 className={cn("rounded-full border px-3 py-1 text-xs font-bold", VISA_STATUS_STYLE[status], visa === status && "ring-2 ring-ring")}
               >
-                {VISA_STATUS_LABELS[status]}: {count}
+                {t("count", { status: labels(`visaStatus.${status}`), count })}
               </button>
             );
           })}
@@ -78,8 +86,8 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="الاسم أو رقم الجواز"
-            aria-label="البحث في المعتمرين"
+            placeholder={t("searchHint")}
+            aria-label={t("search")}
             className="ps-9"
           />
         </div>
@@ -87,59 +95,59 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
 
       <CardTable>
         <CardTableHeader>
-          <TableHead className="ps-6">المعتمر</TableHead>
-          <TableHead>الجواز</TableHead>
-          <TableHead>التأشيرة</TableHead>
-          <TableHead>الغرفة</TableHead>
-          <TableHead>الحافلة</TableHead>
-          <TableHead>السعر المتفق عليه</TableHead>
-          <TableHead className="text-center">العقد</TableHead>
+          <TableHead className="ps-6">{t("pilgrim")}</TableHead>
+          <TableHead>{t("passport")}</TableHead>
+          <TableHead>{t("visa")}</TableHead>
+          <TableHead>{t("room")}</TableHead>
+          <TableHead>{t("bus")}</TableHead>
+          <TableHead>{t("price")}</TableHead>
+          <TableHead className="text-center">{t("contract")}</TableHead>
         </CardTableHeader>
         <CardTableBody>
-          {shown.length === 0 && <CardTableStatus loading={false} columns={7} empty="لا يوجد معتمرون مطابقون." />}
+          {shown.length === 0 && <CardTableStatus loading={false} columns={7} empty={t("noMatch")} />}
           {shown.map((p) => (
             <CardRow key={p.id}>
               <CardCell layout="title" className="ps-6">
                 <p className="font-bold text-gray-900">{p.name}</p>
-                <p className="text-xs text-gray-500">{[p.nationality, p.dateOfBirth].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs text-gray-500">{[stored.nationality(p.nationality), p.dateOfBirth].filter(Boolean).join(" · ")}</p>
               </CardCell>
-              <CardCell label="الجواز">
+              <CardCell label={t("passport")}>
                 <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
                   {p.passport ?? "—"}
                 </p>
                 <PassportWarning expiry={p.passportExpiry} travel={pkg.returnDate ?? pkg.departure} />
               </CardCell>
-              <CardCell label="التأشيرة">
+              <CardCell label={t("visa")}>
                 <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
                   <Choice
-                    label={`حالة تأشيرة ${p.name}`}
+                    label={t("visaStatusOf", { name: p.name })}
                     value={p.visaStatus}
-                    options={VISA_STATUS_OPTIONS}
+                    options={options("visaStatus", VISA_STATUSES)}
                     onChange={(value) => void save(p, { visaStatus: value as VisaStatus })}
                     className={cn("w-32 rounded-full text-xs font-bold", VISA_STATUS_STYLE[p.visaStatus])}
                   />
                   <Cell
-                    label={`رقم تأشيرة ${p.name}`}
-                    placeholder="الرقم"
+                    label={t("visaNumberOf", { name: p.name })}
+                    placeholder={t("number")}
                     value={p.visaNumber}
                     maxLength={50}
                     onSave={(v) => save(p, { visaNumber: v })}
-                    className="w-28"
+                    className="w-24"
                   />
                 </div>
               </CardCell>
-              <CardCell label="الغرفة">
+              <CardCell label={t("room")}>
                 <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
                   <Choice
-                    label={`نوع غرفة ${p.name}`}
+                    label={t("roomTypeOf", { name: p.name })}
                     value={p.roomType}
-                    options={ROOM_TYPE_OPTIONS}
+                    options={options("roomType", ROOM_TYPES)}
                     onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
                     className="w-24 text-xs"
                   />
                   <Cell
-                    label={`رقم غرفة ${p.name}`}
-                    placeholder="الرقم"
+                    label={t("roomNumberOf", { name: p.name })}
+                    placeholder={t("number")}
                     value={p.roomNumber}
                     maxLength={20}
                     onSave={(v) => save(p, { roomNumber: v })}
@@ -147,28 +155,34 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
                   />
                 </div>
               </CardCell>
-              <CardCell label="الحافلة">
+              <CardCell label={t("bus")}>
                 <Cell
-                  label={`حافلة ${p.name}`}
-                  placeholder="الرقم"
+                  label={t("busOf", { name: p.name })}
+                  placeholder={t("number")}
                   value={p.busNumber}
                   maxLength={20}
                   onSave={(v) => save(p, { busNumber: v })}
                   className="w-16"
                 />
               </CardCell>
-              <CardCell label="السعر المتفق عليه">
+              <CardCell label={t("price")}>
                 <Cell
-                  label={`سعر ${p.name}`}
+                  label={t("priceOf", { name: p.name })}
                   value={String(p.price)}
                   inputMode="decimal"
                   check={(text) => priceRule.safeParse(text).error?.issues[0]?.message}
                   onSave={(v) => save(p, { price: Number(v) })}
-                  className="w-28"
+                  className="w-24"
                 />
               </CardCell>
               <CardCell layout="actions" className="text-center">
-                <Button variant="ghost" size="icon-sm" onClick={() => onContract(p)} aria-label={`طباعة عقد ${p.name}`} title="طباعة العقد">
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => onContract(p)}
+                  aria-label={t("contractOf", { name: p.name })}
+                  title={t("contractTitle")}
+                >
                   <FileText aria-hidden />
                 </Button>
               </CardCell>
@@ -182,12 +196,11 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
 
 /** Red when the passport is expired by the trip; orange when it has under six months left (the usual visa condition). */
 function PassportWarning({ expiry, travel }: { expiry: string | null; travel: string | null }) {
+  const t = useTranslations("umrah.manifest");
   if (!expiry || !travel) return null;
   const days = (Date.parse(expiry) - Date.parse(travel)) / 86_400_000;
   if (days >= 180) return null;
-  return (
-    <p className={cn("text-xs font-bold", days < 0 ? "text-red-600" : "text-orange-700")}>{days < 0 ? "ينتهي قبل الرحلة" : "صلاحية أقل من 6 أشهر"}</p>
-  );
+  return <p className={cn("text-xs font-bold", days < 0 ? "text-red-600" : "text-orange-700")}>{days < 0 ? t("expiresBefore") : t("expiresSoon")}</p>;
 }
 
 function Choice({

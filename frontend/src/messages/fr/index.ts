@@ -6,9 +6,10 @@ import dashboard from "./dashboard";
 import labels from "./labels";
 import payments from "./payments";
 import shell from "./shell";
+import umrah from "./umrah";
 import validation from "./validation";
 
 /** Every French text, by area. */
-const messages = { auth, bookings, common, customers, dashboard, labels, payments, shell, validation };
+const messages = { auth, bookings, common, customers, dashboard, labels, payments, shell, umrah, validation };
 
 export default messages;

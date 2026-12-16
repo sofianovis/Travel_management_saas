@@ -2,13 +2,15 @@
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
 import { MessageCircle, UserMinus, Wallet } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { businessToday, formatMoney } from "@/lib/format";
-import { bookingMessageUrl } from "./umrah-utils";
+import { businessToday } from "@/lib/format";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useBookingMessageUrl } from "./umrah-utils";
 
 /** The package's bookings: who pays, for whom, and what is still due. */
 export function PackageBookings({
@@ -20,18 +22,22 @@ export function PackageBookings({
   onPay: (booking: UmrahBooking) => void;
   onWithdraw: (booking: UmrahBooking) => void;
 }) {
-  if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">لا توجد حجوزات في هذا البرنامج بعد.</p>;
+  const t = useTranslations("umrah.bookings");
+  const common = useTranslations("common");
+  const money = useMoney();
+  const bookingMessageUrl = useBookingMessageUrl();
+  if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
   return (
     <CardTable>
       <CardTableHeader>
-        <TableHead className="ps-6">رقم الحجز</TableHead>
-        <TableHead>العميل الدافع</TableHead>
-        <TableHead>المعتمرون</TableHead>
-        <TableHead>الثمن</TableHead>
-        <TableHead>المدفوع</TableHead>
-        <TableHead>المتبقي</TableHead>
-        <TableHead className="text-center">الإجراءات</TableHead>
+        <TableHead className="ps-6">{t("reference")}</TableHead>
+        <TableHead>{t("payer")}</TableHead>
+        <TableHead>{t("pilgrims")}</TableHead>
+        <TableHead>{t("total")}</TableHead>
+        <TableHead>{t("paid")}</TableHead>
+        <TableHead>{t("due")}</TableHead>
+        <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
       <CardTableBody>
         {pkg.bookings.map((b) => {
@@ -48,7 +54,7 @@ export function PackageBookings({
                   {b.createdBy && ` · ${b.createdBy.name}`}
                 </p>
               </CardCell>
-              <CardCell label="العميل الدافع">
+              <CardCell label={t("payer")}>
                 <p className="font-bold text-gray-900">{b.customer.name}</p>
                 {b.customer.phone && (
                   <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs text-gray-500">
@@ -61,20 +67,26 @@ export function PackageBookings({
                   </p>
                 )}
               </CardCell>
-              <CardCell label="المعتمرون" className="max-w-64 text-xs whitespace-normal text-gray-600">
-                {names.length > 0 ? names.join("، ") : <Badge variant="outline">انسحب الجميع</Badge>}
+              <CardCell label={t("pilgrims")} className="max-w-64 text-xs whitespace-normal text-gray-600">
+                {names.length > 0 ? names.join(common("comma")) : <Badge variant="outline">{t("allLeft")}</Badge>}
               </CardCell>
-              <CardCell label="الثمن">
-                <p className="font-bold text-gray-900">{formatMoney(b.total)}</p>
-                {b.cancellationFees > 0 && <p className="text-xs text-gray-500">منها رسوم إلغاء: {formatMoney(b.cancellationFees)}</p>}
+              <CardCell label={t("total")}>
+                <p className="font-bold text-gray-900">{money(b.total)}</p>
+                {b.cancellationFees > 0 && (
+                  <p className="max-w-32 text-xs whitespace-normal text-gray-500 @max-3xl/table:max-w-none">
+                    {t("fees", { amount: money(b.cancellationFees) })}
+                  </p>
+                )}
               </CardCell>
-              <CardCell label="المدفوع" className="text-green-700">
-                {formatMoney(b.paidAmount)}
-                {b.pendingAmount > 0 && <p className="mt-1 text-xs font-medium text-orange-700">قيد التحصيل: {formatMoney(b.pendingAmount)}</p>}
+              <CardCell label={t("paid")} className="text-green-700">
+                {money(b.paidAmount)}
+                {b.pendingAmount > 0 && (
+                  <p className="mt-1 text-xs font-medium text-orange-700">{t("pending", { amount: money(b.pendingAmount) })}</p>
+                )}
               </CardCell>
-              <CardCell label="المتبقي">
+              <CardCell label={t("due")}>
                 {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
-                {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{formatMoney(b.remaining)}</p>}
+                {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{money(b.remaining)}</p>}
               </CardCell>
               <CardCell layout="actions">
                 <div className="flex items-center justify-center gap-1">
@@ -84,23 +96,29 @@ export function PackageBookings({
                     onClick={() => onPay(b)}
                     // Nothing to receive and nothing to give back.
                     disabled={b.remaining <= 0 && b.paidAmount <= 0}
-                    aria-label={`مدفوعات الحجز ${b.reference}`}
+                    aria-label={t("payLabel", { reference: b.reference })}
                   >
-                    <Wallet aria-hidden /> دفعة
+                    <Wallet aria-hidden /> {t("pay")}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => onWithdraw(b)}
                     disabled={b.places === 0}
-                    aria-label={`انسحاب من الحجز ${b.reference}`}
+                    aria-label={t("withdrawLabel", { reference: b.reference })}
                     className="hover:bg-red-50 hover:text-red-600"
                   >
-                    <UserMinus aria-hidden /> انسحاب
+                    <UserMinus aria-hidden /> {t("withdraw")}
                   </Button>
                   {whatsapp && (
                     <Button variant="ghost" size="icon-sm" asChild className="hover:bg-green-50 hover:text-green-700">
-                      <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={`مراسلة ${b.customer.name} على واتساب`} title="واتساب">
+                      <a
+                        href={whatsapp}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={t("whatsapp", { name: b.customer.name })}
+                        title={t("whatsappTitle")}
+                      >
                         <MessageCircle aria-hidden />
                       </a>
                     </Button>

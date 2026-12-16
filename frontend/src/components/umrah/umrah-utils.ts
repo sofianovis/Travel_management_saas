@@ -1,8 +1,11 @@
+import { useTranslations } from "use-intl";
 import { MONEY_KEYS, queryKeys } from "@/lib/api/queries";
 import type { PackageStatus, Pilgrim, RoomType, UmrahBooking, UmrahPackage, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
 import { downloadCsv, type CsvColumn } from "@/lib/csv";
-import { formatMoney, whatsappUrl } from "@/lib/format";
-import { ROOM_TYPE_LABELS, VISA_STATUS_LABELS } from "@/lib/labels";
+import { whatsappUrl } from "@/lib/format";
+import { tr } from "@/lib/i18n/browser";
+import { useMoney } from "@/lib/i18n/use-money";
+import { isAlgerian } from "@/lib/nationality";
 
 /** What a change to a booking touches: packages, the ledger and shifts, and customers' trips and payments. */
 export const UMRAH_KEYS = [queryKeys.umrah, ...MONEY_KEYS, [...queryKeys.customers, "detail"]];
@@ -43,20 +46,27 @@ export function roomsOf(pilgrims: Pilgrim[]) {
   return [...rooms].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }));
 }
 
-/** WhatsApp message to the payer with the booking's balance; null without a phone number. */
-export function bookingMessageUrl(booking: UmrahBooking, pkg: UmrahPackage): string | null {
-  const lines = [
-    `مرحباً بك ${booking.customer.name}،`,
-    `حجزكم في رحلة: ${pkg.name}`,
-    `رقم الحجز: ${booking.reference}`,
-    pkg.departure && `تاريخ الانطلاق: ${pkg.departure}`,
-    `عدد المعتمرين: ${booking.places}`,
-    `المدفوع: ${formatMoney(booking.paidAmount)}`,
-    booking.remaining > 0 && `المتبقي: ${formatMoney(booking.remaining)}`,
-    "",
-    "نتمنى لكم عمرة مقبولة!",
-  ];
-  return whatsappUrl(booking.customer.phone, lines.filter((line) => typeof line === "string").join("\n"));
+/**
+ * Writes the WhatsApp message to the payer with the booking's balance, in the
+ * language of the page; null without a phone number.
+ */
+export function useBookingMessageUrl(): (booking: UmrahBooking, pkg: UmrahPackage) => string | null {
+  const t = useTranslations("umrah.message");
+  const money = useMoney();
+  return (booking, pkg) => {
+    const lines = [
+      t("hello", { name: booking.customer.name }),
+      t("trip", { value: pkg.name }),
+      t("reference", { value: booking.reference }),
+      pkg.departure && t("departure", { value: pkg.departure }),
+      t("places", { value: String(booking.places) }),
+      t("paid", { value: money(booking.paidAmount) }),
+      booking.remaining > 0 && t("due", { value: money(booking.remaining) }),
+      "",
+      t("bye"),
+    ];
+    return whatsappUrl(booking.customer.phone, lines.filter((line) => typeof line === "string").join("\n"));
+  };
 }
 
 /** The numbers to message the whole group: each pilgrim's own, or the payer's for those without one. */
@@ -70,19 +80,19 @@ export function groupPhones(pkg: UmrahPackageDetail): string[] {
 export function exportManifestCsv(pkg: UmrahPackageDetail) {
   const references = new Map(pkg.bookings.map((b) => [b.id, b.reference]));
   const columns: CsvColumn<Pilgrim>[] = [
-    ["رقم الحجز", (p) => references.get(p.bookingId) ?? null],
-    ["الاسم الكامل", (p) => p.name],
-    ["الاسم باللاتينية", (p) => p.nameLatin],
-    ["تاريخ الميلاد", (p) => p.dateOfBirth],
-    ["الجنسية", (p) => p.nationality],
-    ["رقم الجواز", (p) => p.passport],
-    ["انتهاء الجواز", (p) => p.passportExpiry],
-    ["الهاتف", (p) => p.phone],
-    ["نوع الغرفة", (p) => ROOM_TYPE_LABELS[p.roomType]],
-    ["رقم الغرفة", (p) => p.roomNumber],
-    ["الحافلة", (p) => p.busNumber],
-    ["حالة التأشيرة", (p) => VISA_STATUS_LABELS[p.visaStatus]],
-    ["رقم التأشيرة", (p) => p.visaNumber],
+    [tr("umrah.bookings.reference"), (p) => references.get(p.bookingId) ?? null],
+    [tr("umrah.csv.name"), (p) => p.name],
+    [tr("umrah.csv.nameLatin"), (p) => p.nameLatin],
+    [tr("umrah.csv.birth"), (p) => p.dateOfBirth],
+    [tr("umrah.csv.nationality"), (p) => (isAlgerian(p.nationality) ? tr("labels.nationality.algerian") : p.nationality)],
+    [tr("umrah.csv.passport"), (p) => p.passport],
+    [tr("umrah.csv.passportExpiry"), (p) => p.passportExpiry],
+    [tr("umrah.csv.phone"), (p) => p.phone],
+    [tr("umrah.csv.roomType"), (p) => tr(`labels.roomType.${p.roomType}`)],
+    [tr("umrah.csv.roomNumber"), (p) => p.roomNumber],
+    [tr("umrah.manifest.bus"), (p) => p.busNumber],
+    [tr("umrah.csv.visaStatus"), (p) => tr(`labels.visaStatus.${p.visaStatus}`)],
+    [tr("umrah.csv.visaNumber"), (p) => p.visaNumber],
   ];
   // Characters Windows refuses in file names are replaced.
   downloadCsv(pkg.pilgrims, columns, `manifest_${pkg.name.replace(/[\s\\/:*?"<>|]+/g, "_")}`);

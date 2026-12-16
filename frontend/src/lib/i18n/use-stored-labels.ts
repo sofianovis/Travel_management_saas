@@ -1,9 +1,7 @@
 import { useTranslations } from "use-intl";
 import { RELATION_KEYS } from "../family";
 import { TAG_KEYS } from "../forms/customer";
-
-/** How the form fills in or staff write "Algerian", in either language. */
-const ALGERIAN = new Set(["جزائري", "جزائرية", "algérien", "algérienne", "algerien", "algerienne"]);
+import { isAlgerian } from "../nationality";
 
 /**
  * Names for values stored as text: family relations and customer tags (always
@@ -17,7 +15,7 @@ export function useStoredLabels() {
   const tagKeys: Record<string, (typeof TAG_KEYS)[keyof typeof TAG_KEYS] | undefined> = TAG_KEYS;
   return {
     /** "Algerian" in the reader's language, whoever typed it. */
-    nationality: (stored: string | null) => (stored && ALGERIAN.has(stored.trim().toLowerCase()) ? t("nationality.algerian") : stored),
+    nationality: (stored: string | null) => (isAlgerian(stored) ? t("nationality.algerian") : stored),
     /** "Relative" when no relation was recorded. */
     relation: (stored: string | null) => {
       if (!stored) return t("familyRelation.relative");

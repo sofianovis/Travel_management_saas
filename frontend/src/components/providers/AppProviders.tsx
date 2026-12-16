@@ -82,8 +82,8 @@ export function AppProviders({ language, messages, children }: { language: Langu
             richColors
             closeButton
             toastOptions={{ className: "font-sans" }}
-            // The default red is slightly too light to read easily (contrast 4.3).
-            style={{ "--error-text": "var(--color-red-700)" } as CSSProperties}
+            // The default red and green are slightly too light to read easily (contrast 4.3).
+            style={{ "--error-text": "var(--color-red-700)", "--success-text": "var(--color-green-800)" } as CSSProperties}
           />
         </QueryClientProvider>
       </Direction.Provider>
