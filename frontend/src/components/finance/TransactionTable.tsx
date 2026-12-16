@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Ban, Edit2, Landmark, Printer } from "lucide-react";
 import { SortHead } from "@/components/data/SortHead";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableHead } from "@/components/ui/table";
 import type { FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { PAYMENT_METHOD_LABELS, TRANSACTION_CATEGORY_LABELS, TRANSACTION_TYPE_LABELS } from "@/lib/labels";
@@ -13,6 +13,10 @@ import { cn } from "cn";
 import { bookingHref, isEditable, partyOf, SignedAmount, StatusBadge } from "./finance-utils";
 
 const COLUMNS = 7;
+const SORTS: ReadonlyArray<{ value: TransactionSort; label: string }> = [
+  { value: "date", label: "التاريخ" },
+  { value: "amount", label: "المبلغ" },
+];
 
 export interface TransactionActions {
   onSettle: (entry: LedgerEntry) => void;
@@ -36,40 +40,24 @@ export function TransactionTable({
   onSort: (sort: TransactionSort) => void;
 } & TransactionActions) {
   return (
-    <div className="min-h-[300px] overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow className="text-xs text-muted-foreground">
-            <SortHead column="date" label="السند والتاريخ" sort={sort} onSort={onSort} className="ps-6" />
-            <TableHead>النوع والتصنيف</TableHead>
-            <SortHead column="amount" label="المبلغ" sort={sort} onSort={onSort} />
-            <TableHead>طريقة الدفع والحالة</TableHead>
-            <TableHead>التفاصيل</TableHead>
-            <TableHead>سجلها</TableHead>
-            <TableHead className="text-center">الإجراءات</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading && entries.length === 0 ? (
-            Array.from({ length: 5 }, (_, i) => (
-              <TableRow key={i}>
-                <TableCell colSpan={COLUMNS} className="px-6">
-                  <Skeleton className="h-10 w-full" />
-                </TableCell>
-              </TableRow>
-            ))
-          ) : entries.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={COLUMNS} className="py-12 text-center text-muted-foreground">
-                لا توجد حركات مالية مطابقة.
-              </TableCell>
-            </TableRow>
-          ) : (
-            entries.map((entry) => <EntryRow key={entry.id} entry={entry} loading={loading} {...actions} />)
-          )}
-        </TableBody>
-      </Table>
-    </div>
+    <CardTable className="min-h-[300px]" toolbar={<CardSort columns={SORTS} sort={sort} onSort={onSort} />}>
+      <CardTableHeader>
+        <SortHead column="date" label="السند والتاريخ" sort={sort} onSort={onSort} className="ps-6" />
+        <TableHead>النوع والتصنيف</TableHead>
+        <SortHead column="amount" label="المبلغ" sort={sort} onSort={onSort} />
+        <TableHead>طريقة الدفع والحالة</TableHead>
+        <TableHead>التفاصيل</TableHead>
+        <TableHead>سجلها</TableHead>
+        <TableHead className="text-center">الإجراءات</TableHead>
+      </CardTableHeader>
+      <CardTableBody>
+        {entries.length === 0 ? (
+          <CardTableStatus loading={loading} columns={COLUMNS} rows={5} empty="لا توجد حركات مالية مطابقة." />
+        ) : (
+          entries.map((entry) => <EntryRow key={entry.id} entry={entry} loading={loading} {...actions} />)
+        )}
+      </CardTableBody>
+    </CardTable>
   );
 }
 
@@ -79,27 +67,27 @@ function EntryRow({ entry: t, loading, onSettle, onEdit, onPrint, onVoid }: { en
   const final = t.status === "voided" || t.status === "bounced";
 
   return (
-    <TableRow className={cn(loading && "opacity-60", final && "bg-muted/40")}>
-      <TableCell className="ps-6">
+    <CardRow className={cn(loading && "opacity-60", final && "bg-muted/40")}>
+      <CardCell layout="title" className="ps-6">
         <p dir="ltr" className="text-end font-mono text-sm font-bold text-gray-900">
           {t.reference}
         </p>
         <p dir="ltr" className="text-end text-xs text-gray-500">
           {t.date}
         </p>
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="النوع والتصنيف">
         <p className={cn("text-xs font-bold", t.type === "income" ? "text-green-700" : "text-red-700")}>{TRANSACTION_TYPE_LABELS[t.type]}</p>
         <p className="text-sm text-gray-700">{TRANSACTION_CATEGORY_LABELS[t.category]}</p>
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="المبلغ">
         <SignedAmount type={t.type} status={t.status} amount={t.amount} />
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="طريقة الدفع والحالة">
         <p className="mb-1 text-sm text-gray-700">{PAYMENT_METHOD_LABELS[t.method]}</p>
         <StatusBadge status={t.status} />
-      </TableCell>
-      <TableCell className="max-w-64 whitespace-normal">
+      </CardCell>
+      <CardCell label="التفاصيل" className="max-w-64 whitespace-normal">
         {party && <p className="text-sm font-bold text-gray-800">{party}</p>}
         {t.ref &&
           (href ? (
@@ -118,9 +106,11 @@ function EntryRow({ entry: t, loading, onSettle, onEdit, onPrint, onVoid }: { en
             {t.statusChangedBy && ` (${t.statusChangedBy.name})`}
           </p>
         )}
-      </TableCell>
-      <TableCell className="text-sm text-gray-700">{t.createdBy?.name ?? <span title="سُجلت قبل حفظ اسم المسؤول">—</span>}</TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="سجلها" className="text-sm text-gray-700">
+        {t.createdBy?.name ?? <span title="سُجلت قبل حفظ اسم المسؤول">—</span>}
+      </CardCell>
+      <CardCell layout="actions">
         <div className="flex items-center justify-center gap-1">
           {t.status === "pending" && (
             <Button size="sm" variant="outline" onClick={() => onSettle(t)} aria-label={`نتيجة تحصيل ${t.reference}`}>
@@ -157,7 +147,7 @@ function EntryRow({ entry: t, loading, onSettle, onEdit, onPrint, onVoid }: { en
             </>
           )}
         </div>
-      </TableCell>
-    </TableRow>
+      </CardCell>
+    </CardRow>
   );
 }

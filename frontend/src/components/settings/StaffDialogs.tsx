@@ -31,7 +31,7 @@ function useOpenBranches() {
 export function StaffFormDialog({ open, user, onClose }: { open: boolean; user: StaffUser | null; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         {open && <StaffForm key={user?.id ?? "new"} user={user} onDone={onClose} />}
       </DialogContent>
     </Dialog>

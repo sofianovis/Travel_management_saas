@@ -19,7 +19,7 @@ import { UMRAH_KEYS } from "./umrah-utils";
 export function WithdrawDialog({ booking, pilgrims, onClose }: { booking: UmrahBooking | null; pilgrims: Pilgrim[]; onClose: () => void }) {
   return (
     <Dialog open={booking !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
         {booking && <Withdraw key={booking.id} booking={booking} pilgrims={pilgrims.filter((p) => p.bookingId === booking.id)} onDone={onClose} />}
       </DialogContent>
     </Dialog>

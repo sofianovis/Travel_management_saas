@@ -4,15 +4,10 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, RefreshCw, WifiOff } from "lucide-react";
 import { api, type SessionUser } from "@/lib/api";
-import {
-  getServerSessionSnapshot,
-  getSessionSnapshot,
-  loginUrl,
-  restoreSession,
-  subscribeSession,
-  updateSessionUser,
-} from "@/lib/session";
+import { getServerSessionSnapshot, getSessionSnapshot, loginUrl, restoreSession, subscribeSession, updateSessionUser } from "@/lib/session";
 import { SessionContext } from "./SessionContext";
+import { MAIN_ID } from "@/components/ui/use-return-focus";
+import { MenuDrawer } from "./MenuDrawer";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
 
@@ -78,25 +73,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const drawerOpen = drawerPath === pathname;
   const closeDrawer = () => setDrawerPath(null);
 
-  // While open: Escape closes it and the page behind does not scroll.
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setDrawerPath(null);
-    };
-    document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
-    };
-  }, [drawerOpen]);
-
   if (session.status === "unavailable") {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-6 text-center" role="alert">
-        <WifiOff className="text-gray-400" size={40} aria-hidden />
+        <WifiOff className="text-gray-500" size={40} aria-hidden />
         <p className="font-bold text-gray-800">تعذر الاتصال بالخادم. قد يكون قيد إعادة التشغيل.</p>
         <button
           type="button"
@@ -121,26 +101,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <SessionContext.Provider value={user}>
       <div className="flex min-h-screen bg-gray-50 text-gray-900 print:block print:bg-white">
-        {/* Desktop: always visible, on the right (RTL). */}
-        <Sidebar user={user} className="hidden md:flex sticky top-0 h-screen print:hidden" />
+        {/* First stop for the keyboard: past the menu, straight to the page. */}
+        <a
+          href={`#${MAIN_ID}`}
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:right-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-primary focus:shadow-lg"
+        >
+          الانتقال إلى المحتوى
+        </a>
 
-        {/* Phones and tablets: a drawer over the page. */}
-        {drawerOpen && (
-          <div className="fixed inset-0 z-[60] md:hidden print:hidden">
-            <button type="button" aria-label="إغلاق القائمة" className="absolute inset-0 bg-black/50" onClick={closeDrawer} />
-            <Sidebar
-              id="app-drawer"
-              user={user}
-              onClose={closeDrawer}
-              className="absolute inset-y-0 right-0 flex h-full max-w-[85vw]"
-            />
-          </div>
-        )}
+        {/* Desktop: always visible, on the right (RTL). Phones and tablets: a drawer. */}
+        <aside aria-label="الشريط الجانبي" className="sticky top-0 hidden h-screen shrink-0 md:block print:hidden">
+          <Sidebar user={user} className="flex h-full" />
+        </aside>
+        <MenuDrawer user={user} open={drawerOpen} onClose={closeDrawer} />
 
-        <main className="flex-1 min-w-0 p-4 md:p-8 print:p-0">
+        <div className="min-w-0 flex-1 p-4 md:p-8 print:p-0">
           <Navbar user={user} drawerOpen={drawerOpen} onMenuClick={() => setDrawerPath(pathname)} />
-          {children}
-        </main>
+          <main id={MAIN_ID} tabIndex={-1} className="outline-none">
+            {children}
+          </main>
+        </div>
       </div>
     </SessionContext.Provider>
   );

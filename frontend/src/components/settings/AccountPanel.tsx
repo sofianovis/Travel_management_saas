@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "@/components/data/Section";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { KeyRound, Loader2 } from "lucide-react";
@@ -11,7 +12,6 @@ import { queryKeys, useApiAction } from "@/lib/api/queries";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/forms/rules";
 import { passwordSchema } from "@/lib/forms/settings";
 import { isImpersonating, ROLE_LABELS } from "@/lib/session";
-import { Section } from "./settings-utils";
 
 /** The signed-in user's own account: who they are, and changing their password. */
 export function AccountPanel() {

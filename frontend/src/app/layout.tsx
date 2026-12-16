@@ -9,7 +9,8 @@ const cairo = Cairo({
 });
 
 export const metadata: Metadata = {
-  title: "منصة النزلاء - لوحة تحكم وكالة السفر",
+  // Each page adds its own name: "الحجوزات | النزلاء".
+  title: { template: "%s | النزلاء", default: "منصة النزلاء - لوحة تحكم وكالة السفر" },
   description: "نظام إدارة وكالات السفر والسياحة - Elnouzalaa SaaS",
 };
 

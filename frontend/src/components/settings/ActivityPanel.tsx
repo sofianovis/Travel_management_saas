@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "@/components/data/Section";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 import { DateFilter } from "@/components/data/DateFilter";
@@ -15,7 +16,6 @@ import { DATE_ONLY_PATTERN } from "@/lib/forms/rules";
 import { pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { ROLE_LABELS } from "@/lib/session";
 import { cn } from "cn";
-import { Section } from "./settings-utils";
 
 const NO_FILTERS = { search: "", userId: "", from: "", to: "" } as const;
 const dayFrom = (value: string | null) => (value && DATE_ONLY_PATTERN.test(value) ? value : "");

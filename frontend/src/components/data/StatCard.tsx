@@ -21,7 +21,7 @@ export function StatCard({
     <div className={cn("flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-sm md:p-6", warn ? "border-red-100" : "border-gray-100")}>
       <div className={cn("rounded-xl p-3 md:p-4 [&_svg]:size-6", tone)}>{icon}</div>
       <div>
-        <p className={cn("mb-1 text-sm", warn ? "font-medium text-red-500" : "text-muted-foreground")}>{label}</p>
+        <p className={cn("mb-1 text-sm", warn ? "font-medium text-red-600" : "text-muted-foreground")}>{label}</p>
         {value === undefined ? (
           <Skeleton className="h-8 w-12" />
         ) : (

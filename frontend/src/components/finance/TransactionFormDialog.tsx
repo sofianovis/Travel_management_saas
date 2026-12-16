@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { api } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBranches, useDebts } from "@/lib/api/queries";
 import type { Debt, TransactionType } from "@/lib/api/types";
@@ -33,7 +33,7 @@ export function TransactionFormDialog({ open, onClose }: { open: boolean; onClos
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
         }}
-        className="max-h-[92vh] overflow-y-auto sm:max-w-xl"
+        className="max-h-[92dvh] overflow-y-auto sm:max-w-xl"
       >
         {open && <TransactionForm onDone={onClose} />}
       </DialogContent>
@@ -111,12 +111,16 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         <DialogDescription>دفعات الحجوزات تُخصم من المتبقي على الحجز عند اختيار العميل.</DialogDescription>
       </DialogHeader>
 
-      <Tabs value={type} onValueChange={(value) => changeType(value as TransactionType)}>
-        <TabsList className="w-full">
-          <TabsTrigger value="income">دخل (مقبوضات)</TabsTrigger>
-          <TabsTrigger value="expense">مصروف (مدفوعات)</TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <ChoiceButtons
+        label="نوع الحركة"
+        className="w-full"
+        options={[
+          { value: "income", label: "دخل (مقبوضات)" },
+          { value: "expense", label: "مصروف (مدفوعات)" },
+        ]}
+        value={type}
+        onChange={changeType}
+      />
 
       {income ? (
         <>

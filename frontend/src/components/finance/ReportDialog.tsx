@@ -28,7 +28,7 @@ function presets(today: string) {
 export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">{open && <Report />}</DialogContent>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-3xl">{open && <Report />}</DialogContent>
     </Dialog>
   );
 }

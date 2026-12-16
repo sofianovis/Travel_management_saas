@@ -4,13 +4,12 @@ import { Search, X } from "lucide-react";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import type { BookingListParams } from "@/lib/api/queries";
 import type { BookingDateField, BookingPaymentStatus, BookingPeriod, BookingStatus, BookingType } from "@/lib/api/types";
 import { BOOKING_PAYMENT_STATUS_OPTIONS, BOOKING_STATUS_OPTIONS, BOOKING_TYPE_OPTIONS } from "@/lib/labels";
 
-/** Radix values cannot be "", so "no filter" travels as this. */
-const ALL = "all";
+const TYPE_CHOICES: Array<{ value: BookingType | ""; label: string }> = [{ value: "", label: "الكل" }, ...BOOKING_TYPE_OPTIONS];
 
 const DATE_FIELD_OPTIONS: Array<{ value: BookingDateField; label: string }> = [
   { value: "travel", label: "حسب تاريخ السفر" },
@@ -44,16 +43,7 @@ export function BookingFilters({
   return (
     <div className="space-y-4 border-b border-gray-100 bg-muted/50 p-5">
       <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
-        <Tabs value={params.type || ALL} onValueChange={(value) => onChange({ type: value === ALL ? "" : (value as BookingType) })}>
-          <TabsList>
-            <TabsTrigger value={ALL}>الكل</TabsTrigger>
-            {BOOKING_TYPE_OPTIONS.map((option) => (
-              <TabsTrigger key={option.value} value={option.value}>
-                {option.label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
+        <ChoiceButtons label="الخدمة" options={TYPE_CHOICES} value={params.type} onChange={(type) => onChange({ type })} />
         <div className="relative w-full md:w-96">
           <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input

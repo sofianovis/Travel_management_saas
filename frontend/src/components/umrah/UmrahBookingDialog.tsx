@@ -36,7 +36,7 @@ export function UmrahBookingDialog({ packageId, onClose }: { packageId: string |
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
         }}
-        className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {packageId && <Loader key={packageId} packageId={packageId} onDone={onClose} />}
       </DialogContent>

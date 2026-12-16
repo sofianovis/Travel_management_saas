@@ -23,7 +23,7 @@ export function PackageFormDialog({ target, onClose }: { target: PackageFormTarg
       <DialogContent
         // A click outside must not discard typed data.
         onInteractOutside={(e) => e.preventDefault()}
-        className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {target && <PackageForm key={target.kind === "edit" ? target.pkg.id : "new"} target={target} onDone={onClose} />}
       </DialogContent>

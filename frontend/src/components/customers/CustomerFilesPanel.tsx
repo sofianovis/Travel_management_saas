@@ -96,7 +96,7 @@ export function CustomerFilesPanel({
               <SecureImage fileId={file.id} alt="معاينة صورة الجواز" className="mb-2 h-16 w-auto rounded border-2 border-green-500 object-contain" />
             )
           }
-          emptyIcon={<Upload className="mb-2 text-gray-400" size={32} aria-hidden />}
+          emptyIcon={<Upload className="mb-2 text-gray-500" size={32} aria-hidden />}
         />
         <Slot
           label="الصورة الشمسية (خلفية بيضاء)"
@@ -110,7 +110,7 @@ export function CustomerFilesPanel({
           preview={(file) => (
             <SecureImage fileId={file.id} alt="معاينة الصورة الشخصية" className="mb-2 size-16 rounded-full border-2 border-green-500 object-cover" />
           )}
-          emptyIcon={<User className="mb-2 text-gray-400" size={32} aria-hidden />}
+          emptyIcon={<User className="mb-2 text-gray-500" size={32} aria-hidden />}
         />
       </div>
       {error && (

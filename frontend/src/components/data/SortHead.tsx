@@ -25,7 +25,10 @@ export function SortHead<T extends string>({
       <button
         type="button"
         onClick={() => onSort(column)}
-        className={cn("flex items-center gap-1 hover:text-primary", active && "font-bold text-primary")}
+        className={cn(
+          "flex items-center gap-1 rounded py-1.5 outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring",
+          active && "font-bold text-primary",
+        )}
       >
         {label} <Icon aria-hidden className="size-3" />
       </button>

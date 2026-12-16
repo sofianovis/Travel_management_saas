@@ -106,14 +106,14 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
           <LinkIcon size={16} className="text-blue-500" aria-hidden /> أفراد هذه العائلة ({members.length})
         </h4>
         {members.length === 0 ? (
-          <p className="py-8 text-center text-xs text-gray-400">هذا العميل غير مرتبط بأفراد آخرين.</p>
+          <p className="py-8 text-center text-xs text-gray-500">هذا العميل غير مرتبط بأفراد آخرين.</p>
         ) : (
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {members.map((member) => (
               <li key={member.id} className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 p-3">
                 <div>
                   <p className="text-sm font-bold text-gray-800">{member.name}</p>
-                  <p className="text-[10px] text-gray-500">
+                  <p className="text-xs text-gray-500">
                     {member.familyRelation || "قريب"} • <span dir="ltr">{member.phone || "بدون هاتف"}</span>
                   </p>
                 </div>

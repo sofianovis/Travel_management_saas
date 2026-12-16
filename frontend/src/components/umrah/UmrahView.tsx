@@ -8,7 +8,7 @@ import { StatCard } from "@/components/data/StatCard";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { isAgencyAdmin, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
@@ -20,8 +20,7 @@ import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
 import { PackageTable } from "./PackageTable";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 
-/** Radix values cannot be "", so "no filter" travels as this. */
-const ALL = "all";
+const STATUS_CHOICES: Array<{ value: PackageStatus | ""; label: string }> = [{ value: "", label: "الكل" }, ...PACKAGE_STATUS_OPTIONS];
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [PackageListParams, (next: Partial<PackageListParams>) => void] {
@@ -87,7 +86,7 @@ export function UmrahView() {
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
-        <StatCard icon={<PlaneTakeoff aria-hidden />} label="برامج مفتوحة للتسجيل" value={stats?.open} tone="bg-green-50 text-green-600" />
+        <StatCard icon={<PlaneTakeoff aria-hidden />} label="برامج مفتوحة للتسجيل" value={stats?.open} tone="bg-green-50 text-green-700" />
         <StatCard icon={<Armchair aria-hidden />} label="مقاعد شاغرة فيها" value={stats?.freeSeats} tone="bg-amber-50 text-amber-600" />
         <StatCard icon={<Users aria-hidden />} label="المعتمرون المسجلون" value={stats?.pilgrims} tone="bg-blue-50 text-blue-600" />
         <StatCard
@@ -101,16 +100,7 @@ export function UmrahView() {
 
       <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label="قائمة البرامج">
         <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
-          <Tabs value={params.status || ALL} onValueChange={(value) => setParams({ status: value === ALL ? "" : (value as PackageStatus), page: 1 })}>
-            <TabsList>
-              <TabsTrigger value={ALL}>الكل</TabsTrigger>
-              {PACKAGE_STATUS_OPTIONS.map((option) => (
-                <TabsTrigger key={option.value} value={option.value}>
-                  {option.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <ChoiceButtons label="حالة البرنامج" options={STATUS_CHOICES} value={params.status} onChange={(status) => setParams({ status, page: 1 })} />
           <div className="relative w-full md:w-96">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input

@@ -30,10 +30,10 @@
   --secondary: #f3f4f6; /* gray-100 */
   --secondary-foreground: #1f2937;
   --muted: #f9fafb; /* gray-50 */
-  --muted-foreground: #6b7280; /* gray-500 */
+  --muted-foreground: #636b78; /* between gray-500 and 600: readable (4.5:1) on the gray page too */
   --accent: #f3f4f6;
   --accent-foreground: #1f2937;
-  --destructive: #dc2626;
+  --destructive: #b91c1c; /* red-700: readable on its own light tint */
 
   --border: #e5e7eb; /* gray-200 */
   --input: #e5e7eb;
@@ -90,5 +90,16 @@
   }
   html {
     @apply font-sans;
+  }
+  /* People who asked their system for less motion get none. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

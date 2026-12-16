@@ -19,7 +19,7 @@ export function BookingStats() {
         tone="bg-red-50 text-red-600"
         warn
       />
-      <StatCard icon={<Clock aria-hidden />} label="حجوزات قيد الانتظار" value={data?.pending} tone="bg-orange-50 text-orange-600" />
+      <StatCard icon={<Clock aria-hidden />} label="حجوزات قيد الانتظار" value={data?.pending} tone="bg-orange-50 text-orange-700" />
     </div>
   );
 }

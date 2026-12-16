@@ -26,7 +26,7 @@ const TYPE_ICONS: Record<BookingType, LucideIcon> = { flight: Plane, hotel: Buil
 export function BookingTypeIcon({ type, className }: { type: BookingType; className?: string }) {
   const Icon = TYPE_ICONS[type];
   return (
-    <span title={BOOKING_TYPE_LABELS[type]} className={cn("text-gray-400", className)}>
+    <span title={BOOKING_TYPE_LABELS[type]} className={cn("text-gray-500", className)}>
       <Icon aria-hidden className="size-4" />
       <span className="sr-only">{BOOKING_TYPE_LABELS[type]}</span>
     </span>

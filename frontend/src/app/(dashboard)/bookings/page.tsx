@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BookingsView } from "@/components/bookings/BookingsView";
+
+export const metadata: Metadata = { title: "الحجوزات" };
 
 /**
  * The bookings page. The view reads its filters from the URL

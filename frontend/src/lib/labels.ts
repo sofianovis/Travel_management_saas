@@ -1,4 +1,4 @@
-import type { BloodType, BookingPaymentStatus, BookingStatus, BookingType, CustomerType, Gender, PackageStatus, PaymentMethod, RoomType, TransactionCategory, TransactionStatus, TransactionType, VisaStatus } from "@/lib/api/types";
+import type { BloodType, BookingPaymentStatus, BookingStatus, BookingType, CustomerType, Gender, PackageStatus, PaymentMethod, PlanName, RoomType, TransactionCategory, TransactionStatus, TransactionType, VisaStatus } from "@/lib/api/types";
 import {
   BLOOD_TYPES,
   BOOKING_PAYMENT_STATUSES,
@@ -11,6 +11,7 @@ import {
   OPEN_BOOKING_STATUSES,
   PACKAGE_STATUSES,
   PAYMENT_METHODS,
+  PLAN_NAMES,
   ROOM_TYPES,
   TRANSACTION_STATUSES,
   VISA_STATUSES,
@@ -20,6 +21,12 @@ import {
  * Arabic labels for the coded values the API stores as English keys.
  * Typed as complete records, so a new key cannot ship without a label.
  */
+
+export const PLAN_LABELS: Record<PlanName, string> = {
+  basic: "الأساسية",
+  pro: "الاحترافية",
+  enterprise: "المؤسسات",
+};
 
 export const CUSTOMER_TYPE_LABELS: Record<CustomerType, string> = {
   Regular: "فرد",
@@ -112,6 +119,7 @@ export const VISA_STATUS_LABELS: Record<VisaStatus, string> = {
 export const options = <K extends string>(values: readonly K[], labels: Record<K, string>) =>
   values.map((value) => ({ value, label: labels[value] }));
 
+export const PLAN_OPTIONS = options(PLAN_NAMES, PLAN_LABELS);
 export const CUSTOMER_TYPE_OPTIONS = options(CUSTOMER_TYPES, CUSTOMER_TYPE_LABELS);
 export const GENDER_OPTIONS = options(GENDERS, GENDER_LABELS);
 export const BOOKING_TYPE_OPTIONS = options(BOOKING_TYPES, BOOKING_TYPE_LABELS);

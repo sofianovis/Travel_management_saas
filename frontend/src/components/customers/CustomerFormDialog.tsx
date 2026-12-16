@@ -31,7 +31,7 @@ export function CustomerFormDialog({ target, onClose }: { target: CustomerFormTa
       {/* Fixed height, so the dialog does not jump between tabs; a click outside must not discard typed data. */}
       <DialogContent
         onInteractOutside={(e) => e.preventDefault()}
-        className="flex h-[92vh] max-h-[860px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="flex h-[92dvh] max-h-[860px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {/* Keyed so every opening starts from that customer's saved values. */}
         {target && <CustomerForm key={target.kind === "edit" ? target.customer.id : "new"} target={target} onDone={onClose} />}
@@ -296,7 +296,7 @@ function FollowUps({ form }: { form: UseFormReturn<CustomerFormValues> }) {
       </div>
       <p className="text-xs text-muted-foreground">تُحفظ الملاحظات مع العميل عند الضغط على «حفظ».</p>
       {notes.length === 0 ? (
-        <p className="py-4 text-center text-xs text-gray-400">لا توجد ملاحظات سابقة.</p>
+        <p className="py-4 text-center text-xs text-gray-500">لا توجد ملاحظات سابقة.</p>
       ) : (
         <ul className="space-y-3">
           {notes.map((note) => (
@@ -315,13 +315,13 @@ function FollowUps({ form }: { form: UseFormReturn<CustomerFormValues> }) {
                   aria-pressed={note.isDone}
                   aria-label={note.isDone ? "إعادة فتح الملاحظة" : "تمت المتابعة"}
                   onClick={() => set(notes.map((n) => (n.id === note.id ? { ...n, isDone: !n.isDone } : n)))}
-                  className={note.isDone ? "text-green-600" : "text-gray-400"}
+                  className={note.isDone ? "text-green-700" : "text-gray-500"}
                 >
                   <CheckCircle aria-hidden />
                 </Button>
                 <div>
                   <p className={cn("text-sm", note.isDone ? "text-gray-500 line-through" : "font-medium text-gray-800")}>{note.text}</p>
-                  <p className="mt-1 text-[10px] text-gray-400">{new Date(note.date).toLocaleString("ar-DZ")}</p>
+                  <p className="mt-1 text-xs text-gray-500">{new Date(note.date).toLocaleString("ar-DZ")}</p>
                 </div>
               </div>
               <Button

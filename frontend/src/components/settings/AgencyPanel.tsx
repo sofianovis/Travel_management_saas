@@ -1,5 +1,6 @@
 "use client";
 
+import { Section } from "@/components/data/Section";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
@@ -12,7 +13,6 @@ import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { AgencySettings } from "@/lib/api/types";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
 import { LogoField } from "./LogoField";
-import { Section } from "./settings-utils";
 
 /** The agency's details, printed on receipts and contracts. */
 export function AgencyPanel() {

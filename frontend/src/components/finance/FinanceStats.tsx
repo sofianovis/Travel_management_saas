@@ -14,7 +14,7 @@ export function FinanceStats() {
         icon={<ArrowDownToLine aria-hidden />}
         label="إجمالي المقبوضات"
         value={data && formatMoney(data.income)}
-        tone="bg-green-50 text-green-600"
+        tone="bg-green-50 text-green-700"
       />
       <StatCard
         icon={<ArrowUpToLine aria-hidden />}
@@ -26,7 +26,7 @@ export function FinanceStats() {
         icon={<Clock aria-hidden />}
         label={`قيد التحصيل${data?.pending.count ? ` (${data.pending.count})` : ""}`}
         value={data && formatMoney(data.pending.amount)}
-        tone="bg-orange-50 text-orange-600"
+        tone="bg-orange-50 text-orange-700"
       />
       <div className="relative overflow-hidden rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm md:p-5">
         <Wallet aria-hidden className="absolute -bottom-4 left-2 size-24 opacity-10" />

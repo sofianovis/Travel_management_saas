@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { api, errorMessage } from "@/lib/api/client";
 import { isAgencyAdmin, queryKeys, useApiAction, useCustomerPage, type CustomerListParams } from "@/lib/api/queries";
 import type { Customer, CustomerType } from "@/lib/api/types";
@@ -31,7 +31,7 @@ import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-
 import { CustomerStats } from "./CustomerStats";
 import { CustomerTable } from "./CustomerTable";
 
-const ALL = "all";
+const TYPE_CHOICES: Array<{ value: CustomerType | ""; label: string }> = [{ value: "", label: "الكل" }, ...CUSTOMER_TYPE_OPTIONS];
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams>) => void] {
@@ -118,16 +118,7 @@ export function CustomersView() {
 
       <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label="قائمة العملاء">
         <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
-          <Tabs value={params.type || ALL} onValueChange={(value) => setParams({ type: value === ALL ? "" : (value as CustomerType), page: 1 })}>
-            <TabsList>
-              <TabsTrigger value={ALL}>الكل</TabsTrigger>
-              {CUSTOMER_TYPE_OPTIONS.map((option) => (
-                <TabsTrigger key={option.value} value={option.value}>
-                  {option.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <ChoiceButtons label="نوع العميل" options={TYPE_CHOICES} value={params.type} onChange={(type) => setParams({ type, page: 1 })} />
           <div className="relative w-full md:w-96">
             <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input

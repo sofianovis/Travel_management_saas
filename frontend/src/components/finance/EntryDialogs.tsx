@@ -98,7 +98,15 @@ function VoidForm({ entry, onDone }: FormProps) {
           يمكن التراجع عن الإلغاء.
         </DialogDescription>
       </DialogHeader>
-      <TextField control={control} name="reason" label="سبب الإلغاء" placeholder="مثال: سُجلت مرتين" maxLength={500} autoFocus autoComplete="off" />
+      <TextField
+        control={control}
+        name="reason"
+        label="سبب الإلغاء"
+        placeholder="مثال: سُجلت مرتين"
+        maxLength={500}
+        data-autofocus
+        autoComplete="off"
+      />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           رجوع

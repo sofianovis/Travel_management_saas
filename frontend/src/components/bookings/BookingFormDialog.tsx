@@ -32,7 +32,7 @@ export function BookingFormDialog({ target, onClose }: { target: BookingFormTarg
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
         }}
-        className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {/* Keyed so every opening starts from that booking's saved values. */}
         {target && <BookingForm key={target.kind === "edit" ? target.booking.id : "new"} target={target} onDone={onClose} />}

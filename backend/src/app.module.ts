@@ -16,10 +16,11 @@ import { AuthModule } from './auth/auth.module.js';
 import { SystemAdminModule } from './system-admin/system-admin.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
 import { ShiftsModule } from './shifts/shifts.module.js';
+import { TasksModule } from './tasks/tasks.module.js';
 
 @Module({
   imports: [PrismaModule, SettingsModule, CustomersModule,
-    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule, FilesModule],
+    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule, TasksModule, FilesModule],
   controllers: [AppController],
   providers: [
     AppService,

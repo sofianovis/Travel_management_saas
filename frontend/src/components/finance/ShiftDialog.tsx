@@ -1,5 +1,6 @@
 "use client";
 
+import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api/client";
 import { MONEY_KEYS, useApiAction, useCurrentShift, useShifts } from "@/lib/api/queries";
@@ -27,7 +28,7 @@ import { ShiftPrint } from "./ShiftPrint";
 export function ShiftDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent className="max-h-[92vh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-4xl">
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>الصندوق اليومي (الوردية)</DialogTitle>
           <DialogDescription>كل حركة نقدية تسجلها وورديتك مفتوحة تُحسب في صندوقك.</DialogDescription>
@@ -197,27 +198,25 @@ function History() {
   if (data.total === 0) return <p className="py-8 text-center text-muted-foreground">لا توجد ورديات بعد.</p>;
 
   return (
-    <div className={cn("overflow-x-auto", isFetching && "opacity-60")}>
-      <Table>
-        <TableHeader>
-          <TableRow className="text-xs text-muted-foreground">
-            <TableHead>المسؤول</TableHead>
-            <TableHead>الفتح</TableHead>
-            <TableHead>الإغلاق</TableHead>
-            <TableHead>المتوقع</TableHead>
-            <TableHead>المعدود</TableHead>
-            <TableHead>الفارق</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
+    <div className={cn(isFetching && "opacity-60")}>
+      <CardTable>
+        <CardTableHeader>
+          <TableHead>المسؤول</TableHead>
+          <TableHead>الفتح</TableHead>
+          <TableHead>الإغلاق</TableHead>
+          <TableHead>المتوقع</TableHead>
+          <TableHead>المعدود</TableHead>
+          <TableHead>الفارق</TableHead>
+        </CardTableHeader>
+        <CardTableBody>
           {data.items.map((s) => (
-            <TableRow key={s.id}>
-              <TableCell>
+            <CardRow key={s.id}>
+              <CardCell layout="title">
                 <p className="font-bold">{s.user?.name ?? "—"}</p>
                 {s.branch && <p className="text-xs text-gray-500">{s.branch.name}</p>}
-              </TableCell>
-              <TableCell>{formatDateTime(s.openedAt)}</TableCell>
-              <TableCell>
+              </CardCell>
+              <CardCell label="الفتح">{formatDateTime(s.openedAt)}</CardCell>
+              <CardCell label="الإغلاق">
                 {s.closedAt ? (
                   formatDateTime(s.closedAt)
                 ) : (
@@ -225,14 +224,14 @@ function History() {
                     مفتوحة
                   </Badge>
                 )}
-              </TableCell>
-              <TableCell>{s.expectedEndingCash === null ? "—" : formatMoney(s.expectedEndingCash)}</TableCell>
-              <TableCell>{s.actualEndingCash === null ? "—" : formatMoney(s.actualEndingCash)}</TableCell>
-              <TableCell>{s.discrepancy === null ? "—" : <Gap value={s.discrepancy} />}</TableCell>
-            </TableRow>
+              </CardCell>
+              <CardCell label="المتوقع">{s.expectedEndingCash === null ? "—" : formatMoney(s.expectedEndingCash)}</CardCell>
+              <CardCell label="المعدود">{s.actualEndingCash === null ? "—" : formatMoney(s.actualEndingCash)}</CardCell>
+              <CardCell label="الفارق">{s.discrepancy === null ? "—" : <Gap value={s.discrepancy} />}</CardCell>
+            </CardRow>
           ))}
-        </TableBody>
-      </Table>
+        </CardTableBody>
+      </CardTable>
       <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />
     </div>
   );

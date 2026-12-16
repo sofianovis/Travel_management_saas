@@ -54,7 +54,7 @@ export function CustomerProfileDialog({
 
   return (
     <Dialog open={customerId !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent showCloseButton={!customer} className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
+      <DialogContent showCloseButton={!customer} className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         {!customer ? (
           <div className="space-y-4 p-6">
             <DialogTitle className="sr-only">بطاقة العميل</DialogTitle>
@@ -88,10 +88,10 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                 fileId={customer.photoFile.id}
                 alt={`الصورة الشخصية لـ ${customer.name}`}
                 className="size-full object-cover"
-                fallback={<User size={40} className="text-gray-400" />}
+                fallback={<User size={40} className="text-gray-500" />}
               />
             ) : (
-              <User size={40} className="text-gray-400" aria-hidden />
+              <User size={40} className="text-gray-500" aria-hidden />
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -217,9 +217,10 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                       <li key={trx.id} className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 p-3">
                         <div>
                           <p className="text-sm font-bold text-gray-900">
-                            {TRANSACTION_CATEGORY_LABELS[trx.category]} {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
+                            {TRANSACTION_CATEGORY_LABELS[trx.category]}{" "}
+                            {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
                           </p>
-                          <p dir="ltr" className="mt-0.5 text-end text-[10px] text-gray-500">
+                          <p dir="ltr" className="mt-0.5 text-end text-xs text-gray-500">
                             {[trx.date, PAYMENT_METHOD_LABELS[trx.method], trx.ref].filter(Boolean).join(" • ")}
                           </p>
                           {trx.status !== "confirmed" && (
@@ -252,7 +253,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                   {family.map((member) => (
                     <li key={member.id} className="rounded-lg border border-gray-100 bg-gray-50 p-3">
                       <p className="text-sm font-bold text-gray-800">{member.name}</p>
-                      <p className="text-[10px] text-gray-500">
+                      <p className="text-xs text-gray-500">
                         {member.familyRelation || "قريب"} • <span dir="ltr">{member.phone || "بدون هاتف"}</span>
                       </p>
                     </li>
@@ -287,7 +288,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
               </div>
             </Section>
 
-            <Section icon={<Activity className="text-red-500" />} title="الحالة الصحية والمحرم">
+            <Section icon={<Activity className="text-red-600" />} title="الحالة الصحية والمحرم">
               <div className="space-y-4">
                 <Item label="الجنس">{customer.gender ? GENDER_LABELS[customer.gender] : null}</Item>
                 <Item label="فصيلة الدم" ltr mono>
@@ -312,7 +313,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                       <CheckCircle size={14} aria-hidden className={`mt-0.5 shrink-0 ${note.isDone ? "text-green-500" : "text-blue-400"}`} />
                       <div>
                         <p className={`text-xs ${note.isDone ? "text-gray-500 line-through" : "font-bold text-gray-800"}`}>{note.text}</p>
-                        <p className="mt-1 text-[9px] text-gray-400">{new Date(note.date).toLocaleString("ar-DZ")}</p>
+                        <p className="mt-1 text-xs text-gray-500">{new Date(note.date).toLocaleString("ar-DZ")}</p>
                       </div>
                     </li>
                   ))}
@@ -336,7 +337,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                     />
                   )}
                   <div className="flex items-center justify-between gap-2">
-                    <p dir="ltr" className="truncate text-[10px] text-gray-500">
+                    <p dir="ltr" className="truncate text-xs text-gray-500">
                       {customer.passportFile.originalName}
                     </p>
                     <Button variant="link" size="xs" onClick={() => openFile(customer.passportFile!)}>
@@ -345,7 +346,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                   </div>
                 </div>
               ) : (
-                <p className="py-2 text-center text-xs text-gray-400">لا توجد صورة جواز مرفقة</p>
+                <p className="py-2 text-center text-xs text-gray-500">لا توجد صورة جواز مرفقة</p>
               )}
             </Section>
           </div>
@@ -384,7 +385,7 @@ function Item({
   const empty = children === null || children === undefined || children === "";
   return (
     <div>
-      <p className={`mb-1 text-xs ${danger ? "text-red-500" : "text-gray-500"}`}>{label}</p>
+      <p className={`mb-1 text-xs ${danger ? "text-red-600" : "text-gray-500"}`}>{label}</p>
       <div className="flex items-center gap-2">
         <p
           dir={ltr ? "ltr" : undefined}
@@ -410,7 +411,7 @@ function Item({
 function Amount({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
     <div className={`rounded-lg border p-3 ${tone}`}>
-      <p className="mb-1 text-[10px] font-bold">{label}</p>
+      <p className="mb-1 text-xs font-bold">{label}</p>
       <p className="text-sm font-bold">{value}</p>
     </div>
   );
@@ -418,7 +419,7 @@ function Amount({ label, value, tone }: { label: string; value: string; tone: st
 
 function Empty({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
-    <div className="py-6 text-center text-gray-400 [&_svg]:mx-auto [&_svg]:mb-2 [&_svg]:size-8 [&_svg]:opacity-30">
+    <div className="py-6 text-center text-gray-500 [&_svg]:mx-auto [&_svg]:mb-2 [&_svg]:size-8 [&_svg]:opacity-30">
       {icon}
       <p className="text-sm">{children}</p>
     </div>

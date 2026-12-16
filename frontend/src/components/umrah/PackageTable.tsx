@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Building2, CalendarDays, Edit2, FolderOpen, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
 import { SortHead } from "@/components/data/SortHead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableHead } from "@/components/ui/table";
 import type { PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
@@ -17,6 +17,10 @@ import { cn } from "cn";
 import { PACKAGE_STATUS_STYLE, freeSeats } from "./umrah-utils";
 
 const COLUMNS = 6;
+const SORTS: ReadonlyArray<{ value: PackageSort; label: string }> = [
+  { value: "departure", label: "تاريخ السفر" },
+  { value: "name", label: "اسم البرنامج" },
+];
 
 export interface PackageRowActions {
   onBook: (pkg: UmrahPackage) => void;
@@ -70,39 +74,23 @@ export function PackageTable({
   onSort: (sort: PackageSort) => void;
 } & PackageRowActions) {
   return (
-    <div className="min-h-[300px] overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow className="text-xs text-muted-foreground">
-            <SortHead column="name" label="البرنامج" sort={sort} onSort={onSort} className="ps-6" />
-            <SortHead column="departure" label="تاريخ السفر" sort={sort} onSort={onSort} />
-            <TableHead>الفنادق</TableHead>
-            <TableHead>السعر للشخص</TableHead>
-            <TableHead>المقاعد</TableHead>
-            <TableHead className="text-center">الإجراءات</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading && packages.length === 0 ? (
-            Array.from({ length: 4 }, (_, i) => (
-              <TableRow key={i}>
-                <TableCell colSpan={COLUMNS} className="px-6">
-                  <Skeleton className="h-12 w-full" />
-                </TableCell>
-              </TableRow>
-            ))
-          ) : packages.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={COLUMNS} className="py-12 text-center text-muted-foreground">
-                لا توجد برامج مطابقة.
-              </TableCell>
-            </TableRow>
-          ) : (
-            packages.map((pkg) => <PackageRow key={pkg.id} pkg={pkg} loading={loading} {...actions} />)
-          )}
-        </TableBody>
-      </Table>
-    </div>
+    <CardTable className="min-h-[300px]" toolbar={<CardSort columns={SORTS} sort={sort} onSort={onSort} />}>
+      <CardTableHeader>
+        <SortHead column="name" label="البرنامج" sort={sort} onSort={onSort} className="ps-6" />
+        <SortHead column="departure" label="تاريخ السفر" sort={sort} onSort={onSort} />
+        <TableHead>الفنادق</TableHead>
+        <TableHead>السعر للشخص</TableHead>
+        <TableHead>المقاعد</TableHead>
+        <TableHead className="text-center">الإجراءات</TableHead>
+      </CardTableHeader>
+      <CardTableBody>
+        {packages.length === 0 ? (
+          <CardTableStatus loading={loading} columns={COLUMNS} rows={4} empty="لا توجد برامج مطابقة." />
+        ) : (
+          packages.map((pkg) => <PackageRow key={pkg.id} pkg={pkg} loading={loading} {...actions} />)
+        )}
+      </CardTableBody>
+    </CardTable>
   );
 }
 
@@ -111,8 +99,8 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
   const blocked = pkg.status !== "open" ? "التسجيل غير مفتوح" : freeSeats(pkg) === 0 ? "البرنامج ممتلئ" : null;
 
   return (
-    <TableRow className={cn(loading && "opacity-60")}>
-      <TableCell className="ps-6">
+    <CardRow className={cn(loading && "opacity-60")}>
+      <CardCell layout="title" className="ps-6">
         <PackageStatusBadge status={pkg.status} />
         <p className="mt-1">
           <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:text-primary">
@@ -124,8 +112,8 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
             <PlaneTakeoff aria-hidden className="size-3" /> {pkg.flight}
           </p>
         )}
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="تاريخ السفر">
         <p className="flex items-center gap-1 font-bold text-gray-800">
           <CalendarDays aria-hidden className="size-4 text-primary" /> <span dir="ltr">{pkg.departure ?? "—"}</span>
         </p>
@@ -134,12 +122,13 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
             العودة: <span dir="ltr">{pkg.returnDate}</span>
           </p>
         )}
-      </TableCell>
-      <TableCell className="text-xs text-gray-600">
+      </CardCell>
+      <CardCell label="الفنادق" className="text-xs text-gray-600">
+        {!pkg.makkahHotel && !pkg.madinahHotel && "—"}
         <Hotel city="مكة" name={pkg.makkahHotel} />
         <Hotel city="المدينة" name={pkg.madinahHotel} />
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="السعر للشخص">
         {prices.length === 0 ? (
           <span className="text-muted-foreground">—</span>
         ) : (
@@ -149,11 +138,11 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
             </p>
           ))
         )}
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell label="المقاعد">
         <Occupancy pkg={pkg} />
-      </TableCell>
-      <TableCell>
+      </CardCell>
+      <CardCell layout="actions">
         <div className="flex items-center justify-center gap-1">
           <Button size="sm" onClick={() => onBook(pkg)} disabled={blocked !== null} title={blocked ?? undefined}>
             <UserPlus aria-hidden /> حجز
@@ -179,8 +168,8 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
             </Button>
           )}
         </div>
-      </TableCell>
-    </TableRow>
+      </CardCell>
+    </CardRow>
   );
 }
 

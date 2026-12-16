@@ -15,7 +15,6 @@ import { toast } from "sonner";
 import { api, errorMessage } from "./client";
 import type {
   ActivityEntry,
-  Announcement,
   AgencySettings,
   AgencySummary,
   Airline,
@@ -50,8 +49,7 @@ import type {
   Page,
   ShiftSummary,
   StaffUser,
-  SubscriptionInvoice,
-  SubscriptionPlan,
+  UserTask,
   PackageSort,
   PackageStatus,
   UmrahBookingSummary,
@@ -88,9 +86,7 @@ export const queryKeys = {
   hotels: ["lookups", "hotels"],
   airports: ["lookups", "airports"],
   agencies: ["system-admin", "agencies"],
-  announcements: ["system-admin", "announcements"],
-  plans: ["system-admin", "plans"],
-  platformInvoices: ["system-admin", "invoices"],
+  tasks: ["tasks"],
 } as const satisfies Record<string, QueryKey>;
 
 /**
@@ -365,9 +361,5 @@ export const useAirports = () =>
 export const useAgencies = () =>
   useQuery({ queryKey: queryKeys.agencies, queryFn: list<AgencySummary>("/system-admin/agencies") });
 
-export const useAnnouncements = () =>
-  useQuery({ queryKey: queryKeys.announcements, queryFn: list<Announcement>("/system-admin/announcements") });
-export const usePlans = () =>
-  useQuery({ queryKey: queryKeys.plans, queryFn: list<SubscriptionPlan>("/system-admin/plans") });
-export const usePlatformInvoices = () =>
-  useQuery({ queryKey: queryKeys.platformInvoices, queryFn: list<SubscriptionInvoice>("/system-admin/invoices") });
+/** The signed-in user's own quick tasks: what is left first, newest first. */
+export const useTasks = () => useQuery({ queryKey: queryKeys.tasks, queryFn: list<UserTask>("/tasks") });

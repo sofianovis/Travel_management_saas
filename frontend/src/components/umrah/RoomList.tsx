@@ -44,7 +44,7 @@ export function RoomList({ pilgrims }: { pilgrims: Pilgrim[] }) {
                   <span className="flex items-center gap-2 font-bold">
                     <BedDouble aria-hidden className="size-4 text-primary" /> غرفة {number} ({ROOM_TYPE_LABELS[type]})
                   </span>
-                  <span className={free > 0 ? "text-xs text-orange-600" : "text-xs text-green-700"}>
+                  <span className={free > 0 ? "text-xs text-orange-700" : "text-xs text-green-700"}>
                     {free > 0 ? `أسرّة شاغرة: ${free}` : "مكتملة"}
                   </span>
                 </p>

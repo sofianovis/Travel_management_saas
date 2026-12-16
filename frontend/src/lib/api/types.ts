@@ -576,33 +576,10 @@ export interface AgencySummary {
   _count: { users: number; generalBookings: number; customers: number; umrahPackages: number };
 }
 
-/** Billing tables are not wired to the API yet (it returns empty lists). */
-export interface SubscriptionPlan {
+/** One of the signed-in user's quick tasks (dashboard). */
+export interface UserTask {
   id: string;
-  name: string;
-  displayName: string;
-  price: number;
-  features: unknown;
-  maxBranches?: number;
-  maxEmployees?: number;
-}
-
-export interface SubscriptionInvoice {
-  id: string;
-  agencyId: string;
-  amount: number;
-  planName: string;
-  status: string;
-  dueDate: Timestamp;
-  createdAt: Timestamp;
-  agency?: { name: string; settings?: { agencyName: string } | null } | null;
-}
-
-export interface Announcement {
-  id: string;
-  title: string;
-  content: string;
-  type: string;
-  isActive?: boolean;
+  text: string;
+  done: boolean;
   createdAt: Timestamp;
 }

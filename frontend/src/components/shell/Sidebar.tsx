@@ -2,26 +2,27 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Building2, CalendarCheck, LayoutDashboard, Plane, Settings, Users, Wallet, X } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Building2, CalendarCheck, LayoutDashboard, Plane, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { SessionUser } from "@/lib/session";
+import { cn } from "cn";
 
 interface MenuItem {
   name: string;
-  icon: React.ReactNode;
+  icon: LucideIcon;
   href: string;
   /** Shown only to platform admins. */
   platformOnly?: boolean;
 }
 
 const MENU: MenuItem[] = [
-  { name: "لوحة التحكم", icon: <LayoutDashboard size={20} />, href: "/" },
-  { name: "الحجوزات", icon: <CalendarCheck size={20} />, href: "/bookings" },
-  { name: "العملاء", icon: <Users size={20} />, href: "/customers" },
-  { name: "برامج العمرة", icon: <Plane size={20} />, href: "/hajj-umrah" },
-  { name: "المالية", icon: <Wallet size={20} />, href: "/finance" },
-  { name: "الإعدادات", icon: <Settings size={20} />, href: "/settings" },
-  { name: "إدارة المنصة", icon: <Building2 size={20} />, href: "/system-admin", platformOnly: true },
+  { name: "لوحة التحكم", icon: LayoutDashboard, href: "/" },
+  { name: "الحجوزات", icon: CalendarCheck, href: "/bookings" },
+  { name: "العملاء", icon: Users, href: "/customers" },
+  { name: "برامج العمرة", icon: Plane, href: "/hajj-umrah" },
+  { name: "المالية", icon: Wallet, href: "/finance" },
+  { name: "الإعدادات", icon: Settings, href: "/settings" },
+  { name: "إدارة المنصة", icon: Building2, href: "/system-admin", platformOnly: true },
 ];
 
 /** "/" matches only itself; other items also match their sub-pages (/system-admin/lookups). */
@@ -31,68 +32,67 @@ interface SidebarProps {
   user: SessionUser;
   /** Layout classes: visibility and position differ between desktop and the drawer. */
   className?: string;
-  id?: string;
-  /** Set when shown as a drawer: adds a close button. */
-  onClose?: () => void;
+  /** Beside the logo: the drawer's close button. */
+  action?: ReactNode;
+  /** Above the links: what the top bar has no room for on phones. */
+  children?: ReactNode;
 }
 
-export function Sidebar({ user, className = "", id, onClose }: SidebarProps) {
+export function Sidebar({ user, className, action, children }: SidebarProps) {
   const pathname = usePathname();
   const [logoFailed, setLogoFailed] = useState(false);
   const items = MENU.filter((item) => !item.platformOnly || user.isSystemAdmin);
 
   return (
-    <aside
-      id={id}
-      aria-label="القائمة الرئيسية"
-      className={`w-64 bg-sidebar-bg text-sidebar-text flex-col shadow-xl shrink-0 ${className}`}
-    >
-      <div className="p-5 border-b border-gray-700 flex items-center gap-3">
-        <div className="bg-white p-1.5 rounded-xl shadow-md border-2 border-primary flex items-center justify-center shrink-0 w-12 h-12 overflow-hidden">
+    <div className={cn("w-64 shrink-0 flex-col bg-sidebar-bg text-sidebar-text shadow-xl", className)}>
+      <div className="flex items-center gap-3 border-b border-gray-700 p-5">
+        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-primary bg-white p-1.5 shadow-md">
           {logoFailed ? (
             <Building2 size={24} className="text-primary" aria-hidden />
           ) : (
             // A plain <img>: the logo is a small static file and next/image adds nothing here.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src="/logo.png" alt="" className="w-full h-full object-contain" onError={() => setLogoFailed(true)} />
+            <img src="/logo.png" alt="" className="h-full w-full object-contain" onError={() => setLogoFailed(true)} />
           )}
         </div>
         <div className="flex-1">
-          <p className="text-2xl font-black text-primary tracking-wide">النزلاء</p>
-          <p className="text-[10px] text-gray-400 tracking-wider uppercase font-bold">نظام وكالات السفر</p>
+          {/* Large text: the brand red is readable on the dark bar at this size. */}
+          <p className="text-2xl font-black tracking-wide text-red-400">النزلاء</p>
+          <p className="text-xs font-bold text-gray-300">نظام وكالات السفر</p>
         </div>
-        {onClose && (
-          <button type="button" onClick={onClose} aria-label="إغلاق القائمة" className="p-2 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800">
-            <X size={20} />
-          </button>
-        )}
+        {action}
       </div>
 
-      <nav className="flex-1 px-4 py-8 space-y-2 overflow-y-auto">
-        {items.map((item) => {
-          const active = isActive(pathname, item.href);
+      {children}
+
+      <nav aria-label="القائمة الرئيسية" className="flex-1 space-y-2 overflow-y-auto px-4 py-6 md:py-8">
+        {items.map(({ href, name, icon: Icon }) => {
+          const active = isActive(pathname, href);
           return (
             <Link
-              key={item.href}
-              href={item.href}
+              key={href}
+              href={href}
               aria-current={active ? "page" : undefined}
-              className={`flex items-center gap-4 px-4 py-3 rounded-xl transition-all duration-300 font-medium ${
-                active ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-gray-800 hover:text-white"
-              }`}
+              className={cn(
+                "flex items-center gap-4 rounded-xl px-4 py-3 font-medium transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
+                active ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-gray-800 hover:text-white",
+              )}
             >
-              {item.icon}
-              {item.name}
+              <Icon size={20} aria-hidden />
+              {name}
             </Link>
           );
         })}
       </nav>
 
-      <div className="p-4 border-t border-gray-700">
-        <div className="bg-gray-800 rounded-xl p-4 text-center">
-          <p className="text-xs text-gray-400 mb-2">الدعم الفني</p>
-          <p className="text-sm font-bold text-white" dir="ltr">0555-00-00-00</p>
+      <div className="border-t border-gray-700 p-4">
+        <div className="rounded-xl bg-gray-800 p-4 text-center">
+          <p className="mb-2 text-xs text-gray-300">الدعم الفني</p>
+          <p className="text-sm font-bold text-white" dir="ltr">
+            0555-00-00-00
+          </p>
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

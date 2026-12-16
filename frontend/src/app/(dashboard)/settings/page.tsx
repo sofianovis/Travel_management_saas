@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SettingsView } from "@/components/settings/SettingsView";
+
+export const metadata: Metadata = { title: "الإعدادات" };
 
 /**
  * The settings page. The view reads the open tab from the URL

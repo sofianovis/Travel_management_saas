@@ -1,16 +1,16 @@
 "use client";
 
+import { Section } from "@/components/data/Section";
+import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState, type ReactNode } from "react";
 import { Edit2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableHead } from "@/components/ui/table";
 import { isAgencyAdmin, useBranches, useStaff } from "@/lib/api/queries";
 import type { StaffUser } from "@/lib/api/types";
 import { ROLE_LABELS } from "@/lib/session";
-import { Section } from "./settings-utils";
 import { DeactivateDialog, ReactivateDialog, StaffFormDialog } from "./StaffDialogs";
 
 type OpenDialog = { kind: "create" } | { kind: "edit" | "deactivate" | "reactivate"; user: StaffUser };
@@ -86,45 +86,37 @@ export function StaffPanel() {
 function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; loading?: boolean; actions: (user: StaffUser) => ReactNode }) {
   const me = useSessionUser();
   return (
-    <div className="overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow className="text-xs text-muted-foreground">
-            <TableHead className="ps-6">الموظف</TableHead>
-            <TableHead>الفرع</TableHead>
-            <TableHead>الصلاحية</TableHead>
-            <TableHead className="text-center">الإجراءات</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {loading && (
-            <TableRow>
-              <TableCell colSpan={4} className="px-6">
-                <Skeleton className="h-10 w-full" />
-              </TableCell>
-            </TableRow>
-          )}
-          {users.map((user) => (
-            <TableRow key={user.id}>
-              <TableCell className="ps-6">
-                <p className="font-bold">
-                  {user.name} {user.id === me.id && <span className="font-normal text-muted-foreground">(أنت)</span>}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  <bdi dir="ltr">{user.email}</bdi>
-                </p>
-              </TableCell>
-              <TableCell>{user.branch?.name ?? (isAgencyAdmin(user) ? "كل الفروع" : <span className="text-destructive">بدون فرع</span>)}</TableCell>
-              <TableCell>
-                <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{ROLE_LABELS[user.role]}</Badge>
-              </TableCell>
-              <TableCell>
-                <div className="flex justify-center gap-1">{actions(user)}</div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <CardTable>
+      <CardTableHeader>
+        <TableHead className="ps-6">الموظف</TableHead>
+        <TableHead>الفرع</TableHead>
+        <TableHead>الصلاحية</TableHead>
+        <TableHead className="text-center">الإجراءات</TableHead>
+      </CardTableHeader>
+      <CardTableBody>
+        {loading && <CardTableStatus loading columns={4} rows={1} empty={null} />}
+        {users.map((user) => (
+          <CardRow key={user.id}>
+            <CardCell layout="title" className="ps-6">
+              <p className="font-bold">
+                {user.name} {user.id === me.id && <span className="font-normal text-muted-foreground">(أنت)</span>}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                <bdi dir="ltr">{user.email}</bdi>
+              </p>
+            </CardCell>
+            <CardCell label="الفرع">
+              {user.branch?.name ?? (isAgencyAdmin(user) ? "كل الفروع" : <span className="text-destructive">بدون فرع</span>)}
+            </CardCell>
+            <CardCell label="الصلاحية">
+              <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{ROLE_LABELS[user.role]}</Badge>
+            </CardCell>
+            <CardCell layout="actions">
+              <div className="flex justify-center gap-1">{actions(user)}</div>
+            </CardCell>
+          </CardRow>
+        ))}
+      </CardTableBody>
+    </CardTable>
   );
 }

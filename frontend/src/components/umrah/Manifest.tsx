@@ -1,12 +1,13 @@
 "use client";
 
+import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
 import { queryKeys, umrahPackageKey, useApiAction } from "@/lib/api/queries";
 import type { Pilgrim, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
@@ -84,107 +85,97 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
         </div>
       </div>
 
-      <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow className="text-xs text-muted-foreground">
-              <TableHead className="ps-6">المعتمر</TableHead>
-              <TableHead>الجواز</TableHead>
-              <TableHead>التأشيرة</TableHead>
-              <TableHead>الغرفة</TableHead>
-              <TableHead>الحافلة</TableHead>
-              <TableHead>السعر المتفق عليه</TableHead>
-              <TableHead className="text-center">العقد</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shown.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                  لا يوجد معتمرون مطابقون.
-                </TableCell>
-              </TableRow>
-            )}
-            {shown.map((p) => (
-              <TableRow key={p.id}>
-                <TableCell className="ps-6">
-                  <p className="font-bold text-gray-900">{p.name}</p>
-                  <p className="text-xs text-gray-400">{[p.nationality, p.dateOfBirth].filter(Boolean).join(" · ")}</p>
-                </TableCell>
-                <TableCell>
-                  <p dir="ltr" className="text-end font-mono font-bold text-gray-700">
-                    {p.passport ?? "—"}
-                  </p>
-                  <PassportWarning expiry={p.passportExpiry} travel={pkg.returnDate ?? pkg.departure} />
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <Choice
-                      label={`حالة تأشيرة ${p.name}`}
-                      value={p.visaStatus}
-                      options={VISA_STATUS_OPTIONS}
-                      onChange={(value) => void save(p, { visaStatus: value as VisaStatus })}
-                      className={cn("w-32 rounded-full text-xs font-bold", VISA_STATUS_STYLE[p.visaStatus])}
-                    />
-                    <Cell
-                      label={`رقم تأشيرة ${p.name}`}
-                      placeholder="الرقم"
-                      value={p.visaNumber}
-                      maxLength={50}
-                      onSave={(v) => save(p, { visaNumber: v })}
-                      className="w-28"
-                    />
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <Choice
-                      label={`نوع غرفة ${p.name}`}
-                      value={p.roomType}
-                      options={ROOM_TYPE_OPTIONS}
-                      onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
-                      className="w-24 text-xs"
-                    />
-                    <Cell
-                      label={`رقم غرفة ${p.name}`}
-                      placeholder="الرقم"
-                      value={p.roomNumber}
-                      maxLength={20}
-                      onSave={(v) => save(p, { roomNumber: v })}
-                      className="w-20"
-                    />
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Cell
-                    label={`حافلة ${p.name}`}
-                    placeholder="الرقم"
-                    value={p.busNumber}
-                    maxLength={20}
-                    onSave={(v) => save(p, { busNumber: v })}
-                    className="w-16"
+      <CardTable>
+        <CardTableHeader>
+          <TableHead className="ps-6">المعتمر</TableHead>
+          <TableHead>الجواز</TableHead>
+          <TableHead>التأشيرة</TableHead>
+          <TableHead>الغرفة</TableHead>
+          <TableHead>الحافلة</TableHead>
+          <TableHead>السعر المتفق عليه</TableHead>
+          <TableHead className="text-center">العقد</TableHead>
+        </CardTableHeader>
+        <CardTableBody>
+          {shown.length === 0 && <CardTableStatus loading={false} columns={7} empty="لا يوجد معتمرون مطابقون." />}
+          {shown.map((p) => (
+            <CardRow key={p.id}>
+              <CardCell layout="title" className="ps-6">
+                <p className="font-bold text-gray-900">{p.name}</p>
+                <p className="text-xs text-gray-500">{[p.nationality, p.dateOfBirth].filter(Boolean).join(" · ")}</p>
+              </CardCell>
+              <CardCell label="الجواز">
+                <p dir="ltr" className="text-end font-mono font-bold text-gray-700">
+                  {p.passport ?? "—"}
+                </p>
+                <PassportWarning expiry={p.passportExpiry} travel={pkg.returnDate ?? pkg.departure} />
+              </CardCell>
+              <CardCell label="التأشيرة">
+                <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
+                  <Choice
+                    label={`حالة تأشيرة ${p.name}`}
+                    value={p.visaStatus}
+                    options={VISA_STATUS_OPTIONS}
+                    onChange={(value) => void save(p, { visaStatus: value as VisaStatus })}
+                    className={cn("w-32 rounded-full text-xs font-bold", VISA_STATUS_STYLE[p.visaStatus])}
                   />
-                </TableCell>
-                <TableCell>
                   <Cell
-                    label={`سعر ${p.name}`}
-                    value={String(p.price)}
-                    inputMode="decimal"
-                    check={(text) => priceRule.safeParse(text).error?.issues[0]?.message}
-                    onSave={(v) => save(p, { price: Number(v) })}
+                    label={`رقم تأشيرة ${p.name}`}
+                    placeholder="الرقم"
+                    value={p.visaNumber}
+                    maxLength={50}
+                    onSave={(v) => save(p, { visaNumber: v })}
                     className="w-28"
                   />
-                </TableCell>
-                <TableCell className="text-center">
-                  <Button variant="ghost" size="icon-sm" onClick={() => onContract(p)} aria-label={`طباعة عقد ${p.name}`} title="طباعة العقد">
-                    <FileText aria-hidden />
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                </div>
+              </CardCell>
+              <CardCell label="الغرفة">
+                <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
+                  <Choice
+                    label={`نوع غرفة ${p.name}`}
+                    value={p.roomType}
+                    options={ROOM_TYPE_OPTIONS}
+                    onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
+                    className="w-24 text-xs"
+                  />
+                  <Cell
+                    label={`رقم غرفة ${p.name}`}
+                    placeholder="الرقم"
+                    value={p.roomNumber}
+                    maxLength={20}
+                    onSave={(v) => save(p, { roomNumber: v })}
+                    className="w-20"
+                  />
+                </div>
+              </CardCell>
+              <CardCell label="الحافلة">
+                <Cell
+                  label={`حافلة ${p.name}`}
+                  placeholder="الرقم"
+                  value={p.busNumber}
+                  maxLength={20}
+                  onSave={(v) => save(p, { busNumber: v })}
+                  className="w-16"
+                />
+              </CardCell>
+              <CardCell label="السعر المتفق عليه">
+                <Cell
+                  label={`سعر ${p.name}`}
+                  value={String(p.price)}
+                  inputMode="decimal"
+                  check={(text) => priceRule.safeParse(text).error?.issues[0]?.message}
+                  onSave={(v) => save(p, { price: Number(v) })}
+                  className="w-28"
+                />
+              </CardCell>
+              <CardCell layout="actions" className="text-center">
+                <Button variant="ghost" size="icon-sm" onClick={() => onContract(p)} aria-label={`طباعة عقد ${p.name}`} title="طباعة العقد">
+                  <FileText aria-hidden />
+                </Button>
+              </CardCell>
+            </CardRow>
+          ))}
+        </CardTableBody>
+      </CardTable>
     </div>
   );
 }
@@ -195,9 +186,7 @@ function PassportWarning({ expiry, travel }: { expiry: string | null; travel: st
   const days = (Date.parse(expiry) - Date.parse(travel)) / 86_400_000;
   if (days >= 180) return null;
   return (
-    <p className={cn("text-[11px] font-bold", days < 0 ? "text-red-600" : "text-orange-600")}>
-      {days < 0 ? "ينتهي قبل الرحلة" : "صلاحية أقل من 6 أشهر"}
-    </p>
+    <p className={cn("text-xs font-bold", days < 0 ? "text-red-600" : "text-orange-700")}>{days < 0 ? "ينتهي قبل الرحلة" : "صلاحية أقل من 6 أشهر"}</p>
   );
 }
 

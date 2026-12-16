@@ -1,0 +1,78 @@
+import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { Debt, OverviewPeriod } from "@/lib/api/types";
+import { businessToday } from "@/lib/format";
+import { cn } from "cn";
+
+export const PERIOD_OPTIONS: ReadonlyArray<{ value: OverviewPeriod; label: string }> = [
+  { value: "all", label: "الكل" },
+  { value: "month", label: "هذا الشهر" },
+  { value: "week", label: "هذا الأسبوع" },
+  { value: "today", label: "اليوم" },
+];
+
+/** First day of the period; undefined means no limit. Weeks start on Sunday, as in the API's periodStart. */
+function periodStart(period: OverviewPeriod, today: string): string | undefined {
+  if (period === "all") return undefined;
+  if (period === "today") return today;
+  if (period === "month") return `${today.slice(0, 7)}-01`;
+  const day = new Date(`${today}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() - day.getUTCDay());
+  return day.toISOString().slice(0, 10);
+}
+
+/** Whether a timestamp falls in the period, counted in Algerian days. */
+export function periodFilter(period: OverviewPeriod): (timestamp: string) => boolean {
+  const start = periodStart(period, businessToday());
+  return (timestamp) => start === undefined || businessToday(new Date(timestamp)) >= start;
+}
+
+export interface CustomerDebt {
+  key: string;
+  name: string;
+  phone: string | null;
+  debt: number;
+}
+
+/** Debts per customer (or per typed name and phone without a file), largest first. Added up in centimes. */
+export function debtsByCustomer(debts: Debt[]): CustomerDebt[] {
+  const centimes = new Map<string, CustomerDebt>();
+  for (const d of debts) {
+    const key = d.customerId ?? `${d.customerName}|${d.phone ?? ""}`;
+    const debt = (centimes.get(key)?.debt ?? 0) + Math.round(d.remaining * 100);
+    centimes.set(key, { key, name: d.customerName, phone: d.phone, debt });
+  }
+  return [...centimes.values()].map((c) => ({ ...c, debt: c.debt / 100 })).sort((a, b) => b.debt - a.debt);
+}
+
+/** A titled block of the dashboard. */
+export function Panel({
+  title,
+  icon: Icon,
+  tone = "text-primary",
+  className,
+  children,
+}: {
+  title: string;
+  icon: LucideIcon;
+  tone?: string;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-label={title} className={cn("flex flex-col rounded-2xl border border-gray-100 bg-card p-5 shadow-sm md:p-6", className)}>
+      <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-gray-900">
+        <Icon aria-hidden className={cn("size-5 shrink-0", tone)} /> {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** In place of a list that is loading, failed or empty; nothing when it has rows. */
+export function PanelStatus({ query, empty }: { query: { data?: readonly unknown[]; isError: boolean }; empty: string }) {
+  if (query.data?.length) return null;
+  if (!query.data && !query.isError) return <Skeleton className="h-32 w-full" />;
+  return <p className="py-8 text-center text-sm text-muted-foreground">{query.isError ? "تعذر تحميل البيانات." : empty}</p>;
+}

@@ -9,7 +9,7 @@ import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { PaymentMethod } from "@/lib/api/types";
@@ -72,16 +72,16 @@ function Payment({ target, invalidate, onDone }: FormProps) {
         </p>
       )}
 
-      <Tabs value={direction} onValueChange={(value) => setDirection(value as Direction)}>
-        <TabsList className="w-full">
-          <TabsTrigger value="payment" disabled={target.due <= 0}>
-            استلام دفعة
-          </TabsTrigger>
-          <TabsTrigger value="refund" disabled={refundable <= 0}>
-            استرجاع للعميل
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <ChoiceButtons<Direction>
+        label="نوع العملية"
+        className="w-full"
+        options={[
+          { value: "payment", label: "استلام دفعة", disabled: target.due <= 0 },
+          { value: "refund", label: "استرجاع للعميل", disabled: refundable <= 0 },
+        ]}
+        value={direction}
+        onChange={setDirection}
+      />
 
       {/* Keyed: each direction starts from its own amount and limit. */}
       <MoneyForm
@@ -126,7 +126,7 @@ function MoneyForm({ target, direction, max, invalidate, onDone }: FormProps & {
         dir="ltr"
         placeholder="0"
         autoComplete="off"
-        autoFocus
+        data-autofocus
         addon={
           <Button
             type="button"
@@ -139,7 +139,13 @@ function MoneyForm({ target, direction, max, invalidate, onDone }: FormProps & {
         }
       />
       <SelectField control={control} name="method" label={refund ? "طريقة الاسترجاع" : "طريقة الدفع"} options={PAYMENT_METHOD_OPTIONS} />
-      <TextField control={control} name="note" label={method === "Cheque" ? "رقم الشيك والبنك" : "رقم العملية أو ملاحظة (اختياري)"} maxLength={200} autoComplete="off" />
+      <TextField
+        control={control}
+        name="note"
+        label={method === "Cheque" ? "رقم الشيك والبنك" : "رقم العملية أو ملاحظة (اختياري)"}
+        maxLength={200}
+        autoComplete="off"
+      />
       <p className="text-xs text-muted-foreground">
         {method === "Cheque" && !refund
           ? "يُخصم الشيك من المتبقي الآن، ويبقى قيد التحصيل في المالية حتى تؤكد أن البنك صرفه."

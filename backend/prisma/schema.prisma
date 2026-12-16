@@ -78,6 +78,7 @@ model User {
   tillShifts           TillShift[]          @relation("UserToTillShift")
   activityLogs         ActivityLog[]        @relation("UserToActivityLog")
   refreshTokens        RefreshToken[]
+  tasks                UserTask[]
   bookings             GeneralBooking[]     @relation("BookingCreator")
   umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
   financeEntries       FinanceTransaction[] @relation("FinanceCreator")
@@ -85,6 +86,18 @@ model User {
 
   @@index([agencyId])
   @@index([branchId])
+}
+
+// A user's own quick tasks, shown on the dashboard.
+model UserTask {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 // Refresh tokens (roadmap step 12). The browser holds the secret in an
