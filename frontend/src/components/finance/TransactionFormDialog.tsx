@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "use-intl";
 import { Controller, useForm, useWatch, type Control, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -15,9 +16,11 @@ import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { api } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBranches, useDebts } from "@/lib/api/queries";
 import type { Debt, TransactionType } from "@/lib/api/types";
-import { categoryOptions, emptyTransaction, OTHER, transactionSchema, type TransactionFormValues } from "@/lib/forms/finance";
-import { businessToday, formatMoney } from "@/lib/format";
-import { BOOKING_TYPE_LABELS, PAYMENT_METHOD_OPTIONS } from "@/lib/labels";
+import { PAYMENT_METHODS } from "@/lib/api/values";
+import { categoriesOf, emptyTransaction, OTHER, transactionSchema, type TransactionFormValues } from "@/lib/forms/finance";
+import { businessToday } from "@/lib/format";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useOptions } from "@/lib/i18n/use-options";
 import { SELECTED_BRANCH_KEY } from "@/lib/session";
 import { cn } from "cn";
 import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
@@ -42,6 +45,10 @@ export function TransactionFormDialog({ open, onClose }: { open: boolean; onClos
 }
 
 function TransactionForm({ onDone }: { onDone: () => void }) {
+  const t = useTranslations("finance.form");
+  const common = useTranslations("common");
+  const payments = useTranslations("payments");
+  const options = useOptions();
   const user = useSessionUser();
   const run = useApiAction();
   const { data: branches = [] } = useBranches(isAgencyAdmin(user));
@@ -99,7 +106,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
               supplierName: income ? "" : v.supplierName,
               branchId: v.branchId,
             }),
-      { success: debt ? `تم تسجيل الدفعة على الحجز ${debt.reference}` : "تم تسجيل الحركة", invalidate: FINANCE_KEYS },
+      { success: debt ? t("savedDebt", { reference: debt.reference }) : t("saved"), invalidate: FINANCE_KEYS },
     );
     if (result.ok) onDone();
   });
@@ -107,16 +114,16 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <DialogHeader>
-        <DialogTitle>تسجيل حركة مالية</DialogTitle>
-        <DialogDescription>دفعات الحجوزات تُخصم من المتبقي على الحجز عند اختيار العميل.</DialogDescription>
+        <DialogTitle>{t("title")}</DialogTitle>
+        <DialogDescription>{t("description")}</DialogDescription>
       </DialogHeader>
 
       <ChoiceButtons
-        label="نوع الحركة"
+        label={t("type")}
         className="w-full"
         options={[
-          { value: "income", label: "دخل (مقبوضات)" },
-          { value: "expense", label: "مصروف (مدفوعات)" },
+          { value: "income", label: t("income") },
+          { value: "expense", label: t("expense") },
         ]}
         value={type}
         onChange={changeType}
@@ -125,36 +132,30 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
       {income ? (
         <>
           <CustomerPicker
-            label="العميل (اختياري)"
+            label={t("customer")}
             name={customerName}
             linked={customerId !== ""}
             error={formState.errors.customerName}
             onNameChange={(name) => setValue("customerName", name, { shouldValidate: formState.isSubmitted })}
             onPick={(customer) => linkCustomer(customer.id, customer.name)}
             onUnlink={() => linkCustomer("", customerName)}
-            hint="اختر العميل من القائمة لتظهر حجوزاته غير المسددة."
-            linkedHint="الحركة مرتبطة بملف هذا العميل."
+            hint={t("customerHint")}
+            linkedHint={t("customerLinked")}
           />
           {customerId !== "" && debtQuery.isPending && <Skeleton className="h-16 w-full" />}
           {debts.length > 0 && <DebtChoice control={control} debts={debts} onChoose={() => clearErrors()} />}
         </>
       ) : (
-        <TextField
-          control={control}
-          name="supplierName"
-          label="المورد أو جهة الصرف (اختياري)"
-          placeholder="مثال: الخطوط الجوية، فندق التوحيد..."
-          maxLength={200}
-        />
+        <TextField control={control} name="supplierName" label={t("supplier")} placeholder={t("supplierHint")} maxLength={200} />
       )}
 
-      {!debt && <SelectField control={control} name="category" label="التصنيف" options={categoryOptions(type)} />}
+      {!debt && <SelectField control={control} name="category" label={t("category")} options={options("transactionCategory", categoriesOf(type))} />}
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <TextField
           control={control}
           name="amount"
-          label="المبلغ (د.ج)"
+          label={t("amount")}
           inputMode="decimal"
           dir="ltr"
           placeholder="0"
@@ -167,18 +168,16 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
                 className="h-10"
                 onClick={() => setValue("amount", String(debt.remaining), { shouldDirty: true, shouldValidate: true })}
               >
-                كل المتبقي
+                {t("allDue")}
               </Button>
             )
           }
         />
-        <SelectField control={control} name="method" label="طريقة الدفع" options={PAYMENT_METHOD_OPTIONS} />
+        <SelectField control={control} name="method" label={payments("method")} options={options("paymentMethod", PAYMENT_METHODS)} />
       </div>
 
       {income && method === "Cheque" && (
-        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
-          يبقى الشيك قيد التحصيل ولا يُحسب في الرصيد حتى تؤكد أن البنك صرفه.
-        </p>
+        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">{t("cheque")}</p>
       )}
       {!debt && canWait({ type, method }) && (
         <Controller
@@ -194,7 +193,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
                 onBlur={field.onBlur}
                 className="size-4 accent-primary"
               />
-              لم يصل المبلغ إلى الحساب بعد (يبقى قيد التحصيل)
+              {t("waiting")}
             </label>
           )}
         />
@@ -202,15 +201,15 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
 
       {!debt && (
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-          <TextField control={control} name="date" label="التاريخ" type="date" max={businessToday()} />
-          <TextField control={control} name="ref" label="رقم الفاتورة أو الشيك (اختياري)" maxLength={100} dir="ltr" autoComplete="off" />
+          <TextField control={control} name="date" label={t("date")} type="date" max={businessToday()} />
+          <TextField control={control} name="ref" label={t("ref")} maxLength={100} dir="ltr" autoComplete="off" />
         </div>
       )}
       <TextField
         control={control}
         name="notes"
-        label={debt ? "رقم الشيك أو ملاحظة (اختياري)" : "البيان"}
-        placeholder={debt ? undefined : "مثال: فاتورة الإنترنت لشهر ديسمبر"}
+        label={debt ? t("debtNote") : t("notes")}
+        placeholder={debt ? undefined : t("notesHint")}
         maxLength={1000}
         autoComplete="off"
       />
@@ -218,22 +217,22 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         <SelectField
           control={control}
           name="branchId"
-          label="الفرع"
-          placeholder="اختر الفرع"
+          label={t("branch")}
+          placeholder={t("chooseBranch")}
           options={openBranches.map((b) => ({ value: b.id, label: b.name }))}
-          description={closedBranch && `فرع «${closedBranch.name}» مغلق. اختر الفرع الذي تُسجل فيه الحركة.`}
+          description={closedBranch && t("closedBranch", { name: closedBranch.name })}
         />
       )}
-      {debt && <p className="text-xs text-muted-foreground">تُسجل الدفعة بتاريخ اليوم وتُخصم من المتبقي على الحجز.</p>}
+      {debt && <p className="text-xs text-muted-foreground">{t("debtHelp")}</p>}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          رجوع
+          {common("back")}
         </Button>
         {/* Waits for the unpaid bookings, so a payment is never recorded apart from its booking by haste. */}
         <Button type="submit" disabled={formState.isSubmitting || (income && customerId !== "" && debtQuery.isPending)}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
-          {debt ? "تسجيل الدفعة" : "تسجيل الحركة"}
+          {debt ? t("submitDebt") : t("submit")}
         </Button>
       </DialogFooter>
     </form>
@@ -245,6 +244,10 @@ const canWait = ({ type, method }: Pick<TransactionFormValues, "type" | "method"
 
 /** Which unpaid booking the money is for, or something else. Nothing is preselected. */
 function DebtChoice({ control, debts, onChoose }: { control: Control<TransactionFormValues>; debts: Debt[]; onChoose: () => void }) {
+  const t = useTranslations("finance.form");
+  const finance = useTranslations("finance");
+  const labels = useTranslations("labels");
+  const money = useMoney();
   return (
     <Controller
       control={control}
@@ -273,16 +276,21 @@ function DebtChoice({ control, debts, onChoose }: { control: Control<Transaction
               <span className="font-bold">{label}</span>
               {hint && <span className="block truncate text-xs text-muted-foreground">{hint}</span>}
             </span>
-            {due !== undefined && <span className="shrink-0 font-bold text-red-600">{formatMoney(due)}</span>}
+            {due !== undefined && <span className="shrink-0 font-bold text-red-600">{money(due)}</span>}
           </label>
         );
         return (
           <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">هذه الدفعة عن:</legend>
+            <legend className="mb-2 text-sm font-medium">{t("target")}</legend>
             {debts.map((d) =>
-              option(d.id, `${d.bookingType ? BOOKING_TYPE_LABELS[d.bookingType] : "عمرة"} ${d.reference}`, d.title ?? undefined, d.remaining),
+              option(
+                d.id,
+                `${d.bookingType ? labels(`bookingType.${d.bookingType}`) : finance("umrah")} ${d.reference}`,
+                d.title ?? undefined,
+                d.remaining,
+              ),
             )}
-            {option(OTHER, "شيء آخر", "لا تُخصم من أي حجز.")}
+            {option(OTHER, t("other"), t("otherHint"))}
             <FieldError errors={[fieldState.error]} />
           </fieldset>
         );

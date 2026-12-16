@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "use-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -10,9 +11,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { LedgerEntry } from "@/lib/api/types";
-import { categoryOptions, toEditValues, transactionEditSchema, voidSchema, type TransactionEditValues } from "@/lib/forms/finance";
-import { formatMoney } from "@/lib/format";
-import { TRANSACTION_CATEGORY_LABELS } from "@/lib/labels";
+import { categoriesOf, toEditValues, transactionEditSchema, voidSchema, type TransactionEditValues } from "@/lib/forms/finance";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useOptions } from "@/lib/i18n/use-options";
 import { FINANCE_KEYS } from "./finance-utils";
 
 /** Dialogs acting on one ledger entry: correct it, void it, or record what the bank did. */
@@ -33,6 +34,11 @@ export function EditEntryDialog({ entry, onClose }: DialogProps) {
 }
 
 function EditForm({ entry, onDone }: FormProps) {
+  const t = useTranslations("finance.edit");
+  const common = useTranslations("common");
+  const form = useTranslations("finance.form");
+  const options = useOptions();
+  const money = useMoney();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm<TransactionEditValues>({
     resolver: zodResolver(transactionEditSchema),
@@ -40,28 +46,26 @@ function EditForm({ entry, onDone }: FormProps) {
   });
 
   const onSubmit = handleSubmit(async (values) => {
-    const result = await run(() => api.patch(`/finance/${entry.id}`, values), { success: "تم حفظ التصحيح", invalidate: FINANCE_KEYS });
+    const result = await run(() => api.patch(`/finance/${entry.id}`, values), { success: t("saved"), invalidate: FINANCE_KEYS });
     if (result.ok) onDone();
   });
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <DialogHeader>
-        <DialogTitle>تصحيح بيانات السند {entry.reference}</DialogTitle>
-        <DialogDescription>
-          {formatMoney(entry.amount)} بتاريخ {entry.date}. المبلغ والتاريخ لا يتغيران: إن كان فيهما خطأ، تُلغى الحركة وتُسجل من جديد.
-        </DialogDescription>
+        <DialogTitle>{t("title", { reference: entry.reference })}</DialogTitle>
+        <DialogDescription>{t("description", { amount: money(entry.amount), date: entry.date })}</DialogDescription>
       </DialogHeader>
-      <SelectField control={control} name="category" label="التصنيف" options={categoryOptions(entry.type)} />
-      {entry.type === "expense" && <TextField control={control} name="supplierName" label="المورد أو جهة الصرف (اختياري)" maxLength={200} />}
-      <TextField control={control} name="ref" label="رقم الفاتورة أو الشيك (اختياري)" maxLength={100} dir="ltr" />
-      <TextField control={control} name="notes" label="البيان" maxLength={1000} />
+      <SelectField control={control} name="category" label={form("category")} options={options("transactionCategory", categoriesOf(entry.type))} />
+      {entry.type === "expense" && <TextField control={control} name="supplierName" label={form("supplier")} maxLength={200} />}
+      <TextField control={control} name="ref" label={form("ref")} maxLength={100} dir="ltr" />
+      <TextField control={control} name="notes" label={form("notes")} maxLength={1000} />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          رجوع
+          {common("back")}
         </Button>
         <Button type="submit" disabled={formState.isSubmitting}>
-          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} حفظ
+          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("submit")}
         </Button>
       </DialogFooter>
     </form>
@@ -78,12 +82,16 @@ export function VoidEntryDialog({ entry, onClose }: DialogProps) {
 }
 
 function VoidForm({ entry, onDone }: FormProps) {
+  const t = useTranslations("finance.void");
+  const common = useTranslations("common");
+  const labels = useTranslations("labels");
+  const money = useMoney();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(voidSchema), defaultValues: { reason: "" } });
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run(() => api.post(`/finance/${entry.id}/void`, values), {
-      success: `تم إلغاء الحركة ${entry.reference}`,
+      success: t("done", { reference: entry.reference }),
       invalidate: FINANCE_KEYS,
     });
     if (result.ok) onDone();
@@ -92,27 +100,26 @@ function VoidForm({ entry, onDone }: FormProps) {
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <DialogHeader>
-        <DialogTitle>إلغاء الحركة {entry.reference}؟</DialogTitle>
+        <DialogTitle>{t("title", { reference: entry.reference })}</DialogTitle>
         <DialogDescription>
-          {TRANSACTION_CATEGORY_LABELS[entry.category]}، {formatMoney(entry.amount)}. تبقى الحركة في السجل مشطوبة مع السبب، ولا تُحسب في الأرصدة. لا
-          يمكن التراجع عن الإلغاء.
+          {t("description", { category: labels(`transactionCategory.${entry.category}`), amount: money(entry.amount) })}
         </DialogDescription>
       </DialogHeader>
       <TextField
         control={control}
         name="reason"
-        label="سبب الإلغاء"
-        placeholder="مثال: سُجلت مرتين"
+        label={t("reason")}
+        placeholder={t("reasonHint")}
         maxLength={500}
         data-autofocus
         autoComplete="off"
       />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          رجوع
+          {common("back")}
         </Button>
         <Button type="submit" variant="destructive" disabled={formState.isSubmitting}>
-          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} إلغاء الحركة
+          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("submit")}
         </Button>
       </DialogFooter>
     </form>
@@ -129,13 +136,15 @@ export function SettleEntryDialog({ entry, onClose }: DialogProps) {
 }
 
 function SettleForm({ entry, onDone }: FormProps) {
+  const t = useTranslations("finance.settle");
+  const money = useMoney();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ defaultValues: { note: "" } });
 
   const settle = (outcome: "confirmed" | "bounced") =>
     handleSubmit(async ({ note }) => {
       const result = await run(() => api.post(`/finance/${entry.id}/settle`, { outcome, note }), {
-        success: outcome === "confirmed" ? "تم تأكيد التحصيل" : "سُجل أن المبلغ لم يُحصّل",
+        success: outcome === "confirmed" ? t("confirmedDone") : t("bouncedDone"),
         invalidate: FINANCE_KEYS,
       });
       if (result.ok) onDone();
@@ -145,20 +154,20 @@ function SettleForm({ entry, onDone }: FormProps) {
     // Enter does nothing on purpose: staff must choose one of the two answers.
     <form noValidate className="space-y-4" onSubmit={(e) => e.preventDefault()}>
       <DialogHeader>
-        <DialogTitle>نتيجة تحصيل {formatMoney(entry.amount)}</DialogTitle>
+        <DialogTitle>{t("title", { amount: money(entry.amount) })}</DialogTitle>
         <DialogDescription>{[entry.customer?.name, entry.notes].filter(Boolean).join(" · ") || entry.reference}</DialogDescription>
       </DialogHeader>
       <ul className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
-        <li>تم التحصيل: يُضاف المبلغ إلى الرصيد بتاريخ اليوم.</li>
-        <li>مرفوض من البنك: لا يُحسب المبلغ{entry.source === "manual" ? "." : `، ويعود ديناً على الحجز ${entry.ref ?? ""}.`}</li>
+        <li>{t("helpDone")}</li>
+        <li>{entry.source === "manual" ? t("helpBounced") : t("helpBouncedBooking", { reference: entry.ref ?? "" })}</li>
       </ul>
-      <TextField control={control} name="note" label="ملاحظة (اختياري)" placeholder="مثال: رصيد غير كافٍ" maxLength={500} autoComplete="off" />
+      <TextField control={control} name="note" label={t("note")} placeholder={t("noteHint")} maxLength={500} autoComplete="off" />
       <DialogFooter>
         <Button type="button" variant="destructive" disabled={formState.isSubmitting} onClick={settle("bounced")}>
-          مرفوض من البنك
+          {t("bounced")}
         </Button>
         <Button type="button" disabled={formState.isSubmitting} onClick={settle("confirmed")}>
-          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} تم التحصيل
+          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("confirmed")}
         </Button>
       </DialogFooter>
     </form>

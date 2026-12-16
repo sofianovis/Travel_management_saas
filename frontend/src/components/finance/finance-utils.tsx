@@ -1,9 +1,10 @@
+import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type FinanceListParams } from "@/lib/api/queries";
 import type { Debt, LedgerEntry, TransactionStatus, TransactionType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
-import { formatMoney } from "@/lib/format";
-import { PAYMENT_METHOD_LABELS, TRANSACTION_CATEGORY_LABELS, TRANSACTION_STATUS_LABELS, TRANSACTION_TYPE_LABELS } from "@/lib/labels";
+import { tr } from "@/lib/i18n/browser";
+import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
 
 /** What money changing on this page touches: the ledger, shifts, the bookings it pays, and customers' payment history. */
@@ -17,15 +18,17 @@ const STATUS_STYLE: Record<TransactionStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: TransactionStatus }) {
+  const labels = useTranslations("labels");
   return (
     <Badge variant="outline" className={cn("font-bold", STATUS_STYLE[status])}>
-      {TRANSACTION_STATUS_LABELS[status]}
+      {labels(`transactionStatus.${status}`)}
     </Badge>
   );
 }
 
 /** "+9.500 دج" or "−9.500 دج"; crossed out when the entry bounced or was voided. */
 export function SignedAmount({ type, status, amount }: { type: TransactionType; status: TransactionStatus; amount: number }) {
+  const money = useMoney();
   const dead = status === "voided" || status === "bounced";
   return (
     <span
@@ -35,7 +38,7 @@ export function SignedAmount({ type, status, amount }: { type: TransactionType; 
       )}
     >
       {type === "income" ? "+" : "−"}
-      {formatMoney(amount)}
+      {money(amount)}
     </span>
   );
 }
@@ -57,23 +60,24 @@ export function bookingHref(entry: LedgerEntry): string | null {
 export const paymentEndpoint = (debt: Pick<Debt, "kind" | "id">) =>
   debt.kind === "umrah" ? `/umrah/bookings/${debt.id}/payments` : `/bookings/${debt.id}/payments`;
 
-const CSV_COLUMNS: CsvColumn<LedgerEntry>[] = [
-  ["رقم السند", (t) => t.reference],
-  ["التاريخ", (t) => t.date],
-  ["النوع", (t) => TRANSACTION_TYPE_LABELS[t.type]],
-  ["التصنيف", (t) => TRANSACTION_CATEGORY_LABELS[t.category]],
-  ["المبلغ (د.ج)", (t) => t.amount],
-  ["طريقة الدفع", (t) => PAYMENT_METHOD_LABELS[t.method]],
-  ["الحالة", (t) => TRANSACTION_STATUS_LABELS[t.status]],
-  ["احتُسب بتاريخ", (t) => t.countedOn],
-  ["العميل أو المورد", partyOf],
-  ["المرجع", (t) => t.ref],
-  ["البيان", (t) => t.notes],
-  ["سبب الإلغاء أو ملاحظة البنك", (t) => t.statusNote],
-  ["سجلها", (t) => t.createdBy?.name ?? null],
+/** Built at each export, in the language of the page. */
+const csvColumns = (): CsvColumn<LedgerEntry>[] => [
+  [tr("finance.csv.reference"), (t) => t.reference],
+  [tr("finance.csv.date"), (t) => t.date],
+  [tr("finance.csv.type"), (t) => tr(`labels.transactionType.${t.type}`)],
+  [tr("finance.csv.category"), (t) => tr(`labels.transactionCategory.${t.category}`)],
+  [tr("finance.csv.amount"), (t) => t.amount],
+  [tr("payments.method"), (t) => tr(`labels.paymentMethod.${t.method}`)],
+  [tr("finance.csv.status"), (t) => tr(`labels.transactionStatus.${t.status}`)],
+  [tr("finance.csv.countedOn"), (t) => t.countedOn],
+  [tr("finance.csv.party"), partyOf],
+  [tr("finance.csv.ref"), (t) => t.ref],
+  [tr("finance.csv.notes"), (t) => t.notes],
+  [tr("finance.csv.statusNote"), (t) => t.statusNote],
+  [tr("finance.csv.by"), (t) => t.createdBy?.name ?? null],
 ];
 
 /** Downloads the entries matching the filters on screen as CSV. */
 export function exportFinanceCsv({ search, type, status, method, from, to, sort, direction }: FinanceListParams) {
-  return exportPagedCsv("/finance", { search, type, status, method, from, to, sort, direction }, CSV_COLUMNS, "finance");
+  return exportPagedCsv("/finance", { search, type, status, method, from, to, sort, direction }, csvColumns(), "finance");
 }

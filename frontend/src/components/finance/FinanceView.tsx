@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "use-intl";
 import { Download, HandCoins, Landmark, PieChart, Plus, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { Pagination } from "@/components/data/Pagination";
@@ -11,6 +12,7 @@ import { errorMessage } from "@/lib/api/client";
 import { isAgencyAdmin, useFinancePage, type FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { PAYMENT_METHODS, TRANSACTION_SORTS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from "@/lib/api/values";
+import { tr } from "@/lib/i18n/browser";
 import { DATE_ONLY_PATTERN } from "@/lib/forms/rules";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { DebtsDialog } from "./DebtsDialog";
@@ -66,6 +68,7 @@ type OpenDialog = { kind: "create" | "debts" | "shift" | "report" } | { kind: "e
 
 /** The finance page: totals, filters, the paged ledger and its dialogs. */
 export function FinanceView() {
+  const t = useTranslations("finance");
   const admin = isAgencyAdmin(useSessionUser());
   const open = useSearchParams().get("open");
   const [params, setParams] = useListParams();
@@ -89,9 +92,9 @@ export function FinanceView() {
     setExporting(true);
     try {
       const rows = await exportFinanceCsv(params);
-      toast.success(`تم تصدير الحركات (${rows})`);
+      toast.success(tr("finance.exported", { count: rows }));
     } catch (error) {
-      toast.error(errorMessage(error, "تعذر تصدير الحركات"));
+      toast.error(errorMessage(error, tr("finance.exportFailed")));
     }
     setExporting(false);
   };
@@ -101,34 +104,34 @@ export function FinanceView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 xl:flex-row xl:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Landmark className="text-primary" aria-hidden /> الخزينة والمالية
+            <Landmark className="text-primary" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">المقبوضات والمدفوعات والشيكات والصندوق اليومي.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setDialog({ kind: "debts" })}>
-            <HandCoins aria-hidden /> الديون
+            <HandCoins aria-hidden /> {t("buttons.debts")}
           </Button>
           <Button variant="outline" onClick={() => setDialog({ kind: "shift" })}>
-            <Vault aria-hidden /> الصندوق اليومي
+            <Vault aria-hidden /> {t("buttons.shift")}
           </Button>
           {admin && (
             <Button variant="outline" onClick={() => setDialog({ kind: "report" })}>
-              <PieChart aria-hidden /> التقرير المالي
+              <PieChart aria-hidden /> {t("buttons.report")}
             </Button>
           )}
           <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-            <Download aria-hidden /> تصدير إكسل
+            <Download aria-hidden /> {t("buttons.export")}
           </Button>
           <Button onClick={() => setDialog({ kind: "create" })}>
-            <Plus aria-hidden /> تسجيل حركة
+            <Plus aria-hidden /> {t("buttons.create")}
           </Button>
         </div>
       </div>
 
       <FinanceStats />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label="سجل الحركات المالية">
+      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("ledger")}>
         <FinanceFilters
           params={params}
           searchText={searchText}

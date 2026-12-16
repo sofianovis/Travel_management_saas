@@ -24,6 +24,9 @@ export const tr = ((...args: Parameters<Translator>) => (translator ? translator
 /** Language of the page now open. */
 export const currentLanguage = (): Language => toLanguage(document.documentElement.lang);
 
+/** `useMoney` for code outside React. */
+export const trMoney = (value: number) => tr("common.money", { amount: value.toLocaleString(LOCALES[currentLanguage()]) });
+
 /** Remembers the language in this browser and loads the page again in it. */
 export function openInLanguage(language: Language) {
   const secure = window.location.protocol === "https:" ? "; Secure" : "";

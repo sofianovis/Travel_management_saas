@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "use-intl";
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Ban, Edit2, Landmark, Printer } from "lucide-react";
 import { SortHead } from "@/components/data/SortHead";
@@ -8,15 +9,10 @@ import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
-import { PAYMENT_METHOD_LABELS, TRANSACTION_CATEGORY_LABELS, TRANSACTION_TYPE_LABELS } from "@/lib/labels";
 import { cn } from "cn";
 import { bookingHref, isEditable, partyOf, SignedAmount, StatusBadge } from "./finance-utils";
 
 const COLUMNS = 7;
-const SORTS: ReadonlyArray<{ value: TransactionSort; label: string }> = [
-  { value: "date", label: "التاريخ" },
-  { value: "amount", label: "المبلغ" },
-];
 
 export interface TransactionActions {
   onSettle: (entry: LedgerEntry) => void;
@@ -39,20 +35,25 @@ export function TransactionTable({
   sort: Pick<FinanceListParams, "sort" | "direction">;
   onSort: (sort: TransactionSort) => void;
 } & TransactionActions) {
+  const t = useTranslations("finance.table");
+  const sorts: ReadonlyArray<{ value: TransactionSort; label: string }> = [
+    { value: "date", label: t("date") },
+    { value: "amount", label: t("amount") },
+  ];
   return (
-    <CardTable className="min-h-[300px]" toolbar={<CardSort columns={SORTS} sort={sort} onSort={onSort} />}>
+    <CardTable className="min-h-[300px]" toolbar={<CardSort columns={sorts} sort={sort} onSort={onSort} />}>
       <CardTableHeader>
-        <SortHead column="date" label="السند والتاريخ" sort={sort} onSort={onSort} className="ps-6" />
-        <TableHead>النوع والتصنيف</TableHead>
-        <SortHead column="amount" label="المبلغ" sort={sort} onSort={onSort} />
-        <TableHead>طريقة الدفع والحالة</TableHead>
-        <TableHead>التفاصيل</TableHead>
-        <TableHead>سجلها</TableHead>
-        <TableHead className="text-center">الإجراءات</TableHead>
+        <SortHead column="date" label={t("voucher")} sort={sort} onSort={onSort} className="ps-6" />
+        <TableHead>{t("kind")}</TableHead>
+        <SortHead column="amount" label={t("amount")} sort={sort} onSort={onSort} />
+        <TableHead>{t("method")}</TableHead>
+        <TableHead>{t("details")}</TableHead>
+        <TableHead>{t("by")}</TableHead>
+        <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
       <CardTableBody>
         {entries.length === 0 ? (
-          <CardTableStatus loading={loading} columns={COLUMNS} rows={5} empty="لا توجد حركات مالية مطابقة." />
+          <CardTableStatus loading={loading} columns={COLUMNS} rows={5} empty={t("empty")} />
         ) : (
           entries.map((entry) => <EntryRow key={entry.id} entry={entry} loading={loading} {...actions} />)
         )}
@@ -61,84 +62,92 @@ export function TransactionTable({
   );
 }
 
-function EntryRow({ entry: t, loading, onSettle, onEdit, onPrint, onVoid }: { entry: LedgerEntry; loading: boolean } & TransactionActions) {
-  const href = bookingHref(t);
-  const party = partyOf(t);
-  const final = t.status === "voided" || t.status === "bounced";
+function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { entry: LedgerEntry; loading: boolean } & TransactionActions) {
+  const t = useTranslations("finance.table");
+  const labels = useTranslations("labels");
+  const href = bookingHref(e);
+  const party = partyOf(e);
+  const final = e.status === "voided" || e.status === "bounced";
 
   return (
     <CardRow className={cn(loading && "opacity-60", final && "bg-muted/40")}>
       <CardCell layout="title" className="ps-6">
         <p dir="ltr" className="text-page-start font-mono text-sm font-bold text-gray-900">
-          {t.reference}
+          {e.reference}
         </p>
         <p dir="ltr" className="text-page-start text-xs text-gray-500">
-          {t.date}
+          {e.date}
         </p>
       </CardCell>
-      <CardCell label="النوع والتصنيف">
-        <p className={cn("text-xs font-bold", t.type === "income" ? "text-green-700" : "text-red-700")}>{TRANSACTION_TYPE_LABELS[t.type]}</p>
-        <p className="text-sm text-gray-700">{TRANSACTION_CATEGORY_LABELS[t.category]}</p>
+      <CardCell label={t("kind")}>
+        <p className={cn("text-xs font-bold", e.type === "income" ? "text-green-700" : "text-red-700")}>{labels(`transactionType.${e.type}`)}</p>
+        <p className="text-sm text-gray-700">{labels(`transactionCategory.${e.category}`)}</p>
       </CardCell>
-      <CardCell label="المبلغ">
-        <SignedAmount type={t.type} status={t.status} amount={t.amount} />
+      <CardCell label={t("amount")}>
+        <SignedAmount type={e.type} status={e.status} amount={e.amount} />
       </CardCell>
-      <CardCell label="طريقة الدفع والحالة">
-        <p className="mb-1 text-sm text-gray-700">{PAYMENT_METHOD_LABELS[t.method]}</p>
-        <StatusBadge status={t.status} />
+      <CardCell label={t("method")}>
+        <p className="mb-1 text-sm text-gray-700">{labels(`paymentMethod.${e.method}`)}</p>
+        <StatusBadge status={e.status} />
       </CardCell>
-      <CardCell label="التفاصيل" className="max-w-64 whitespace-normal">
+      <CardCell label={t("details")} className="max-w-64 whitespace-normal">
         {party && <p className="text-sm font-bold text-gray-800">{party}</p>}
-        {t.ref &&
+        {e.ref &&
           (href ? (
             <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-primary hover:underline">
-              {t.ref}
+              {e.ref}
             </Link>
           ) : (
             <span dir="ltr" className="font-mono text-xs text-gray-600">
-              {t.ref}
+              {e.ref}
             </span>
           ))}
-        {t.notes && <p className="line-clamp-2 text-xs text-gray-500">{t.notes}</p>}
-        {t.statusNote && (
+        {e.notes && <p className="line-clamp-2 text-xs text-gray-500">{e.notes}</p>}
+        {e.statusNote && (
           <p className="mt-1 text-xs font-medium text-gray-700">
-            {t.status === "voided" ? "سبب الإلغاء" : "ملاحظة البنك"}: {t.statusNote}
-            {t.statusChangedBy && ` (${t.statusChangedBy.name})`}
+            {t(e.status === "voided" ? "voidReason" : "bankNote", { note: e.statusNote })}
+            {e.statusChangedBy && ` (${e.statusChangedBy.name})`}
           </p>
         )}
       </CardCell>
-      <CardCell label="سجلها" className="text-sm text-gray-700">
-        {t.createdBy?.name ?? <span title="سُجلت قبل حفظ اسم المسؤول">—</span>}
+      <CardCell label={t("by")} className="text-sm text-gray-700">
+        {e.createdBy?.name ?? <span title={t("noAuthor")}>—</span>}
       </CardCell>
       <CardCell layout="actions">
         <div className="flex items-center justify-center gap-1">
-          {t.status === "pending" && (
-            <Button size="sm" variant="outline" onClick={() => onSettle(t)} aria-label={`نتيجة تحصيل ${t.reference}`}>
-              <Landmark aria-hidden /> التحصيل
+          {e.status === "pending" && (
+            <Button size="sm" variant="outline" onClick={() => onSettle(e)} aria-label={t("settleLabel", { reference: e.reference })}>
+              <Landmark aria-hidden /> {t("settle")}
             </Button>
           )}
           <Button
             variant="ghost"
             size="icon-sm"
-            onClick={() => onPrint(t)}
+            onClick={() => onPrint(e)}
             disabled={final}
-            aria-label={`طباعة السند ${t.reference}`}
-            title="طباعة السند"
+            aria-label={t("printLabel", { reference: e.reference })}
+            title={t("print")}
           >
             <Printer aria-hidden />
           </Button>
-          {isEditable(t) && (
+          {isEditable(e) && (
             <>
-              <Button variant="ghost" size="icon-sm" onClick={() => onEdit(t)} aria-label={`تصحيح بيانات ${t.reference}`} title="تصحيح البيانات">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onEdit(e)}
+                aria-label={t("editLabel", { reference: e.reference })}
+                title={t("edit")}
+              >
                 <Edit2 aria-hidden />
               </Button>
               {onVoid && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
-                  onClick={() => onVoid(t)}
-                  aria-label={`إلغاء الحركة ${t.reference}`}
-                  title="إلغاء الحركة"
+                  onClick={() => onVoid(e)}
+                  aria-label={t("voidLabel", { reference: e.reference })}
+                  title={t("void")}
                   className="hover:bg-red-50 hover:text-red-600"
                 >
                   <Ban aria-hidden />
