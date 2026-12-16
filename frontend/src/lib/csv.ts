@@ -7,7 +7,7 @@ export type CsvColumn<T> = [header: string, read: (row: T) => string | number | 
 
 const cell = (value: string | number | null) => `"${String(value ?? "").replace(/"/g, '""')}"`;
 
-/** Downloads rows as CSV (opens in Excel; the BOM keeps Arabic readable). */
+/** Downloads rows as CSV (opens in Excel; the BOM keeps Arabic and accents readable). */
 export function downloadCsv<T>(rows: readonly T[], columns: CsvColumn<T>[], fileName: string) {
   const lines = [columns.map(([header]) => cell(header)).join(","), ...rows.map((row) => columns.map(([, read]) => cell(read(row))).join(","))];
   const url = URL.createObjectURL(new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" }));

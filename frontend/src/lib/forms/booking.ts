@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Booking, BookingType } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
+import { tr } from "../i18n/browser";
 import { amountText, optionalDate, optionalPhone, optionalText, requiredText } from "./fields";
 
 /** Services with a return (or check-out) date. */
@@ -15,19 +16,19 @@ export const bookingSchema = z
   .object({
     /** "" when the name is typed freely instead of picked from the customers. */
     customerId: z.string(),
-    customerName: requiredText("اسم العميل", { max: 200 }),
+    customerName: requiredText(() => tr("bookings.form.customerName"), { max: 200 }),
     phone: optionalPhone,
     type: z.enum(BOOKING_TYPES),
     /** "" keeps a cancelled booking cancelled. */
     status: z.union([z.enum(OPEN_BOOKING_STATUSES), z.literal("")]),
-    destination: requiredText("الوجهة", { max: 200 }),
+    destination: requiredText(() => tr("bookings.form.destination"), { max: 200 }),
     provider: optionalText(200),
     date: optionalDate,
     returnDate: optionalDate,
     pnr: optionalText(50),
-    cost: amountText("التكلفة"),
-    amount: amountText("سعر البيع"),
-    paidAmount: amountText("المبلغ المدفوع", { optional: true }),
+    cost: amountText(() => tr("bookings.form.costName")),
+    amount: amountText(() => tr("bookings.form.amountName")),
+    paidAmount: amountText(() => tr("bookings.form.paidName"), { optional: true }),
     paymentMethod: z.enum(PAYMENT_METHODS),
     passengers: optionalText(2000),
     attachmentFileId: z.string(),
@@ -35,11 +36,11 @@ export const bookingSchema = z
   })
   .refine((v) => !hasReturnDate(v.type) || !v.date || !v.returnDate || v.returnDate >= v.date, {
     path: ["returnDate"],
-    message: "تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب",
+    error: () => tr("bookings.form.returnBefore"),
   })
   .refine((v) => Number(v.paidAmount) <= Number(v.amount), {
     path: ["paidAmount"],
-    message: "المبلغ المدفوع لا يمكن أن يتجاوز سعر البيع",
+    error: () => tr("bookings.form.paidTooMuch"),
   });
 
 export type BookingFormValues = z.input<typeof bookingSchema>;
@@ -98,4 +99,3 @@ export function toBookingPayload(values: z.output<typeof bookingSchema>, editing
     ...(editing ? {} : { paidAmount: Number(paidAmount), paymentMethod }),
   };
 }
-

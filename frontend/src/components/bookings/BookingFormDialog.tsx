@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
+import { useLocale, useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
@@ -13,9 +14,10 @@ import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
+import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { bookingSchema, emptyBooking, hasReturnDate, toBookingFormValues, toBookingPayload } from "@/lib/forms/booking";
-import { formatMoney } from "@/lib/format";
-import { BOOKING_TYPE_OPTIONS, OPEN_BOOKING_STATUS_OPTIONS, PAYMENT_METHOD_OPTIONS } from "@/lib/labels";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useOptions } from "@/lib/i18n/use-options";
 import { BOOKING_KEYS } from "./booking-utils";
 import { BookingAttachment } from "./BookingAttachment";
 
@@ -44,6 +46,9 @@ export function BookingFormDialog({ target, onClose }: { target: BookingFormTarg
 const UPPER = (value: string) => value.toUpperCase();
 
 function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: () => void }) {
+  const t = useTranslations();
+  const money = useMoney();
+  const options = useOptions();
   const editing = target.kind === "edit" ? target.booking : null;
   const cancelled = editing?.status === "cancelled";
   const [uploading, setUploading] = useState(false);
@@ -60,6 +65,8 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
     name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate"],
   });
 
+  const nights = nightsBetween(date, returnDate);
+
   // A new booking with a PNR is confirmed, until staff choose the status themselves.
   const statusTouched = formState.dirtyFields.status && formState.touchedFields.status;
   const hasPnr = pnr.trim() !== "";
@@ -70,9 +77,9 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const onSubmit = form.handleSubmit(async (values) => {
     const payload = toBookingPayload(values, editing !== null);
     const result = await run(() => (editing ? api.patch(`/bookings/${editing.id}`, payload) : api.post<Booking>("/bookings", payload)), {
-      success: editing ? "تم حفظ التعديلات" : "تم تسجيل الحجز",
+      success: editing ? t("bookings.messages.saved") : t("bookings.messages.created"),
       invalidate: BOOKING_KEYS,
-      fallback: "تعذر حفظ الحجز",
+      fallback: t("bookings.messages.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
     if (result.ok) onDone();
@@ -81,18 +88,20 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
       <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
-        <DialogTitle className="text-xl font-bold">{editing ? `تعديل الحجز ${editing.reference}` : "حجز جديد"}</DialogTitle>
-        <DialogDescription className="text-xs">بيانات العميل والخدمة والسعر.</DialogDescription>
+        <DialogTitle className="text-xl font-bold">
+          {editing ? t("bookings.form.edit", { reference: editing.reference }) : t("bookings.form.create")}
+        </DialogTitle>
+        <DialogDescription className="text-xs">{t("bookings.form.description")}</DialogDescription>
       </DialogHeader>
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         <FieldGroup>
           <FieldSet>
-            <FieldLegend>العميل</FieldLegend>
+            <FieldLegend>{t("bookings.form.customer")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="md:col-span-2">
                 <CustomerPicker
-                  label="العميل"
+                  label={t("bookings.form.customer")}
                   name={customerName}
                   linked={customerId !== ""}
                   error={formState.errors.customerName}
@@ -105,58 +114,76 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                   onUnlink={() => setValue("customerId", "", { shouldDirty: true })}
                 />
               </div>
-              <TextField control={control} name="phone" label="الهاتف / واتساب" type="tel" dir="ltr" placeholder="055..." autoComplete="off" />
+              <TextField
+                control={control}
+                name="phone"
+                label={t("bookings.form.phone")}
+                type="tel"
+                dir="ltr"
+                placeholder="055..."
+                autoComplete="off"
+              />
             </div>
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>تفاصيل الحجز</FieldLegend>
+            <FieldLegend>{t("bookings.form.details")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <SelectField control={control} name="type" label="نوع الخدمة" options={BOOKING_TYPE_OPTIONS} />
-              <TextField control={control} name="destination" label={type === "hotel" ? "الفندق / المدينة" : "الوجهة"} placeholder="مثال: دبي" />
-              <TextField control={control} name="provider" label="المزود" placeholder="Air Algérie، Booking..." />
-              <TextField control={control} name="date" label={type === "hotel" ? "تاريخ الوصول" : "تاريخ السفر"} type="date" />
+              <SelectField control={control} name="type" label={t("bookings.form.type")} options={options("bookingType", BOOKING_TYPES)} />
+              <TextField
+                control={control}
+                name="destination"
+                label={type === "hotel" ? t("bookings.form.hotel") : t("bookings.form.destination")}
+                placeholder={t("bookings.form.destinationHint")}
+              />
+              <TextField control={control} name="provider" label={t("bookings.form.provider")} placeholder={t("bookings.form.providerHint")} />
+              <TextField
+                control={control}
+                name="date"
+                label={type === "hotel" ? t("bookings.form.arrival") : t("bookings.form.travelDate")}
+                type="date"
+              />
               {hasReturnDate(type) && (
                 <TextField
                   control={control}
                   name="returnDate"
-                  label={type === "hotel" ? "تاريخ المغادرة" : "تاريخ العودة"}
+                  label={type === "hotel" ? t("bookings.form.checkout") : t("bookings.form.returnDate")}
                   type="date"
                   min={date || undefined}
-                  description={type === "hotel" ? nightsLabel(date, returnDate) : undefined}
+                  description={type === "hotel" && nights ? t("bookings.form.nights", { count: nights }) : undefined}
                 />
               )}
-              <TextField control={control} name="pnr" label="رمز الحجز (PNR)" dir="ltr" placeholder="X7B9K" normalize={UPPER} />
+              <TextField control={control} name="pnr" label={t("bookings.form.pnr")} dir="ltr" placeholder="X7B9K" normalize={UPPER} />
               <SelectField
                 control={control}
                 name="status"
-                label="الحالة"
-                options={OPEN_BOOKING_STATUS_OPTIONS}
-                emptyLabel={cancelled ? "ملغى" : undefined}
-                description={cancelled ? "اختر حالة أخرى لإعادة فتح الحجز." : undefined}
+                label={t("bookings.form.status")}
+                options={options("bookingStatus", OPEN_BOOKING_STATUSES)}
+                emptyLabel={cancelled ? t("labels.bookingStatus.cancelled") : undefined}
+                description={cancelled ? t("bookings.form.reopen") : undefined}
               />
               <TextField
                 control={control}
                 name="passengers"
-                label="المسافرون (اختياري)"
-                placeholder="3 بالغين، طفل واحد / أو الأسماء"
+                label={t("bookings.form.passengers")}
+                placeholder={t("bookings.form.passengersHint")}
                 className="md:col-span-2"
               />
             </div>
           </FieldSet>
 
           <FieldSet>
-            <FieldLegend>المالية</FieldLegend>
+            <FieldLegend>{t("bookings.form.money")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <TextField control={control} name="cost" label="التكلفة (عليك)" inputMode="decimal" dir="ltr" placeholder="0" />
+              <TextField control={control} name="cost" label={t("bookings.form.cost")} inputMode="decimal" dir="ltr" placeholder="0" />
               <TextField
                 control={control}
                 name="amount"
-                label="سعر البيع (للزبون)"
+                label={t("bookings.form.amount")}
                 inputMode="decimal"
                 dir="ltr"
                 placeholder="0"
-                description={editing && editing.paidAmount > 0 ? `المدفوع حتى الآن: ${formatMoney(editing.paidAmount)}` : undefined}
+                description={editing && editing.paidAmount > 0 ? t("bookings.form.paidSoFar", { amount: money(editing.paidAmount) }) : undefined}
               />
               <Profit cost={cost} amount={amount} />
               {!editing && (
@@ -164,7 +191,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                   <TextField
                     control={control}
                     name="paidAmount"
-                    label="المبلغ المدفوع الآن (اختياري)"
+                    label={t("bookings.form.paid")}
                     inputMode="decimal"
                     dir="ltr"
                     placeholder="0"
@@ -175,12 +202,17 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                         className="h-10"
                         onClick={() => setValue("paidAmount", amount, { shouldDirty: true, shouldValidate: true })}
                       >
-                        كامل المبلغ
+                        {t("bookings.form.fullAmount")}
                       </Button>
                     }
                   />
                   {Number(paidAmount) > 0 && (
-                    <SelectField control={control} name="paymentMethod" label="طريقة الدفع" options={PAYMENT_METHOD_OPTIONS} />
+                    <SelectField
+                      control={control}
+                      name="paymentMethod"
+                      label={t("payments.method")}
+                      options={options("paymentMethod", PAYMENT_METHODS)}
+                    />
                   )}
                 </>
               )}
@@ -193,35 +225,35 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
               onChange={(fileId) => setValue("attachmentFileId", fileId, { shouldDirty: true })}
               onUploadingChange={setUploading}
             />
-            <TextField control={control} name="notes" label="ملاحظات (اختياري)" placeholder="طلبات خاصة..." />
+            <TextField control={control} name="notes" label={t("bookings.form.notes")} placeholder={t("bookings.form.notesHint")} />
           </div>
         </FieldGroup>
       </div>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
         <Button type="button" variant="outline" onClick={onDone}>
-          إلغاء
+          {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={formState.isSubmitting || uploading}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
-          {editing ? "حفظ التعديلات" : "تسجيل الحجز"}
+          {editing ? t("common.saveChanges") : t("bookings.form.submit")}
         </Button>
       </DialogFooter>
     </form>
   );
 }
 
-/** "5 ليالٍ" between check-in and check-out; nothing until both are valid. */
-function nightsLabel(from: string, to: string): string | undefined {
+/** Nights between check-in and check-out; undefined until both are valid. */
+function nightsBetween(from: string, to: string): number | undefined {
   const nights = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
-  if (!(nights > 0)) return undefined;
-  if (nights === 1) return "ليلة واحدة";
-  if (nights === 2) return "ليلتان";
-  return `${nights} ${nights <= 10 ? "ليالٍ" : "ليلة"}`;
+  return nights > 0 ? nights : undefined;
 }
 
 /** Expected profit under the two prices; red when selling below cost. */
 function Profit({ cost, amount }: { cost: string; amount: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const money = useMoney();
   const price = Number(amount);
   const profit = price - Number(cost);
   if (cost.trim() === "" || !(price > 0) || Number.isNaN(profit)) return <div className="hidden md:block" />;
@@ -233,9 +265,12 @@ function Profit({ cost, amount }: { cost: string; amount: string }) {
           : "self-end rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-green-700"
       }
     >
-      <p className="text-xs">{profit < 0 ? "خسارة متوقعة" : "الفائدة المتوقعة"}</p>
+      <p className="text-xs">{profit < 0 ? t("bookings.form.loss") : t("bookings.form.profit")}</p>
       <p className="font-bold">
-        {formatMoney(Math.abs(profit))} <span className="text-xs font-normal">({((profit / price) * 100).toFixed(1)}%)</span>
+        {money(Math.abs(profit))}{" "}
+        <span className="text-xs font-normal">
+          ({t("common.percent", { value: ((profit / price) * 100).toLocaleString(locale, { maximumFractionDigits: 1 }) })})
+        </span>
       </p>
     </div>
   );

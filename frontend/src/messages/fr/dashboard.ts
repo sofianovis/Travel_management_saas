@@ -1,0 +1,59 @@
+import type ar from "../ar/dashboard";
+import type { Translation } from "../types";
+
+export default {
+  subtitle: "Vue d’ensemble de l’activité de votre agence.",
+  period: "Période",
+  periods: {
+    all: "Tout",
+    month: "Ce mois-ci",
+    week: "Cette semaine",
+    today: "Aujourd’hui",
+  },
+  newPayment: "Nouveau paiement",
+  collected: "Encaissements ({period})",
+  debts: "Impayés (tout)",
+  customers: "Clients ({period})",
+  pilgrims: "Pèlerins ({period})",
+  loadFailed: "Impossible de charger les données.",
+  chart: {
+    title: "Encaissements des 7 derniers jours",
+    empty: "Aucune donnée.",
+  },
+  target: {
+    label: "Objectif de ventes",
+    title: "Objectif de ventes (ce mois)",
+    percent: "Part atteinte : ",
+    reached: "Atteint : <b>{amount}</b>",
+    goal: "Objectif : {amount}",
+  },
+  tasks: {
+    title: "Tâches rapides",
+    empty: "Aucune tâche. Ajoutez la première.",
+    placeholder: "Ajouter une tâche…",
+    label: "Nouvelle tâche",
+    add: "Ajouter la tâche",
+    remove: "Supprimer la tâche : {text}",
+  },
+  departures: {
+    title: "Prochains départs",
+    empty: "Aucun départ programmé prochainement.",
+    seats: "{booked, number} places sur {capacity, number}",
+  },
+  topDebts: {
+    title: "Principaux impayés",
+    empty: "Aucun impayé.",
+    more: "Suivre les impayés",
+  },
+  topCustomers: {
+    title: "Meilleurs clients",
+    empty: "Aucun paiement pour l’instant.",
+  },
+  recent: {
+    title: "Dernières opérations",
+    empty: "Aucune opération enregistrée pour l’instant.",
+    income: "Paiement reçu",
+    expense: "Dépense",
+    more: "Toutes les opérations",
+  },
+} satisfies Translation<typeof ar>;

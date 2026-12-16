@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { api, ApiError, apiFetch, errorMessage } from "./api";
 import type { FilePurpose, StoredFileSummary } from "./api/types";
+import { tr } from "./i18n/browser";
 import { API_URL } from "./config";
 
 export type { FilePurpose, StoredFileSummary } from "./api/types";
@@ -17,17 +18,16 @@ export type { FilePurpose, StoredFileSummary } from "./api/types";
 
 /** Same limit as the API (5 MB). */
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const TOO_LARGE = "حجم الملف يتجاوز 5 ميغابايت";
 
 export const isPdf = (file: Pick<StoredFileSummary, "mimeType"> | null | undefined) => file?.mimeType === "application/pdf";
 
-/** Uploads one file; throws an Error with an Arabic message on refusal. */
+/** Uploads one file; throws an Error with a message to show on refusal. */
 export async function uploadFile(file: Blob, purpose: FilePurpose, name: string): Promise<StoredFileSummary> {
-  if (file.size > MAX_FILE_BYTES) throw new Error(TOO_LARGE);
+  if (file.size > MAX_FILE_BYTES) throw new Error(tr("common.files.tooLarge"));
   const body = new FormData();
   body.append("purpose", purpose);
   body.append("file", file, name);
-  return api.post<StoredFileSummary>("/files", body, { fallback: "تعذر رفع الملف. يرجى المحاولة مرة أخرى" });
+  return api.post<StoredFileSummary>("/files", body, { fallback: tr("common.files.uploadFailed") });
 }
 
 /** A `blob:` URL for a private file. The caller must URL.revokeObjectURL it when done. */
@@ -36,7 +36,7 @@ export async function fetchFileUrl(id: string): Promise<string> {
   const res = await apiFetch(`${API_URL}/files/${encodeURIComponent(id)}`);
   if (!res.ok) {
     const body = await res.json().catch(() => null);
-    throw new ApiError(res.status, typeof body?.message === "string" ? body.message : "تعذر فتح الملف", body);
+    throw new ApiError(res.status, typeof body?.message === "string" ? body.message : tr("common.files.openFailed"), body);
   }
   return URL.createObjectURL(await res.blob());
 }
@@ -61,7 +61,7 @@ export async function openFile(file: Pick<StoredFileSummary, "id" | "originalNam
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   } catch (error) {
     tab?.close();
-    toast.error(errorMessage(error, "تعذر فتح الملف"));
+    toast.error(errorMessage(error, tr("common.files.openFailed")));
   }
 }
 
@@ -81,15 +81,15 @@ export function resizeImage(file: File, maxSide: number, quality: number): Promi
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext("2d");
-      if (!ctx) return reject(new Error("تعذرت معالجة الصورة"));
+      if (!ctx) return reject(new Error(tr("common.files.imageFailed")));
       ctx.fillStyle = "#ffffff"; // transparent PNGs get a white background, not black
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("تعذرت معالجة الصورة"))), "image/jpeg", quality);
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error(tr("common.files.imageFailed")))), "image/jpeg", quality);
     };
     img.onerror = () => {
       URL.revokeObjectURL(source);
-      reject(new Error("الملف ليس صورة صالحة"));
+      reject(new Error(tr("common.files.notImage")));
     };
     img.src = source;
   });

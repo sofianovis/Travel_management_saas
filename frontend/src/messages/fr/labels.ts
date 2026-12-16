@@ -13,7 +13,7 @@ export default {
   gender: { male: "Homme", female: "Femme" },
   bookingType: { flight: "Vol", hotel: "Hôtel", visa: "Visa", transport: "Transport" },
   bookingStatus: { confirmed: "Confirmée", pending: "En attente", cancelled: "Annulée" },
-  bookingPaymentStatus: { unpaid: "Non payée", partial: "Partiellement payée", paid: "Payée" },
+  bookingPaymentStatus: { unpaid: "Non payée", partial: "Payée en partie", paid: "Payée" },
   paymentMethod: {
     Cash: "Espèces",
     CIB: "Carte bancaire (CIB)",

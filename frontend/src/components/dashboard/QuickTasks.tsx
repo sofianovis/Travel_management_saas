@@ -2,6 +2,7 @@
 
 import { useId, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -15,6 +16,8 @@ const INVALIDATE = { invalidate: [queryKeys.tasks] };
 
 /** The signed-in user's own short to-do list, the same on all their devices. */
 export function QuickTasks() {
+  const t = useTranslations("dashboard.tasks");
+  const common = useTranslations("common");
   const tasks = useTasks();
   const run = useApiAction();
   const id = useId();
@@ -40,8 +43,8 @@ export function QuickTasks() {
   };
 
   return (
-    <Panel title="مهام سريعة" icon={CheckCircle2} tone="text-blue-600">
-      <PanelStatus query={tasks} empty="لا توجد مهام. أضف أول مهمة." />
+    <Panel title={t("title")} icon={CheckCircle2} tone="text-blue-600">
+      <PanelStatus query={tasks} empty={t("empty")} />
       <ul className="mb-3 max-h-64 overflow-y-auto">
         {tasks.data?.map((task) => (
           <li key={task.id} className="flex items-center gap-2 rounded-lg ps-2 hover:bg-gray-50">
@@ -52,7 +55,13 @@ export function QuickTasks() {
             >
               {task.text}
             </label>
-            <Button variant="ghost" size="icon" aria-label={`حذف المهمة: ${task.text}`} title="حذف" onClick={() => void remove(task)}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("remove", { text: task.text })}
+              title={common("delete")}
+              onClick={() => void remove(task)}
+            >
               <Trash2 aria-hidden />
             </Button>
           </li>
@@ -64,11 +73,11 @@ export function QuickTasks() {
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={200}
-          placeholder="أضف مهمة..."
-          aria-label="مهمة جديدة"
+          placeholder={t("placeholder")}
+          aria-label={t("label")}
           autoComplete="off"
         />
-        <Button type="submit" size="icon" aria-label="إضافة المهمة" disabled={busy || !text.trim()}>
+        <Button type="submit" size="icon" aria-label={t("add")} disabled={busy || !text.trim()}>
           <Plus aria-hidden />
         </Button>
       </form>

@@ -48,7 +48,7 @@ function compare(ar, fr, path) {
     }
     if (/[؀-ۿ]/.test(text)) problems.push(`${at}: Arabic in the French text`);
     if (text.includes("'")) problems.push(`${at}: use ’ instead of ' (which is special in these texts)`);
-    if (/ [:;?!»]|« /.test(text)) problems.push(`${at}: needs a non-breaking space (U+00A0) beside : ; ? ! « »`);
+    if (/ [:;?!»%]|« /.test(text)) problems.push(`${at}: needs a non-breaking space (U+00A0) beside : ; ? ! % « »`);
   }
 }
 

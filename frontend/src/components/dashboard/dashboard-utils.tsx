@@ -1,16 +1,13 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Debt, OverviewPeriod } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { cn } from "cn";
 
-export const PERIOD_OPTIONS: ReadonlyArray<{ value: OverviewPeriod; label: string }> = [
-  { value: "all", label: "الكل" },
-  { value: "month", label: "هذا الشهر" },
-  { value: "week", label: "هذا الأسبوع" },
-  { value: "today", label: "اليوم" },
-];
+/** In the order of the buttons; named in "dashboard.periods". */
+export const PERIODS: readonly OverviewPeriod[] = ["all", "month", "week", "today"];
 
 /** First day of the period; undefined means no limit. Weeks start on Sunday, as in the API's periodStart. */
 function periodStart(period: OverviewPeriod, today: string): string | undefined {
@@ -72,7 +69,8 @@ export function Panel({
 
 /** In place of a list that is loading, failed or empty; nothing when it has rows. */
 export function PanelStatus({ query, empty }: { query: { data?: readonly unknown[]; isError: boolean }; empty: string }) {
+  const t = useTranslations("dashboard");
   if (query.data?.length) return null;
   if (!query.data && !query.isError) return <Skeleton className="h-32 w-full" />;
-  return <p className="py-8 text-center text-sm text-muted-foreground">{query.isError ? "تعذر تحميل البيانات." : empty}</p>;
+  return <p className="py-8 text-center text-sm text-muted-foreground">{query.isError ? t("loadFailed") : empty}</p>;
 }

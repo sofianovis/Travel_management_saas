@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, Download, Loader2, Plus } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import {
@@ -21,7 +22,7 @@ import { api, errorMessage } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
-import { formatMoney } from "@/lib/format";
+import { useMoney } from "@/lib/i18n/use-money";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { BOOKING_KEYS, exportBookingsCsv } from "./booking-utils";
 import { BookingCancelDialog } from "./BookingCancelDialog";
@@ -77,6 +78,9 @@ type Deletion = Booking[];
 
 /** The bookings page: numbers, filters, the paged table and the booking dialogs. */
 export function BookingsView() {
+  const t = useTranslations("bookings");
+  const common = useTranslations("common");
+  const money = useMoney();
   const admin = isAgencyAdmin(useSessionUser());
   const run = useApiAction();
   const invalidate = useInvalidate();
@@ -122,7 +126,7 @@ export function BookingsView() {
     if (status === booking.status) return;
     // Cancelling asks what happens to the money first.
     if (status === "cancelled") return setCancelling(booking);
-    await run(() => api.patch(`/bookings/${booking.id}`, { status }), { success: "تم تحديث حالة الحجز", invalidate: BOOKING_KEYS });
+    await run(() => api.patch(`/bookings/${booking.id}`, { status }), { success: t("messages.statusSaved"), invalidate: BOOKING_KEYS });
   };
 
   /** One request per booking; reports how many failed, with the first reason. */
@@ -132,7 +136,7 @@ export function BookingsView() {
     setBusy(false);
     const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
     if (failed.length === 0) toast.success(success);
-    else toast.error(`تعذر تنفيذ ${failed.length} من ${results.length}: ${errorMessage(failed[0].reason)}`);
+    else toast.error(t("bulk.failed", { failed: failed.length, total: results.length, reason: errorMessage(failed[0].reason) }));
     setTicked(new Set());
     void invalidate(...BOOKING_KEYS);
   };
@@ -140,24 +144,28 @@ export function BookingsView() {
   const confirmSelected = async () => {
     // Cancelled bookings are left alone: confirming would silently reopen them.
     const targets = selection.filter((b) => b.status === "pending");
-    if (targets.length === 0) return void toast.info("لا توجد حجوزات قيد الانتظار ضمن التحديد");
-    await forEach(targets, (b) => api.patch(`/bookings/${b.id}`, { status: "confirmed" }), `تم تأكيد الحجوزات (${targets.length})`);
+    if (targets.length === 0) return void toast.info(t("bulk.noPending"));
+    await forEach(targets, (b) => api.patch(`/bookings/${b.id}`, { status: "confirmed" }), t("bulk.confirmed", { count: targets.length }));
   };
 
   const cancelSelected = async () => {
     const open = selection.filter((b) => b.status !== "cancelled");
     const paid = open.filter((b) => b.paidAmount > 0);
     if (paid.length > 0) {
-      const list = paid.map((b) => b.reference).join("، ");
-      return void toast.warning(`على هذه الحجوزات مبالغ مدفوعة، ألغِ كل واحد منها على حدة لتحديد مصير المبلغ: ${list}`);
+      const list = paid.map((b) => b.reference).join(common("comma"));
+      return void toast.warning(t("bulk.paid", { list }));
     }
-    if (open.length === 0) return void toast.info("الحجوزات المحددة ملغاة من قبل");
-    await forEach(open, (b) => api.post(`/bookings/${b.id}/cancel`, { refundAmount: 0 }), `تم إلغاء الحجوزات (${open.length})`);
+    if (open.length === 0) return void toast.info(t("bulk.alreadyCancelled"));
+    await forEach(open, (b) => api.post(`/bookings/${b.id}/cancel`, { refundAmount: 0 }), t("bulk.cancelled", { count: open.length }));
   };
 
   const confirmDelete = async () => {
     if (!deleting) return;
-    await forEach(deleting, (b) => api.del(`/bookings/${b.id}`), deleting.length === 1 ? "تم حذف الحجز" : `تم حذف الحجوزات (${deleting.length})`);
+    await forEach(
+      deleting,
+      (b) => api.del(`/bookings/${b.id}`),
+      deleting.length === 1 ? t("messages.deleted") : t("bulk.deleted", { count: deleting.length }),
+    );
     setDeleting(null);
   };
   const refundOnDelete = (deleting ?? []).reduce((sum, b) => sum + b.paidAmount, 0);
@@ -165,9 +173,9 @@ export function BookingsView() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      toast.success(`تم تصدير الحجوزات (${await exportBookingsCsv(params)})`);
+      toast.success(t("messages.exported", { count: await exportBookingsCsv(params) }));
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر تصدير الحجوزات"));
+      toast.error(errorMessage(err, t("messages.exportFailed")));
     } finally {
       setExporting(false);
     }
@@ -178,23 +186,23 @@ export function BookingsView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <CalendarCheck className="text-primary" aria-hidden /> إدارة الحجوزات
+            <CalendarCheck className="text-primary" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">تتبع الحجوزات ومواعيد السفر والمدفوعات.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-            {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} تصدير Excel
+            {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
           </Button>
           <Button onClick={() => setFormTarget({ kind: "create" })} aria-keyshortcuts="F2">
-            <Plus aria-hidden /> حجز جديد (F2)
+            <Plus aria-hidden /> {t("new")} (F2)
           </Button>
         </div>
       </div>
 
       <BookingStats />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label="قائمة الحجوزات">
+      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
         <BookingFilters
           params={params}
           searchText={searchText}
@@ -208,17 +216,17 @@ export function BookingsView() {
 
         {selection.length > 0 && (
           <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 bg-blue-50 px-6 py-3">
-            <span className="text-sm font-bold text-blue-800">عدد الحجوزات المحددة: {selection.length}</span>
-            <div className="flex gap-2">
+            <span className="text-sm font-bold text-blue-800">{t("bulk.selected", { count: selection.length })}</span>
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void confirmSelected()}>
-                تأكيد
+                {t("bulk.confirm")}
               </Button>
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void cancelSelected()}>
-                إلغاء الحجوزات
+                {t("bulk.cancel")}
               </Button>
               {admin && (
                 <Button variant="destructive" size="sm" disabled={busy} onClick={() => setDeleting(selection)}>
-                  حذف
+                  {common("delete")}
                 </Button>
               )}
             </div>
@@ -251,15 +259,15 @@ export function BookingsView() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {deleting?.length === 1 ? `حذف الحجز ${deleting[0].reference}؟` : `حذف الحجوزات المحددة (${deleting?.length ?? 0})؟`}
+              {deleting?.length === 1 ? t("delete.one", { reference: deleting[0].reference }) : t("delete.many", { count: deleting?.length ?? 0 })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              الحذف نهائي ويشمل المرفقات.
-              {refundOnDelete > 0 && ` سيُسجل في المالية استرجاع ${formatMoney(refundOnDelete)} للعميل. للاحتفاظ بالحجز أو برسوم منه، ألغِه بدل حذفه.`}
+              {t("delete.body")}
+              {refundOnDelete > 0 && ` ${t("delete.refund", { amount: money(refundOnDelete) })}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>رجوع</AlertDialogCancel>
+            <AlertDialogCancel>{common("back")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={busy}
@@ -269,7 +277,7 @@ export function BookingsView() {
                 void confirmDelete();
               }}
             >
-              حذف
+              {common("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -2,6 +2,7 @@
 
 import { useId, useState, type ChangeEvent } from "react";
 import { Paperclip } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { MAX_FILE_BYTES, asJpegName, openFile, resizeImage, uploadFile, type StoredFileSummary } from "@/lib/files";
@@ -20,6 +21,7 @@ export function BookingAttachment({
   onChange: (fileId: string) => void;
   onUploadingChange: (uploading: boolean) => void;
 }) {
+  const t = useTranslations();
   const id = useId();
   const [file, setFile] = useState(initial);
   const [uploading, setUploading] = useState(false);
@@ -46,7 +48,7 @@ export function BookingAttachment({
           : await uploadFile(chosen, "booking_attachment", chosen.name),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر رفع الملف");
+      setError(err instanceof Error ? err.message : t("common.files.uploadFailed"));
     } finally {
       setUploading(false);
       onUploadingChange(false);
@@ -55,7 +57,7 @@ export function BookingAttachment({
 
   return (
     <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={id}>المرفق (اختياري)</FieldLabel>
+      <FieldLabel htmlFor={id}>{t("bookings.form.attachment")}</FieldLabel>
       {file ? (
         <div className="flex h-10 items-center justify-between gap-2 rounded-lg border bg-card ps-3 pe-1 text-sm">
           <button type="button" onClick={() => void openFile(file)} className="flex min-w-0 items-center gap-2 hover:text-primary">
@@ -65,7 +67,7 @@ export function BookingAttachment({
             </span>
           </button>
           <Button type="button" variant="ghost" size="sm" onClick={() => set(null)} className="text-red-600 hover:text-red-700">
-            إزالة
+            {t("common.remove")}
           </Button>
         </div>
       ) : (
@@ -78,7 +80,9 @@ export function BookingAttachment({
           className="h-10 w-full rounded-lg border bg-card p-1 text-sm text-muted-foreground file:me-3 file:h-full file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:font-semibold file:text-primary disabled:opacity-50"
         />
       )}
-      <FieldDescription role={uploading ? "status" : undefined}>{uploading ? "جارٍ رفع الملف..." : "صورة أو PDF، حتى 5 ميغابايت"}</FieldDescription>
+      <FieldDescription role={uploading ? "status" : undefined}>
+        {uploading ? t("common.files.uploading") : t("bookings.form.attachmentHelp")}
+      </FieldDescription>
       <FieldError errors={[error ? { message: error } : undefined]} />
     </Field>
   );

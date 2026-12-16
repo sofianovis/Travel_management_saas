@@ -3,15 +3,16 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Calendar, Clock, CreditCard, Plane, Plus, Star, TrendingUp, Users } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { StatCard } from "@/components/data/StatCard";
 import { Button } from "@/components/ui/button";
 import { useAgencySettings, useCustomerSummary, useDebts, useFinanceOverview, useUmrahBookings, useUmrahSummary } from "@/lib/api/queries";
 import type { FinanceOverview, OverviewPeriod, UmrahPackageSummary } from "@/lib/api/types";
-import { businessToday, formatMoney } from "@/lib/format";
-import { TRANSACTION_CATEGORY_LABELS, TRANSACTION_STATUS_LABELS } from "@/lib/labels";
+import { businessToday } from "@/lib/format";
+import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
-import { debtsByCustomer, Panel, PanelStatus, PERIOD_OPTIONS, periodFilter, type CustomerDebt } from "./dashboard-utils";
+import { debtsByCustomer, Panel, PanelStatus, PERIODS, periodFilter, type CustomerDebt } from "./dashboard-utils";
 import { MonthlyTarget } from "./MonthlyTarget";
 import { QuickTasks } from "./QuickTasks";
 import { RevenueChart } from "./RevenueChart";
@@ -21,6 +22,8 @@ const DEFAULT_MONTHLY_TARGET = 5_000_000;
 
 /** The home page: money, debts, customers and departures at a glance. */
 export function DashboardView() {
+  const t = useTranslations();
+  const amount = useMoney();
   const [period, setPeriod] = useState<OverviewPeriod>("all");
   // Money is added up by the API: refunds are taken off, and cheques count once cleared.
   const { data: money, isError: moneyFailed } = useFinanceOverview(period);
@@ -32,7 +35,7 @@ export function DashboardView() {
   const { data: settings } = useAgencySettings();
 
   const inPeriod = periodFilter(period);
-  const periodLabel = PERIOD_OPTIONS.find((p) => p.value === period)?.label;
+  const periodName = { period: t(`dashboard.periods.${period}`) };
   // Pilgrims booked in the period, whenever they travel.
   const pilgrims = umrahBookings?.filter((b) => inPeriod(b.createdAt)).reduce((sum, b) => sum + b.pilgrims.length, 0);
 
@@ -49,19 +52,24 @@ export function DashboardView() {
     <div>
       <div className="mb-6 flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">لوحة التحكم</h1>
-          <p className="mt-1 text-sm text-muted-foreground">نظرة عامة على أداء وكالتك.</p>
+          <h1 className="text-2xl font-bold text-gray-900">{t("shell.nav.dashboard")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <ChoiceButtons label="الفترة" options={PERIOD_OPTIONS} value={period} onChange={setPeriod} />
+          <ChoiceButtons
+            label={t("dashboard.period")}
+            options={PERIODS.map((value) => ({ value, label: t(`dashboard.periods.${value}`) }))}
+            value={period}
+            onChange={setPeriod}
+          />
           <Button asChild variant="outline" className="bg-card">
             <Link href="/customers">
-              <Users aria-hidden /> العملاء
+              <Users aria-hidden /> {t("shell.nav.customers")}
             </Link>
           </Button>
           <Button asChild>
             <Link href="/finance?open=create">
-              <Plus aria-hidden /> دفعة مالية
+              <Plus aria-hidden /> {t("dashboard.newPayment")}
             </Link>
           </Button>
         </div>
@@ -71,22 +79,22 @@ export function DashboardView() {
         <StatCard
           icon={<TrendingUp aria-hidden />}
           tone="bg-green-50 text-green-700"
-          label={`المقبوضات (${periodLabel})`}
-          value={money && formatMoney(money.collected)}
+          label={t("dashboard.collected", periodName)}
+          value={money && amount(money.collected)}
         />
         <StatCard
           icon={<CreditCard aria-hidden />}
           tone="bg-red-50 text-red-700"
-          label="الديون المستحقة (الكل)"
-          value={totalDebt === undefined ? undefined : formatMoney(totalDebt)}
+          label={t("dashboard.debts")}
+          value={totalDebt === undefined ? undefined : amount(totalDebt)}
         />
         <StatCard
           icon={<Users aria-hidden />}
           tone="bg-blue-50 text-blue-700"
-          label={`العملاء (${periodLabel})`}
+          label={t("dashboard.customers", periodName)}
           value={customers?.filter((c) => inPeriod(c.joined)).length}
         />
-        <StatCard icon={<Plane aria-hidden />} tone="bg-purple-50 text-purple-700" label={`المعتمرون (${periodLabel})`} value={pilgrims} />
+        <StatCard icon={<Plane aria-hidden />} tone="bg-purple-50 text-purple-700" label={t("dashboard.pilgrims", periodName)} value={pilgrims} />
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -106,9 +114,10 @@ export function DashboardView() {
 }
 
 function Departures({ packages, isError }: { packages?: UmrahPackageSummary[]; isError: boolean }) {
+  const t = useTranslations("dashboard.departures");
   return (
-    <Panel title="الرحلات القادمة" icon={Calendar} tone="text-purple-700">
-      <PanelStatus query={{ data: packages, isError }} empty="لا توجد رحلات مبرمجة قريباً." />
+    <Panel title={t("title")} icon={Calendar} tone="text-purple-700">
+      <PanelStatus query={{ data: packages, isError }} empty={t("empty")} />
       <ul className="space-y-3">
         {packages?.map((p) => (
           <li key={p.id}>
@@ -119,9 +128,7 @@ function Departures({ packages, isError }: { packages?: UmrahPackageSummary[]; i
               <span className="block font-bold text-gray-900">{p.name}</span>
               <span className="mt-1 flex justify-between gap-2 text-sm text-gray-600">
                 <bdi>{p.departure}</bdi>
-                <span>
-                  {p.booked} من {p.capacity} مقعد
-                </span>
+                <span>{t("seats", { booked: p.booked, capacity: p.capacity })}</span>
               </span>
             </Link>
           </li>
@@ -134,25 +141,27 @@ function Departures({ packages, isError }: { packages?: UmrahPackageSummary[]; i
 const MORE_LINK = "mt-auto block pt-4 text-center text-sm font-bold text-primary hover:underline";
 
 function TopDebts({ debts, isError }: { debts?: CustomerDebt[]; isError: boolean }) {
+  const t = useTranslations("dashboard.topDebts");
   return (
-    <Panel title="أبرز الديون المستحقة" icon={CreditCard}>
-      <PanelStatus query={{ data: debts, isError }} empty="لا توجد ديون مستحقة." />
+    <Panel title={t("title")} icon={CreditCard}>
+      <PanelStatus query={{ data: debts, isError }} empty={t("empty")} />
       <ul className="divide-y divide-gray-100">
         {debts?.slice(0, 4).map((c) => (
           <PersonRow key={c.key} name={c.name} phone={c.phone} amount={c.debt} tone="text-red-700" />
         ))}
       </ul>
       <Link href="/finance?open=debts" className={MORE_LINK}>
-        متابعة الديون
+        {t("more")}
       </Link>
     </Panel>
   );
 }
 
 function TopCustomers({ customers, isError }: { customers?: FinanceOverview["topCustomers"]; isError: boolean }) {
+  const t = useTranslations("dashboard.topCustomers");
   return (
-    <Panel title="أكثر العملاء دفعاً" icon={Star} tone="text-yellow-600">
-      <PanelStatus query={{ data: customers, isError }} empty="لا توجد مدفوعات بعد." />
+    <Panel title={t("title")} icon={Star} tone="text-yellow-600">
+      <PanelStatus query={{ data: customers, isError }} empty={t("empty")} />
       <ol className="divide-y divide-gray-100">
         {customers?.map((c) => (
           <PersonRow key={c.id} name={c.name} phone={c.phone} amount={c.paid} tone="text-green-700" />
@@ -163,32 +172,37 @@ function TopCustomers({ customers, isError }: { customers?: FinanceOverview["top
 }
 
 function PersonRow({ name, phone, amount, tone }: { name: string; phone: string | null; amount: number; tone: string }) {
+  const t = useTranslations("common");
+  const money = useMoney();
   return (
     <li className="flex items-center justify-between gap-3 py-3 text-sm">
       <div className="min-w-0">
         <p className="font-bold text-gray-900">{name}</p>
-        <p className="text-xs text-gray-500">{phone ? <bdi dir="ltr">{phone}</bdi> : "بدون هاتف"}</p>
+        <p className="text-xs text-gray-500">{phone ? <bdi dir="ltr">{phone}</bdi> : t("noPhone")}</p>
       </div>
-      <p className={cn("shrink-0 font-bold", tone)}>{formatMoney(amount)}</p>
+      <p className={cn("shrink-0 font-bold", tone)}>{money(amount)}</p>
     </li>
   );
 }
 
 function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent"]; isError: boolean }) {
+  const t = useTranslations("dashboard.recent");
+  const labels = useTranslations("labels");
+  const money = useMoney();
   return (
-    <Panel title="آخر الحركات المالية" icon={Clock} tone="text-blue-600">
-      <PanelStatus query={{ data: entries, isError }} empty="لا توجد حركات مسجلة بعد." />
+    <Panel title={t("title")} icon={Clock} tone="text-blue-600">
+      <PanelStatus query={{ data: entries, isError }} empty={t("empty")} />
       <ul className="divide-y divide-gray-100">
         {entries?.map((entry) => (
           <li key={entry.id} className="py-3 text-sm">
             <p className="flex justify-between gap-3 font-bold text-gray-900">
-              {entry.type === "income" ? "استلام دفعة" : "تسجيل مصروف"}
-              <span className={cn("shrink-0", entry.type === "income" ? "text-green-700" : "text-red-700")}>{formatMoney(entry.amount)}</span>
+              {entry.type === "income" ? t("income") : t("expense")}
+              <span className={cn("shrink-0", entry.type === "income" ? "text-green-700" : "text-red-700")}>{money(entry.amount)}</span>
             </p>
             <p className="mt-0.5 text-gray-600">
-              {entry.notes || TRANSACTION_CATEGORY_LABELS[entry.category]}
+              {entry.notes || labels(`transactionCategory.${entry.category}`)}
               {/* A pending, bounced or voided entry is not money received. */}
-              {entry.status !== "confirmed" && <span className="font-bold text-orange-700"> ({TRANSACTION_STATUS_LABELS[entry.status]})</span>}
+              {entry.status !== "confirmed" && <span className="font-bold text-orange-700"> ({labels(`transactionStatus.${entry.status}`)})</span>}
             </p>
             <p className="mt-0.5 text-xs text-gray-500">
               <bdi>{entry.date}</bdi> · <bdi>{entry.reference}</bdi>
@@ -197,7 +211,7 @@ function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent
         ))}
       </ul>
       <Link href="/finance" className={MORE_LINK}>
-        كل الحركات المالية
+        {t("more")}
       </Link>
     </Panel>
   );

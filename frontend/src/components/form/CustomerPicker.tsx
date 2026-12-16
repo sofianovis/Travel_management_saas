@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { UserCheck } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -23,8 +24,8 @@ export function CustomerPicker({
   onNameChange,
   onPick,
   onUnlink,
-  hint = "اختر عميلاً من القائمة لربط الحجز بملفه، أو اترك الاسم كما كتبته.",
-  linkedHint = "الحجز مرتبط بملف هذا العميل.",
+  hint,
+  linkedHint,
 }: {
   label: string;
   /** The text shown: a linked customer's name, or what was typed. */
@@ -35,10 +36,11 @@ export function CustomerPicker({
   onPick: (customer: Customer) => void;
   /** Back to free text; the name stays. */
   onUnlink: () => void;
-  /** Help under the search box, and under the linked customer. */
+  /** Help under the search box, and under the linked customer. Worded for a booking by default. */
   hint?: string;
   linkedHint?: string;
 }) {
+  const t = useTranslations("common");
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -84,10 +86,10 @@ export function CustomerPicker({
             <span className="truncate">{name}</span>
           </span>
           <Button type="button" variant="ghost" size="sm" onClick={onUnlink}>
-            تغيير
+            {t("change")}
           </Button>
         </div>
-        <FieldDescription>{linkedHint}</FieldDescription>
+        <FieldDescription>{linkedHint ?? t("customerPicker.linked")}</FieldDescription>
       </Field>
     );
   }
@@ -108,7 +110,7 @@ export function CustomerPicker({
           // Suggestions keep the focus here (see onMouseDown), so a blur is always "elsewhere".
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
-          placeholder="اكتب الاسم أو الهاتف للبحث..."
+          placeholder={t("customerPicker.placeholder")}
           autoComplete="off"
           maxLength={200}
           role="combobox"
@@ -121,7 +123,7 @@ export function CustomerPicker({
         <ul
           id={`${id}-list`}
           role="listbox"
-          aria-label="عملاء مطابقون"
+          aria-label={t("customerPicker.matches")}
           hidden={!expanded}
           className="absolute inset-x-0 top-full z-20 mt-1 max-h-60 overflow-y-auto rounded-lg border bg-popover p-1 shadow-lg"
         >
@@ -144,7 +146,7 @@ export function CustomerPicker({
           ))}
         </ul>
       </div>
-      <FieldDescription>{hint}</FieldDescription>
+      <FieldDescription>{hint ?? t("customerPicker.hint")}</FieldDescription>
       <FieldError errors={[error]} />
     </Field>
   );

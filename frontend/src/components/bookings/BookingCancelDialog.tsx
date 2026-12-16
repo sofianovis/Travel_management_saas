@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { RefundChoice, useRefundChoice } from "@/components/payments/RefundChoice";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
-import { formatMoney, subtractMoney } from "@/lib/format";
+import { subtractMoney } from "@/lib/format";
+import { useMoney } from "@/lib/i18n/use-money";
 import { BOOKING_KEYS } from "./booking-utils";
 
 /**
@@ -24,6 +26,9 @@ export function BookingCancelDialog({ booking, onClose }: { booking: Booking | n
 }
 
 function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
+  const t = useTranslations("bookings.cancel");
+  const common = useTranslations("common");
+  const money = useMoney();
   const run = useApiAction();
   const paid = booking.paidAmount;
   // A cheque the bank has not cleared cannot be given back.
@@ -33,7 +38,7 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
   const cancel = async (body: { refundAmount: number; method: string }) => {
     setBusy(true);
     const result = await run(() => api.post(`/bookings/${booking.id}/cancel`, body), {
-      success: `تم إلغاء الحجز ${booking.reference}`,
+      success: t("done", { reference: booking.reference }),
       invalidate: BOOKING_KEYS,
     });
     setBusy(false);
@@ -50,28 +55,26 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
       }}
     >
       <DialogHeader>
-        <DialogTitle>إلغاء الحجز {booking.reference}؟</DialogTitle>
+        <DialogTitle>{t("title", { reference: booking.reference })}</DialogTitle>
         <DialogDescription>
-          {paid > 0
-            ? `دفع ${booking.customerName} مبلغ ${formatMoney(paid)}. ما مصير هذا المبلغ؟`
-            : `حجز ${booking.customerName}، ولم يُدفع عليه شيء.`}
+          {paid > 0 ? t("paid", { name: booking.customerName, amount: money(paid) }) : t("unpaid", { name: booking.customerName })}
         </DialogDescription>
       </DialogHeader>
 
       {booking.pendingAmount > 0 && (
         <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
-          منه {formatMoney(booking.pendingAmount)} قيد التحصيل: سجّل نتيجة الشيك في المالية أولاً إن أردت استرجاعه.
+          {t("pending", { amount: money(booking.pendingAmount) })}
         </p>
       )}
       <RefundChoice refund={refund} />
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          رجوع
+          {common("back")}
         </Button>
         <Button type="submit" variant="destructive" disabled={refund.choice === null || busy}>
           {busy && <Loader2 className="animate-spin" aria-hidden />}
-          تأكيد الإلغاء
+          {t("submit")}
         </Button>
       </DialogFooter>
     </form>

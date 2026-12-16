@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ArrowDownUp } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
@@ -117,13 +118,14 @@ export function CardSort<T extends string>({
   sort: { sort: T; direction: "asc" | "desc" };
   onSort: (sort: T) => void;
 }) {
+  const t = useTranslations("common.sort");
   // A column without a header of its own (e.g. "newest first") is kept as a choice while it is the current one.
-  const options = columns.some((c) => c.value === sort.sort) ? columns : [{ value: sort.sort, label: "الترتيب الافتراضي" }, ...columns];
+  const options = columns.some((c) => c.value === sort.sort) ? columns : [{ value: sort.sort, label: t("default") }, ...columns];
   return (
     <div className="flex items-center gap-2">
-      <FilterSelect label="الترتيب حسب" value={sort.sort} options={options} onChange={(value) => value !== sort.sort && onSort(value as T)} />
+      <FilterSelect label={t("label")} value={sort.sort} options={options} onChange={(value) => value !== sort.sort && onSort(value as T)} />
       <Button type="button" variant="outline" onClick={() => onSort(sort.sort)}>
-        <ArrowDownUp aria-hidden /> {sort.direction === "asc" ? "تصاعدي" : "تنازلي"}
+        <ArrowDownUp aria-hidden /> {sort.direction === "asc" ? t("ascending") : t("descending")}
       </Button>
     </div>
   );

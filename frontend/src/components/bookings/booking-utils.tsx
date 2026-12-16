@@ -1,10 +1,11 @@
 import { Building2, Car, FileText, Plane, type LucideIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingPaymentStatus, BookingStatus, BookingType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
 import { businessToday, daysUntil, subtractMoney, whatsappUrl } from "@/lib/format";
-import { BOOKING_PAYMENT_STATUS_LABELS, BOOKING_STATUS_LABELS, BOOKING_TYPE_LABELS } from "@/lib/labels";
+import { tr } from "@/lib/i18n/browser";
 import { cn } from "cn";
 
 /** What a change to a booking touches: bookings, the ledger and shifts, and customers' payment history. */
@@ -24,11 +25,12 @@ export function isUrgent(booking: Booking): boolean {
 const TYPE_ICONS: Record<BookingType, LucideIcon> = { flight: Plane, hotel: Building2, visa: FileText, transport: Car };
 
 export function BookingTypeIcon({ type, className }: { type: BookingType; className?: string }) {
+  const name = useTranslations("labels")(`bookingType.${type}`);
   const Icon = TYPE_ICONS[type];
   return (
-    <span title={BOOKING_TYPE_LABELS[type]} className={cn("text-gray-500", className)}>
+    <span title={name} className={cn("text-gray-500", className)}>
       <Icon aria-hidden className="size-4" />
-      <span className="sr-only">{BOOKING_TYPE_LABELS[type]}</span>
+      <span className="sr-only">{name}</span>
     </span>
   );
 }
@@ -46,49 +48,58 @@ const PAYMENT_STYLE: Record<BookingPaymentStatus, string> = {
 };
 
 export function PaymentBadge({ status }: { status: BookingPaymentStatus }) {
+  const t = useTranslations("labels");
   return (
     <Badge variant="outline" className={cn("font-bold", PAYMENT_STYLE[status])}>
-      {BOOKING_PAYMENT_STATUS_LABELS[status]}
+      {t(`bookingPaymentStatus.${status}`)}
     </Badge>
   );
 }
 
-/** WhatsApp reminder with the booking's details; null without a phone number. */
-export function reminderUrl(booking: Booking): string | null {
-  const lines = [
-    `مرحباً بك ${booking.customerName}،`,
-    "هذا تذكير بحجزك:",
-    `رقم الحجز: ${booking.reference}`,
-    `نوع الخدمة: ${[BOOKING_TYPE_LABELS[booking.type], booking.provider].filter(Boolean).join(" - ")}`,
-    booking.destination && `الوجهة: ${booking.destination}`,
-    booking.date && `تاريخ السفر: ${booking.date}`,
-    booking.pnr && `رمز الحجز (PNR): ${booking.pnr}`,
-    "",
-    "نتمنى لك رحلة سعيدة!",
-  ];
-  return whatsappUrl(booking.phone, lines.filter((line) => line !== null).join("\n"));
+/**
+ * Writes the WhatsApp reminder with a booking's details, in the language of
+ * the page; null without a phone number.
+ */
+export function useReminderUrl(): (booking: Booking) => string | null {
+  const t = useTranslations("bookings.reminder");
+  const labels = useTranslations("labels");
+  return (booking) => {
+    const lines = [
+      t("hello", { name: booking.customerName }),
+      t("intro"),
+      t("reference", { value: booking.reference }),
+      t("service", { value: [labels(`bookingType.${booking.type}`), booking.provider].filter(Boolean).join(" - ") }),
+      booking.destination && t("destination", { value: booking.destination }),
+      booking.date && t("date", { value: booking.date }),
+      booking.pnr && t("pnr", { value: booking.pnr }),
+      "",
+      t("bye"),
+    ];
+    return whatsappUrl(booking.phone, lines.filter((line) => line !== null).join("\n"));
+  };
 }
 
-const CSV_COLUMNS: CsvColumn<Booking>[] = [
-  ["رقم الحجز", (b) => b.reference],
-  ["تاريخ التسجيل", (b) => businessToday(new Date(b.createdAt))],
-  ["العميل", (b) => b.customerName],
-  ["الهاتف", (b) => b.phone],
-  ["الخدمة", (b) => BOOKING_TYPE_LABELS[b.type]],
-  ["المزود", (b) => b.provider],
-  ["الوجهة", (b) => b.destination],
-  ["تاريخ السفر", (b) => b.date],
-  ["تاريخ العودة", (b) => b.returnDate],
+/** Built at each export, in the language of the page. */
+const csvColumns = (): CsvColumn<Booking>[] => [
+  [tr("bookings.table.reference"), (b) => b.reference],
+  [tr("bookings.table.sortCreated"), (b) => businessToday(new Date(b.createdAt))],
+  [tr("bookings.table.customer"), (b) => b.customerName],
+  [tr("bookings.csv.phone"), (b) => b.phone],
+  [tr("bookings.table.service"), (b) => tr(`labels.bookingType.${b.type}`)],
+  [tr("bookings.csv.provider"), (b) => b.provider],
+  [tr("bookings.csv.destination"), (b) => b.destination],
+  [tr("bookings.table.travelDate"), (b) => b.date],
+  [tr("bookings.csv.returnDate"), (b) => b.returnDate],
   ["PNR", (b) => b.pnr],
-  ["السعر", (b) => b.amount],
-  ["المدفوع", (b) => b.paidAmount],
-  ["المتبقي", (b) => remainingOf(b)],
-  ["حالة الدفع", (b) => BOOKING_PAYMENT_STATUS_LABELS[b.paymentStatus]],
-  ["الحالة", (b) => BOOKING_STATUS_LABELS[b.status]],
-  ["المسؤول", (b) => b.createdBy?.name ?? null],
+  [tr("bookings.csv.price"), (b) => b.amount],
+  [tr("bookings.csv.paid"), (b) => b.paidAmount],
+  [tr("bookings.csv.due"), (b) => remainingOf(b)],
+  [tr("bookings.csv.payment"), (b) => tr(`labels.bookingPaymentStatus.${b.paymentStatus}`)],
+  [tr("bookings.table.status"), (b) => tr(`labels.bookingStatus.${b.status}`)],
+  [tr("bookings.table.agent"), (b) => b.createdBy?.name ?? null],
 ];
 
 /** Downloads the bookings matching the filters on screen as CSV. */
 export function exportBookingsCsv({ search, type, status, paymentStatus, period, dateField, sort, direction }: BookingListParams) {
-  return exportPagedCsv("/bookings", { search, type, status, paymentStatus, period, dateField, sort, direction }, CSV_COLUMNS, "bookings");
+  return exportPagedCsv("/bookings", { search, type, status, paymentStatus, period, dateField, sort, direction }, csvColumns(), "bookings");
 }
