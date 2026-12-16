@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useTranslations } from "use-intl";
 import { useBranches } from "@/lib/api/queries";
 import { SELECTED_BRANCH_KEY, subscribeSession, type SessionUser } from "@/lib/session";
 import { cn } from "cn";
@@ -12,6 +13,7 @@ const getSelectedBranch = () => localStorage.getItem(SELECTED_BRANCH_KEY) ?? "";
  * ?branchId=). In the top bar on desktop, in the menu on phones.
  */
 export function BranchFilter({ user, className }: { user: SessionUser; className?: string }) {
+  const t = useTranslations("shell.branches");
   const selected = useSyncExternalStore(subscribeSession, getSelectedBranch, () => "");
   const enabled = user.role === "admin";
   const { data: branches = [] } = useBranches(enabled);
@@ -28,16 +30,16 @@ export function BranchFilter({ user, className }: { user: SessionUser; className
     <select
       value={selected}
       onChange={(e) => change(e.target.value)}
-      aria-label="تصفية حسب الفرع"
+      aria-label={t("label")}
       className={cn(
         "rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-bold text-gray-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
         className,
       )}
     >
-      <option value="">كافة الفروع</option>
+      <option value="">{t("all")}</option>
       {branches.map((b) => (
         <option key={b.id} value={b.id}>
-          {b.closedAt ? `${b.name} (مغلق)` : b.name}
+          {b.closedAt ? t("closed", { name: b.name }) : b.name}
         </option>
       ))}
     </select>

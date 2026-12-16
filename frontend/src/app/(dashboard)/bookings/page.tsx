@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 import { BookingsView } from "@/components/bookings/BookingsView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "الحجوزات" };
+export const generateMetadata = pageTitle("shell.nav.bookings");
 
 /**
  * The bookings page. The view reads its filters from the URL

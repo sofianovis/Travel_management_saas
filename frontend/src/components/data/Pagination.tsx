@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 
 /**
@@ -18,21 +19,26 @@ export function Pagination({
   total: number;
   onPageChange: (page: number) => void;
 }) {
+  const t = useTranslations("common.pagination");
   const pages = Math.max(1, Math.ceil(total / pageSize));
   if (total === 0) return null;
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(page * pageSize, total);
 
   return (
-    <nav aria-label="التنقل بين الصفحات" className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
+    <nav aria-label={t("label")} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
       <p className="text-muted-foreground">
-        عرض <span className="font-bold text-foreground">{first}</span>–<span className="font-bold text-foreground">{last}</span> من{" "}
-        <span className="font-bold text-foreground">{total}</span>
+        {t.rich("range", {
+          first: String(first),
+          last: String(last),
+          total: String(total),
+          b: (chunks) => <span className="font-bold text-foreground">{chunks}</span>,
+        })}
       </p>
       {pages > 1 && (
         <div className="flex items-center gap-1">
-          <Button variant="outline" size="icon" onClick={() => onPageChange(page - 1)} disabled={page <= 1} aria-label="الصفحة السابقة">
-            <ChevronRight aria-hidden />
+          <Button variant="outline" size="icon" onClick={() => onPageChange(page - 1)} disabled={page <= 1} aria-label={t("previous")}>
+            <ChevronLeft aria-hidden className="rtl:rotate-180" />
           </Button>
           {pageWindow(page, pages).map((p, i) =>
             p === null ? (
@@ -45,15 +51,15 @@ export function Pagination({
                 variant={p === page ? "default" : "ghost"}
                 size="icon"
                 onClick={() => onPageChange(p)}
-                aria-label={`الصفحة ${p}`}
+                aria-label={t("page", { page: String(p) })}
                 aria-current={p === page ? "page" : undefined}
               >
                 {p}
               </Button>
             ),
           )}
-          <Button variant="outline" size="icon" onClick={() => onPageChange(page + 1)} disabled={page >= pages} aria-label="الصفحة التالية">
-            <ChevronLeft aria-hidden />
+          <Button variant="outline" size="icon" onClick={() => onPageChange(page + 1)} disabled={page >= pages} aria-label={t("next")}>
+            <ChevronRight aria-hidden className="rtl:rotate-180" />
           </Button>
         </div>
       )}

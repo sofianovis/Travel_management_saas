@@ -99,7 +99,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
               <DialogTitle className="text-2xl font-bold text-white">{customer.name}</DialogTitle>
               <CustomerTypeBadge type={customer.type} />
             </div>
-            <DialogDescription dir="ltr" className="mb-3 text-end font-mono tracking-widest text-gray-300 uppercase">
+            <DialogDescription dir="ltr" className="mb-3 text-page-start font-mono tracking-widest text-gray-300 uppercase">
               {customer.nameLatin || "—"}
             </DialogDescription>
             <div className="flex flex-wrap gap-2">
@@ -220,7 +220,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                             {TRANSACTION_CATEGORY_LABELS[trx.category]}{" "}
                             {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
                           </p>
-                          <p dir="ltr" className="mt-0.5 text-end text-xs text-gray-500">
+                          <p dir="ltr" className="mt-0.5 text-page-start text-xs text-gray-500">
                             {[trx.date, PAYMENT_METHOD_LABELS[trx.method], trx.ref].filter(Boolean).join(" • ")}
                           </p>
                           {trx.status !== "confirmed" && (
@@ -389,7 +389,7 @@ function Item({
       <div className="flex items-center gap-2">
         <p
           dir={ltr ? "ltr" : undefined}
-          className={`text-sm font-bold ${danger ? "text-red-700" : "text-gray-900"} ${mono ? "font-mono" : ""} ${ltr ? "text-end" : ""}`}
+          className={`text-sm font-bold ${danger ? "text-red-700" : "text-gray-900"} ${mono ? "font-mono" : ""} ${ltr ? "text-page-start" : ""}`}
         >
           {empty ? "—" : children}
         </p>

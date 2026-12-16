@@ -4,11 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Building2, CalendarCheck, LayoutDashboard, Plane, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
+import type { Messages } from "@/lib/i18n/messages";
 import type { SessionUser } from "@/lib/session";
 import { cn } from "cn";
 
 interface MenuItem {
-  name: string;
+  /** Its name, under "shell.nav" in the texts. */
+  name: keyof Messages["shell"]["nav"];
   icon: LucideIcon;
   href: string;
   /** Shown only to platform admins. */
@@ -16,13 +19,13 @@ interface MenuItem {
 }
 
 const MENU: MenuItem[] = [
-  { name: "لوحة التحكم", icon: LayoutDashboard, href: "/" },
-  { name: "الحجوزات", icon: CalendarCheck, href: "/bookings" },
-  { name: "العملاء", icon: Users, href: "/customers" },
-  { name: "برامج العمرة", icon: Plane, href: "/hajj-umrah" },
-  { name: "المالية", icon: Wallet, href: "/finance" },
-  { name: "الإعدادات", icon: Settings, href: "/settings" },
-  { name: "إدارة المنصة", icon: Building2, href: "/system-admin", platformOnly: true },
+  { name: "dashboard", icon: LayoutDashboard, href: "/" },
+  { name: "bookings", icon: CalendarCheck, href: "/bookings" },
+  { name: "customers", icon: Users, href: "/customers" },
+  { name: "umrah", icon: Plane, href: "/hajj-umrah" },
+  { name: "finance", icon: Wallet, href: "/finance" },
+  { name: "settings", icon: Settings, href: "/settings" },
+  { name: "platform", icon: Building2, href: "/system-admin", platformOnly: true },
 ];
 
 /** "/" matches only itself; other items also match their sub-pages (/system-admin/lookups). */
@@ -39,6 +42,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ user, className, action, children }: SidebarProps) {
+  const t = useTranslations();
   const pathname = usePathname();
   const [logoFailed, setLogoFailed] = useState(false);
   const items = MENU.filter((item) => !item.platformOnly || user.isSystemAdmin);
@@ -57,15 +61,15 @@ export function Sidebar({ user, className, action, children }: SidebarProps) {
         </div>
         <div className="flex-1">
           {/* Large text: the brand red is readable on the dark bar at this size. */}
-          <p className="text-2xl font-black tracking-wide text-red-400">النزلاء</p>
-          <p className="text-xs font-bold text-gray-300">نظام وكالات السفر</p>
+          <p className="text-2xl font-black tracking-wide text-red-400">{t("common.appName")}</p>
+          <p className="text-xs font-bold text-gray-300">{t("shell.tagline")}</p>
         </div>
         {action}
       </div>
 
       {children}
 
-      <nav aria-label="القائمة الرئيسية" className="flex-1 space-y-2 overflow-y-auto px-4 py-6 md:py-8">
+      <nav aria-label={t("shell.mainMenu")} className="flex-1 space-y-2 overflow-y-auto px-4 py-6 md:py-8">
         {items.map(({ href, name, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
@@ -79,7 +83,7 @@ export function Sidebar({ user, className, action, children }: SidebarProps) {
               )}
             >
               <Icon size={20} aria-hidden />
-              {name}
+              {t(`shell.nav.${name}`)}
             </Link>
           );
         })}
@@ -87,7 +91,7 @@ export function Sidebar({ user, className, action, children }: SidebarProps) {
 
       <div className="border-t border-gray-700 p-4">
         <div className="rounded-xl bg-gray-800 p-4 text-center">
-          <p className="mb-2 text-xs text-gray-300">الدعم الفني</p>
+          <p className="mb-2 text-xs text-gray-300">{t("shell.support")}</p>
           <p className="text-sm font-bold text-white" dir="ltr">
             0555-00-00-00
           </p>

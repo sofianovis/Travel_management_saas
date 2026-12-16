@@ -120,14 +120,14 @@ export function CustomersView() {
         <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
           <ChoiceButtons label="نوع العميل" options={TYPE_CHOICES} value={params.type} onChange={(type) => setParams({ type, page: 1 })} />
           <div className="relative w-full md:w-96">
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="الاسم (عربي/لاتيني)، الهاتف، الجواز، الهوية، البريد..."
               aria-label="البحث في العملاء"
-              className="pr-9"
+              className="ps-9"
             />
           </div>
         </div>

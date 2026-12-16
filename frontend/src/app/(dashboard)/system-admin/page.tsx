@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { AgenciesView } from "@/components/system-admin/AgenciesView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "إدارة المنصة" };
+export const generateMetadata = pageTitle("shell.nav.platform");
 
 export default function Page() {
   return <AgenciesView />;

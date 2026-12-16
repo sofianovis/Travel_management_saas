@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable, OnModuleInit, Unau
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { LanguageDto } from './dto/language.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
 import { Role } from '../common/auth/roles.js';
 import { AGENCY_SUSPENDED, JwtPayload } from './jwt.strategy.js';
@@ -26,6 +27,7 @@ interface SessionUser {
   role: string;
   agencyId: string;
   branchId: string | null;
+  language: string | null;
 }
 
 @Injectable()
@@ -109,6 +111,13 @@ export class AuthService implements OnModuleInit {
     this.activity.record(caller, 'تغيير كلمة المرور', 'غيّر كلمة مرور حسابه');
   }
 
+  /** Remembers the caller's language, so it follows them to every device. */
+  async setLanguage(caller: AuthUser, language: LanguageDto['language']): Promise<void> {
+    // Support reads the page in its own language without changing the user's.
+    if (caller.impersonatedBy) throw new ForbiddenException('لا يمكن تغيير لغة الحساب أثناء جلسة الدعم الفني');
+    await this.prisma.user.update({ where: { id: caller.userId }, data: { language } });
+  }
+
   async registerAgency(data: RegisterDto) {
     const existingAgency = await this.prisma.agency.findUnique({ where: { subdomain: data.subdomain } });
     if (existingAgency) throw new BadRequestException('اسم النطاق الفرعي محجوز بالفعل.');
@@ -180,7 +189,7 @@ export class AuthService implements OnModuleInit {
   }
 }
 
-const SESSION_USER_SELECT = { id: true, name: true, email: true, role: true, agencyId: true, branchId: true } as const;
+const SESSION_USER_SELECT = { id: true, name: true, email: true, role: true, agencyId: true, branchId: true, language: true } as const;
 
 /** What the frontend may know about the signed-in user (never the password hash). */
 function publicUser(user: SessionUser) {
@@ -192,5 +201,6 @@ function publicUser(user: SessionUser) {
     isSystemAdmin: user.role === Role.SuperAdmin,
     agencyId: user.agencyId,
     branchId: user.branchId,
+    language: user.language,
   };
 }

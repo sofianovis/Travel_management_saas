@@ -29,7 +29,7 @@ export function FinanceStats() {
         tone="bg-orange-50 text-orange-700"
       />
       <div className="relative overflow-hidden rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm md:p-5">
-        <Wallet aria-hidden className="absolute -bottom-4 left-2 size-24 opacity-10" />
+        <Wallet aria-hidden className="absolute end-2 -bottom-4 size-24 opacity-10" />
         <p className="text-sm">الرصيد المتاح</p>
         {data ? <p className="text-2xl font-bold">{formatMoney(data.net)}</p> : <Skeleton className="h-8 w-28 bg-white/20" />}
         <dl className="relative mt-3 grid grid-cols-3 gap-2 border-t border-white/20 pt-2 text-xs">

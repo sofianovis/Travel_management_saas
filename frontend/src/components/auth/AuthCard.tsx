@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Activity } from "lucide-react";
+import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { cn } from "cn";
 
@@ -31,6 +32,7 @@ export function AuthCard({
           <CardContent>{children}</CardContent>
           {footer && <CardFooter className="justify-center border-t bg-muted/50 py-5 text-sm">{footer}</CardFooter>}
         </Card>
+        <LanguageSwitch className="mx-auto mt-6 text-muted-foreground hover:text-primary" />
       </div>
     </main>
   );

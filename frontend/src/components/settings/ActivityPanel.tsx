@@ -61,14 +61,14 @@ export function ActivityPanel() {
     <Section title="سجل النشاطات" description="ما سجله الموظفون وغيّروه، من الأحدث إلى الأقدم. لا يمكن تعديله.">
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 p-5">
         <div className="relative w-full md:w-72">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
             placeholder="النشاط، رقم الحجز، الاسم..."
             aria-label="البحث في سجل النشاطات"
-            className="pr-9"
+            className="ps-9"
           />
         </div>
         <FilterSelect

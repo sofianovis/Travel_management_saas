@@ -141,7 +141,7 @@ function BookingRow({
       <CardCell label="العميل">
         <p className="font-bold text-gray-900">{b.customerName}</p>
         {b.phone && (
-          <p dir="ltr" className="mt-0.5 text-end font-mono text-xs text-gray-600">
+          <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs text-gray-600">
             {b.phone}
           </p>
         )}

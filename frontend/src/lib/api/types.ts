@@ -7,6 +7,7 @@
  * value lists live in ./values.ts and are checked against the backend by a
  * contract test.
  */
+import type { Language } from "@/lib/i18n/config";
 import type * as V from "./values";
 
 type ValueOf<T extends readonly string[]> = T[number];
@@ -50,6 +51,8 @@ export interface SessionUser {
   isSystemAdmin: boolean;
   agencyId: string;
   branchId: string | null;
+  /** Null until the user chooses one. */
+  language: Language | null;
   /** True while a platform admin is acting as this agency (GET /auth/me). */
   impersonated?: boolean;
 }

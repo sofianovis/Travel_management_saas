@@ -77,7 +77,7 @@ export function CardCell({ label, layout = "field", className, children, ...prop
       {label ? (
         <>
           <span className="shrink-0 text-xs text-muted-foreground @3xl/table:hidden">{label}</span>
-          <div className="min-w-0 @max-3xl/table:text-end @max-3xl/table:[&_[dir=ltr]]:text-start">{children}</div>
+          <div className="min-w-0 @max-3xl/table:text-end @max-3xl/table:[&_[dir=ltr]]:text-page-end">{children}</div>
         </>
       ) : (
         children

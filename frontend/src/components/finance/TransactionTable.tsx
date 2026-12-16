@@ -69,10 +69,10 @@ function EntryRow({ entry: t, loading, onSettle, onEdit, onPrint, onVoid }: { en
   return (
     <CardRow className={cn(loading && "opacity-60", final && "bg-muted/40")}>
       <CardCell layout="title" className="ps-6">
-        <p dir="ltr" className="text-end font-mono text-sm font-bold text-gray-900">
+        <p dir="ltr" className="text-page-start font-mono text-sm font-bold text-gray-900">
           {t.reference}
         </p>
-        <p dir="ltr" className="text-end text-xs text-gray-500">
+        <p dir="ltr" className="text-page-start text-xs text-gray-500">
           {t.date}
         </p>
       </CardCell>

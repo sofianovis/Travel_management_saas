@@ -40,7 +40,7 @@ export function PackageBookings({
           return (
             <CardRow key={b.id}>
               <CardCell layout="title" className="ps-6">
-                <p dir="ltr" className="text-end font-mono text-sm font-bold text-gray-800">
+                <p dir="ltr" className="text-page-start font-mono text-sm font-bold text-gray-800">
                   {b.reference}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
@@ -51,7 +51,7 @@ export function PackageBookings({
               <CardCell label="العميل الدافع">
                 <p className="font-bold text-gray-900">{b.customer.name}</p>
                 {b.customer.phone && (
-                  <p dir="ltr" className="mt-0.5 text-end font-mono text-xs text-gray-500">
+                  <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs text-gray-500">
                     {b.customer.phone}
                   </p>
                 )}

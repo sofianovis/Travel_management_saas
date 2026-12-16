@@ -73,14 +73,14 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
           })}
         </div>
         <div className="relative w-full md:w-72">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="الاسم أو رقم الجواز"
             aria-label="البحث في المعتمرين"
-            className="pr-9"
+            className="ps-9"
           />
         </div>
       </div>
@@ -104,7 +104,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
                 <p className="text-xs text-gray-500">{[p.nationality, p.dateOfBirth].filter(Boolean).join(" · ")}</p>
               </CardCell>
               <CardCell label="الجواز">
-                <p dir="ltr" className="text-end font-mono font-bold text-gray-700">
+                <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
                   {p.passport ?? "—"}
                 </p>
                 <PassportWarning expiry={p.passportExpiry} travel={pkg.returnDate ?? pkg.departure} />

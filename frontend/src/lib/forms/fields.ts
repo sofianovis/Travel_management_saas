@@ -1,40 +1,55 @@
 import { z } from "zod";
+import { tr } from "../i18n/browser";
 import { DATE_ONLY_PATTERN, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from "./rules";
 
 /**
- * Reusable zod fields with Arabic messages, matching the API's rules.
- * Page schemas are built from these so the same field is checked the same
- * way everywhere, and the messages match what the API would answer.
+ * Reusable zod fields, matching the API's rules. Page schemas are built from
+ * these so the same field is checked the same way everywhere.
+ *
+ * Messages are functions: they are written when a check fails, in the
+ * language of the page, while the schemas themselves are built only once.
  */
 
-const tooLong = (max: number) => `النص طويل جداً (الحد الأقصى ${max} حرف)`;
+/** A field's name in messages; a function when it is translated. */
+export type FieldLabel = string | (() => string);
+
+const text = (label: FieldLabel) => (typeof label === "function" ? label() : label);
+const tooLong = (max: number) => ({ error: () => tr("validation.tooLong", { max: String(max) }) });
 
 /** Trimmed text that must not be empty. */
-export function requiredText(label: string, { min = 1, max }: { min?: number; max: number }) {
-  const lengthMessage =
-    min > 1 ? `${label} يجب أن يكون بين ${min} و ${max} حرفاً` : `${label} مطلوب`;
-  return z.string().trim().min(min, lengthMessage).max(max, min > 1 ? lengthMessage : tooLong(max));
+export function requiredText(label: FieldLabel, { min = 1, max }: { min?: number; max: number }) {
+  const length = {
+    error: () =>
+      min > 1
+        ? tr("validation.lengthBetween", { label: text(label), min: String(min), max: String(max) })
+        : tr("validation.required", { label: text(label) }),
+  };
+  return z
+    .string()
+    .trim()
+    .min(min, length)
+    .max(max, min > 1 ? length : tooLong(max));
 }
 
 /** Trimmed email address. */
 export const email = z
   .string()
   .trim()
-  .min(1, "البريد الإلكتروني مطلوب")
+  .min(1, { error: () => tr("validation.emailRequired") })
   .max(EMAIL_MAX_LENGTH, tooLong(EMAIL_MAX_LENGTH))
-  .pipe(z.email("البريد الإلكتروني غير صالح"));
+  .pipe(z.email({ error: () => tr("validation.emailInvalid") }));
 
 /** Password typed at sign-in: no strength rule, since older accounts may predate it. */
 export const currentPassword = z
   .string()
-  .min(1, "كلمة المرور مطلوبة")
+  .min(1, { error: () => tr("validation.passwordRequired") })
   .max(PASSWORD_MAX_LENGTH, tooLong(PASSWORD_MAX_LENGTH));
 
 /** A password being set: the API's length policy. Never trimmed. */
 export const newPassword = z
   .string()
-  .min(1, "كلمة المرور مطلوبة")
-  .min(PASSWORD_MIN_LENGTH, `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل`)
+  .min(1, { error: () => tr("validation.passwordRequired") })
+  .min(PASSWORD_MIN_LENGTH, { error: () => tr("validation.passwordTooShort", { min: String(PASSWORD_MIN_LENGTH) }) })
   .max(PASSWORD_MAX_LENGTH, tooLong(PASSWORD_MAX_LENGTH));
 
 /** Optional trimmed text; "" means "no value" (the API stores null). */
@@ -44,26 +59,26 @@ export const optionalText = (max: number) => z.string().trim().max(max, tooLong(
 export const optionalPhone = z
   .string()
   .trim()
-  .refine((value) => value === "" || PHONE_PATTERN.test(value), "رقم الهاتف غير صالح");
+  .refine((value) => value === "" || PHONE_PATTERN.test(value), { error: () => tr("validation.phoneInvalid") });
 
 /** Required phone number. */
 export const requiredPhone = z
   .string()
   .trim()
-  .min(1, "رقم الهاتف مطلوب")
-  .refine((value) => PHONE_PATTERN.test(value), "رقم الهاتف غير صالح");
+  .min(1, { error: () => tr("validation.phoneRequired") })
+  .refine((value) => PHONE_PATTERN.test(value), { error: () => tr("validation.phoneInvalid") });
 
 /** Optional email address. */
 export const optionalEmail = z
   .string()
   .trim()
   .max(EMAIL_MAX_LENGTH, tooLong(EMAIL_MAX_LENGTH))
-  .refine((value) => value === "" || z.email().safeParse(value).success, "البريد الإلكتروني غير صالح");
+  .refine((value) => value === "" || z.email().safeParse(value).success, { error: () => tr("validation.emailInvalid") });
 
 /** Optional calendar date from `<input type="date">` (YYYY-MM-DD). */
 export const optionalDate = z
   .string()
-  .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), "التاريخ غير صالح");
+  .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), { error: () => tr("validation.dateInvalid") });
 
 /** Largest money amount the API accepts. */
 const MAX_AMOUNT = 10_000_000_000;
@@ -72,13 +87,13 @@ const MAX_AMOUNT = 10_000_000_000;
  * Money typed in a form, kept as text until it is sent ("" when `optional`).
  * Same limits as the API: not negative, at most two decimals.
  */
-export const amountText = (label: string, { optional = false, positive = false } = {}) =>
+export const amountText = (label: FieldLabel, { optional = false, positive = false } = {}) =>
   z
     .string()
     .trim()
-    .refine((value) => value !== "" || optional, `${label} مطلوب`)
-    .refine((value) => value === "" || Number.isFinite(Number(value)), `${label} يجب أن يكون رقماً`)
-    .refine((value) => !(Number(value) < 0), `${label} لا يمكن أن يكون سالباً`)
-    .refine((value) => value === "" || !positive || Number(value) !== 0, `${label} يجب أن يكون أكبر من صفر`)
-    .refine((value) => !(Number(value) > MAX_AMOUNT), `${label} كبير جداً`)
-    .refine((value) => !/\.\d{3,}$/.test(value), `${label} يقبل رقمين بعد الفاصلة على الأكثر`);
+    .refine((value) => value !== "" || optional, { error: () => tr("validation.required", { label: text(label) }) })
+    .refine((value) => value === "" || Number.isFinite(Number(value)), { error: () => tr("validation.notNumber", { label: text(label) }) })
+    .refine((value) => !(Number(value) < 0), { error: () => tr("validation.negative", { label: text(label) }) })
+    .refine((value) => value === "" || !positive || Number(value) !== 0, { error: () => tr("validation.notPositive", { label: text(label) }) })
+    .refine((value) => !(Number(value) > MAX_AMOUNT), { error: () => tr("validation.tooLarge", { label: text(label) }) })
+    .refine((value) => !/\.\d{3,}$/.test(value), { error: () => tr("validation.twoDecimals", { label: text(label) }) });

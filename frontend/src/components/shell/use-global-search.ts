@@ -1,8 +1,8 @@
 "use client";
 
+import { useTranslations } from "use-intl";
 import { useBookingSummary, useCustomerSummary, useFinanceSearch, useUmrahBookings, useUmrahSummary } from "@/lib/api/queries";
-import { formatMoney } from "@/lib/format";
-import { BOOKING_TYPE_LABELS, TRANSACTION_CATEGORY_LABELS } from "@/lib/labels";
+import { useMoney } from "@/lib/i18n/use-money";
 
 export type SearchKind = "customer" | "umrah" | "pilgrim" | "booking" | "entry";
 
@@ -22,6 +22,9 @@ export const MIN_SEARCH_LENGTH = 2;
  * server; the other lists come from the shared cache (fetched on first use).
  */
 export function useGlobalSearch(term: string): { results: SearchResult[]; pending: boolean } {
+  const t = useTranslations("shell.search");
+  const labels = useTranslations("labels");
+  const money = useMoney();
   const enabled = term.length >= MIN_SEARCH_LENGTH;
   const customers = useCustomerSummary(enabled);
   const packages = useUmrahSummary(enabled);
@@ -36,20 +39,33 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
 
   for (const c of customers.data ?? []) {
     if (has(c.name) || has(c.phone) || has(c.passport)) {
-      results.push({ kind: "customer", id: c.id, title: c.name, subtitle: c.phone || "بدون رقم", url: `/customers?q=${encodeURIComponent(c.name)}` });
+      results.push({
+        kind: "customer",
+        id: c.id,
+        title: c.name,
+        subtitle: c.phone || t("noPhone"),
+        url: `/customers?q=${encodeURIComponent(c.name)}`,
+      });
     }
   }
   for (const p of packages.data ?? []) {
-    if (has(p.name)) results.push({ kind: "umrah", id: p.id, title: p.name, subtitle: `انطلاق: ${p.departure ?? "—"}`, url: `/hajj-umrah/${p.id}` });
+    if (has(p.name))
+      results.push({ kind: "umrah", id: p.id, title: p.name, subtitle: t("departure", { date: p.departure ?? "—" }), url: `/hajj-umrah/${p.id}` });
   }
   for (const b of umrahBookings.data ?? []) {
     const url = `/hajj-umrah/${b.package.id}`;
     if (has(b.reference)) {
-      results.push({ kind: "umrah", id: b.id, title: `حجز عمرة ${b.reference}`, subtitle: `${b.customerName} · ${b.package.name}`, url });
+      results.push({
+        kind: "umrah",
+        id: b.id,
+        title: t("umrahBooking", { reference: b.reference }),
+        subtitle: `${b.customerName} · ${b.package.name}`,
+        url,
+      });
     }
     b.pilgrims.forEach((pilgrim, i) => {
       if (has(pilgrim.name) || has(pilgrim.passport)) {
-        results.push({ kind: "pilgrim", id: `${b.id}-${i}`, title: pilgrim.name, subtitle: `في رحلة: ${b.package.name}`, url });
+        results.push({ kind: "pilgrim", id: `${b.id}-${i}`, title: pilgrim.name, subtitle: t("onTrip", { name: b.package.name }), url });
       }
     });
   }
@@ -58,19 +74,19 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
       results.push({
         kind: "booking",
         id: b.id,
-        title: `حجز ${BOOKING_TYPE_LABELS[b.type]} - ${b.customerName}`,
+        title: t("bookingOf", { type: labels(`bookingType.${b.type}`), customer: b.customerName }),
         subtitle: [b.reference, b.pnr].filter(Boolean).join(" · "),
         url: `/bookings?q=${b.reference}`,
       });
     }
   }
-  for (const t of finance.data?.items ?? []) {
+  for (const entry of finance.data?.items ?? []) {
     results.push({
       kind: "entry",
-      id: t.id,
-      title: t.notes || TRANSACTION_CATEGORY_LABELS[t.category],
-      subtitle: `${t.reference} · ${formatMoney(t.amount)}`,
-      url: `/finance?q=${t.reference}`,
+      id: entry.id,
+      title: entry.notes || labels(`transactionCategory.${entry.category}`),
+      subtitle: `${entry.reference} · ${money(entry.amount)}`,
+      url: `/finance?q=${entry.reference}`,
     });
   }
 

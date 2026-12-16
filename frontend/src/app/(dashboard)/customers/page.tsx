@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 import { CustomersView } from "@/components/customers/CustomersView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "العملاء" };
+export const generateMetadata = pageTitle("shell.nav.customers");
 
 /**
  * The customers page. The view reads its filters from the URL

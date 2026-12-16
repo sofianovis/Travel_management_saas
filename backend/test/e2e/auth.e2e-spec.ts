@@ -98,6 +98,31 @@ describe('GET /auth/me', () => {
   });
 });
 
+describe('PATCH /auth/language', () => {
+  it('is empty until chosen, then follows the user to every sign-in', async () => {
+    const emp = await api.addStaff(adminB, 'employee', branchB1);
+    expect((await api.get('/auth/me', emp.token)).json.language).toBeNull();
+
+    expect((await api.patch('/auth/language', emp.token, { language: 'fr' })).status).toBe(204);
+    expect((await api.get('/auth/me', emp.token)).json.language).toBe('fr');
+    expect((await api.login(emp.user.email)).json.user.language).toBe('fr');
+    // Only the caller's own.
+    expect((await api.get('/auth/me', adminB.token)).json.language).toBeNull();
+  });
+
+  it('refuses other languages and visitors', async () => {
+    expect((await api.patch('/auth/language', adminB.token, { language: 'en' })).status).toBe(400);
+    expect((await api.patch('/auth/language', adminB.token, {})).status).toBe(400);
+    expect((await api.patch('/auth/language', '', { language: 'fr' })).status).toBe(401);
+  });
+
+  it('support cannot change the language of the user it acts as', async () => {
+    const support = await api.post(`/system-admin/agencies/${adminB.user.agencyId}/impersonate`, platform.token);
+    expect((await api.patch('/auth/language', support.json.access_token, { language: 'fr' })).status).toBe(403);
+    expect((await api.get('/auth/me', adminB.token)).json.language).toBeNull();
+  });
+});
+
 describe('agency suspension', () => {
   it('ends every session, blocks sign-in and impersonation, and recovers on reactivation', async () => {
     const agency = adminB.user.agencyId;

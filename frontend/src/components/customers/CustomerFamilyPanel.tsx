@@ -56,13 +56,13 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
           <div className="relative flex-1">
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="ابحث بالاسم أو الهاتف (حرفان على الأقل)..."
               aria-label="البحث عن عميل لربطه"
-              className="pr-9"
+              className="ps-9"
             />
           </div>
           <Select value={relation} onValueChange={setRelation}>
@@ -87,7 +87,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
                 <li key={c.id} className="flex items-center justify-between gap-2 p-3">
                   <div>
                     <p className="text-sm font-bold text-gray-800">{c.name}</p>
-                    <p dir="ltr" className="text-end font-mono text-xs text-gray-500">
+                    <p dir="ltr" className="text-page-start font-mono text-xs text-gray-500">
                       {c.phone || "—"}
                     </p>
                   </div>

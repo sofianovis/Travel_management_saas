@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowRight, Download, Edit2, MessageCircle, Printer, UserPlus } from "lucide-react";
+import { ArrowLeft, Download, Edit2, MessageCircle, Printer, UserPlus } from "lucide-react";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,7 +30,7 @@ export function PackageView({ id }: { id: string }) {
     <div>
       <Button variant="ghost" size="sm" asChild className="mb-4">
         <Link href="/hajj-umrah">
-          <ArrowRight aria-hidden /> كل البرامج
+          <ArrowLeft aria-hidden className="rtl:rotate-180" /> كل البرامج
         </Link>
       </Button>
       {pkg ? (

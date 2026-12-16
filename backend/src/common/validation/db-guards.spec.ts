@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Role } from '../auth/roles.js';
+import { LANGUAGES } from '../../auth/dto/language.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
@@ -18,6 +19,7 @@ import { RIB_PATTERN, TIME_OF_DAY_PATTERN } from './fields.js';
  */
 const EXPECTED: Record<string, readonly string[]> = {
   User_role_check: Object.values(Role),
+  User_language_check: LANGUAGES,
   Agency_plan_check: PLAN_NAMES,
   Customer_type_check: CUSTOMER_TYPES,
   Customer_gender_check: GENDERS,

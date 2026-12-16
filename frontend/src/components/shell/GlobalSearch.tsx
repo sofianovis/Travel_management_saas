@@ -3,15 +3,16 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard, Plane, Search, Ticket, Users, type LucideIcon } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { cn } from "cn";
 import { MIN_SEARCH_LENGTH, useGlobalSearch, type SearchKind, type SearchResult } from "./use-global-search";
 
-const KINDS: Record<SearchKind, { label: string; icon: LucideIcon; tone: string }> = {
-  customer: { label: "عميل", icon: Users, tone: "text-blue-600" },
-  pilgrim: { label: "معتمر", icon: Users, tone: "text-blue-600" },
-  umrah: { label: "عمرة", icon: Plane, tone: "text-purple-600" },
-  booking: { label: "حجز", icon: Ticket, tone: "text-orange-700" },
-  entry: { label: "معاملة", icon: CreditCard, tone: "text-green-700" },
+const KINDS: Record<SearchKind, { icon: LucideIcon; tone: string }> = {
+  customer: { icon: Users, tone: "text-blue-600" },
+  pilgrim: { icon: Users, tone: "text-blue-600" },
+  umrah: { icon: Plane, tone: "text-purple-600" },
+  booking: { icon: Ticket, tone: "text-orange-700" },
+  entry: { icon: CreditCard, tone: "text-green-700" },
 };
 
 /**
@@ -20,6 +21,7 @@ const KINDS: Record<SearchKind, { label: string; icon: LucideIcon; tone: string 
  * `inline` shows the results in the page flow, for the phone's search dialog.
  */
 export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean; onNavigate?: () => void }) {
+  const t = useTranslations("shell.search");
   const id = useId();
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -60,7 +62,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
     e.preventDefault();
   };
 
-  const status = !shown ? "" : pending ? "جارٍ البحث..." : results.length === 0 ? `لا توجد نتائج مطابقة لـ «${term}»` : "";
+  const status = !shown ? "" : pending ? t("searching") : results.length === 0 ? t("none", { term }) : "";
 
   return (
     <div
@@ -68,7 +70,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
       // Leaving the search (a click or Tab elsewhere) closes the list.
       onBlur={(e) => !inline && !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
     >
-      {!inline && <Search className="pointer-events-none absolute top-1/2 right-3 size-4.5 -translate-y-1/2 text-gray-500" aria-hidden />}
+      {!inline && <Search className="pointer-events-none absolute start-3 top-1/2 size-4.5 -translate-y-1/2 text-gray-500" aria-hidden />}
       <input
         type="search"
         role="combobox"
@@ -79,8 +81,8 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        placeholder="عميل، جواز سفر، حجز، PNR، معاملة..."
-        aria-label="البحث في كل الأقسام"
+        placeholder={t("placeholder")}
+        aria-label={t("label")}
         aria-expanded={shown && results.length > 0}
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
@@ -88,7 +90,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
         autoComplete="off"
         className={cn(
           "w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-base font-medium placeholder:text-gray-500 focus-visible:border-primary focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none md:text-sm",
-          inline ? "px-4" : "pr-10 pl-4",
+          inline ? "px-4" : "ps-10 pe-4",
         )}
       />
 
@@ -101,12 +103,12 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
       >
         <p role="status" className={cn("text-center text-sm text-gray-600", status && "p-4")}>
           {status}
-          {shown && !pending && results.length > 0 && <span className="sr-only">عدد النتائج: {results.length}</span>}
+          {shown && !pending && results.length > 0 && <span className="sr-only">{t("count", { count: String(results.length) })}</span>}
         </p>
-        <ul id={`${id}-list`} role="listbox" aria-label="نتائج البحث" className={cn("overflow-y-auto", inline ? "max-h-[60dvh]" : "max-h-[350px]")}>
+        <ul id={`${id}-list`} role="listbox" aria-label={t("results")} className={cn("overflow-y-auto", inline ? "max-h-[60dvh]" : "max-h-[350px]")}>
           {!pending &&
             results.map((result, i) => {
-              const { label, icon: Icon, tone } = KINDS[result.kind];
+              const { icon: Icon, tone } = KINDS[result.kind];
               return (
                 <li
                   key={`${result.kind}-${result.id}`}
@@ -125,7 +127,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
                     <span className="block truncate text-sm font-bold text-gray-900">{result.title}</span>
                     <span className="block truncate text-xs text-gray-600">{result.subtitle}</span>
                   </span>
-                  <span className="shrink-0 rounded bg-gray-100 px-2 py-1 text-xs font-bold text-gray-600">{label}</span>
+                  <span className="shrink-0 rounded bg-gray-100 px-2 py-1 text-xs font-bold text-gray-600">{t(`kinds.${result.kind}`)}</span>
                 </li>
               );
             })}

@@ -15,6 +15,7 @@
  * Security note: these checks only shape the UI. The API checks the token,
  * role and branch on every request.
  */
+import ar from "@/messages/ar/labels";
 import type { Role, SessionResponse, SessionUser } from "./api/types";
 
 export type { Role, SessionUser } from "./api/types";
@@ -35,12 +36,8 @@ const SUPPORT_USER_KEY = "support_user";
 /** The refresh endpoint refuses requests without it (anti-CSRF, see the backend's session-cookie.ts). */
 export const CSRF_HEADERS = { "X-Requested-With": "fetch" };
 
-export const ROLE_LABELS: Record<Role, string> = {
-  superadmin: "مدير المنصة",
-  admin: "مدير الوكالة",
-  branch_manager: "مدير فرع",
-  employee: "موظف",
-};
+/** Arabic role names, for pages not translated yet (see lib/labels.ts). */
+export const ROLE_LABELS: Record<Role, string> = ar.role;
 
 export type SessionState =
   | { status: "loading" }

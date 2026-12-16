@@ -1,4 +1,5 @@
 import { API_URL } from "../config";
+import { tr } from "../i18n/browser";
 import { apiFetch } from "./fetch";
 
 /**
@@ -20,8 +21,8 @@ export class ApiError extends Error {
   }
 }
 
-const FALLBACK = "تعذر تنفيذ العملية";
-const UNREACHABLE = "تعذر الاتصال بالخادم. تحقق من الاتصال ثم أعد المحاولة.";
+const failed = () => tr("common.errors.failed");
+const unreachable = () => tr("common.errors.unreachable");
 
 /** The API's message from an error body (`message` is a string, or a list for validation errors). */
 function messageOf(body: unknown, fallback: string): string {
@@ -65,7 +66,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     res = await apiFetch(`${API_URL}${withQuery(path, options.query)}`, init);
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError(0, UNREACHABLE);
+    throw new ApiError(0, unreachable());
   }
 
   const text = await res.text();
@@ -80,7 +81,7 @@ async function request<T>(method: string, path: string, body?: unknown, options:
   if (!res.ok) {
     // A 5xx without the API's JSON message comes from the /api proxy: the
     // backend is down or unreachable.
-    const fallback = res.status >= 500 && typeof parsed !== "object" ? UNREACHABLE : (options.fallback ?? FALLBACK);
+    const fallback = res.status >= 500 && typeof parsed !== "object" ? unreachable() : (options.fallback ?? failed());
     throw new ApiError(res.status, messageOf(parsed, fallback), parsed);
   }
   return parsed as T;
@@ -95,7 +96,7 @@ export const api = {
 };
 
 /** A message to show for any thrown value. */
-export function errorMessage(error: unknown, fallback = FALLBACK): string {
+export function errorMessage(error: unknown, fallback = failed()): string {
   if (error instanceof Error && error.message) return error.message;
   return fallback;
 }

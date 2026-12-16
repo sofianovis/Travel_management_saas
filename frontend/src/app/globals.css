@@ -103,3 +103,23 @@
     }
   }
 }
+
+/*
+ * Phone numbers, references and dates are always written left to right
+ * (dir="ltr"), but line up with the text around them: "page" start and end
+ * follow the direction of the page, not that of the number.
+ */
+:root {
+  --page-start: right;
+  --page-end: left;
+}
+:root[dir="ltr"] {
+  --page-start: left;
+  --page-end: right;
+}
+@utility text-page-start {
+  text-align: var(--page-start);
+}
+@utility text-page-end {
+  text-align: var(--page-end);
+}

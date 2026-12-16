@@ -1,7 +1,8 @@
-import { Controller, Get, HttpCode, HttpStatus, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
+import { LanguageDto } from './dto/language.dto.js';
 import { Public } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { sendSession } from './auth.controller.js';
@@ -20,6 +21,13 @@ export class SessionController {
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.authService.currentUser(user);
+  }
+
+  /** Saves the language the caller reads the app in. */
+  @Patch('language')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  setLanguage(@Body() dto: LanguageDto, @CurrentUser() user: AuthUser) {
+    return this.authService.setLanguage(user, dto.language);
   }
 
   /** New access token from the refresh cookie (called on page load and when the access token expires). */

@@ -102,14 +102,14 @@ export function UmrahView() {
         <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
           <ChoiceButtons label="حالة البرنامج" options={STATUS_CHOICES} value={params.status} onChange={(status) => setParams({ status, page: 1 })} />
           <div className="relative w-full md:w-96">
-            <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="البرنامج، الفندق، اسم معتمر، جواز، رقم حجز..."
               aria-label="البحث في برامج العمرة"
-              className="pr-9"
+              className="ps-9"
             />
           </div>
         </div>

@@ -4,7 +4,11 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useEffect, useState } from "react";
 import { Direction } from "radix-ui";
 import { toast, Toaster } from "sonner";
+import { IntlProvider } from "use-intl";
 import { ApiError, errorMessage } from "@/lib/api/client";
+import { setBrowserMessages, tr } from "@/lib/i18n/browser";
+import { DIRECTIONS, LOCALES, TIME_ZONE, type Language } from "@/lib/i18n/config";
+import type { Messages } from "@/lib/i18n/messages";
 import { getSessionSnapshot, subscribeSession } from "@/lib/session";
 
 /** Who the cached data belongs to (user, and support session or not). */
@@ -19,7 +23,7 @@ function makeQueryClient() {
     // their own errors (the caller knows what was being saved).
     queryCache: new QueryCache({
       onError: (error) => {
-        const message = errorMessage(error, "تعذر تحميل البيانات");
+        const message = errorMessage(error, tr("common.errors.loading"));
         // Several lists failing for one reason show one toast (same id).
         toast.error(message, { id: message });
       },
@@ -36,12 +40,21 @@ function makeQueryClient() {
   });
 }
 
+/** Gives the texts to the code outside React. First in the tree, so its effect runs before the others'. */
+function BrowserMessages({ language, messages }: { language: Language; messages: Messages }) {
+  useEffect(() => setBrowserMessages(language, messages), [language, messages]);
+  return null;
+}
+
 /**
- * Providers for every page: the TanStack Query cache and the toast area.
+ * Providers for every page: the language, the TanStack Query cache and the
+ * toast area.
+ *
  * The cache is emptied whenever the account changes, so data of one
  * agency or user is never shown to the next.
  */
-export function AppProviders({ children }: { children: React.ReactNode }) {
+export function AppProviders({ language, messages, children }: { language: Language; messages: Messages; children: React.ReactNode }) {
+  const direction = DIRECTIONS[language];
   const [client] = useState(makeQueryClient);
 
   useEffect(() => {
@@ -56,13 +69,16 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   }, [client]);
 
   return (
-    // Radix components (menus, selects, dialogs) read the text direction from
-    // this provider for keyboard navigation and placement; the app is Arabic.
-    <Direction.Provider dir="rtl">
-      <QueryClientProvider client={client}>
-        {children}
-        <Toaster dir="rtl" position="top-center" richColors closeButton toastOptions={{ className: "font-sans" }} />
-      </QueryClientProvider>
-    </Direction.Provider>
+    <IntlProvider locale={LOCALES[language]} messages={messages} timeZone={TIME_ZONE}>
+      <BrowserMessages language={language} messages={messages} />
+      {/* Radix components (menus, selects, dialogs) read the text direction
+          from this provider for keyboard navigation and placement. */}
+      <Direction.Provider dir={direction}>
+        <QueryClientProvider client={client}>
+          {children}
+          <Toaster dir={direction} position="top-center" richColors closeButton toastOptions={{ className: "font-sans" }} />
+        </QueryClientProvider>
+      </Direction.Provider>
+    </IntlProvider>
   );
 }

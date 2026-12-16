@@ -38,14 +38,14 @@ export function FinanceFilters({
       <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
         <ChoiceButtons label="النوع" options={TYPE_CHOICES} value={params.type} onChange={(type) => onChange({ type })} />
         <div className="relative w-full md:w-96">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={searchText}
             onChange={(e) => onSearchText(e.target.value)}
             placeholder="رقم السند، العميل، المورد، المرجع، البيان..."
             aria-label="البحث في الحركات المالية"
-            className="pr-9"
+            className="ps-9"
           />
         </div>
       </div>

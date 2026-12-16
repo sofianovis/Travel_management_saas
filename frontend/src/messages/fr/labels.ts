@@ -1,0 +1,50 @@
+import type ar from "../ar/labels";
+import type { Translation } from "../types";
+
+export default {
+  role: {
+    superadmin: "Administrateur de la plateforme",
+    admin: "Administrateur de l’agence",
+    branch_manager: "Responsable de succursale",
+    employee: "Employé",
+  },
+  plan: { basic: "Basique", pro: "Professionnelle", enterprise: "Entreprise" },
+  customerType: { Regular: "Particulier", VIP: "VIP", Corporate: "Entreprise" },
+  gender: { male: "Homme", female: "Femme" },
+  bookingType: { flight: "Vol", hotel: "Hôtel", visa: "Visa", transport: "Transport" },
+  bookingStatus: { confirmed: "Confirmée", pending: "En attente", cancelled: "Annulée" },
+  bookingPaymentStatus: { unpaid: "Non payée", partial: "Partiellement payée", paid: "Payée" },
+  paymentMethod: {
+    Cash: "Espèces",
+    CIB: "Carte bancaire (CIB)",
+    BaridiMob: "BaridiMob",
+    "Bank Transfer": "Virement bancaire",
+    Cheque: "Chèque",
+  },
+  transactionType: { income: "Recette", expense: "Dépense" },
+  transactionStatus: { confirmed: "Confirmée", pending: "À encaisser", bounced: "Rejetée par la banque", voided: "Annulée" },
+  transactionCategory: {
+    flight_sales: "Ventes de billets d’avion",
+    hotel_sales: "Ventes d’hôtels",
+    visa_sales: "Services de visa",
+    transport_sales: "Ventes de transport",
+    umrah_sales: "Hadj et Omra",
+    other_income: "Autres recettes",
+    supplier_payments: "Paiements aux fournisseurs",
+    operating_costs: "Charges d’exploitation",
+    salaries: "Salaires",
+    marketing: "Marketing et publicité",
+    refunds: "Remboursements aux clients",
+    other_expense: "Autres dépenses",
+  },
+  packageStatus: { draft: "Brouillon", open: "Inscriptions ouvertes", closed: "Fermé", completed: "Terminé" },
+  roomType: { quad: "Quadruple", triple: "Triple", double: "Double" },
+  visaStatus: {
+    pending: "En traitement",
+    passport_received: "Passeport reçu",
+    at_embassy: "À l’ambassade",
+    ready: "Prêt",
+    delivered: "Remis",
+    rejected: "Refusé",
+  },
+} satisfies Translation<typeof ar>;

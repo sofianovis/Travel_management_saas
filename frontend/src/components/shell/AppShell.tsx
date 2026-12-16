@@ -3,7 +3,9 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, RefreshCw, WifiOff } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { api, type SessionUser } from "@/lib/api";
+import { followAccountLanguage } from "@/lib/i18n/choice";
 import { getServerSessionSnapshot, getSessionSnapshot, loginUrl, restoreSession, subscribeSession, updateSessionUser } from "@/lib/session";
 import { SessionContext } from "./SessionContext";
 import { MAIN_ID } from "@/components/ui/use-return-focus";
@@ -28,10 +30,12 @@ const isPlatformPath = (path: string) => PLATFORM_PATHS.some((p) => path === p |
  *    branch change made since then applies to the menu (the refresh already
  *    returns a fresh user; this covers support sessions and long visits).
  * 3. Keeps non-platform admins out of /system-admin.
+ * 4. After sign-in, shows the page in the language of the account.
  *
  * It only shapes the UI. The API enforces every rule on every request.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const t = useTranslations("shell");
   const router = useRouter();
   const pathname = usePathname();
 
@@ -68,6 +72,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     };
   }, [signedIn]);
 
+  // 4: the language saved in the account. Not on every refresh of the user:
+  // it loads the page again, which must never interrupt someone's work.
+  const userId = user?.id;
+  useEffect(() => {
+    if (userId) void followAccountLanguage();
+  }, [userId]);
+
   // The drawer belongs to the page it was opened on, so navigating closes it.
   const [drawerPath, setDrawerPath] = useState<string | null>(null);
   const drawerOpen = drawerPath === pathname;
@@ -77,13 +88,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-gray-50 p-6 text-center" role="alert">
         <WifiOff className="text-gray-500" size={40} aria-hidden />
-        <p className="font-bold text-gray-800">تعذر الاتصال بالخادم. قد يكون قيد إعادة التشغيل.</p>
+        <p className="font-bold text-gray-800">{t("unavailable")}</p>
         <button
           type="button"
           onClick={() => void restoreSession()}
           className="flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 font-bold text-white hover:bg-primary-hover"
         >
-          <RefreshCw size={18} aria-hidden /> إعادة المحاولة
+          <RefreshCw size={18} aria-hidden /> {t("retry")}
         </button>
       </div>
     );
@@ -93,7 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50" role="status" aria-live="polite">
         <Loader2 className="animate-spin text-primary" size={32} aria-hidden />
-        <span className="sr-only">جاري التحقق من الجلسة...</span>
+        <span className="sr-only">{t("checkingSession")}</span>
       </div>
     );
   }
@@ -104,13 +115,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* First stop for the keyboard: past the menu, straight to the page. */}
         <a
           href={`#${MAIN_ID}`}
-          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:right-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-primary focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-primary focus:shadow-lg"
         >
-          الانتقال إلى المحتوى
+          {t("skipToContent")}
         </a>
 
-        {/* Desktop: always visible, on the right (RTL). Phones and tablets: a drawer. */}
-        <aside aria-label="الشريط الجانبي" className="sticky top-0 hidden h-screen shrink-0 md:block print:hidden">
+        {/* Desktop: always visible, where lines start (right in Arabic). Phones and tablets: a drawer. */}
+        <aside aria-label={t("sidebar")} className="sticky top-0 hidden h-screen shrink-0 md:block print:hidden">
           <Sidebar user={user} className="flex h-full" />
         </aside>
         <MenuDrawer user={user} open={drawerOpen} onClose={closeDrawer} />

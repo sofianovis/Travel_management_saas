@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { tr } from "../i18n/browser";
 import { currentPassword, email, newPassword, requiredText } from "./fields";
 import { RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from "./rules";
 
@@ -10,14 +11,14 @@ export const loginSchema = z.object({
 
 /** Agency sign-up form (POST /auth/register); mirrors the API's RegisterDto. */
 export const registerSchema = z.object({
-  agencyName: requiredText("اسم الوكالة", { min: 2, max: 120 }),
+  agencyName: requiredText(() => tr("auth.register.agencyName"), { min: 2, max: 120 }),
   subdomain: z
     .string()
     .trim()
     .toLowerCase()
-    .regex(SUBDOMAIN_PATTERN, "النطاق الفرعي يجب أن يتكون من 3 إلى 63 حرفاً لاتينياً صغيراً أو رقماً أو شرطة (-)")
-    .refine((value) => !RESERVED_SUBDOMAINS.includes(value), "هذا النطاق الفرعي محجوز"),
-  adminName: requiredText("اسم المدير", { min: 2, max: 100 }),
+    .regex(SUBDOMAIN_PATTERN, { error: () => tr("auth.register.subdomainInvalid") })
+    .refine((value) => !RESERVED_SUBDOMAINS.includes(value), { error: () => tr("auth.register.subdomainReserved") }),
+  adminName: requiredText(() => tr("auth.register.adminName"), { min: 2, max: 100 }),
   email,
   password: newPassword,
 });

@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { LoginView } from "@/components/auth/LoginView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "تسجيل الدخول" };
+export const generateMetadata = pageTitle("common.titles.login");
 
 export default function Page() {
   return <LoginView />;

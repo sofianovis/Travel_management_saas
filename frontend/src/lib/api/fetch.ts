@@ -1,12 +1,5 @@
-import {
-  endSessionLocally,
-  getAccessToken,
-  isImpersonating,
-  loginUrl,
-  refreshAccessToken,
-  SELECTED_BRANCH_KEY,
-  stopImpersonation,
-} from "../session";
+import { tr } from "../i18n/browser";
+import { endSessionLocally, getAccessToken, isImpersonating, loginUrl, refreshAccessToken, SELECTED_BRANCH_KEY, stopImpersonation } from "../session";
 
 /**
  * fetch() with the session's access token, and the admin's branch filter on
@@ -72,7 +65,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
  * The API's own explanation of a refused request (its `message`, in Arabic),
  * or `fallback` when the body has none.
  */
-export async function apiErrorMessage(res: Response, fallback = "تعذر تنفيذ العملية"): Promise<string> {
+export async function apiErrorMessage(res: Response, fallback = tr("common.errors.failed")): Promise<string> {
   const body = await res.json().catch(() => null);
   const message = body?.message;
   if (typeof message === "string" && message) return message;

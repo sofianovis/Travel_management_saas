@@ -82,6 +82,7 @@ jobs:
 
       - run: npm ci
       - run: npm run lint:ratchet
+      - run: npm run check:messages
       - run: npm run typecheck
       - run: npm run build
         env:

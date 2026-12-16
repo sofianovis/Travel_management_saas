@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Building2, Loader2, Lock, Mail, User } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { AuthCard } from "@/components/auth/AuthCard";
 import { FormAlert } from "@/components/form/FormAlert";
 import { TextField } from "@/components/form/TextField";
@@ -16,6 +17,7 @@ import { cleanSubdomain, registerSchema } from "@/lib/forms/auth";
 import { startSession } from "@/lib/session";
 
 export function RegisterView() {
+  const t = useTranslations("auth");
   const router = useRouter();
   // The API's refusal (subdomain or email taken, ...).
   const [serverError, setServerError] = useState<string>();
@@ -28,13 +30,11 @@ export function RegisterView() {
   const onSubmit = form.handleSubmit(async (values) => {
     setServerError(undefined);
     try {
-      const session = await api.post<SessionResponse>("/auth/register", values, {
-        fallback: "حدث خطأ أثناء التسجيل",
-      });
+      const session = await api.post<SessionResponse>("/auth/register", values, { fallback: t("register.failed") });
       startSession(session);
       router.replace("/");
     } catch (err) {
-      setServerError(errorMessage(err, "حدث خطأ أثناء التسجيل"));
+      setServerError(errorMessage(err, t("register.failed")));
     }
   });
 
@@ -43,14 +43,17 @@ export function RegisterView() {
   return (
     <AuthCard
       wide
-      title="انضم إلى النزلاء"
-      subtitle="أنشئ حساب وكالتك مجاناً وابدأ في تنظيم أعمالك"
+      title={t("register.title")}
+      subtitle={t("register.subtitle")}
       footer={
         <span className="text-muted-foreground">
-          لديك حساب بالفعل؟{" "}
-          <Link href="/login" className="font-bold text-primary hover:underline">
-            تسجيل الدخول
-          </Link>
+          {t.rich("register.haveAccount", {
+            link: (chunks) => (
+              <Link href="/login" className="font-bold text-primary hover:underline">
+                {chunks}
+              </Link>
+            ),
+          })}
         </span>
       }
     >
@@ -60,21 +63,21 @@ export function RegisterView() {
           <TextField
             control={form.control}
             name="agencyName"
-            label="اسم الوكالة"
+            label={t("register.agencyName")}
             icon={Building2}
             autoComplete="organization"
-            placeholder="وكالة السفر والسياحة..."
+            placeholder={t("register.agencyPlaceholder")}
           />
           <TextField
             control={form.control}
             name="subdomain"
-            label="النطاق الفرعي (رابط منصتك)"
+            label={t("register.subdomain")}
             placeholder="agency-name"
             autoComplete="off"
             spellCheck={false}
             dir="ltr"
             normalize={cleanSubdomain}
-            description="أحرف لاتينية صغيرة وأرقام وشرطة (-)، من 3 إلى 63 حرفاً."
+            description={t("register.subdomainHelp")}
             addon={
               <span dir="ltr" className="flex items-center rounded-lg border bg-muted px-3 text-sm text-muted-foreground">
                 .elnouzalaa.com
@@ -82,11 +85,18 @@ export function RegisterView() {
             }
           />
           <div className="grid gap-5 sm:grid-cols-2">
-            <TextField control={form.control} name="adminName" label="اسم المدير" icon={User} autoComplete="name" placeholder="الاسم الكامل" />
+            <TextField
+              control={form.control}
+              name="adminName"
+              label={t("register.adminName")}
+              icon={User}
+              autoComplete="name"
+              placeholder={t("register.adminPlaceholder")}
+            />
             <TextField
               control={form.control}
               name="email"
-              label="البريد الإلكتروني"
+              label={t("email")}
               icon={Mail}
               type="email"
               autoComplete="email"
@@ -97,17 +107,17 @@ export function RegisterView() {
           <TextField
             control={form.control}
             name="password"
-            label="كلمة المرور"
+            label={t("password")}
             icon={Lock}
             type="password"
             autoComplete="new-password"
             placeholder="••••••••"
             dir="ltr"
-            description="8 أحرف على الأقل."
+            description={t("register.passwordHelp")}
           />
           <Button type="submit" size="lg" disabled={submitting} className="w-full font-bold">
             {submitting && <Loader2 className="animate-spin" aria-hidden />}
-            {submitting ? "جاري إنشاء الحساب..." : "إنشاء الحساب وبدء العمل"}
+            {submitting ? t("register.submitting") : t("register.submit")}
           </Button>
         </FieldGroup>
       </form>

@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { LookupsView } from "@/components/system-admin/LookupsView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "البيانات المرجعية" };
+export const generateMetadata = pageTitle("common.titles.lookups");
 
 export default function Page() {
   return <LookupsView />;

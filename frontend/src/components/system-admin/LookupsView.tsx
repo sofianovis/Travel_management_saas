@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Building, Library, MapPin, Plane } from "lucide-react";
+import { ArrowLeft, Building, Library, MapPin, Plane } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { queryKeys, useAirlines, useAirports, useHotels } from "@/lib/api/queries";
@@ -25,7 +25,7 @@ export function LookupsView() {
         </div>
         <Button asChild variant="outline" className="bg-card">
           <Link href="/system-admin">
-            <ArrowRight aria-hidden /> إدارة المنصة
+            <ArrowLeft aria-hidden className="rtl:rotate-180" /> إدارة المنصة
           </Link>
         </Button>
       </div>

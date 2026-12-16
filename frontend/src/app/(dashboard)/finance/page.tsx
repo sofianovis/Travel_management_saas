@@ -1,8 +1,8 @@
-import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FinanceView } from "@/components/finance/FinanceView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "المالية" };
+export const generateMetadata = pageTitle("shell.nav.finance");
 
 /**
  * The finance page. The view reads its filters from the URL

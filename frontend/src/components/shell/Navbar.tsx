@@ -3,16 +3,10 @@
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { LogOut, Menu, Search } from "lucide-react";
+import { useTranslations } from "use-intl";
+import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import {
-  getServerSessionSnapshot,
-  getSessionSnapshot,
-  ROLE_LABELS,
-  signOut,
-  stopImpersonation,
-  subscribeSession,
-  type SessionUser,
-} from "@/lib/session";
+import { getServerSessionSnapshot, getSessionSnapshot, signOut, stopImpersonation, subscribeSession, type SessionUser } from "@/lib/session";
 import { BranchFilter } from "./BranchFilter";
 import { GlobalSearch } from "./GlobalSearch";
 
@@ -26,8 +20,9 @@ interface NavbarProps {
   drawerOpen: boolean;
 }
 
-/** The top bar. On phones the branch filter and the user's name are in the menu. */
+/** The top bar. On phones the branch filter, the language and the user's name are in the menu. */
 export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
+  const t = useTranslations();
   const router = useRouter();
   const [searching, setSearching] = useState(false);
   const session = useSyncExternalStore(subscribeSession, getSessionSnapshot, getServerSessionSnapshot);
@@ -48,7 +43,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
       <button
         type="button"
         onClick={onMenuClick}
-        aria-label="فتح القائمة"
+        aria-label={t("shell.openMenu")}
         aria-haspopup="dialog"
         aria-expanded={drawerOpen}
         className="rounded-lg p-2 text-gray-600 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
@@ -67,22 +62,29 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
             onClick={handleStopSupport}
             className="rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            العودة لحساب الإدارة
+            {t("shell.backToPlatform")}
           </button>
         )}
 
-        <button type="button" onClick={() => setSearching(true)} aria-label="البحث" aria-haspopup="dialog" className={`md:hidden ${ICON_BUTTON}`}>
+        <button
+          type="button"
+          onClick={() => setSearching(true)}
+          aria-label={t("shell.search.title")}
+          aria-haspopup="dialog"
+          className={`md:hidden ${ICON_BUTTON}`}
+        >
           <Search size={20} aria-hidden />
         </button>
 
-        <BranchFilter user={user} className="hidden max-w-44 md:block" />
+        <BranchFilter user={user} className="hidden max-w-52 md:block" />
+        <LanguageSwitch className="hidden text-gray-600 hover:bg-gray-50 hover:text-primary md:flex" />
         <div className="mx-1 hidden h-8 w-px bg-gray-200 md:block" />
-        <div className="hidden text-right md:block">
+        <div className="hidden text-start md:block">
           <p className="max-w-[150px] truncate text-sm font-bold text-gray-900">{user.name}</p>
-          <p className="text-xs font-bold text-primary">{ROLE_LABELS[user.role]}</p>
+          <p className="text-xs font-bold text-primary">{t(`labels.role.${user.role}`)}</p>
         </div>
 
-        <button type="button" onClick={handleLogout} className={ICON_BUTTON} title="تسجيل الخروج" aria-label="تسجيل الخروج">
+        <button type="button" onClick={handleLogout} className={ICON_BUTTON} title={t("shell.signOut")} aria-label={t("shell.signOut")}>
           <LogOut size={20} aria-hidden />
         </button>
       </div>
@@ -91,8 +93,8 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
       <Dialog open={searching} onOpenChange={setSearching}>
         <DialogContent className="top-4 translate-y-0 sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>البحث</DialogTitle>
-            <DialogDescription>في العملاء والحجوزات والعمرة والمالية معاً.</DialogDescription>
+            <DialogTitle>{t("shell.search.title")}</DialogTitle>
+            <DialogDescription>{t("shell.search.description")}</DialogDescription>
           </DialogHeader>
           <GlobalSearch inline onNavigate={() => setSearching(false)} />
         </DialogContent>

@@ -3,6 +3,7 @@
 import { useId, type ComponentProps, type ReactNode } from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import type { LucideIcon } from "lucide-react";
+import { Direction } from "radix-ui";
 import { cn } from "cn";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -13,7 +14,7 @@ export type TextFieldProps<T extends FieldValues> = InputProps & {
   control: Control<T>;
   name: FieldPath<T>;
   label: string;
-  /** Icon drawn inside the input, on its right-hand side. */
+  /** Icon drawn inside the input, where the page's lines start. */
   icon?: LucideIcon;
   description?: ReactNode;
   /** Rewrites the typed value before it reaches the form (e.g. lowercase). */
@@ -29,8 +30,8 @@ export type TextFieldProps<T extends FieldValues> = InputProps & {
  * validation message underneath. The label, input and message are linked
  * for screen readers (htmlFor, aria-invalid, role="alert").
  *
- * The icon sits on the physical right because the app is Arabic only; that
- * stays true for inputs whose text runs left to right (email, password).
+ * The icon sits where the page's lines start (right in Arabic, left in
+ * French), also for inputs whose own text runs left to right (email, password).
  */
 export function TextField<T extends FieldValues>({
   control,
@@ -45,6 +46,7 @@ export function TextField<T extends FieldValues>({
   ...inputProps
 }: TextFieldProps<T>) {
   const id = useId();
+  const direction = Direction.useDirection();
 
   return (
     <Controller
@@ -60,10 +62,7 @@ export function TextField<T extends FieldValues>({
           <div className="flex items-stretch gap-2" dir={addon ? inputProps.dir : undefined}>
             <div className="relative flex-1">
               {Icon && (
-                <Icon
-                  aria-hidden
-                  className="pointer-events-none absolute top-1/2 right-3 size-[18px] -translate-y-1/2 text-muted-foreground"
-                />
+                <Icon aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
               )}
               <Input
                 {...inputProps}
@@ -74,7 +73,7 @@ export function TextField<T extends FieldValues>({
                 onBlur={field.onBlur}
                 onChange={(event) => field.onChange(normalize ? normalize(event.target.value) : event.target.value)}
                 aria-invalid={fieldState.invalid}
-                className={cn(Icon && "pr-10")}
+                className={cn(Icon && (direction === "rtl" ? "pr-10" : "pl-10"))}
               />
             </div>
             {addon}

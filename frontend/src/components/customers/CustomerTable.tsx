@@ -48,7 +48,7 @@ export function CustomerTable({
                   <button type="button" onClick={() => onView(c)} className="text-start font-bold text-gray-900 hover:text-primary">
                     {c.name}
                   </button>
-                  <p dir="ltr" className="mt-0.5 text-end font-mono text-xs tracking-wider text-gray-500 uppercase">
+                  <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs tracking-wider text-gray-500 uppercase">
                     {c.nameLatin || "—"}
                   </p>
                 </CardCell>
@@ -83,7 +83,7 @@ export function CustomerTable({
                     <span className="text-gray-500">—</span>
                   ) : (
                     <>
-                      <p dir="ltr" className="mb-0.5 text-end font-bold text-gray-900">
+                      <p dir="ltr" className="mb-0.5 text-page-start font-bold text-gray-900">
                         {c.dateOfBirth || "—"}
                       </p>
                       <p className="mb-0.5 text-gray-600">{c.nationality || "—"}</p>

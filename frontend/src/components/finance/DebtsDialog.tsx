@@ -87,7 +87,7 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
     <CardRow>
       <CardCell layout="title">
         <p className="font-bold text-gray-900">{d.customerName}</p>
-        <p dir="ltr" className="text-end font-mono text-xs text-gray-500">
+        <p dir="ltr" className="text-page-start font-mono text-xs text-gray-500">
           {d.phone ?? "—"}
         </p>
       </CardCell>

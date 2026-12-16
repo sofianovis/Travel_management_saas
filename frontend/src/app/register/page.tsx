@@ -1,7 +1,7 @@
-import type { Metadata } from "next";
 import { RegisterView } from "@/components/auth/RegisterView";
+import { pageTitle } from "@/lib/i18n/server";
 
-export const metadata: Metadata = { title: "تسجيل وكالة جديدة" };
+export const generateMetadata = pageTitle("common.titles.register");
 
 export default function Page() {
   return <RegisterView />;
