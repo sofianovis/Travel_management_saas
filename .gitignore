@@ -55,3 +55,6 @@ Thumbs.db
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Backups made by infrastructure/compose.yml (personal data)
+infrastructure/backups/

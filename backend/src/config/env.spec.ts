@@ -21,6 +21,7 @@ describe('parseEnv', () => {
       AUTH_COOKIE_PATH: '/api/auth',
       TRUST_PROXY: 'loopback',
       CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:3001'],
+      LOG_FORMAT: 'pretty',
       FILES_DIR: resolve('storage'),
     });
   });
@@ -41,6 +42,13 @@ describe('parseEnv', () => {
     expect(env.PORT).toBe(8080);
     expect(env.JWT_EXPIRES_IN).toBe('15m');
     expect(env.CORS_ORIGINS).toEqual(['https://app.example.dz', 'https://admin.example.dz']);
+  });
+
+  it('in production: JSON logs, and no other origin allowed unless listed', () => {
+    const env = parseEnv({ ...VALID, NODE_ENV: 'production' });
+    expect(env.LOG_FORMAT).toBe('json');
+    expect(env.CORS_ORIGINS).toEqual([]);
+    expect(() => parseEnv({ ...VALID, LOG_FORMAT: 'xml' })).toThrow(/LOG_FORMAT/);
   });
 
   it('refuses to start without JWT_SECRET (no hard-coded fallback)', () => {

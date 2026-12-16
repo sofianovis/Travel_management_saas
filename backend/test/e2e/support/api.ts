@@ -79,7 +79,7 @@ export class Api {
     while (Date.now() < deadline) {
       if (child.exitCode !== null) break;
       try {
-        if ((await fetch(api.base + '/')).ok) return api;
+        if ((await fetch(api.base + '/health/live')).ok) return api;
       } catch {
         // not listening yet
       }

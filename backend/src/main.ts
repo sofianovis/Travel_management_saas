@@ -5,6 +5,8 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { env, EnvValidationError } from './config/env.js';
+import { AppLogger } from './common/logging/app-logger.js';
+import { requestLog } from './common/logging/request-log.js';
 import { createValidationPipe } from './common/validation/validation.pipe.js';
 
 async function bootstrap() {
@@ -21,7 +23,13 @@ async function bootstrap() {
     throw error;
   }
 
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const logger = new AppLogger(config.LOG_FORMAT);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger });
+  // On SIGTERM (a new version, a server restart): finish the requests under
+  // way and close the database connections before leaving.
+  app.enableShutdownHooks();
+  // First, so refused requests are logged too.
+  app.use(requestLog(logger));
 
   // Security headers (audit S9): no MIME sniffing, no framing, HSTS, a strict
   // CSP for anything the API itself serves. Files are read with fetch() and

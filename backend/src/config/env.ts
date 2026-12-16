@@ -36,6 +36,8 @@ export interface Env {
   TRUST_PROXY: boolean | number | string;
   /** Browser origins allowed to call the API. */
   CORS_ORIGINS: string[];
+  /** "json": one object per line, for log tools. "pretty": coloured text. */
+  LOG_FORMAT: 'json' | 'pretty';
   /** Absolute path of the private folder holding uploaded files (never served statically). */
   FILES_DIR: string;
 }
@@ -90,7 +92,8 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     problems.push(`JWT_EXPIRES_IN must look like "900", "15m", "12h" or "7d" (got "${jwtExpiresIn}")`);
   }
 
-  const corsOrigins = (value('CORS_ORIGINS') ?? 'http://localhost:3000,http://localhost:3001')
+  // In production the web app is same-origin, so nothing else is allowed by default.
+  const corsOrigins = (value('CORS_ORIGINS') ?? (nodeEnv === 'production' ? '' : 'http://localhost:3000,http://localhost:3001'))
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
@@ -120,6 +123,9 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
   const trustProxy: boolean | number | string =
     trustProxyRaw === 'true' ? true : trustProxyRaw === 'false' ? false : /^\d+$/.test(trustProxyRaw) ? Number(trustProxyRaw) : trustProxyRaw;
 
+  const logFormat = value('LOG_FORMAT') ?? (nodeEnv === 'production' ? 'json' : 'pretty');
+  if (logFormat !== 'json' && logFormat !== 'pretty') problems.push(`LOG_FORMAT must be json or pretty (got "${logFormat}")`);
+
   // Relative paths are resolved from the backend folder (the process cwd).
   const filesDir = resolve(value('FILES_DIR') ?? 'storage');
 
@@ -139,6 +145,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     AUTH_COOKIE_PATH: authCookiePath,
     TRUST_PROXY: trustProxy,
     CORS_ORIGINS: corsOrigins,
+    LOG_FORMAT: logFormat as Env['LOG_FORMAT'],
     FILES_DIR: filesDir,
   };
 }

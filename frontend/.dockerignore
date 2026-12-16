@@ -1,0 +1,10 @@
+# Only what the build needs. Local settings (.env.local) must never enter an image.
+*
+!package.json
+!package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!components.json
+!public
+!src

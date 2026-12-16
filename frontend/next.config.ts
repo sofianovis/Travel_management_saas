@@ -11,11 +11,20 @@ import type { NextConfig } from "next";
  * Read when `next build` (or `next dev`) starts: rewrites are compiled into
  * the build, so rebuild after changing it. A server-side value, never sent
  * to the browser.
+ *
+ * Set to an empty string (the production image), there is no forwarding here:
+ * the reverse proxy sends /api/* straight to the backend (infrastructure/Caddyfile).
  */
 const backendUrl = (process.env.API_INTERNAL_URL ?? "http://localhost:4000").replace(/\/+$/, "");
 
 const nextConfig: NextConfig = {
+  // A self-contained server in .next/standalone, for the Docker image.
+  output: "standalone",
+  poweredByHeader: false,
+  // next/image is not used: this also closes the /_next/image endpoint.
+  images: { unoptimized: true },
   async rewrites() {
+    if (!backendUrl) return [];
     return [{ source: "/api/:path*", destination: `${backendUrl}/:path*` }];
   },
 };

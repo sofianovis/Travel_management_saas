@@ -23,7 +23,7 @@ afterAll(() => api?.stop());
 
 describe('HTTP hardening', () => {
   it('sets security headers and hides the framework', async () => {
-    const res = await api.get('/');
+    const res = await api.get('/health/live');
     expect(res.status).toBe(200);
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('x-frame-options')).toBeTruthy();
