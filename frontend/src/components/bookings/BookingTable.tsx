@@ -168,6 +168,7 @@ function BookingRow({
             {b.paymentStatus === "partial" && <p className="mt-1 text-xs font-bold text-red-600">المتبقي: {formatMoney(remaining)}</p>}
           </>
         )}
+        {b.pendingAmount > 0 && <p className="mt-1 text-xs font-medium text-orange-700">قيد التحصيل: {formatMoney(b.pendingAmount)}</p>}
       </TableCell>
       <TableCell>
         <Select value={b.status} onValueChange={(value) => onStatus(b, value as BookingStatus)}>

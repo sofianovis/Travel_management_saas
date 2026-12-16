@@ -29,8 +29,7 @@ describe('booking payments', () => {
     expect(res.json.paymentStatus).toBe('partial');
     const rows = await rowsOf();
     expect(rows).toHaveLength(1);
-    // Categories stay Arabic: the finance page groups income by them.
-    expect(rows[0]).toMatchObject({ type: 'دخل', category: 'مبيعات طيران', amount: '50000.00', source: 'booking', bookingId: id, method: 'BaridiMob', date: businessToday(), branchId: a.user.branchId });
+    expect(rows[0]).toMatchObject({ type: 'income', category: 'flight_sales', amount: '50000.00', source: 'booking', bookingId: id, method: 'BaridiMob', date: businessToday(), branchId: a.user.branchId });
   });
 
   it('appends income for a payment and an expense for a refund, each with its own method', async () => {
@@ -41,11 +40,11 @@ describe('booking payments', () => {
     const rows = await rowsOf();
     expect(rows.map((r) => r.method)).toEqual(['BaridiMob', 'Cash', 'BaridiMob']);
     expect(rows.map((r) => [r.type, r.amount])).toEqual([
-      ['دخل', '50000.00'],
-      ['دخل', '30000.00'],
-      ['مصروف', '50000.00'],
+      ['income', '50000.00'],
+      ['income', '30000.00'],
+      ['expense', '50000.00'],
     ]);
-    expect(rows[2].category).toBe('إرجاع أموال');
+    expect(rows[2].category).toBe('refunds');
     expect(netOf(rows)).toBe(30000);
   });
 
@@ -72,23 +71,23 @@ describe('booking payments', () => {
     expect(netOf(await ledgerFor(api, res.json.reference, a.user.agencyId))).toBe(800);
   });
 
-  it('locks automatic entries on the finance page; manual ones stay editable', async () => {
+  it('locks automatic entries on the finance page; manual ones can be voided', async () => {
     const auto = (await api.db.query('SELECT id FROM "FinanceTransaction" WHERE "bookingId" = $1 LIMIT 1', [id])).rows[0].id;
-    const del = await api.del(`/finance/${auto}`, a.token);
+    const del = await api.post(`/finance/${auto}/void`, a.token, { reason: 'خطأ' });
     expect(del.status).toBe(409);
     expect(del.json.message).toMatch(/الحجز/);
-    expect((await api.patch(`/finance/${auto}`, a.token, { amount: 1 })).status).toBe(409);
+    expect((await api.patch(`/finance/${auto}`, a.token, { notes: 'x' })).status).toBe(409);
 
-    const manual = await api.post('/finance', a.token, { type: 'مصروف', category: 'أخرى', amount: 100, date: businessToday() });
+    const manual = await api.post('/finance', a.token, { type: 'expense', category: 'other_expense', amount: 100, date: businessToday() });
     expect(manual.json.source).toBe('manual');
-    expect((await api.del(`/finance/${manual.json.id}`, a.token)).status).toBe(200);
+    expect((await api.post(`/finance/${manual.json.id}/void`, a.token, { reason: 'خطأ' })).status).toBe(200);
   });
 
   it('records a refund when a paid booking is deleted, keeping the history', async () => {
     expect((await api.del(`/bookings/${id}`, a.token)).status).toBe(200);
     const rows = await rowsOf();
     expect(rows).toHaveLength(4);
-    expect(rows[3]).toMatchObject({ type: 'مصروف', amount: '30000.00' });
+    expect(rows[3]).toMatchObject({ type: 'expense', amount: '30000.00' });
     expect(netOf(rows)).toBe(0);
     expect(rows.every((r) => r.bookingId === null)).toBe(true);
   });
@@ -105,7 +104,7 @@ describe('cancelling a booking', () => {
     expect(res.status).toBe(200);
     expect(res.json).toMatchObject({ status: 'cancelled', paidAmount: 2000 });
     const rows = await ledgerFor(api, b.reference, a.user.agencyId);
-    expect(rows[1]).toMatchObject({ type: 'مصروف', category: 'إرجاع أموال', amount: '4000.00', method: 'Bank Transfer' });
+    expect(rows[1]).toMatchObject({ type: 'expense', category: 'refunds', amount: '4000.00', method: 'Bank Transfer' });
     expect(netOf(rows)).toBe(2000);
 
     expect((await cancel(b.id, { refundAmount: 0 })).status).toBe(409);
@@ -161,10 +160,10 @@ describe('Umrah money', () => {
     const bk = (await api.post(`/umrah/${pkg}/bookings`, a.token, {
       customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }], paidAmount: 150000,
     })).json;
-    const entry = (await api.get('/finance', a.token)).json.find((t: { ref: string }) => t.ref === bk.reference);
-    // Written by the booking: the finance page cannot edit or delete it.
-    expect((await api.patch(`/finance/${entry.id}`, a.token, { amount: 1 })).status).toBe(409);
-    expect((await api.del(`/finance/${entry.id}`, a.token)).status).toBe(409);
+    const entry = (await api.get('/finance', a.token)).json.items.find((t: { ref: string }) => t.ref === bk.reference);
+    // Written by the booking: the finance page cannot edit or void it.
+    expect((await api.patch(`/finance/${entry.id}`, a.token, { notes: 'x' })).status).toBe(409);
+    expect((await api.post(`/finance/${entry.id}/void`, a.token, { reason: 'خطأ' })).status).toBe(409);
 
     const pilgrimId = (await api.get(`/umrah/${pkg}`, a.token)).json.pilgrims[0].id;
     expect((await api.post(`/umrah/bookings/${bk.id}/withdraw`, a.token, { pilgrimIds: [pilgrimId], refundAmount: 150000 })).status).toBe(200);

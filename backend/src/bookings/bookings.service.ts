@@ -11,7 +11,7 @@ import {
   ListBookingsQueryDto,
   UpdateBookingDto,
 } from './dto/booking.dto.js';
-import { bookingTypeName, paymentStatusOf, periodRange } from './booking-rules.js';
+import { bookingTypeName, paymentStatusOf, periodRange, salesCategory } from './booking-rules.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
@@ -19,11 +19,18 @@ import { addDays, businessDate, businessDayStart, dateOnly, endsBeforeStart } fr
 import { pageArgs, type Page } from '../common/pagination.js';
 import { nextReference } from '../common/references.js';
 
-/** Returned with a booking: attachment metadata (bytes come from GET /files/:id) and who made it. */
+/** Returned with a booking: attachment metadata (bytes come from GET /files/:id), who made it, and uncleared cheques. */
 const BOOKING_DETAILS = {
   attachmentFile: { select: FILE_SUMMARY },
   createdBy: { select: { id: true, name: true } },
+  ledgerEntries: { where: { status: 'pending' }, select: { amount: true } },
 } as const satisfies Prisma.GeneralBookingInclude;
+
+/** `pendingAmount`: the part of `paidAmount` the bank has not cleared yet. */
+const bookingView = ({ ledgerEntries, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
+  ...booking,
+  pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
+});
 
 /** The light fields the dashboard and the navbar search need. */
 const BOOKING_SUMMARY = {
@@ -82,12 +89,11 @@ export class BookingsService {
           createdById: userId,
           attachmentFileId: attachment.value,
         },
-        include: BOOKING_DETAILS,
       });
 
       // Dated today (the day the money is received), not the travel date.
       await this.recordPaymentChange(tx, { userId, agencyId, branchId }, created, ZERO, created.paymentMethod);
-      return created;
+      return this.readBack(tx, created.id);
     });
 
     this.logActivity(userId, agencyId, branchId, 'حجز جديد', `تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`);
@@ -112,7 +118,7 @@ export class BookingsService {
       }),
       this.prisma.generalBooking.count({ where }),
     ]);
-    return { items, total, page: query.page, pageSize: query.pageSize };
+    return { items: items.map(bookingView), total, page: query.page, pageSize: query.pageSize };
   }
 
   /** Every booking in scope, light fields only, newest first. */
@@ -147,7 +153,7 @@ export class BookingsService {
       include: BOOKING_DETAILS,
     });
     if (!booking) throw new NotFoundException('الحجز غير موجود');
-    return booking;
+    return bookingView(booking);
   }
 
   /**
@@ -183,7 +189,7 @@ export class BookingsService {
       });
     });
     await this.filesService.discard([attachment.replaced]);
-    return booking;
+    return bookingView(booking);
   }
 
   /**
@@ -198,11 +204,11 @@ export class BookingsService {
       if (!refund && existing.status === 'cancelled') {
         throw new ConflictException('الحجز ملغى؛ أعد فتحه أولاً لتسجيل دفعة');
       }
-      if (refund) this.assertRefundWithinPaid(existing, dto.amount);
+      if (refund) await this.assertRefundWithinPaid(tx, existing, dto.amount);
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
       // Also refuses paying more than what is still due.
       if (!refund) this.assertPaidWithinPrice(existing.amount, paidAmount);
-      return this.settle(tx, existing, paidAmount, dto.method, user);
+      return this.settle(tx, existing, paidAmount, dto.method, user, {}, dto.note);
     });
     this.logActivity(
       user.userId, user.agencyId, booking.branchId,
@@ -221,7 +227,7 @@ export class BookingsService {
     const booking = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, scope);
       if (existing.status === 'cancelled') throw new ConflictException('الحجز ملغى من قبل');
-      this.assertRefundWithinPaid(existing, dto.refundAmount);
+      await this.assertRefundWithinPaid(tx, existing, dto.refundAmount);
       const method = dto.method ?? existing.paymentMethod;
       return this.settle(tx, existing, existing.paidAmount.minus(dto.refundAmount), method, user, { status: 'cancelled' });
     });
@@ -236,6 +242,7 @@ export class BookingsService {
   async remove(id: string, scope: ReadScope, user: AuthUser) {
     const deleted = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, scope);
+      await this.assertRefundWithinPaid(tx, existing, existing.paidAmount);
       await this.recordPaymentChange(
         tx, this.actorFor(user, existing.branchId), { ...existing, paidAmount: ZERO }, existing.paidAmount, existing.paymentMethod,
       );
@@ -284,6 +291,7 @@ export class BookingsService {
     method: string | null,
     user: AuthUser,
     changes: { status?: string } = {},
+    note?: string | null,
   ) {
     const updated = await tx.generalBooking.update({
       where: { id: existing.id },
@@ -294,10 +302,14 @@ export class BookingsService {
         // The last method used: the default for the next payment or refund.
         paymentMethod: method,
       },
-      include: BOOKING_DETAILS,
     });
-    await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount, method);
-    return updated;
+    await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount, method, note);
+    return this.readBack(tx, existing.id);
+  }
+
+  /** The booking as the API returns it, after its ledger entry was written. */
+  private async readBack(tx: Prisma.TransactionClient, id: string) {
+    return bookingView(await tx.generalBooking.findUniqueOrThrow({ where: { id }, include: BOOKING_DETAILS }));
   }
 
   /**
@@ -336,18 +348,20 @@ export class BookingsService {
     booking: Pick<StoredBooking, 'id' | 'reference' | 'type' | 'customerName' | 'customerId'> & { paidAmount: MoneyInput },
     previous: MoneyInput,
     method: string | null,
+    note?: string | null,
   ) {
     const type = bookingTypeName(booking.type);
     return this.ledger.recordPaymentChange(tx, actor, {
       source: 'booking',
       previous,
       current: booking.paidAmount,
-      incomeCategory: 'مبيعات ' + type,
+      incomeCategory: salesCategory(booking.type),
       method: method ?? DEFAULT_METHOD,
       notes: {
         payment: `دفعة حجز تلقائية: ${booking.customerName} - ${type}`,
         refund: `استرجاع دفعة حجز: ${booking.customerName} - ${type} (${booking.reference})`,
       },
+      note,
       ref: booking.reference,
       bookingId: booking.id,
       customerId: booking.customerId,
@@ -364,8 +378,9 @@ export class BookingsService {
     if (money(paidAmount).gt(amount)) throw new BadRequestException('المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز');
   }
 
-  private assertRefundWithinPaid(booking: StoredBooking, refund: MoneyInput) {
+  private async assertRefundWithinPaid(tx: Prisma.TransactionClient, booking: StoredBooking, refund: MoneyInput) {
     if (booking.paidAmount.lt(refund)) throw new BadRequestException('مبلغ الاسترجاع يتجاوز ما دفعه العميل');
+    await this.ledger.assertRefundable(tx, { bookingId: booking.id }, booking.paidAmount, refund);
   }
 
   private assertDatesInOrder(date?: Date | null, returnDate?: Date | null) {

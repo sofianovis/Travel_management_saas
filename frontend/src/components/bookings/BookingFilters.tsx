@@ -1,9 +1,9 @@
 "use client";
 
 import { Search, X } from "lucide-react";
+import { FilterSelect } from "@/components/data/FilterSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { BookingListParams } from "@/lib/api/queries";
 import type { BookingDateField, BookingPaymentStatus, BookingPeriod, BookingStatus, BookingType } from "@/lib/api/types";
@@ -67,7 +67,7 @@ export function BookingFilters({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Filter
+        <FilterSelect
           label="الفترة"
           allLabel="كل التواريخ"
           value={params.period}
@@ -75,21 +75,21 @@ export function BookingFilters({
           onChange={(value) => onChange({ period: value as BookingPeriod | "" })}
         />
         {params.period && (
-          <Filter
+          <FilterSelect
             label="التاريخ المعتمد للفترة"
             value={params.dateField}
             options={DATE_FIELD_OPTIONS}
             onChange={(value) => onChange({ dateField: value as BookingDateField })}
           />
         )}
-        <Filter
+        <FilterSelect
           label="حالة الدفع"
           allLabel="كل حالات الدفع"
           value={params.paymentStatus}
           options={BOOKING_PAYMENT_STATUS_OPTIONS}
           onChange={(value) => onChange({ paymentStatus: value as BookingPaymentStatus | "" })}
         />
-        <Filter
+        <FilterSelect
           label="حالة الحجز"
           allLabel="كل الحالات"
           value={params.status}
@@ -103,36 +103,5 @@ export function BookingFilters({
         )}
       </div>
     </div>
-  );
-}
-
-function Filter({
-  label,
-  allLabel,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  /** Label of the "no filter" choice; left out when a value is always set. */
-  allLabel?: string;
-  value: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select value={value || ALL} onValueChange={(next) => onChange(next === ALL ? "" : next)}>
-      <SelectTrigger aria-label={label} className="min-w-36 bg-card">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {allLabel && <SelectItem value={ALL}>{allLabel}</SelectItem>}
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }

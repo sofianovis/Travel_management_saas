@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { QueryKey } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -14,7 +14,7 @@ import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { PaymentMethod } from "@/lib/api/types";
 import { paymentSchema, type PaymentFormValues } from "@/lib/forms/payment";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, subtractMoney } from "@/lib/format";
 import { PAYMENT_METHOD_OPTIONS } from "@/lib/labels";
 
 type Direction = "payment" | "refund";
@@ -26,11 +26,13 @@ export interface PaymentTarget {
   customerName: string;
   total: number;
   paid: number;
+  /** The part of `paid` the bank has not cleared yet: it cannot be given back. */
+  pending: number;
   /** Still to be paid; 0 when nothing more can be received. */
   due: number;
   /** Method of the last payment: the default for the next one. */
   method: PaymentMethod | null;
-  /** Endpoint taking `{ direction, amount, method }`. */
+  /** Endpoint taking `{ direction, amount, method, note }`. */
   endpoint: string;
 }
 
@@ -48,6 +50,7 @@ export function PaymentDialog({ target, invalidate, onClose }: { target: Payment
 type FormProps = { target: PaymentTarget; invalidate: QueryKey[]; onDone: () => void };
 
 function Payment({ target, invalidate, onDone }: FormProps) {
+  const refundable = subtractMoney(target.paid, target.pending);
   const [direction, setDirection] = useState<Direction>(target.due > 0 ? "payment" : "refund");
 
   return (
@@ -63,12 +66,18 @@ function Payment({ target, invalidate, onDone }: FormProps) {
         <Amount label="المتبقي" value={target.due} strong />
       </dl>
 
+      {target.pending > 0 && (
+        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
+          من المدفوع {formatMoney(target.pending)} قيد التحصيل، ولا يمكن استرجاعه قبل تأكيد البنك.
+        </p>
+      )}
+
       <Tabs value={direction} onValueChange={(value) => setDirection(value as Direction)}>
         <TabsList className="w-full">
           <TabsTrigger value="payment" disabled={target.due <= 0}>
             استلام دفعة
           </TabsTrigger>
-          <TabsTrigger value="refund" disabled={target.paid <= 0}>
+          <TabsTrigger value="refund" disabled={refundable <= 0}>
             استرجاع للعميل
           </TabsTrigger>
         </TabsList>
@@ -79,7 +88,7 @@ function Payment({ target, invalidate, onDone }: FormProps) {
         key={direction}
         target={target}
         direction={direction}
-        max={direction === "payment" ? target.due : target.paid}
+        max={direction === "payment" ? target.due : refundable}
         invalidate={invalidate}
         onDone={onDone}
       />
@@ -92,13 +101,15 @@ function MoneyForm({ target, direction, max, invalidate, onDone }: FormProps & {
   const refund = direction === "refund";
   const { control, handleSubmit, setValue, formState } = useForm<PaymentFormValues>({
     resolver: zodResolver(
-      paymentSchema(max, refund ? `لا يمكن استرجاع أكثر من المدفوع (${formatMoney(max)})` : `المبلغ يتجاوز المتبقي (${formatMoney(max)})`),
+      paymentSchema(max, refund ? `أقصى مبلغ يمكن استرجاعه هو ${formatMoney(max)}` : `المبلغ يتجاوز المتبقي (${formatMoney(max)})`),
     ),
-    defaultValues: { amount: "", method: target.method ?? "Cash" },
+    defaultValues: { amount: "", method: target.method ?? "Cash", note: "" },
   });
 
-  const onSubmit = handleSubmit(async ({ amount, method }) => {
-    const result = await run(() => api.post(target.endpoint, { direction, amount: Number(amount), method }), {
+  const method = useWatch({ control, name: "method" });
+
+  const onSubmit = handleSubmit(async ({ amount, method, note }) => {
+    const result = await run(() => api.post(target.endpoint, { direction, amount: Number(amount), method, note }), {
       success: refund ? "تم تسجيل الاسترجاع" : "تم تسجيل الدفعة",
       invalidate,
     });
@@ -128,7 +139,12 @@ function MoneyForm({ target, direction, max, invalidate, onDone }: FormProps & {
         }
       />
       <SelectField control={control} name="method" label={refund ? "طريقة الاسترجاع" : "طريقة الدفع"} options={PAYMENT_METHOD_OPTIONS} />
-      <p className="text-xs text-muted-foreground">تُسجل العملية بتاريخ اليوم في المالية وفي صندوقك المفتوح.</p>
+      <TextField control={control} name="note" label={method === "Cheque" ? "رقم الشيك والبنك" : "رقم العملية أو ملاحظة (اختياري)"} maxLength={200} autoComplete="off" />
+      <p className="text-xs text-muted-foreground">
+        {method === "Cheque" && !refund
+          ? "يُخصم الشيك من المتبقي الآن، ويبقى قيد التحصيل في المالية حتى تؤكد أن البنك صرفه."
+          : "تُسجل العملية بتاريخ اليوم في المالية وفي صندوقك المفتوح."}
+      </p>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           إلغاء

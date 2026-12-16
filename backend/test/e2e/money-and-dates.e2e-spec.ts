@@ -13,7 +13,7 @@ beforeAll(async () => {
 });
 afterAll(() => api?.stop());
 
-const income = (over: object) => ({ type: 'دخل', category: 'أخرى', amount: 10, date: '2026-10-04', ...over });
+const income = (over: object) => ({ type: 'income', category: 'other_income', amount: 10, date: '2026-10-04', ...over });
 
 describe('money', () => {
   it('stores centimes exactly and returns JSON numbers', async () => {

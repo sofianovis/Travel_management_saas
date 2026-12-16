@@ -1,8 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { FinanceTransaction, Prisma } from '@prisma/client';
-import { Money, MoneyInput, money } from '../common/money.js';
+import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { today } from '../common/dates.js';
+import { nextReference } from '../common/references.js';
 import { findOpenShiftId } from '../shifts/till.js';
+import { initialStatus, REFUND_CATEGORY, type LedgerSource, type TransactionCategory, type TransactionType } from './finance-rules.js';
 
 /**
  * The finance ledger (roadmap step 9, audit B3/B4/B9).
@@ -16,19 +18,12 @@ import { findOpenShiftId } from '../shifts/till.js';
  * refund (an expense); past entries are never rewritten. Closed till shifts
  * therefore never change, and the history shows every correction. Those
  * entries cannot be edited from the finance page (FinanceService refuses).
+ *
+ * A cheque received counts as paid on its booking at once, but its entry stays
+ * 'pending' until staff say it cleared or bounced (FinanceService.settle).
  */
 
-/** Where an entry comes from (FinanceTransaction.source, guarded by a DB CHECK). */
-export const LEDGER_SOURCES = ['manual', 'booking', 'umrah'] as const;
-export type LedgerSource = (typeof LEDGER_SOURCES)[number];
 export type AutomaticSource = Exclude<LedgerSource, 'manual'>;
-
-/** The one spelling of each entry type (the old code also wrote 'مدخول', audit B9). */
-export const INCOME = 'دخل';
-export const EXPENSE = 'مصروف';
-export const REFUND_CATEGORY = 'إرجاع أموال';
-const CONFIRMED = 'مؤكد';
-const DONE = 'منجز';
 
 /** Who moves the money: the entry goes to their branch and their open till shift. */
 export interface LedgerActor {
@@ -39,12 +34,11 @@ export interface LedgerActor {
 
 export interface LedgerEntry {
   source: AutomaticSource;
-  type: typeof INCOME | typeof EXPENSE;
-  category: string;
+  type: TransactionType;
+  category: TransactionCategory;
   amount: MoneyInput;
   /** Finance payment method ('Cash', 'BaridiMob'…): decides whether the till counts it. */
   method: string;
-  status: string;
   notes: string;
   ref?: string | null;
   bookingId?: string | null;
@@ -57,10 +51,12 @@ export interface PaymentChange {
   source: AutomaticSource;
   previous: MoneyInput;
   current: MoneyInput;
-  /** Category of the income line, e.g. 'مبيعات طيران'. Refunds use REFUND_CATEGORY. */
-  incomeCategory: string;
+  /** Category of the income line, e.g. 'flight_sales'. Refunds use REFUND_CATEGORY. */
+  incomeCategory: TransactionCategory;
   method: string;
   notes: { payment: string; refund: string };
+  /** Typed by staff (a cheque number...), added to the entry's notes. */
+  note?: string | null;
   ref?: string | null;
   bookingId?: string | null;
   umrahBookingId?: string | null;
@@ -71,10 +67,10 @@ export interface PaymentChange {
  * The entry a change of "amount paid" calls for: income for an increase, a
  * refund for a decrease, nothing when it is unchanged. Pure, for tests.
  */
-export function paymentDelta(previous: MoneyInput, current: MoneyInput): { type: typeof INCOME | typeof EXPENSE; amount: Money } | null {
+export function paymentDelta(previous: MoneyInput, current: MoneyInput): { type: TransactionType; amount: Money } | null {
   const delta = money(current).minus(previous);
   if (delta.isZero()) return null;
-  return delta.gt(0) ? { type: INCOME, amount: delta } : { type: EXPENSE, amount: delta.negated() };
+  return delta.gt(0) ? { type: 'income', amount: delta } : { type: 'expense', amount: delta.negated() };
 }
 
 @Injectable()
@@ -86,13 +82,19 @@ export class LedgerService {
   async record(tx: Prisma.TransactionClient, actor: LedgerActor, entry: LedgerEntry): Promise<FinanceTransaction | null> {
     const amount = money(entry.amount);
     if (amount.lte(0)) return null;
+    const status = initialStatus(entry.type, entry.method);
+    const date = today();
     return tx.financeTransaction.create({
       data: {
         ...entry,
+        reference: await nextReference(tx, 'F', actor.agencyId),
         amount,
-        date: today(),
+        status,
+        date,
+        countedOn: status === 'confirmed' ? date : null,
         agencyId: actor.agencyId,
         branchId: actor.branchId,
+        createdById: actor.userId,
         shiftId: await findOpenShiftId(tx, actor.userId, actor.agencyId, actor.branchId),
       },
     });
@@ -102,19 +104,40 @@ export class LedgerService {
   async recordPaymentChange(tx: Prisma.TransactionClient, actor: LedgerActor, change: PaymentChange) {
     const delta = paymentDelta(change.previous, change.current);
     if (!delta) return null;
-    const income = delta.type === INCOME;
+    const income = delta.type === 'income';
     return this.record(tx, actor, {
       source: change.source,
       type: delta.type,
       category: income ? change.incomeCategory : REFUND_CATEGORY,
-      status: income ? CONFIRMED : DONE,
       amount: delta.amount,
       method: change.method,
-      notes: income ? change.notes.payment : change.notes.refund,
+      notes: [income ? change.notes.payment : change.notes.refund, change.note].filter(Boolean).join(' - '),
       ref: change.ref,
       bookingId: change.bookingId,
       umrahBookingId: change.umrahBookingId,
       customerId: change.customerId,
     });
+  }
+
+  /**
+   * Refuses giving back more than what was really received. Cheques and
+   * transfers the bank has not cleared count as paid, but that money may
+   * never arrive.
+   */
+  async assertRefundable(
+    tx: Prisma.TransactionClient,
+    booking: { bookingId: string } | { umrahBookingId: string },
+    paidAmount: MoneyInput,
+    refund: MoneyInput,
+  ) {
+    const { _sum } = await tx.financeTransaction.aggregate({ where: { ...booking, status: 'pending' }, _sum: { amount: true } });
+    const pending = _sum.amount ?? ZERO;
+    if (pending.lte(0)) return;
+    const received = money(paidAmount).minus(pending);
+    if (received.lt(refund)) {
+      throw new ConflictException(
+        `على هذا الحجز مبلغ لم يُحصّل بعد (${pending} د.ج)، وأقصى ما يمكن استرجاعه الآن هو ${received} د.ج. سجّل نتيجة الشيك في المالية أولاً`,
+      );
+    }
   }
 }

@@ -9,11 +9,7 @@ import type { BOOKING_TYPES, DATE_FIELDS, PAYMENT_STATUSES, PERIODS } from './dt
 
 type ValueOf<T extends readonly unknown[]> = T[number];
 
-/**
- * Arabic names used in what the ledger and the activity log store as text
- * ("مبيعات طيران"). The finance page groups income by these categories, so
- * they must not change with the keys.
- */
+/** Arabic names used in the notes of ledger entries. */
 export const BOOKING_TYPE_NAMES: Record<ValueOf<typeof BOOKING_TYPES>, string> = {
   flight: 'طيران',
   hotel: 'فندق',
@@ -22,6 +18,9 @@ export const BOOKING_TYPE_NAMES: Record<ValueOf<typeof BOOKING_TYPES>, string> =
 };
 
 export const bookingTypeName = (type: string): string => BOOKING_TYPE_NAMES[type as keyof typeof BOOKING_TYPE_NAMES] ?? type;
+
+/** The ledger category of what a booking earns; each booking type has its own (finance-rules.ts). */
+export const salesCategory = (type: string) => `${type as (typeof BOOKING_TYPES)[number]}_sales` as const;
 
 /**
  * Payment status follows from the two amounts and is never set by hand: a

@@ -81,14 +81,14 @@ describe('scope', () => {
 
 describe('delete rights on business records (decision: admins only)', () => {
   // Imported here so the test fails if a controller loses its @AdminOnly.
-  it('branch managers and employees cannot delete; admins can', async () => {
+  it('branch managers and employees cannot delete (or void an entry); admins can', async () => {
     const { BookingsController } = await import('../../bookings/bookings.controller.js');
     const { FinanceController } = await import('../../finance/finance.controller.js');
     const { CustomersController } = await import('../../customers/customers.controller.js');
     const { UmrahController } = await import('../../umrah/umrah.controller.js');
     const { rolesGuardAllows } = await import('./testing.js');
     const deletes: [new (...args: never[]) => object, string][] = [
-      [BookingsController, 'remove'], [FinanceController, 'remove'], [CustomersController, 'remove'],
+      [BookingsController, 'remove'], [FinanceController, 'void'], [CustomersController, 'remove'],
       [UmrahController, 'remove'],
     ];
     for (const [controller, method] of deletes) {

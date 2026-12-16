@@ -25,6 +25,9 @@ export type BookingDateField = ValueOf<typeof V.BOOKING_DATE_FIELDS>;
 export type PaymentMethod = ValueOf<typeof V.PAYMENT_METHODS>;
 export type TransactionType = ValueOf<typeof V.TRANSACTION_TYPES>;
 export type TransactionStatus = ValueOf<typeof V.TRANSACTION_STATUSES>;
+export type TransactionCategory = ValueOf<typeof V.INCOME_CATEGORIES> | ValueOf<typeof V.EXPENSE_CATEGORIES>;
+export type TransactionSort = ValueOf<typeof V.TRANSACTION_SORTS>;
+export type OverviewPeriod = ValueOf<typeof V.OVERVIEW_PERIODS>;
 export type LedgerSource = ValueOf<typeof V.LEDGER_SOURCES>;
 export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
 export type PackageSort = ValueOf<typeof V.PACKAGE_SORTS>;
@@ -229,6 +232,8 @@ export interface Booking {
   paymentStatus: BookingPaymentStatus;
   amount: number;
   paidAmount: number;
+  /** The part of `paidAmount` the bank has not cleared yet (cheques). */
+  pendingAmount: number;
   cost: number;
   notes: string | null;
   /** Method of the last payment or refund. */
@@ -259,17 +264,27 @@ export interface BookingStats {
 
 // --- Finance --------------------------------------------------------------
 
+/** One line of the ledger. */
 export interface FinanceTransaction {
   id: string;
+  /** Voucher number, e.g. "F-2026-0001". */
+  reference: string;
   agencyId: string;
   branchId: string | null;
   type: TransactionType;
+  /** The day written on the voucher. */
   date: DateOnly;
-  category: string;
+  /** The day the money counts in totals: `date`, or the day a cheque cleared; null when it does not count. */
+  countedOn: DateOnly | null;
+  category: TransactionCategory;
   amount: number;
   cost: number;
-  method: string;
+  method: PaymentMethod;
   status: TransactionStatus;
+  statusChangedAt: Timestamp | null;
+  /** Why it was voided, or what the bank said. */
+  statusNote: string | null;
+  /** Number outside the app (invoice, cheque), or the booking it pays. */
   ref: string | null;
   notes: string | null;
   supplierName: string | null;
@@ -279,6 +294,72 @@ export interface FinanceTransaction {
   source: LedgerSource;
   bookingId: string | null;
   umrahBookingId: string | null;
+}
+
+/** GET /finance and /finance/:id: an entry with the names it refers to. */
+export interface LedgerEntry extends FinanceTransaction {
+  customer: { id: string; name: string } | null;
+  /** Null for entries made before step 14, or when that user was deleted. */
+  createdBy: { id: string; name: string } | null;
+  statusChangedBy: { id: string; name: string } | null;
+  /** The payer's name as typed on the booking, which may have no customer file. */
+  booking: { customerName: string } | null;
+  umrahBooking: { packageId: string } | null;
+}
+
+/** Sums over entries that count (confirmed ones). */
+export interface FinanceTotals {
+  income: number;
+  expense: number;
+  net: number;
+}
+
+/** GET /finance/stats: the finance page header. */
+export interface FinanceStats extends FinanceTotals {
+  balances: { cash: number; bank: number; baridiMob: number };
+  /** Cheques and transfers the bank has not cleared yet. */
+  pending: { amount: number; count: number };
+}
+
+/** GET /finance/report (agency admins). */
+export interface FinanceReport extends FinanceTotals {
+  from: DateOnly;
+  to: DateOnly;
+  categories: Array<{ type: TransactionType; category: TransactionCategory; amount: number; count: number }>;
+  methods: Array<{ method: PaymentMethod } & FinanceTotals>;
+}
+
+/** GET /finance/debts: a booking with money still due, general or Umrah. */
+export interface Debt {
+  kind: "booking" | "umrah";
+  id: string;
+  reference: string;
+  customerId: string | null;
+  customerName: string;
+  phone: string | null;
+  /** Null for Umrah. */
+  bookingType: BookingType | null;
+  /** Destination, or the Umrah package's name. */
+  title: string | null;
+  packageId: string | null;
+  date: DateOnly | null;
+  total: number;
+  paidAmount: number;
+  /** The part of `paidAmount` the bank has not cleared yet. */
+  pendingAmount: number;
+  remaining: number;
+  paymentMethod: PaymentMethod | null;
+}
+
+/** GET /finance/overview: the dashboard's money. Refunds are taken off what was collected. */
+export interface FinanceOverview {
+  /** In the period asked for. */
+  collected: number;
+  collectedThisMonth: number;
+  /** The last 7 days, oldest first. */
+  days: Array<{ date: DateOnly; collected: number }>;
+  topCustomers: Array<{ id: string; name: string; phone: string | null; paid: number }>;
+  recent: Array<Pick<FinanceTransaction, "id" | "reference" | "type" | "category" | "status" | "amount" | "date" | "notes">>;
 }
 
 // --- Umrah ----------------------------------------------------------------
@@ -352,6 +433,8 @@ export interface UmrahBooking {
   /** The pilgrims' prices plus the cancellation fees. */
   total: number;
   paidAmount: number;
+  /** The part of `paidAmount` the bank has not cleared yet (cheques). */
+  pendingAmount: number;
   remaining: number;
   /** Money kept when pilgrims withdrew. */
   cancellationFees: number;
@@ -407,13 +490,24 @@ export interface TillShift {
 /** GET /shifts: past and open shifts, with who ran them. */
 export interface ShiftSummary extends TillShift {
   user: { name: string } | null;
+  branch: { name: string } | null;
 }
 
-/** GET /shifts/current: the open shift with what was recorded in it. */
+/** GET /shifts/current: the open shift, its entries, and the cash that should be in the drawer. */
 export interface CurrentShift extends TillShift {
-  financeTransactions: FinanceTransaction[];
-  generalBookings: Booking[];
+  branch: { id: string; name: string } | null;
+  cashIn: number;
+  cashOut: number;
+  /** Starting cash plus cash in, less cash out. */
+  expectedCash: number;
+  financeTransactions: ShiftEntry[];
 }
+
+/** One entry of a till shift. */
+export type ShiftEntry = Pick<
+  FinanceTransaction,
+  "id" | "reference" | "type" | "category" | "amount" | "method" | "status" | "notes" | "createdAt"
+>;
 
 // --- Activity -------------------------------------------------------------
 

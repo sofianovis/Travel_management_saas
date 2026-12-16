@@ -1,15 +1,18 @@
-import type { BloodType, BookingPaymentStatus, BookingStatus, BookingType, CustomerType, Gender, PackageStatus, PaymentMethod, RoomType, VisaStatus } from "@/lib/api/types";
+import type { BloodType, BookingPaymentStatus, BookingStatus, BookingType, CustomerType, Gender, PackageStatus, PaymentMethod, RoomType, TransactionCategory, TransactionStatus, TransactionType, VisaStatus } from "@/lib/api/types";
 import {
   BLOOD_TYPES,
   BOOKING_PAYMENT_STATUSES,
   BOOKING_STATUSES,
   BOOKING_TYPES,
   CUSTOMER_TYPES,
+  EXPENSE_CATEGORIES,
   GENDERS,
+  INCOME_CATEGORIES,
   OPEN_BOOKING_STATUSES,
   PACKAGE_STATUSES,
   PAYMENT_METHODS,
   ROOM_TYPES,
+  TRANSACTION_STATUSES,
   VISA_STATUSES,
 } from "@/lib/api/values";
 
@@ -56,6 +59,33 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   Cheque: "شيك",
 };
 
+export const TRANSACTION_TYPE_LABELS: Record<TransactionType, string> = {
+  income: "دخل",
+  expense: "مصروف",
+};
+
+export const TRANSACTION_STATUS_LABELS: Record<TransactionStatus, string> = {
+  confirmed: "مؤكد",
+  pending: "قيد التحصيل",
+  bounced: "مرفوض من البنك",
+  voided: "ملغى",
+};
+
+export const TRANSACTION_CATEGORY_LABELS: Record<TransactionCategory, string> = {
+  flight_sales: "مبيعات طيران",
+  hotel_sales: "مبيعات فنادق",
+  visa_sales: "خدمات تأشيرة",
+  transport_sales: "مبيعات نقل",
+  umrah_sales: "حج وعمرة",
+  other_income: "إيرادات أخرى",
+  supplier_payments: "مدفوعات للموردين",
+  operating_costs: "مصاريف تشغيلية",
+  salaries: "رواتب وأجور",
+  marketing: "تسويق وإعلانات",
+  refunds: "إرجاع أموال للعملاء",
+  other_expense: "مصاريف أخرى",
+};
+
 export const PACKAGE_STATUS_LABELS: Record<PackageStatus, string> = {
   draft: "مسودة",
   open: "مفتوح للتسجيل",
@@ -92,5 +122,8 @@ export const PACKAGE_STATUS_OPTIONS = options(PACKAGE_STATUSES, PACKAGE_STATUS_L
 export const ROOM_TYPE_OPTIONS = options(ROOM_TYPES, ROOM_TYPE_LABELS);
 export const VISA_STATUS_OPTIONS = options(VISA_STATUSES, VISA_STATUS_LABELS);
 export const PAYMENT_METHOD_OPTIONS = options(PAYMENT_METHODS, PAYMENT_METHOD_LABELS);
+export const TRANSACTION_STATUS_OPTIONS = options(TRANSACTION_STATUSES, TRANSACTION_STATUS_LABELS);
+export const INCOME_CATEGORY_OPTIONS = options(INCOME_CATEGORIES, TRANSACTION_CATEGORY_LABELS);
+export const EXPENSE_CATEGORY_OPTIONS = options(EXPENSE_CATEGORIES, TRANSACTION_CATEGORY_LABELS);
 /** Blood groups read the same in every language. */
 export const BLOOD_TYPE_OPTIONS = BLOOD_TYPES.map((value: BloodType) => ({ value, label: value }));

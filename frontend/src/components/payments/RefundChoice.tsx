@@ -23,7 +23,7 @@ export function useRefundChoice(max: number, lastMethod: PaymentMethod | null) {
   const choice: Choice | null = max > 0 ? chosen : "none";
   const { control, handleSubmit, getValues } = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema(max, `أقصى مبلغ يمكن استرجاعه هو ${formatMoney(max)}`)),
-    defaultValues: { amount: "", method: lastMethod ?? "Cash" },
+    defaultValues: { amount: "", method: lastMethod ?? "Cash", note: "" },
   });
 
   /** Calls `action` with the amount to refund, once a choice is made and the amount is valid. */

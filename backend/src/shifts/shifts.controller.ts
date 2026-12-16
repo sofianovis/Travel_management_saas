@@ -3,7 +3,7 @@ import { ShiftsService } from './shifts.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { readScope, writeBranch } from '../common/auth/scope.js';
-import { CloseShiftDto, OpenShiftDto } from './dto/shift.dto.js';
+import { CloseShiftDto, ListShiftsQueryDto, OpenShiftDto } from './dto/shift.dto.js';
 
 /** A till shift belongs to its user: only they see it as current and close it. */
 @Controller('shifts')
@@ -26,9 +26,9 @@ export class ShiftsController {
     return this.service.close(id, user.userId, user.agencyId, dto.actualEndingCash);
   }
 
-  /** Shift history: the agency for admins, the caller's branch for staff. */
+  /** Shift history, paged: the agency for admins, the caller's branch for staff. */
   @Get()
-  findAll(@Query('branchId') branchId: string, @Query('userId') filterUserId: string, @CurrentUser() user: AuthUser) {
-    return this.service.findAll(readScope(user, branchId), filterUserId);
+  findPage(@Query() query: ListShiftsQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.findPage(readScope(user, query.branchId), query);
   }
 }

@@ -66,17 +66,19 @@ model User {
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  email         String           @unique
-  password      String // Hashed
-  role          String           @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
-  name          String
-  isActive      Boolean          @default(true)
-  createdAt     DateTime         @default(now())
-  tillShifts    TillShift[]      @relation("UserToTillShift")
-  activityLogs  ActivityLog[]    @relation("UserToActivityLog")
-  refreshTokens RefreshToken[]
-  bookings      GeneralBooking[] @relation("BookingCreator")
-  umrahBookings UmrahBooking[]   @relation("UmrahBookingCreator")
+  email                String               @unique
+  password             String // Hashed
+  role                 String               @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
+  name                 String
+  isActive             Boolean              @default(true)
+  createdAt            DateTime             @default(now())
+  tillShifts           TillShift[]          @relation("UserToTillShift")
+  activityLogs         ActivityLog[]        @relation("UserToActivityLog")
+  refreshTokens        RefreshToken[]
+  bookings             GeneralBooking[]     @relation("BookingCreator")
+  umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
+  financeEntries       FinanceTransaction[] @relation("FinanceCreator")
+  financeStatusChanges FinanceTransaction[] @relation("FinanceStatusChanger")
 
   @@index([agencyId])
   @@index([branchId])
@@ -327,31 +329,45 @@ model Pilgrim {
 // 5. Finance Transactions
 // ====================================================
 model FinanceTransaction {
-  id       String @id @default(uuid())
-  agencyId String
-  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  id        String @id @default(uuid())
+  /// Voucher number shown to staff and customers, per agency and year (F-2026-0001).
+  reference String
+  agencyId  String
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  type     String // مدخول, مصروف
-  date     DateTime @db.Date
-  category String
-  amount   Decimal  @db.Decimal(14, 2)
-  cost     Decimal  @default(0) @db.Decimal(14, 2)
-  method   String   @default("Cash")
-  status   String   @default("مؤكد")
-  ref      String?
-  notes    String?
+  type              String // income, expense
+  /// The day written on the voucher.
+  date              DateTime  @db.Date
+  /// The day the money counts in totals and reports: `date`, or the day a
+  /// cheque cleared. NULL while it is pending and after it bounced.
+  countedOn         DateTime? @db.Date
+  category          String // keys in finance.dto.ts (flight_sales, refunds...)
+  amount            Decimal   @db.Decimal(14, 2)
+  cost              Decimal   @default(0) @db.Decimal(14, 2)
+  method            String    @default("Cash")
+  status            String    @default("confirmed") // confirmed, pending, bounced, voided
+  /// Last change of status: who cleared, bounced or voided it, when and why.
+  statusChangedAt   DateTime?
+  statusChangedById String?
+  statusChangedBy   User?     @relation("FinanceStatusChanger", fields: [statusChangedById], references: [id], onDelete: SetNull)
+  statusNote        String?
+  ref               String? // external number: invoice, cheque, booking
+  notes             String?
 
   supplierName String?
 
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id])
 
-  createdAt DateTime   @default(now())
-  shiftId   String?
-  shift     TillShift? @relation(fields: [shiftId], references: [id])
+  createdAt   DateTime   @default(now())
+  /// Who recorded it (unknown before step 14, or when the user was deleted).
+  createdById String?
+  createdBy   User?      @relation("FinanceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  shiftId     String?
+  shift       TillShift? @relation(fields: [shiftId], references: [id])
 
   /// manual | booking | umrah (step 9). Automatic entries are written by
   /// LedgerService and change only through their booking or pilgrim.
@@ -365,9 +381,13 @@ model FinanceTransaction {
   umrahBookingId String?
   umrahBooking   UmrahBooking? @relation(fields: [umrahBookingId], references: [id], onDelete: SetNull)
 
+  @@unique([agencyId, reference])
   @@index([agencyId, branchId])
   @@index([agencyId, date])
+  @@index([agencyId, countedOn])
   @@index([customerId])
+  @@index([createdById])
+  @@index([statusChangedById])
   @@index([shiftId])
   @@index([bookingId])
   @@index([umrahBookingId])
@@ -380,7 +400,7 @@ model FinanceTransaction {
 model BookingCounter {
   agencyId   String
   agency     Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  series     String // B: general bookings, U: Umrah
+  series     String // B: general bookings, U: Umrah, F: finance vouchers
   year       Int
   lastNumber Int
 

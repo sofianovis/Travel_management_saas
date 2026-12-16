@@ -2,8 +2,11 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
-import { CASH_METHODS, SHIFT_CLOSED, SHIFT_OPEN } from './till.js';
-import { ZERO, money } from '../common/money.js';
+import { CASH_METHOD, SHIFT_CLOSED, SHIFT_OPEN } from './till.js';
+import { money } from '../common/money.js';
+import { pageArgs, type Page } from '../common/pagination.js';
+import { COUNTED, totalsOf } from '../finance/finance-rules.js';
+import type { ListShiftsQueryDto } from './dto/shift.dto.js';
 
 const ALREADY_OPEN = 'لديك وردية مفتوحة بالفعل، يرجى إغلاقها أولاً';
 
@@ -11,15 +14,21 @@ const ALREADY_OPEN = 'لديك وردية مفتوحة بالفعل، يرجى �
 export class ShiftsService {
   constructor(private prisma: PrismaService) {}
 
-  /** The caller's open shift with everything recorded in it, or null. */
-  current(userId: string, agencyId: string) {
-    return this.prisma.tillShift.findFirst({
+  /** The caller's open shift with its entries and the cash that should be in the drawer, or null. */
+  async current(userId: string, agencyId: string) {
+    const shift = await this.prisma.tillShift.findFirst({
       where: { userId, agencyId, status: SHIFT_OPEN },
       include: {
-        financeTransactions: { orderBy: { createdAt: 'desc' } },
-        generalBookings: true,
+        branch: { select: { id: true, name: true } },
+        financeTransactions: {
+          select: { id: true, reference: true, type: true, category: true, amount: true, method: true, status: true, notes: true, createdAt: true },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        },
       },
     });
+    if (!shift) return null;
+    const { income, expense, net } = await this.cashOf(this.prisma, shift.id);
+    return { ...shift, cashIn: income, cashOut: expense, expectedCash: shift.startingCash.plus(net) };
   }
 
   async open(userId: string, agencyId: string, branchId: string | null, startingCash: number) {
@@ -54,17 +63,8 @@ export class ShiftsService {
       if (!shift) throw new NotFoundException('الوردية غير موجودة');
       if (shift.status === SHIFT_CLOSED) throw new ConflictException('هذه الوردية مغلقة بالفعل');
 
-      const totals = await tx.financeTransaction.groupBy({
-        by: ['type'],
-        where: { shiftId: id, method: { in: [...CASH_METHODS] } },
-        _sum: { amount: true },
-      });
-      const sumOf = (type: string) => totals.find((t) => t.type === type)?._sum.amount ?? ZERO;
-
-      // Income is 'دخل' everywhere it is written (the old code summed 'مدخول',
-      // which never occurs, so cash income was always ignored).
       // Exact decimal arithmetic: no float drift to round away.
-      const expectedEndingCash = shift.startingCash.plus(sumOf('دخل')).minus(sumOf('مصروف'));
+      const expectedEndingCash = shift.startingCash.plus((await this.cashOf(tx, id)).net);
       const discrepancy = money(actualEndingCash).minus(expectedEndingCash);
 
       // Conditional update: if a parallel request closed it first, nothing changes.
@@ -78,17 +78,26 @@ export class ShiftsService {
     });
   }
 
-  findAll(scope: ReadScope, filterUserId?: string) {
-    const where: Prisma.TillShiftWhereInput = {
-      ...scopeWhere(scope),
-      ...(filterUserId ? { userId: filterUserId } : {}),
-    };
-    // TODO(performance, roadmap step 14): paginate.
-    return this.prisma.tillShift.findMany({
-      where,
-      orderBy: { openedAt: 'desc' },
-      include: { user: { select: { name: true } } },
-    });
+  /** One page of the shift history, latest first. */
+  async findPage(scope: ReadScope, query: ListShiftsQueryDto): Promise<Page<unknown>> {
+    const where: Prisma.TillShiftWhereInput = { ...scopeWhere(scope), userId: query.userId };
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.tillShift.findMany({
+        where,
+        orderBy: [{ openedAt: 'desc' }, { id: 'asc' }],
+        include: { user: { select: { name: true } }, branch: { select: { name: true } } },
+        ...pageArgs(query),
+      }),
+      this.prisma.tillShift.count({ where }),
+    ]);
+    return { items, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /** Cash in and out during a shift. Card, transfer and cheque payments never enter the drawer. */
+  private async cashOf(db: Pick<Prisma.TransactionClient, 'financeTransaction'>, shiftId: string) {
+    const where = { shiftId, method: CASH_METHOD, ...COUNTED };
+    const rows = await db.financeTransaction.groupBy({ by: ['type'], where, _sum: { amount: true } });
+    return totalsOf(rows);
   }
 
   private async assertBranchInAgency(branchId: string, agencyId: string) {

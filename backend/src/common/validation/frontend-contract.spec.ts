@@ -5,7 +5,16 @@ import { Role, AGENCY_ASSIGNABLE_ROLES } from '../auth/roles.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_SORTS, PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
-import { PAYMENT_METHODS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/dto/finance.dto.js';
+import { TRANSACTION_SORTS } from '../../finance/dto/finance.dto.js';
+import {
+  EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
+  LEDGER_SOURCES,
+  OVERVIEW_PERIODS,
+  PAYMENT_METHODS,
+  TRANSACTION_STATUSES,
+  TRANSACTION_TYPES,
+} from '../../finance/finance-rules.js';
 import {
   BOOKING_SORTS,
   BOOKING_STATUSES,
@@ -16,7 +25,6 @@ import {
   PERIODS,
 } from '../../bookings/dto/booking.dto.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
-import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
 import { DATE_ONLY_PATTERN, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
 
 /**
@@ -50,6 +58,10 @@ const EXPECTED: Record<string, readonly string[]> = {
   /** Shared by the finance page and bookings. */
   PAYMENT_METHODS,
   TRANSACTION_STATUSES,
+  INCOME_CATEGORIES,
+  EXPENSE_CATEGORIES,
+  TRANSACTION_SORTS,
+  OVERVIEW_PERIODS,
   LEDGER_SOURCES,
   PACKAGE_STATUSES,
   PACKAGE_SORTS,

@@ -99,7 +99,7 @@ describe('customer keys, detail and delete', () => {
   it('detail carries the customer\'s payments; delete is refused while history exists', async () => {
     const customer = (await api.post('/customers', a.token, { name: 'له سجل' })).json;
     const payment = await api.post('/finance', a.token, {
-      type: 'دخل', category: 'مبيعات طيران', amount: 1500, method: 'Cash', date: isoDay(0), status: 'مؤكد', customerId: customer.id,
+      type: 'income', category: 'flight_sales', amount: 1500, method: 'Cash', date: isoDay(0), status: 'confirmed', customerId: customer.id,
     });
     expect(payment.status).toBe(201);
 

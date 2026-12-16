@@ -24,12 +24,20 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCustomer, useCustomerSummary } from "@/lib/api/queries";
-import type { CustomerDetail, PaymentMethod } from "@/lib/api/types";
+import type { CustomerDetail, TransactionType } from "@/lib/api/types";
 import { familyMembersOf } from "@/lib/family";
 import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { formatMoney as money, whatsappUrl } from "@/lib/format";
-import { GENDER_LABELS, PAYMENT_METHOD_LABELS, ROOM_TYPE_LABELS, VISA_STATUS_LABELS } from "@/lib/labels";
+import {
+  GENDER_LABELS,
+  PAYMENT_METHOD_LABELS,
+  ROOM_TYPE_LABELS,
+  TRANSACTION_CATEGORY_LABELS,
+  TRANSACTION_STATUS_LABELS,
+  VISA_STATUS_LABELS,
+} from "@/lib/labels";
+import { cn } from "cn";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
 /** Read-only customer card: identity, trips, money, family, contact, health, notes, files. */
@@ -63,8 +71,11 @@ export function CustomerProfileDialog({
 function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () => void }) {
   const { data: everyone = [] } = useCustomerSummary();
   const family = familyMembersOf(customer, everyone);
-  const income = customer.financeTransactions.filter((t) => t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
-  const refunds = customer.financeTransactions.filter((t) => t.type === "مصروف").reduce((sum, t) => sum + Number(t.amount), 0);
+  // Voided entries and cheques that are pending or bounced are listed, not counted.
+  const totalOf = (type: TransactionType) =>
+    customer.financeTransactions.filter((t) => t.type === type && t.status === "confirmed").reduce((sum, t) => sum + t.amount, 0);
+  const income = totalOf("income");
+  const refunds = totalOf("expense");
   const whatsapp = whatsappUrl(customer.whatsapp || customer.phone);
 
   return (
@@ -206,17 +217,25 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                       <li key={trx.id} className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 p-3">
                         <div>
                           <p className="text-sm font-bold text-gray-900">
-                            {trx.category} {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
+                            {TRANSACTION_CATEGORY_LABELS[trx.category]} {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
                           </p>
                           <p dir="ltr" className="mt-0.5 text-end text-[10px] text-gray-500">
-                            {[trx.date, PAYMENT_METHOD_LABELS[trx.method as PaymentMethod] ?? trx.method, trx.ref].filter(Boolean).join(" • ")}
+                            {[trx.date, PAYMENT_METHOD_LABELS[trx.method], trx.ref].filter(Boolean).join(" • ")}
                           </p>
+                          {trx.status !== "confirmed" && (
+                            <p className="mt-0.5 text-xs font-bold text-orange-700">{TRANSACTION_STATUS_LABELS[trx.status]}</p>
+                          )}
                         </div>
                         <span
-                          className={`rounded-full px-3 py-1 text-sm font-bold ${trx.type === "دخل" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}
+                          className={cn(
+                            "rounded-full px-3 py-1 text-sm font-bold",
+                            trx.type === "income" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700",
+                            trx.status !== "confirmed" && "bg-gray-100 text-gray-500",
+                            trx.status === "voided" && "line-through",
+                          )}
                         >
-                          {trx.type === "دخل" ? "+" : "−"}
-                          {money(Number(trx.amount))}
+                          {trx.type === "income" ? "+" : "−"}
+                          {money(trx.amount)}
                         </span>
                       </li>
                     ))}

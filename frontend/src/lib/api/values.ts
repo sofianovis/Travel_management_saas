@@ -1,8 +1,7 @@
 /**
  * The values the API accepts for coded fields, copied from the backend DTOs.
  *
- * Customers, bookings and Umrah store English keys, labelled in lib/labels.ts;
- * the finance lists change with their page (step 14). Keep this file free of imports:
+ * They are English keys, labelled in lib/labels.ts. Keep this file free of imports:
  * the backend's contract test (backend/src/common/validation/frontend-contract.spec.ts)
  * loads it and fails when a list here differs from the backend's.
  */
@@ -30,8 +29,14 @@ export const BOOKING_DATE_FIELDS = ["travel", "booked"] as const;
 /** How money changes hands, on the finance page and on bookings. */
 export const PAYMENT_METHODS = ["Cash", "CIB", "BaridiMob", "Bank Transfer", "Cheque"] as const;
 
-export const TRANSACTION_TYPES = ["دخل", "مصروف"] as const;
-export const TRANSACTION_STATUSES = ["مؤكد", "قيد المراجعة", "منجز"] as const;
+export const TRANSACTION_TYPES = ["income", "expense"] as const;
+/** Only "confirmed" entries count in totals; a cheque received is "pending" until the bank answers. */
+export const TRANSACTION_STATUSES = ["confirmed", "pending", "bounced", "voided"] as const;
+export const INCOME_CATEGORIES = ["flight_sales", "hotel_sales", "visa_sales", "transport_sales", "umrah_sales", "other_income"] as const;
+export const EXPENSE_CATEGORIES = ["supplier_payments", "operating_costs", "salaries", "marketing", "refunds", "other_expense"] as const;
+/** Sorting of the ledger table, and the dashboard's periods. */
+export const TRANSACTION_SORTS = ["date", "amount"] as const;
+export const OVERVIEW_PERIODS = ["all", "month", "week", "today"] as const;
 /** Where a ledger entry came from: typed in on the finance page, or written by a booking / Umrah payment. */
 export const LEDGER_SOURCES = ["manual", "booking", "umrah"] as const;
 

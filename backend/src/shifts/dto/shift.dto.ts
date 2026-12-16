@@ -1,3 +1,7 @@
+import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { MSG } from '../../common/validation/rules.js';
+import { TrimToUndefined } from '../../common/validation/transforms.js';
+import { PageQueryDto } from '../../common/pagination.js';
 import { OptionalId, RequiredAmount } from '../../common/validation/fields.js';
 
 /** Opening a till shift: the cash counted in the drawer at the start. */
@@ -14,4 +18,20 @@ export class OpenShiftDto {
 export class CloseShiftDto {
   @RequiredAmount('المبلغ الفعلي في الصندوق')
   actualEndingCash: number;
+}
+
+/** `GET /shifts`: one page of the shift history. */
+export class ListShiftsQueryDto extends PageQueryDto {
+  /** Admins only: one branch, or "all". Staff always see their own (readScope). */
+  @IsOptional()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  branchId?: string;
+
+  /** One user's shifts. */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  userId?: string;
 }

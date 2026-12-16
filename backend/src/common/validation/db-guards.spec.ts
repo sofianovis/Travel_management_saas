@@ -4,11 +4,10 @@ import { Role } from '../auth/roles.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
-import { PAYMENT_METHODS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/dto/finance.dto.js';
+import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
-import { LEDGER_SOURCES } from '../../finance/ledger.service.js';
 import { TIME_OF_DAY_PATTERN } from './fields.js';
 
 /**
@@ -27,6 +26,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   Pilgrim_visaStatus_check: VISA_STATUSES,
   Pilgrim_roomType_check: ROOM_TYPES,
   FinanceTransaction_type_check: TRANSACTION_TYPES,
+  FinanceTransaction_category_check: TRANSACTION_CATEGORIES,
   FinanceTransaction_method_check: PAYMENT_METHODS,
   FinanceTransaction_status_check: TRANSACTION_STATUSES,
   GeneralBooking_type_check: BOOKING_TYPES,

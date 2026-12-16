@@ -3,10 +3,29 @@ import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
-import { findOpenShiftId } from '../shifts/till.js';
-import { dateOnly } from '../common/dates.js';
-import { CreateFinanceDto, UpdateFinanceDto } from './dto/finance.dto.js';
+import { pageArgs, type Page } from '../common/pagination.js';
+import { nextReference } from '../common/references.js';
+import { businessDate, dateOnly, today } from '../common/dates.js';
+import { findOpenShiftId, SHIFT_CLOSED } from '../shifts/till.js';
+import { paymentStatusOf } from '../bookings/booking-rules.js';
+import { feesAfterRefund } from '../umrah/umrah-rules.js';
+import { CreateFinanceDto, ListFinanceQueryDto, SettleFinanceDto, UpdateFinanceDto, VoidFinanceDto } from './dto/finance.dto.js';
+import { categoriesOf, initialStatus } from './finance-rules.js';
+import type { LedgerActor } from './ledger.service.js';
 
+/** What the ledger table shows with each entry. */
+const ENTRY_DETAILS = {
+  customer: { select: { id: true, name: true } },
+  createdBy: { select: { id: true, name: true } },
+  statusChangedBy: { select: { id: true, name: true } },
+  // Names the payer when a booking was made without a customer file.
+  booking: { select: { customerName: true } },
+  umrahBooking: { select: { packageId: true } },
+} as const satisfies Prisma.FinanceTransactionInclude;
+
+const DEFAULT_METHOD = 'Cash';
+
+/** Manual entries, and what the bank says about pending ones. Automatic entries come from LedgerService. */
 @Injectable()
 export class FinanceService {
   private readonly logger = new Logger(FinanceService.name);
@@ -16,89 +35,215 @@ export class FinanceService {
     private activityService: ActivityService,
   ) {}
 
-  async create(dto: CreateFinanceDto, agencyId: string, branchId: string | null, userId: string) {
+  async create(dto: CreateFinanceDto, actor: LedgerActor) {
+    const { agencyId, branchId, userId } = actor;
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await this.assertBranchInAgency(branchId, agencyId);
+    this.assertCategoryFits(dto.type, dto.category);
+    if (dto.date > businessDate()) throw new BadRequestException('لا يمكن تسجيل حركة بتاريخ لم يأتِ بعد');
 
-    // FinanceTransaction has no createdById column: passing one made every
-    // manual entry fail. The author is recorded in the activity log.
-    const transaction = await this.prisma.financeTransaction.create({
-      data: {
-        ...this.toData(dto),
-        type: dto.type,
-        category: dto.category,
-        amount: dto.amount,
-        date: dateOnly(dto.date),
-        agencyId,
-        branchId,
-        // Recorded during the user's open till shift → counted when it closes.
-        shiftId: await findOpenShiftId(this.prisma, userId, agencyId, branchId),
-      },
-    });
-
-    this.activityService
-      .logAction(userId, agencyId, branchId, 'إضافة مالية', `تمت إضافة حركة مالية بقيمة ${transaction.amount} دج (${transaction.type})`)
-      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
-
-    return transaction;
+    const method = dto.method ?? DEFAULT_METHOD;
+    const status = initialStatus(dto.type, method, dto.status);
+    const date = dateOnly(dto.date);
+    const entry = await this.prisma.$transaction(async (tx) =>
+      tx.financeTransaction.create({
+        data: {
+          reference: await nextReference(tx, 'F', agencyId),
+          type: dto.type,
+          category: dto.category,
+          amount: dto.amount,
+          cost: dto.cost,
+          method,
+          status,
+          date,
+          countedOn: status === 'confirmed' ? date : null,
+          ref: dto.ref,
+          notes: dto.notes,
+          supplierName: dto.supplierName,
+          customerId: dto.customerId,
+          agencyId,
+          branchId,
+          createdById: userId,
+          // Recorded during the user's open till shift → counted when it closes.
+          shiftId: await findOpenShiftId(tx, userId, agencyId, branchId),
+        },
+        include: ENTRY_DETAILS,
+      }),
+    );
+    this.log(actor, 'إضافة مالية', `${dto.type === 'income' ? 'دخل' : 'مصروف'} ${entry.amount} د.ج (${entry.reference})`);
+    return entry;
   }
 
-  findAll(scope: ReadScope) {
-    // TODO(performance, roadmap step 14): paginate and aggregate totals on the server.
-    return this.prisma.financeTransaction.findMany({
-      where: scopeWhere(scope),
-      orderBy: { date: 'desc' },
-    });
+  /** One page of the ledger, latest dates first unless another order is asked for. */
+  async findPage(scope: ReadScope, query: ListFinanceQueryDto): Promise<Page<unknown>> {
+    const where = this.listWhere(scope, query);
+    const direction = query.direction ?? 'desc';
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.financeTransaction.findMany({
+        where,
+        include: ENTRY_DETAILS,
+        // Entries of one day follow the order they were recorded in; id breaks ties.
+        orderBy: [{ [query.sort ?? 'date']: direction }, { createdAt: direction }, { id: 'asc' }],
+        ...pageArgs(query),
+      }),
+      this.prisma.financeTransaction.count({ where }),
+    ]);
+    return { items, total, page: query.page, pageSize: query.pageSize };
   }
 
   async findOne(id: string, scope: ReadScope) {
-    const transaction = await this.prisma.financeTransaction.findFirst({
-      where: { id, ...scopeWhere(scope) },
-    });
-    if (!transaction) throw new NotFoundException('المعاملة غير موجودة');
-    return transaction;
+    const entry = await this.prisma.financeTransaction.findFirst({ where: { id, ...scopeWhere(scope) }, include: ENTRY_DETAILS });
+    if (!entry) throw new NotFoundException('المعاملة غير موجودة');
+    return entry;
   }
 
+  /** Corrects what describes a manual entry; its money never changes (see UpdateFinanceDto). */
   async update(id: string, dto: UpdateFinanceDto, scope: ReadScope) {
-    await this.findEditable(id, scope);
+    const existing = await this.findManual(id, scope);
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
+    if (dto.category) this.assertCategoryFits(existing.type, dto.category);
     return this.prisma.financeTransaction.update({
       where: { id },
-      data: { ...this.toData(dto), type: dto.type, category: dto.category, amount: dto.amount, date: dateOnly(dto.date) },
+      data: {
+        category: dto.category,
+        ref: dto.ref,
+        notes: dto.notes,
+        supplierName: dto.supplierName,
+        customerId: dto.customerId,
+      },
+      include: ENTRY_DETAILS,
     });
   }
 
-  async remove(id: string, scope: ReadScope) {
-    await this.findEditable(id, scope);
-    return this.prisma.financeTransaction.delete({ where: { id } });
+  /**
+   * Takes a manual entry out of the totals, keeping it in the list with the
+   * reason (decided 2026-12-16). Nothing is ever deleted from the ledger.
+   */
+  async void(id: string, dto: VoidFinanceDto, scope: ReadScope, userId: string) {
+    const existing = await this.findManual(id, scope);
+    // Conditional: a parallel "cleared" or "voided" wins, and this one is refused.
+    const { count } = await this.prisma.financeTransaction.updateMany({
+      where: { id, status: existing.status },
+      data: { status: 'voided', countedOn: null, statusChangedAt: new Date(), statusChangedById: userId, statusNote: dto.reason },
+    });
+    if (count === 0) throw new ConflictException('تغيرت حالة هذه الحركة، حدّث الصفحة ثم أعد المحاولة');
+    this.log(
+      { agencyId: scope.agencyId, branchId: existing.branchId, userId },
+      'إلغاء حركة مالية',
+      `${existing.reference} (${existing.amount} د.ج): ${dto.reason}`,
+    );
+    return this.findOne(id, scope);
+  }
+
+  /**
+   * Records what the bank did with a pending cheque or transfer. Cleared: it
+   * counts from today. Bounced: it never counts, and the booking it paid owes
+   * that amount again.
+   */
+  async settle(id: string, dto: SettleFinanceDto, scope: ReadScope, userId: string) {
+    const entry = await this.findOne(id, scope);
+    const cleared = dto.outcome === 'confirmed';
+    await this.prisma.$transaction(async (tx) => {
+      // The booking first, like every payment: money on it moves one step at a time.
+      if (entry.bookingId) await tx.$queryRaw`SELECT "id" FROM "GeneralBooking" WHERE "id" = ${entry.bookingId} FOR UPDATE`;
+      if (entry.umrahBookingId) await tx.$queryRaw`SELECT "id" FROM "UmrahBooking" WHERE "id" = ${entry.umrahBookingId} FOR UPDATE`;
+
+      const { count } = await tx.financeTransaction.updateMany({
+        where: { id, status: 'pending' },
+        data: {
+          status: dto.outcome,
+          countedOn: cleared ? today() : null,
+          statusChangedAt: new Date(),
+          statusChangedById: userId,
+          statusNote: dto.note,
+        },
+      });
+      if (count === 0) throw new ConflictException('هذه الحركة ليست في انتظار التحصيل');
+      if (!cleared) await this.takeBack(tx, entry);
+    });
+    this.log(
+      { agencyId: scope.agencyId, branchId: entry.branchId, userId },
+      cleared ? 'تحصيل مبلغ' : 'مبلغ لم يُحصّل',
+      `${entry.reference} (${entry.amount} د.ج)${entry.ref ? ` - ${entry.ref}` : ''}`,
+    );
+    return this.findOne(id, scope);
   }
 
   // ---------------------------------------------------------------------------
 
+  /** A bounced payment is no longer paid on its booking. Nothing left the till, so no refund is written. */
+  private async takeBack(
+    tx: Prisma.TransactionClient,
+    { bookingId, umrahBookingId, amount }: { bookingId: string | null; umrahBookingId: string | null; amount: Prisma.Decimal },
+  ) {
+    if (bookingId) {
+      const booking = await tx.generalBooking.findUniqueOrThrow({ where: { id: bookingId }, select: { amount: true, paidAmount: true } });
+      const paidAmount = booking.paidAmount.minus(amount);
+      await tx.generalBooking.update({ where: { id: bookingId }, data: { paidAmount, paymentStatus: paymentStatusOf(booking.amount, paidAmount) } });
+    }
+    if (umrahBookingId) {
+      const booking = await tx.umrahBooking.findUniqueOrThrow({
+        where: { id: umrahBookingId },
+        select: { paidAmount: true, cancellationFees: true, _count: { select: { pilgrims: true } } },
+      });
+      await tx.umrahBooking.update({
+        where: { id: umrahBookingId },
+        data: {
+          paidAmount: booking.paidAmount.minus(amount),
+          // Everyone withdrew: a fee kept out of money that never came is not a debt.
+          ...(booking._count.pilgrims === 0 ? { cancellationFees: feesAfterRefund(booking.cancellationFees, amount) } : {}),
+        },
+      });
+    }
+  }
+
+  private listWhere(scope: ReadScope, query: ListFinanceQueryDto): Prisma.FinanceTransactionWhereInput {
+    const where: Prisma.FinanceTransactionWhereInput = {
+      ...scopeWhere(scope),
+      type: query.type,
+      status: query.status,
+      category: query.category,
+      method: query.method,
+      shiftId: query.shiftId,
+    };
+    if (query.from || query.to) where.date = { gte: dateOnly(query.from), lte: dateOnly(query.to) };
+    if (query.search) {
+      const contains = { contains: query.search, mode: 'insensitive' as const };
+      // `id` too: vouchers printed before step 14 carry it.
+      where.OR = [
+        ...(['reference', 'ref', 'notes', 'supplierName', 'id'] as const).map((field) => ({ [field]: contains })),
+        { customer: { name: contains } },
+      ];
+    }
+    return where;
+  }
+
   /**
    * Loads an entry the caller may see (agency, and branch for staff) and
    * refuses changes when:
-   * - it was written automatically for a booking or Umrah pilgrims: it changes
-   *   only through them, or the ledger and the bookings drift apart (audit B4);
+   * - it was written by a booking: it changes only through it, or the ledger
+   *   and the bookings drift apart (audit B4);
+   * - it is already voided or bounced;
    * - its till shift is closed.
    */
-  private async findEditable(id: string, scope: ReadScope) {
-    const transaction = await this.prisma.financeTransaction.findFirst({
+  private async findManual(id: string, scope: ReadScope) {
+    const entry = await this.prisma.financeTransaction.findFirst({
       where: { id, ...scopeWhere(scope) },
       include: { shift: { select: { status: true } } },
     });
-    if (!transaction) throw new NotFoundException('المعاملة غير موجودة');
-    if (transaction.source !== 'manual') {
-      throw new ConflictException(
-        transaction.source === 'booking'
-          ? 'هذه الحركة مسجلة تلقائياً من حجز: عدّل المبلغ المدفوع في الحجز نفسه'
-          : 'هذه الحركة مسجلة تلقائياً من برنامج العمرة: ألغِ حجز المعتمر من البرنامج',
-      );
+    if (!entry) throw new NotFoundException('المعاملة غير موجودة');
+    if (entry.source !== 'manual') {
+      throw new ConflictException(`هذه الحركة مسجلة تلقائياً من الحجز ${entry.ref ?? ''}: سجّل دفعة أو استرجاعاً على الحجز نفسه`);
     }
-    if (transaction.shift?.status === 'CLOSED') {
-      throw new ConflictException('لا يمكن تعديل أو حذف معاملة تابعة لوردية مغلقة');
+    if (entry.status === 'voided' || entry.status === 'bounced') throw new ConflictException('هذه الحركة ملغاة أو مرفوضة ولا يمكن تغييرها');
+    if (entry.shift?.status === SHIFT_CLOSED) {
+      throw new ConflictException('هذه الحركة تابعة لوردية مغلقة: سجّل حركة معاكسة بدل تغييرها');
     }
-    return transaction;
+    return entry;
+  }
+
+  private assertCategoryFits(type: string, category: string) {
+    if (!categoriesOf(type).includes(category)) throw new BadRequestException('التصنيف لا يناسب نوع العملية');
   }
 
   private async assertCustomerInAgency(customerId: string, agencyId: string) {
@@ -112,16 +257,9 @@ export class FinanceService {
     if (!branch) throw new BadRequestException('الفرع غير موجود');
   }
 
-  /** Optional columns, listed explicitly. `undefined` leaves a field unchanged. */
-  private toData(dto: UpdateFinanceDto) {
-    return {
-      cost: dto.cost,
-      method: dto.method,
-      status: dto.status,
-      ref: dto.ref,
-      notes: dto.notes,
-      supplierName: dto.supplierName,
-      customerId: dto.customerId,
-    } satisfies Prisma.FinanceTransactionUncheckedUpdateInput;
+  private log(actor: LedgerActor, action: string, details: string) {
+    this.activityService
+      .logAction(actor.userId, actor.agencyId, actor.branchId, action, details)
+      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
   }
 }

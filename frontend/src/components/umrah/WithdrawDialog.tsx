@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Pilgrim, UmrahBooking } from "@/lib/api/types";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, subtractMoney } from "@/lib/format";
 import { UMRAH_KEYS } from "./umrah-utils";
 
 /**
@@ -34,7 +34,8 @@ function Withdraw({ booking, pilgrims, onDone }: { booking: UmrahBooking; pilgri
   // Counted in centimes, so decimal prices subtract exactly (the API checks it again).
   const freed = pilgrims.filter((p) => leaving.has(p.id)).reduce((sum, p) => sum + Math.round(p.price * 100), 0);
   const balance = Math.round(booking.total * 100) - freed - Math.round(booking.paidAmount * 100);
-  const refundable = Math.max(0, -balance) / 100;
+  // A cheque the bank has not cleared cannot be given back.
+  const refundable = Math.min(Math.max(0, -balance) / 100, subtractMoney(booking.paidAmount, booking.pendingAmount));
   const stillDue = Math.max(0, balance) / 100;
   const refund = useRefundChoice(refundable, booking.paymentMethod);
 

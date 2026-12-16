@@ -70,10 +70,10 @@ describe('bookings are branch-scoped for staff', () => {
 
 describe('finance and customers', () => {
   it("staff cannot edit another branch's finance entry; managers cannot delete", async () => {
-    const f2 = (await api.post('/finance', emp2.token, { type: 'دخل', category: 'أخرى', amount: 50, date: '2026-12-13' })).json;
+    const f2 = (await api.post('/finance', emp2.token, { type: 'income', category: 'other_income', amount: 50, date: '2026-12-13' })).json;
     expect(f2.branchId).toBe(b2);
     expect((await api.patch(`/finance/${f2.id}`, emp1.token, { notes: 'x' })).status).toBe(404);
-    expect((await api.del(`/finance/${f2.id}`, mgr1.token)).status).toBe(403);
+    expect((await api.post(`/finance/${f2.id}/void`, mgr1.token, { reason: 'خطأ' })).status).toBe(403);
   });
 
   it('customers are shared by the agency; only admins delete them', async () => {
@@ -106,7 +106,7 @@ describe('activity and shifts', () => {
     expect(feed.every((e) => e.branchId === b1)).toBe(true);
 
     await api.post('/shifts/open', emp2.token, { startingCash: 0 });
-    expect((await api.get('/shifts', emp1.token)).json).toHaveLength(0);
+    expect((await api.get('/shifts', emp1.token)).json.items).toHaveLength(0);
   });
 });
 

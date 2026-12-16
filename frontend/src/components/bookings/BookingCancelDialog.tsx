@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, subtractMoney } from "@/lib/format";
 import { BOOKING_KEYS } from "./booking-utils";
 
 /**
@@ -26,7 +26,8 @@ export function BookingCancelDialog({ booking, onClose }: { booking: Booking | n
 function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
   const run = useApiAction();
   const paid = booking.paidAmount;
-  const refund = useRefundChoice(paid, booking.paymentMethod);
+  // A cheque the bank has not cleared cannot be given back.
+  const refund = useRefundChoice(subtractMoney(paid, booking.pendingAmount), booking.paymentMethod);
   const [busy, setBusy] = useState(false);
 
   const cancel = async (body: { refundAmount: number; method: string }) => {
@@ -57,6 +58,11 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
         </DialogDescription>
       </DialogHeader>
 
+      {booking.pendingAmount > 0 && (
+        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
+          منه {formatMoney(booking.pendingAmount)} قيد التحصيل: سجّل نتيجة الشيك في المالية أولاً إن أردت استرجاعه.
+        </p>
+      )}
       <RefundChoice refund={refund} />
 
       <DialogFooter>

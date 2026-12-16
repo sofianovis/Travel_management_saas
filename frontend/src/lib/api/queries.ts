@@ -36,7 +36,16 @@ import type {
   CustomerStats,
   CustomerSummary,
   CustomerType,
-  FinanceTransaction,
+  Debt,
+  FinanceOverview,
+  FinanceReport,
+  FinanceStats,
+  LedgerEntry,
+  OverviewPeriod,
+  PaymentMethod,
+  TransactionSort,
+  TransactionStatus,
+  TransactionType,
   Hotel,
   Page,
   ShiftSummary,
@@ -64,7 +73,9 @@ export const queryKeys = {
   bookings: ["bookings"],
   bookingSummary: ["bookings", "summary"],
   bookingStats: ["bookings", "stats"],
+  /** Root of every ledger query. */
   finance: ["finance"],
+  financeStats: ["finance", "stats"],
   /** Root of every Umrah query. */
   umrah: ["umrah"],
   umrahSummary: ["umrah", "summary"],
@@ -217,11 +228,61 @@ export const useBookingSummary = (enabled = true) =>
 export const useBookingStats = () =>
   useQuery({ queryKey: queryKeys.bookingStats, queryFn: () => api.get<BookingStats>("/bookings/stats") });
 
-/** The ledger; `branchId` narrows it to one branch (finance page filter). */
-export const useFinance = (enabled = true, branchId?: string) =>
+/** Filters of the ledger table; they also live in the page URL. "" means "all". */
+export interface FinanceListParams {
+  page: number;
+  search: string;
+  type: TransactionType | "";
+  status: TransactionStatus | "";
+  method: PaymentMethod | "";
+  /** Voucher dates, both included. */
+  from: string;
+  to: string;
+  sort: TransactionSort;
+  direction: "asc" | "desc";
+}
+
+/** One page of the ledger. The previous page stays on screen while the next loads. */
+export const useFinancePage = (params: FinanceListParams) =>
   useQuery({
-    queryKey: branchId ? [...queryKeys.finance, branchId] : queryKeys.finance,
-    queryFn: () => api.get<FinanceTransaction[]>("/finance", { query: { branchId } }),
+    queryKey: [...queryKeys.finance, "page", params],
+    queryFn: ({ signal }) => api.get<Page<LedgerEntry>>("/finance", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** The first entries matching a text, for the navbar search. */
+export const useFinanceSearch = (search: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "search", search],
+    queryFn: ({ signal }) => api.get<Page<LedgerEntry>>("/finance", { query: { search, pageSize: 5 }, signal }),
+    enabled,
+  });
+
+export const useFinanceStats = () =>
+  useQuery({ queryKey: queryKeys.financeStats, queryFn: () => api.get<FinanceStats>("/finance/stats") });
+
+/** The dashboard's money. */
+export const useFinanceOverview = (period: OverviewPeriod) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "overview", period],
+    queryFn: () => api.get<FinanceOverview>("/finance/overview", { query: { period } }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Money in and out between two days (agency admins only). */
+export const useFinanceReport = (from: string, to: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "report", from, to],
+    queryFn: () => api.get<FinanceReport>("/finance/report", { query: { from, to } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+
+/** Bookings with money still due: everyone's, or one customer's. */
+export const useDebts = (customerId?: string, enabled = true) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "debts", customerId ?? "all"],
+    queryFn: () => api.get<Debt[]>("/finance/debts", { query: { customerId } }),
     enabled,
   });
 
@@ -266,8 +327,13 @@ export const useCurrentShift = (enabled = true) =>
     enabled,
   });
 
-export const useShifts = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.shifts, queryFn: list<ShiftSummary>("/shifts"), enabled });
+/** One page of the shift history. */
+export const useShifts = (page: number) =>
+  useQuery({
+    queryKey: [...queryKeys.shifts, page],
+    queryFn: () => api.get<Page<ShiftSummary>>("/shifts", { query: { page, pageSize: 10 } }),
+    placeholderData: keepPreviousData,
+  });
 
 export const useActivity = (enabled = true) =>
   useQuery({ queryKey: queryKeys.activity, queryFn: list<ActivityEntry>("/activity"), enabled });

@@ -70,7 +70,10 @@ export function PackageBookings({
                   <p className="font-bold text-gray-900">{formatMoney(b.total)}</p>
                   {b.cancellationFees > 0 && <p className="text-xs text-gray-500">منها رسوم إلغاء: {formatMoney(b.cancellationFees)}</p>}
                 </TableCell>
-                <TableCell className="text-green-700">{formatMoney(b.paidAmount)}</TableCell>
+                <TableCell className="text-green-700">
+                  {formatMoney(b.paidAmount)}
+                  {b.pendingAmount > 0 && <p className="mt-1 text-xs font-medium text-orange-700">قيد التحصيل: {formatMoney(b.pendingAmount)}</p>}
+                </TableCell>
                 <TableCell>
                   {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
                   {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{formatMoney(b.remaining)}</p>}

@@ -13,7 +13,7 @@ import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './um
 /** Customer tag that blocks a booking (set on the customers page). */
 const BLACKLIST_TAG = 'محظور (Blacklist)';
 const DEFAULT_METHOD = 'Cash';
-const INCOME_CATEGORY = 'مبيعات عمرة';
+const INCOME_CATEGORY = 'umrah_sales';
 
 const LOCKED_BOOKING = {
   customer: { select: { name: true } },
@@ -72,7 +72,7 @@ export class UmrahBookingsService {
   async create(packageId: string, dto: CreateUmrahBookingDto, actor: LedgerActor) {
     const people = await this.loadPeople(actor.agencyId, [dto.customerId, ...dto.pilgrims.map((p) => p.customerId)]);
 
-    const { booking, discounts } = await this.prisma.$transaction(async (tx) => {
+    const { booking, packageName, discounts } = await this.prisma.$transaction(async (tx) => {
       const pkg = await lockPackage(tx, packageId, actor.agencyId);
       if (pkg.status !== 'open') throw new ConflictException('هذا البرنامج غير مفتوح للتسجيل');
       const freeSeats = Math.max(pkg.capacity - pkg._count.pilgrims, 0);
@@ -107,19 +107,22 @@ export class UmrahBookingsService {
           createdById: actor.userId,
           pilgrims: { create: pilgrims.map(({ listed: _listed, ...p }) => p) },
         },
-        include: { ...BOOKING_INCLUDE, package: { select: { name: true } } },
+        include: { customer: { select: { name: true } }, package: { select: { name: true } } },
       });
       await this.recordPaymentChange(tx, actor, created, ZERO, created.paymentMethod);
-      return { booking: created, discounts: pilgrims.filter((p) => !p.listed || !p.price.eq(p.listed)) };
+      return {
+        booking: await this.readBack(tx, created.id),
+        packageName: pkg.name,
+        discounts: pilgrims.filter((p) => !p.listed || !p.price.eq(p.listed)),
+      };
     });
 
-    const { package: pkg, ...rest } = booking;
     const agreed = discounts.map((p) => `${people.get(p.customerId)}: ${p.price} د.ج بدل ${p.listed ?? '—'}`).join('، ');
     this.log(
       actor, 'حجز عمرة',
-      `تم تسجيل الحجز ${booking.reference} (${booking.pilgrims.length} معتمر) في برنامج ${pkg.name}${agreed && `. سعر خاص: ${agreed}`}`,
+      `تم تسجيل الحجز ${booking.reference} (${booking.places} معتمر) في برنامج ${packageName}${agreed && `. سعر خاص: ${agreed}`}`,
     );
-    return bookingView(rest);
+    return booking;
   }
 
   /** Adds an instalment to, or gives a refund from, what the payer has paid. */
@@ -129,9 +132,10 @@ export class UmrahBookingsService {
       const existing = await this.lockBooking(tx, id, actor.agencyId);
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
       if (paidAmount.lt(0)) throw new BadRequestException('مبلغ الاسترجاع يتجاوز ما دفعه العميل');
-      if (!refund) this.assertPaidWithinTotal(bookingTotals({ ...existing, paidAmount }).remaining);
+      if (refund) await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.amount);
+      else this.assertPaidWithinTotal(bookingTotals({ ...existing, paidAmount }).remaining);
       const cancellationFees = refund ? feesAfterRefund(existing.cancellationFees, dto.amount) : existing.cancellationFees;
-      return this.settle(tx, actor, existing, { paidAmount, cancellationFees }, dto.method);
+      return this.settle(tx, actor, existing, { paidAmount, cancellationFees }, dto.method, dto.note);
     });
     this.log(
       actor, refund ? 'استرجاع دفعة' : 'دفعة حجز',
@@ -155,6 +159,7 @@ export class UmrahBookingsService {
       if (refundable.lt(dto.refundAmount)) {
         throw new BadRequestException(`أقصى مبلغ يمكن استرجاعه هو ${refundable} د.ج (المدفوع زيادة على سعر الباقين)`);
       }
+      await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.refundAmount);
       await tx.pilgrim.deleteMany({ where: { id: { in: dto.pilgrimIds }, bookingId: id } });
       const method = dto.method ?? existing.paymentMethod;
       return {
@@ -250,15 +255,21 @@ export class UmrahBookingsService {
     existing: LockedBooking,
     balance: { paidAmount: MoneyInput; cancellationFees: MoneyInput },
     method: string | null,
+    note?: string | null,
   ) {
     const updated = await tx.umrahBooking.update({
       where: { id: existing.id },
       // The last method used: the default for the next payment or refund.
       data: { ...balance, paymentMethod: method },
-      include: BOOKING_INCLUDE,
+      include: { customer: { select: { name: true } } },
     });
-    await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method);
-    return bookingView(updated);
+    await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method, note);
+    return this.readBack(tx, existing.id);
+  }
+
+  /** The booking as the API returns it, after its ledger entry was written. */
+  private async readBack(tx: Prisma.TransactionClient, id: string) {
+    return bookingView(await tx.umrahBooking.findUniqueOrThrow({ where: { id }, include: BOOKING_INCLUDE }));
   }
 
   private recordPaymentChange(
@@ -267,6 +278,7 @@ export class UmrahBookingsService {
     booking: { id: string; reference: string; customerId: string; paidAmount: MoneyInput; customer: { name: string }; package: { name: string } },
     previous: MoneyInput,
     method: string | null,
+    note?: string | null,
   ) {
     const about = `${booking.customer.name} - رحلة: ${booking.package.name}`;
     return this.ledger.recordPaymentChange(tx, actor, {
@@ -276,6 +288,7 @@ export class UmrahBookingsService {
       incomeCategory: INCOME_CATEGORY,
       method: method ?? DEFAULT_METHOD,
       notes: { payment: `دفعة حجز عمرة: ${about}`, refund: `استرجاع من حجز عمرة: ${about} (${booking.reference})` },
+      note,
       ref: booking.reference,
       umrahBookingId: booking.id,
       customerId: booking.customerId,

@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingPaymentStatus, BookingStatus, BookingType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
-import { businessToday, daysUntil, whatsappUrl } from "@/lib/format";
+import { businessToday, daysUntil, subtractMoney, whatsappUrl } from "@/lib/format";
 import { BOOKING_PAYMENT_STATUS_LABELS, BOOKING_STATUS_LABELS, BOOKING_TYPE_LABELS } from "@/lib/labels";
 import { cn } from "cn";
 
@@ -12,7 +12,7 @@ export const BOOKING_KEYS = [queryKeys.bookings, ...MONEY_KEYS, [...queryKeys.cu
 
 /** What the customer still owes. A cancelled booking owes nothing: what was kept is a fee. */
 export const remainingOf = (booking: Pick<Booking, "status" | "amount" | "paidAmount">) =>
-  booking.status === "cancelled" ? 0 : booking.amount - booking.paidAmount;
+  booking.status === "cancelled" ? 0 : subtractMoney(booking.amount, booking.paidAmount);
 
 /** Leaves today or within two days, and is still unconfirmed or not fully paid. */
 export function isUrgent(booking: Booking): boolean {

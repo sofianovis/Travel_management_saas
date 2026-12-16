@@ -20,21 +20,15 @@ async function fieldsOf(dto: new () => unknown, payload: unknown) {
 
 /** What the finance page's handleSaveTransaction builds (blank optional fields become undefined). */
 const pagePayload = {
-  type: 'مصروف', category: 'مصاريف تشغيلية', amount: 12000, method: 'Cash',
-  date: '2026-12-12', ref: undefined, notes: 'فواتير الإنترنت', status: 'مؤكد',
+  type: 'expense', category: 'operating_costs', amount: 12000, method: 'Cash',
+  date: '2026-12-12', ref: undefined, notes: 'فواتير الإنترنت', status: 'confirmed',
   customerId: undefined, supplierName: 'Djezzy', branchId: undefined,
 };
 
 describe('CreateFinanceDto', () => {
   it('accepts the finance page payload', async () => {
     const dto = await validate(CreateFinanceDto, pagePayload);
-    expect(dto).toMatchObject({ type: 'مصروف', amount: 12000, supplierName: 'Djezzy' });
-  });
-
-  it('accepts what bookings and Umrah generate (custom category, legacy "منجز" status)', async () => {
-    await expect(
-      validate(CreateFinanceDto, { ...pagePayload, type: 'دخل', category: 'مبيعات فندق', status: 'منجز' }),
-    ).resolves.toBeTruthy();
+    expect(dto).toMatchObject({ type: 'expense', amount: 12000, supplierName: 'Djezzy' });
   });
 
   it('strips id, agency, shift and timestamps', async () => {
@@ -48,10 +42,10 @@ describe('CreateFinanceDto', () => {
     expect(await fieldsOf(CreateFinanceDto, { ...pagePayload, amount: -50 })).toEqual(['amount']);
   });
 
-  it('refuses the "مدخول" type and unknown methods or statuses', async () => {
+  it('refuses unknown values, and statuses that have their own request', async () => {
     expect(
-      await fieldsOf(CreateFinanceDto, { ...pagePayload, type: 'مدخول', method: 'PayPal', status: 'ok' }),
-    ).toEqual(['method', 'status', 'type']);
+      await fieldsOf(CreateFinanceDto, { ...pagePayload, type: 'دخل', category: 'أخرى', method: 'PayPal', status: 'voided' }),
+    ).toEqual(['category', 'method', 'status', 'type']);
   });
 
   it('accepts a numeric string amount (form inputs)', async () => {
@@ -61,8 +55,10 @@ describe('CreateFinanceDto', () => {
 });
 
 describe('UpdateFinanceDto', () => {
-  it('allows a partial update and never moves the entry to another branch', async () => {
-    const dto = await validate(UpdateFinanceDto, { status: 'قيد المراجعة', branchId: '3f1c2b7e-8a4d-4c1e-9b2a-6d5e4f3a2b1c' });
-    expect(dto).toEqual({ status: 'قيد المراجعة' });
+  it('corrects the description only: money, status and branch are dropped', async () => {
+    const dto = await validate(UpdateFinanceDto, {
+      notes: 'تصحيح', amount: 1, type: 'income', method: 'CIB', date: '2026-01-01', status: 'confirmed', branchId: '3f1c2b7e-8a4d-4c1e-9b2a-6d5e4f3a2b1c',
+    });
+    expect(dto).toEqual({ notes: 'تصحيح' });
   });
 });

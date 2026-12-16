@@ -7,11 +7,11 @@ import { Prisma } from '@prisma/client';
  * finance entry that user records in that branch is linked to it; when it
  * closes, the expected drawer balance is
  *   startingCash + cash income - cash expenses
- * over the linked entries, and those entries become read-only.
+ * over the linked entries that count (not voided ones), and those entries become read-only.
  */
 
-/** Payment methods that move physical cash ('كاش' / 'نقداً' are legacy spellings). */
-export const CASH_METHODS = ['Cash', 'كاش', 'نقداً'] as const;
+/** The payment method that moves physical cash. */
+export const CASH_METHOD = 'Cash';
 
 export const SHIFT_OPEN = 'OPEN';
 export const SHIFT_CLOSED = 'CLOSED';

@@ -1,7 +1,9 @@
-import { OmitType, PartialType } from '@nestjs/mapped-types';
-import { IsIn, IsString, Length } from 'class-validator';
-import { Trim } from '../../common/validation/transforms.js';
+import { PickType, PartialType } from '@nestjs/mapped-types';
+import { IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { Trim, TrimToUndefined } from '../../common/validation/transforms.js';
 import { MSG } from '../../common/validation/rules.js';
+import { stack } from '../../common/validation/stack.js';
+import { PageQueryDto } from '../../common/pagination.js';
 import {
   CalendarDate,
   OptionalAmount,
@@ -10,32 +12,27 @@ import {
   OptionalText,
   RequiredAmount,
 } from '../../common/validation/fields.js';
+import { OVERVIEW_PERIODS, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES, type OverviewPeriod } from '../finance-rules.js';
+
+/** Statuses a new entry may ask for; the others have their own requests. */
+export const NEW_TRANSACTION_STATUSES = ['confirmed', 'pending'] as const;
+/** What the bank decided about a pending payment. */
+export const SETTLE_OUTCOMES = ['confirmed', 'bounced'] as const;
+export const TRANSACTION_SORTS = ['date', 'amount'] as const;
+const SORT_DIRECTIONS = ['asc', 'desc'] as const;
 
 /**
- * Allowed values, matching the finance page form.
- * Stored as text and guarded by a database CHECK that must list exactly
- * these values (prisma/MIGRATIONS.md; db-guards.spec.ts). English keys with
- * Arabic labels come with the page rewrites (roadmap steps 12-14).
- * - 'منجز' is written by Umrah refunds and kept as a valid status.
- * - Categories stay free text: bookings and Umrah generate their own
- *   ("مبيعات فندق", "إرجاع أموال", ...), and agencies may need new ones.
- */
-export const TRANSACTION_TYPES = ['دخل', 'مصروف'] as const;
-/** 'Cheque' is written by bookings paid by cheque (not offered in the finance form). */
-export const PAYMENT_METHODS = ['Cash', 'CIB', 'BaridiMob', 'Bank Transfer', 'Cheque'] as const;
-export const TRANSACTION_STATUSES = ['مؤكد', 'قيد المراجعة', 'منجز'] as const;
-
-/**
- * A manual income or expense entry. Not accepted from the client: `id`,
- * `agencyId`, `shiftId` and `createdAt`.
+ * A manual income or expense entry. Money for a booking is recorded on the
+ * booking (POST /bookings/:id/payments), which writes its own entry. Not
+ * accepted from the client: `id`, `reference`, `agencyId`, `shiftId`,
+ * `createdById` and `createdAt`.
  */
 export class CreateFinanceDto {
-  @IsIn(TRANSACTION_TYPES, { message: 'نوع العملية يجب أن يكون دخل أو مصروف' })
-  type: string;
+  @IsIn(TRANSACTION_TYPES, { message: 'نوع العملية يجب أن يكون دخلاً أو مصروفاً' })
+  type: (typeof TRANSACTION_TYPES)[number];
 
-  @Trim()
-  @IsString({ message: MSG.string })
-  @Length(1, 100, { message: 'التصنيف مطلوب (100 حرف كحد أقصى)' })
+  /** Must be one of the type's own categories (checked in the service). */
+  @IsIn(TRANSACTION_CATEGORIES, { message: 'التصنيف غير صالح' })
   category: string;
 
   /** Required and strictly positive: the type says whether money comes in or goes out. */
@@ -50,9 +47,10 @@ export class CreateFinanceDto {
   date: string;
 
   @OptionalRequiredChoice(PAYMENT_METHODS) method?: string;
-  @OptionalRequiredChoice(TRANSACTION_STATUSES) status?: string;
+  /** "pending" for a bank payment not received yet; cheques always start pending. */
+  @OptionalRequiredChoice(NEW_TRANSACTION_STATUSES) status?: string;
 
-  /** External reference: invoice number, booking reference, receipt number... */
+  /** External reference: invoice or cheque number... */
   @OptionalText(100) ref?: string | null;
   @OptionalText(1000) notes?: string | null;
   @OptionalText(200) supplierName?: string | null;
@@ -66,5 +64,88 @@ export class CreateFinanceDto {
   branchId?: string | null;
 }
 
-/** Every field optional; the branch of an existing entry cannot be changed. */
-export class UpdateFinanceDto extends PartialType(OmitType(CreateFinanceDto, ['branchId'] as const)) {}
+/**
+ * Only what describes an entry can be corrected. Its amount, type, method and
+ * date are what the books say happened: a wrong one is voided and entered again.
+ */
+export class UpdateFinanceDto extends PartialType(
+  PickType(CreateFinanceDto, ['category', 'ref', 'notes', 'supplierName', 'customerId'] as const),
+) {}
+
+/** `POST /finance/:id/settle`: a pending cheque or transfer cleared, or bounced. */
+export class SettleFinanceDto {
+  @IsIn(SETTLE_OUTCOMES, { message: 'نتيجة التحصيل غير صالحة' })
+  outcome: (typeof SETTLE_OUTCOMES)[number];
+
+  @OptionalText(500) note?: string | null;
+}
+
+/** `POST /finance/:id/void`. */
+export class VoidFinanceDto {
+  @Trim()
+  @IsString({ message: MSG.string })
+  @Length(3, 500, { message: 'سبب الإلغاء مطلوب (3 أحرف على الأقل)' })
+  reason: string;
+}
+
+/** `GET /finance/stats`. Branches as everywhere: one or "all" for admins; staff always see their own (readScope). */
+export class FinanceStatsQueryDto {
+  @IsOptional()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  branchId?: string;
+}
+
+/** An optional day in a query string: "" means no limit. */
+const OptionalDay = () => stack(IsOptional(), TrimToUndefined(), CalendarDate());
+
+/** `GET /finance`: one page of the ledger. */
+export class ListFinanceQueryDto extends PageQueryDto {
+  @IsOptional()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  branchId?: string;
+
+  /** Matches the voucher number, external reference, notes, supplier or customer (case-insensitive). */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(100, { message: MSG.tooLong(100) })
+  search?: string;
+
+  @OptionalRequiredChoice(TRANSACTION_TYPES) type?: string;
+  @OptionalRequiredChoice(TRANSACTION_STATUSES) status?: string;
+  @OptionalRequiredChoice(TRANSACTION_CATEGORIES) category?: string;
+  @OptionalRequiredChoice(PAYMENT_METHODS) method?: string;
+  /** Voucher dates, both included. */
+  @OptionalDay() from?: string;
+  @OptionalDay() to?: string;
+  /** The entries of one till shift. */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  shiftId?: string;
+
+  @OptionalRequiredChoice(TRANSACTION_SORTS) sort?: (typeof TRANSACTION_SORTS)[number];
+  @OptionalRequiredChoice(SORT_DIRECTIONS) direction?: (typeof SORT_DIRECTIONS)[number];
+}
+
+/** `GET /finance/report`: both days included. */
+export class FinanceReportQueryDto extends FinanceStatsQueryDto {
+  @Trim() @CalendarDate() from: string;
+  @Trim() @CalendarDate() to: string;
+}
+
+/** `GET /finance/overview`: the dashboard's money. */
+export class FinanceOverviewQueryDto extends FinanceStatsQueryDto {
+  @OptionalRequiredChoice(OVERVIEW_PERIODS) period?: OverviewPeriod;
+}
+
+/** `GET /finance/debts`: everyone's, or one customer's. */
+export class FinanceDebtsQueryDto extends FinanceStatsQueryDto {
+  @IsOptional()
+  @TrimToUndefined()
+  @IsUUID('all', { message: 'العميل غير صالح' })
+  customerId?: string;
+}

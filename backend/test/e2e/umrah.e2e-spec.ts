@@ -71,7 +71,7 @@ describe('booking a family', () => {
   it('files the payment in the ledger and the open till, under the booking number', async () => {
     const rows = await ledgerFor(api, bk.reference, a.user.agencyId);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ amount: '80000.00', method: 'CIB', source: 'umrah', category: 'مبيعات عمرة', shiftId, branchId: a.user.branchId });
+    expect(rows[0]).toMatchObject({ amount: '80000.00', method: 'CIB', source: 'umrah', category: 'umrah_sales', shiftId, branchId: a.user.branchId });
   });
 
   it("the manifest reads each person's own file", async () => {
@@ -282,7 +282,7 @@ describe('lists', () => {
 
 it('the till holds exactly the cash taken less the cash refunded', async () => {
   const { rows } = await api.db.query<{ net: number }>(
-    `SELECT sum(CASE type WHEN 'دخل' THEN amount ELSE -amount END)::float AS net FROM "FinanceTransaction" WHERE "shiftId" = $1 AND method = 'Cash'`,
+    `SELECT sum(CASE type WHEN 'income' THEN amount ELSE -amount END)::float AS net FROM "FinanceTransaction" WHERE "shiftId" = $1 AND method = 'Cash'`,
     [shiftId],
   );
   const closed = (await api.patch(`/shifts/${shiftId}/close`, a.token, { actualEndingCash: 0 })).json;

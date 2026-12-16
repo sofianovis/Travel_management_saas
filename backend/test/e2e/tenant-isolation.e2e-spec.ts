@@ -20,7 +20,7 @@ beforeAll(async () => {
 
   owned.customer = (await api.post('/customers', a.token, { name: 'عميل أ' })).json.id;
   owned.booking = (await api.post('/bookings', a.token, { customerName: 'عميل أ', type: 'flight', amount: 1000 })).json.id;
-  owned.finance = (await api.post('/finance', a.token, { type: 'دخل', category: 'أخرى', amount: 50, date: '2026-12-13' })).json.id;
+  owned.finance = (await api.post('/finance', a.token, { type: 'income', category: 'other_income', amount: 50, date: '2026-12-13' })).json.id;
   owned.shift = (await api.post('/shifts/open', a.token, { startingCash: 0 })).json.id;
   owned.pkg = (await api.post('/umrah', a.token, { name: 'عمرة أ', status: 'open', capacity: 5, priceQuad: 1000 })).json.id;
   owned.umrahBooking = (await api.post(`/umrah/${owned.pkg}/bookings`, a.token, {
@@ -42,7 +42,8 @@ describe("another agency cannot touch A's records", () => {
     ['DELETE booking', () => ['DELETE', `/bookings/${owned.booking}`]],
     ['GET finance entry', () => ['GET', `/finance/${owned.finance}`]],
     ['PATCH finance entry', () => ['PATCH', `/finance/${owned.finance}`, { notes: 'x' }]],
-    ['DELETE finance entry', () => ['DELETE', `/finance/${owned.finance}`]],
+    ['VOID finance entry', () => ['POST', `/finance/${owned.finance}/void`, { reason: 'xxx' }]],
+    ['SETTLE finance entry', () => ['POST', `/finance/${owned.finance}/settle`, { outcome: 'bounced' }]],
     ['close shift', () => ['PATCH', `/shifts/${owned.shift}/close`, { actualEndingCash: 0 }]],
     ['GET Umrah package', () => ['GET', `/umrah/${owned.pkg}`]],
     ['PATCH Umrah package', () => ['PATCH', `/umrah/${owned.pkg}`, { name: 'x' }]],
@@ -95,7 +96,7 @@ describe("another agency cannot touch A's records", () => {
 describe("B cannot reference A's records from its own", () => {
   it("refuses A's customer on a booking, finance entry or Umrah booking", async () => {
     expect((await api.post('/bookings', b.token, { customerName: 'x', type: 'flight', amount: 1, customerId: owned.customer })).status).toBe(400);
-    expect((await api.post('/finance', b.token, { type: 'دخل', category: 'أخرى', amount: 1, date: '2026-12-13', customerId: owned.customer })).status).toBe(400);
+    expect((await api.post('/finance', b.token, { type: 'income', category: 'other_income', amount: 1, date: '2026-12-13', customerId: owned.customer })).status).toBe(400);
     const pkgB = (await api.post('/umrah', b.token, { name: 'عمرة ب', status: 'open', priceQuad: 1 })).json.id;
     const custB = (await api.post('/customers', b.token, { name: 'دافع ب' })).json.id;
     const book = (payer: string, traveller: string) =>

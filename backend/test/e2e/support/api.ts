@@ -242,4 +242,4 @@ export async function ledgerFor(api: Api, ref: string, agencyId?: string): Promi
 }
 
 /** Income minus expenses, in DA. */
-export const netOf = (rows: LedgerRow[]) => rows.reduce((sum, r) => sum + (r.type === 'دخل' ? 1 : -1) * Number(r.amount), 0);
+export const netOf = (rows: LedgerRow[]) => rows.reduce((sum, r) => sum + (r.type === 'income' ? 1 : -1) * Number(r.amount), 0);

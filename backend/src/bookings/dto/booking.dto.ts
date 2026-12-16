@@ -13,7 +13,7 @@ import {
   OptionalText,
   RequiredAmount,
 } from '../../common/validation/fields.js';
-import { PAYMENT_METHODS } from '../../finance/dto/finance.dto.js';
+import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -105,6 +105,9 @@ export class BookingPaymentDto {
 
   @IsIn(PAYMENT_METHODS, { message: 'طريقة الدفع غير صالحة' })
   method: string;
+
+  /** Cheque or transfer number, or anything worth reading next to the entry. */
+  @OptionalText(200) note?: string | null;
 }
 
 /** `POST /bookings/:id/cancel`. What is not refunded stays as a cancellation fee. */

@@ -3,8 +3,9 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CreditCard, LogOut, Menu, Plane, Search, Ticket, Users } from "lucide-react";
-import { useBookingSummary, useBranches, useCustomerSummary, useFinance, useUmrahBookings, useUmrahSummary } from "@/lib/api";
-import { BOOKING_TYPE_LABELS } from "@/lib/labels";
+import { useBookingSummary, useBranches, useCustomerSummary, useFinanceSearch, useUmrahBookings, useUmrahSummary } from "@/lib/api";
+import { formatMoney } from "@/lib/format";
+import { BOOKING_TYPE_LABELS, TRANSACTION_CATEGORY_LABELS } from "@/lib/labels";
 import {
   getServerSessionSnapshot,
   getSessionSnapshot,
@@ -79,8 +80,8 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  // Search waits until typing pauses, then reads the shared cached lists
-  // (fetched on first search; moves to a server-side search in step 14).
+  // Search waits until typing pauses, then asks the server for ledger entries
+  // and reads the other lists from the shared cache (fetched on first search).
   useEffect(() => {
     const timerId = setTimeout(() => setTerm(query.trim()), 300);
     return () => clearTimeout(timerId);
@@ -91,7 +92,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const packages = useUmrahSummary(searching);
   const umrahBookings = useUmrahBookings(searching);
   const bookings = useBookingSummary(searching);
-  const finance = useFinance(searching);
+  const finance = useFinanceSearch(term, searching);
   const isSearching = searching && [customers, packages, umrahBookings, bookings, finance].some((q) => q.isPending);
 
   const results = useMemo<SearchResult[]>(() => {
@@ -126,10 +127,14 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
         found.push({ type: "حجز", id: b.id, title: `حجز ${BOOKING_TYPE_LABELS[b.type]} - ${b.customerName}`, subtitle: [b.reference, b.pnr].filter(Boolean).join(" · "), url: `/bookings?q=${b.reference}` });
       }
     }
-    for (const t of finance.data ?? []) {
-      if (has(t.id) || has(t.ref) || has(t.notes)) {
-        found.push({ type: "معاملة", id: t.id, title: t.notes || t.category || "معاملة مالية", subtitle: `القيمة: ${t.amount} DZD`, url: "/finance" });
-      }
+    for (const t of finance.data?.items ?? []) {
+      found.push({
+        type: "معاملة",
+        id: t.id,
+        title: t.notes || TRANSACTION_CATEGORY_LABELS[t.category],
+        subtitle: `${t.reference} · ${formatMoney(t.amount)}`,
+        url: `/finance?q=${t.reference}`,
+      });
     }
     return found.slice(0, MAX_RESULTS);
   }, [searching, term, customers.data, packages.data, umrahBookings.data, bookings.data, finance.data]);

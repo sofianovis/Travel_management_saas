@@ -3,26 +3,31 @@
 import { useState, useEffect } from "react";
 import { TrendingUp, Users, Plane, CreditCard, ArrowUpRight, ArrowDownRight, Plus, Bell, Calendar, CheckCircle, CheckCircle2, Circle, Trash2, ArrowLeft, Target, Activity, Star, Clock, AlertTriangle, Info } from "lucide-react";
 import Link from "next/link";
-import { useAgencySettings, useAnnouncements, useBookingSummary, useCustomerSummary, useFinance, useUmrahBookings, useUmrahSummary } from "@/lib/api";
+import { useAgencySettings, useAnnouncements, useCustomerSummary, useDebts, useFinanceOverview, useUmrahBookings, useUmrahSummary, type OverviewPeriod } from "@/lib/api";
 import { businessToday } from "@/lib/format";
+import { TRANSACTION_CATEGORY_LABELS, TRANSACTION_STATUS_LABELS } from "@/lib/labels";
 
 const DEFAULT_MONTHLY_TARGET = 5_000_000;
 
+/** The period buttons, and what the finance API calls them. */
+const PERIODS: Record<string, OverviewPeriod> = { "الكل": "all", "هذا الشهر": "month", "هذا الأسبوع": "week", "اليوم": "today" };
+
 export default function Home() {
   const [isMounted, setIsMounted] = useState(false);
+  const [timeFilter, setTimeFilter] = useState("الكل"); // الكل, هذا الشهر, هذا الأسبوع, اليوم
+  // Money is added up by the API: refunds are taken off, and cheques count once cleared.
+  const { data: money } = useFinanceOverview(PERIODS[timeFilter]);
+  const { data: debts = [] } = useDebts();
   // Shared cached lists (the same ones the other pages and the search use).
-  const { data: financeData = [] } = useFinance();
   const { data: customersData = [] } = useCustomerSummary();
   const { data: packagesData = [] } = useUmrahSummary();
   const { data: umrahBookings = [] } = useUmrahBookings();
-  const { data: bookings = [] } = useBookingSummary();
   const { data: settings } = useAgencySettings();
   const { data: announcements = [] } = useAnnouncements();
   const dashboardSettings = {
     monthlyTarget: settings?.monthlyTarget || DEFAULT_MONTHLY_TARGET,
     agencyName: settings?.agencyName || "وكالة السياحة",
   };
-  const [timeFilter, setTimeFilter] = useState("الكل"); // الكل, هذا الشهر, هذا الأسبوع, اليوم
   
   // Tasks state
   const [tasks, setTasks] = useState<{id: number, text: string, done: boolean}[]>([
@@ -77,47 +82,26 @@ export default function Home() {
     return true;
   };
 
-  const filteredFinance = financeData.filter(t => filterByDate(t.date));
-
   // 1. KPI Calculations (Filtered)
-  const totalRevenue = filteredFinance.filter(t => t.type === "دخل").reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+  const totalRevenue = money?.collected ?? 0;
   const totalCustomers = timeFilter === "الكل" ? customersData.length : customersData.filter((c) => filterByDate(c.joined)).length;
   // Pilgrims booked in the period, whenever they travel.
   const totalPilgrims = umrahBookings.filter((b) => filterByDate(b.createdAt)).reduce((sum, b) => sum + b.pilgrims.length, 0);
   
-  // Calculate Debts (Global, not filtered by time because debts are absolute)
-  const linkedDebts = customersData.map(c => {
-    // Bookings know what is still due on them; cancelled ones owe nothing.
-    const bookingDebt = bookings
-      .filter(b => b.customerId === c.id && b.status !== "cancelled")
-      .reduce((sum, b) => sum + (b.amount - b.paidAmount), 0);
-
-    // Umrah bookings carry their own balance, agreed prices included.
-    const umrahDebt = umrahBookings.filter(b => b.customerId === c.id).reduce((sum, b) => sum + b.remaining, 0);
-    return { name: c.name, phone: c.phone, debt: bookingDebt + umrahDebt };
-  });
-  // Bookings under a typed name, without a customer file: one debt per name and phone.
-  const unlinkedDebts = new Map<string, { name: string; phone: string | null; debt: number }>();
-  for (const b of bookings) {
-    if (b.customerId || b.status === "cancelled") continue;
-    const key = `${b.customerName}|${b.phone ?? ""}`;
-    const debt = (unlinkedDebts.get(key)?.debt ?? 0) + b.amount - b.paidAmount;
-    unlinkedDebts.set(key, { name: b.customerName, phone: b.phone, debt });
+  // Debts (never filtered by period), added up per customer, or per typed name and phone without a file.
+  const debtsByCustomer = new Map<string, { name: string; phone: string | null; debt: number }>();
+  for (const d of debts) {
+    const key = d.customerId ?? `${d.customerName}|${d.phone ?? ""}`;
+    const debt = (debtsByCustomer.get(key)?.debt ?? 0) + d.remaining;
+    debtsByCustomer.set(key, { name: d.customerName, phone: d.phone, debt });
   }
-  const customerDebts = [...linkedDebts, ...unlinkedDebts.values()].filter(c => c.debt > 0).sort((a, b) => b.debt - a.debt);
+  const customerDebts = [...debtsByCustomer.values()].sort((a, b) => b.debt - a.debt);
   
   const totalDebt = customerDebts.reduce((sum, c) => sum + c.debt, 0);
 
-  // VIP Customers (Top 3 by total paid)
-  const vipCustomers = customersData.map(c => {
-    const totalPaid = financeData.filter(t => t.customerId === c.id && t.type === "دخل").reduce((sum, t) => sum + Number(t.amount), 0);
-    return { ...c, totalPaid };
-  }).filter(c => c.totalPaid > 0).sort((a, b) => b.totalPaid - a.totalPaid).slice(0, 3);
-
-  // Recent Activity Timeline
-  const recentActivities = [...financeData]
-    .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
-    .slice(0, 4);
+  // Top 3 customers by what they paid, and the latest entries
+  const vipCustomers = money?.topCustomers ?? [];
+  const recentActivities = money?.recent ?? [];
 
   // 2. Upcoming Flights
   const todayDateStr = businessToday();
@@ -127,26 +111,13 @@ export default function Home() {
     .slice(0, 3);
 
   // 3. Analytics Chart (Last 7 Days Revenue)
-  const last7Days = Array.from({length: 7}, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    return d.toISOString().split('T')[0];
-  }).reverse();
-
-  const chartData = last7Days.map(date => {
-    const dailyIncome = financeData.filter(t => t.type === "دخل" && t.date === date).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-    return { date: date.split('-').slice(1).join('/'), amount: dailyIncome };
-  });
+  const chartData = (money?.days ?? []).map(d => ({ date: d.date.split('-').slice(1).join('/'), amount: d.collected }));
   const maxChartValue = Math.max(...chartData.map(d => d.amount), 10000); 
 
   // Monthly Sales Target (Read from settings)
   const monthlyTarget = dashboardSettings.monthlyTarget;
-  const currentMonthRevenue = financeData.filter(t => {
-    const d = new Date(t.date);
-    const now = new Date();
-    return t.type === "دخل" && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-  }).reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
-  const targetPercentage = Math.min(Math.round((currentMonthRevenue / monthlyTarget) * 100), 100);
+  const currentMonthRevenue = money?.collectedThisMonth ?? 0;
+  const targetPercentage = Math.max(0, Math.min(Math.round((currentMonthRevenue / monthlyTarget) * 100), 100));
 
   return (
     <div>
@@ -194,7 +165,7 @@ export default function Home() {
             <Link href="/customers" className="bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 px-4 py-2.5 rounded-xl flex items-center gap-2 transition shadow-sm font-bold text-sm">
               <Users size={16} /> عميل جديد
             </Link>
-            <Link href="/finance" className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-xl flex items-center gap-2 transition shadow-lg shadow-red-500/20 font-bold text-sm">
+            <Link href="/finance?open=create" className="bg-primary hover:bg-primary-hover text-white px-5 py-2.5 rounded-xl flex items-center gap-2 transition shadow-lg shadow-red-500/20 font-bold text-sm">
               <Plus size={18} /> دفعة مالية
             </Link>
           </div>
@@ -313,7 +284,7 @@ export default function Home() {
                       <p className="text-xs text-gray-500 font-mono" dir="ltr">{c.phone || "---"}</p>
                     </div>
                     <div className="text-left">
-                      <p className="font-black text-green-600 text-sm" dir="ltr">{c.totalPaid.toLocaleString()}</p>
+                      <p className="font-black text-green-600 text-sm" dir="ltr">{c.paid.toLocaleString()}</p>
                       <p className="text-[10px] text-gray-400">إجمالي المدفوعات</p>
                     </div>
                   </div>
@@ -335,13 +306,15 @@ export default function Home() {
             <div className="relative border-r-2 border-gray-100 pr-4 space-y-6">
               {recentActivities.map((act, i) => (
                 <div key={i} className="relative">
-                  <span className={`absolute -right-[21px] top-1 w-3 h-3 rounded-full border-2 border-white ${act.type === 'دخل' ? 'bg-green-500' : 'bg-red-500'}`}></span>
+                  <span className={`absolute -right-[21px] top-1 w-3 h-3 rounded-full border-2 border-white ${act.type === 'income' ? 'bg-green-500' : 'bg-red-500'}`}></span>
                   <p className="text-sm font-bold text-gray-800">
-                    {act.type === 'دخل' ? 'استلام دفعة مالية' : 'تسجيل مصروف'} 
-                    <span className={`mx-2 px-2 py-0.5 rounded text-[10px] ${act.type === 'دخل' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`} dir="ltr">{act.amount.toLocaleString()} DZD</span>
+                    {act.type === 'income' ? 'استلام دفعة مالية' : 'تسجيل مصروف'} 
+                    <span className={`mx-2 px-2 py-0.5 rounded text-[10px] ${act.type === 'income' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`} dir="ltr">{act.amount.toLocaleString()} DZD</span>
+                    {/* A pending, bounced or voided entry is not money received. */}
+                    {act.status !== "confirmed" && <span className="text-[10px] text-orange-700">{TRANSACTION_STATUS_LABELS[act.status]}</span>}
                   </p>
-                  <p className="text-xs text-gray-500 mt-1">{act.notes || act.category}</p>
-                  <p className="text-[10px] text-gray-400 font-mono mt-1">{act.date} | {act.id}</p>
+                  <p className="text-xs text-gray-500 mt-1">{act.notes || TRANSACTION_CATEGORY_LABELS[act.category]}</p>
+                  <p className="text-[10px] text-gray-400 font-mono mt-1">{act.date} | {act.reference}</p>
                 </div>
               ))}
               {recentActivities.length === 0 && (
@@ -375,7 +348,7 @@ export default function Home() {
                 <div className="text-center py-10 text-gray-400 text-sm">لا توجد أي ديون مستحقة حالياً. 👏</div>
               )}
             </div>
-            <Link href="/finance" className="block w-full text-center mt-4 text-sm text-primary font-bold hover:underline">إدارة الديون</Link>
+            <Link href="/finance?open=debts" className="block w-full text-center mt-4 text-sm text-primary font-bold hover:underline">إدارة الديون</Link>
           </div>
 
           {/* Right Column: Upcoming Flights & Todos */}

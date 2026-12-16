@@ -3,11 +3,22 @@
 /** "9.500 دج", with centimes only when there are some. */
 export const formatMoney = (value: number) => `${value.toLocaleString("ar-DZ")} دج`;
 
+/** `a - b` counted in centimes, so decimal amounts subtract exactly. */
+export const subtractMoney = (a: number, b: number) => (Math.round(a * 100) - Math.round(b * 100)) / 100;
+
 /** en-CA formats dates as YYYY-MM-DD. */
 const algiersDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit" });
 
+const algiersTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit" });
+
 /** Today in Algeria as "YYYY-MM-DD", whatever the computer's time zone (the API counts days the same way). */
 export const businessToday = (now: Date = new Date()) => algiersDay.format(now);
+
+/** A timestamp as Algerian day and time: "2026-12-16 09:30". */
+export const formatDateTime = (timestamp: string) => {
+  const at = new Date(timestamp);
+  return `${algiersDay.format(at)} ${algiersTime.format(at)}`;
+};
 
 /** Whole days from today to a "YYYY-MM-DD" date; negative when it has passed. */
 export const daysUntil = (date: string, today = businessToday()) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);

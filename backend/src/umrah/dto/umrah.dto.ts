@@ -28,7 +28,7 @@ import {
   OptionalTime,
   RequiredAmount,
 } from '../../common/validation/fields.js';
-import { PAYMENT_METHODS } from '../../finance/dto/finance.dto.js';
+import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 
 /**
@@ -151,6 +151,9 @@ export class UmrahPaymentDto {
 
   @IsIn(PAYMENT_METHODS, { message: 'طريقة الدفع غير صالحة' })
   method: string;
+
+  /** Cheque or transfer number, or anything worth reading next to the entry. */
+  @OptionalText(200) note?: string | null;
 }
 
 /**

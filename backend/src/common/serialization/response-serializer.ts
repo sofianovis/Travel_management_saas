@@ -14,6 +14,7 @@ import { Observable, map } from 'rxjs';
  */
 export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
   'date',
+  'countedOn',
   'returnDate',
   'departure',
   'dateOfBirth',

@@ -111,7 +111,7 @@ describe('bookings', () => {
 });
 
 describe('manual finance entries', () => {
-  const page = { type: 'دخل', category: 'مبيعات طيران', amount: 45000, method: 'BaridiMob', date: '2026-12-12', notes: 'تذكرة', status: 'مؤكد', id: 'TRX-EVIL', createdById: 'x', shiftId: 'y' };
+  const page = { type: 'income', category: 'flight_sales', amount: 45000, method: 'BaridiMob', date: '2026-12-12', notes: 'تذكرة', status: 'confirmed', id: 'TRX-EVIL', createdById: 'x', shiftId: 'y' };
   let id: string;
 
   it('creates with server id, no client-chosen shift, agency and branch from the token', async () => {
@@ -127,10 +127,10 @@ describe('manual finance entries', () => {
     expect(res.status).toBe(400);
   });
 
-  it('updates partially and returns the record', async () => {
-    const res = await api.patch(`/finance/${id}`, a.token, { status: 'قيد المراجعة', agencyId: b.user.agencyId });
+  it('corrects the description but never the money', async () => {
+    const res = await api.patch(`/finance/${id}`, a.token, { notes: 'تصحيح', amount: 1, status: 'pending', agencyId: b.user.agencyId });
     expect(res.status).toBe(200);
-    expect(res.json).toMatchObject({ status: 'قيد المراجعة', agencyId: a.user.agencyId });
+    expect(res.json).toMatchObject({ notes: 'تصحيح', amount: 45000, status: 'confirmed', agencyId: a.user.agencyId });
   });
 
   it('locks entries of a closed till shift (409)', async () => {
@@ -139,12 +139,14 @@ describe('manual finance entries', () => {
     expect(inShift.shiftId).toBe(shift.id);
     await api.patch(`/shifts/${shift.id}/close`, a.token, { actualEndingCash: 0 });
     expect((await api.patch(`/finance/${inShift.id}`, a.token, { notes: 'x' })).status).toBe(409);
-    expect((await api.del(`/finance/${inShift.id}`, a.token)).status).toBe(409);
+    expect((await api.post(`/finance/${inShift.id}/void`, a.token, { reason: 'خطأ في المبلغ' })).status).toBe(409);
   });
 
-  it('deletes an open entry, then 404', async () => {
-    expect((await api.del(`/finance/${id}`, a.token)).status).toBe(200);
-    expect((await api.get(`/finance/${id}`, a.token)).status).toBe(404);
+  it('has no delete; voiding needs a reason and keeps the entry', async () => {
+    expect((await api.del(`/finance/${id}`, a.token)).status).toBe(404);
+    expect((await api.post(`/finance/${id}/void`, a.token, { reason: ' ' })).status).toBe(400);
+    expect((await api.post(`/finance/${id}/void`, a.token, { reason: 'مكررة' })).status).toBe(200);
+    expect((await api.get(`/finance/${id}`, a.token)).json).toMatchObject({ status: 'voided', statusNote: 'مكررة', countedOn: null });
   });
 });
 

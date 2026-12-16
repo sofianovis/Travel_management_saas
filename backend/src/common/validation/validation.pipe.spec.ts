@@ -154,7 +154,7 @@ describe('UpdateSettingsDto', () => {
 });
 
 describe('step 8 column rules', () => {
-  const entry = { type: 'دخل', category: 'أخرى', amount: 1500.5, date: '2026-10-04' };
+  const entry = { type: 'income', category: 'other_income', amount: 1500.5, date: '2026-10-04' };
 
   it('money: at most two decimals (numeric(14,2) would round silently)', async () => {
     expect(await validate(CreateFinanceDto, { ...entry, amount: '1500.25' })).toMatchObject({ amount: 1500.25 });

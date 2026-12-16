@@ -22,7 +22,7 @@ afterAll(() => api?.stop());
 describe('activity feed', () => {
   it('is written by the server only', async () => {
     expect((await api.post('/activity', a.token, { action: 'حذف', details: 'مزور' })).status).toBe(404);
-    await api.post('/finance', a.token, { type: 'دخل', category: 'أخرى', amount: 10, date: '2026-12-13' });
+    await api.post('/finance', a.token, { type: 'income', category: 'other_income', amount: 10, date: '2026-12-13' });
     await vi.waitFor(async () => {
       const feed = (await api.get('/activity', a.token)).json as Array<{ action: string }>;
       expect(feed.map((e) => e.action)).toContain('إضافة مالية');

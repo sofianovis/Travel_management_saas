@@ -15,6 +15,7 @@ export function BookingPaymentDialog({ booking, onClose }: { booking: Booking | 
           customerName: booking.customerName,
           total: booking.amount,
           paid: booking.paidAmount,
+          pending: booking.pendingAmount,
           due: remainingOf(booking),
           method: booking.paymentMethod,
           endpoint: `/bookings/${booking.id}/payments`,

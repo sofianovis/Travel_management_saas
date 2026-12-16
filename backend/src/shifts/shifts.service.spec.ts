@@ -33,17 +33,18 @@ describe('ShiftsService.close', () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue(openShift);
     db.financeTransaction.groupBy.mockResolvedValue([
-      { type: 'دخل', _sum: { amount: dec('45000.10') } },
-      { type: 'مصروف', _sum: { amount: dec('12000.20') } },
+      { type: 'income', _sum: { amount: dec('45000.10') } },
+      { type: 'expense', _sum: { amount: dec('12000.20') } },
     ]);
     const service = new ShiftsService(db as unknown as PrismaService);
 
     await service.close('s1', 'u1', 'a1', 42_000);
 
-    // Only cash entries linked to this shift are summed.
+    // Only cash entries linked to this shift, and not voided, are summed.
     expect(db.financeTransaction.groupBy.mock.calls[0][0].where).toEqual({
       shiftId: 's1',
-      method: { in: ['Cash', 'كاش', 'نقداً'] },
+      method: 'Cash',
+      status: 'confirmed',
     });
     const update = db.tillShift.updateMany.mock.calls[0][0];
     expect(update.where).toEqual({ id: 's1', status: 'OPEN' });
@@ -58,7 +59,7 @@ describe('ShiftsService.close', () => {
   it('is exact where floating point is not (0.1 + 0.2)', async () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue({ ...openShift, startingCash: dec('0.1') });
-    db.financeTransaction.groupBy.mockResolvedValue([{ type: 'دخل', _sum: { amount: dec('0.2') } }]);
+    db.financeTransaction.groupBy.mockResolvedValue([{ type: 'income', _sum: { amount: dec('0.2') } }]);
     await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', 0.3);
     expect(asStrings(db.tillShift.updateMany.mock.calls[0][0].data)).toMatchObject({ expectedEndingCash: '0.3', discrepancy: '0' });
   });
