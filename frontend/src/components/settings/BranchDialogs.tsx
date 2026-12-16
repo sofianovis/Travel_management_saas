@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
@@ -23,30 +24,32 @@ export function BranchFormDialog({ open, branch, onClose }: { open: boolean; bra
 }
 
 function BranchForm({ branch, onDone }: { branch: BranchRow | null; onDone: () => void }) {
+  const t = useTranslations("settings.branches");
+  const common = useTranslations("common");
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(branchSchema), defaultValues: toBranchValues(branch) });
 
   const onSubmit = handleSubmit(async (values) => {
     const save = () => (branch ? api.patch(`/settings/branches/${branch.id}`, values) : api.post("/settings/branches", values));
-    const result = await run(save, { success: branch ? "تم حفظ الفرع" : "تمت إضافة الفرع", invalidate: TEAM_KEYS });
+    const result = await run(save, { success: branch ? t("saved") : t("added"), invalidate: TEAM_KEYS });
     if (result.ok) onDone();
   });
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{branch ? `تعديل ${branch.name}` : "إضافة فرع"}</DialogTitle>
-        <DialogDescription>يرى موظفو الفرع حجوزات فرعهم وحركاته المالية فقط.</DialogDescription>
+        <DialogTitle>{branch ? t("edit", { name: branch.name }) : t("add")}</DialogTitle>
+        <DialogDescription>{t("formHelp")}</DialogDescription>
       </DialogHeader>
-      <TextField control={control} name="name" label="اسم الفرع" maxLength={100} autoComplete="off" />
-      <TextField control={control} name="address" label="العنوان (اختياري)" maxLength={300} autoComplete="off" />
-      <TextField control={control} name="phone" label="الهاتف (اختياري)" type="tel" dir="ltr" maxLength={20} autoComplete="off" />
+      <TextField control={control} name="name" label={t("name")} maxLength={100} autoComplete="off" />
+      <TextField control={control} name="address" label={t("addressOptional")} maxLength={300} autoComplete="off" />
+      <TextField control={control} name="phone" label={t("phoneOptional")} type="tel" dir="ltr" maxLength={20} autoComplete="off" />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          رجوع
+          {common("back")}
         </Button>
         <Button type="submit" disabled={formState.isSubmitting}>
-          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} حفظ
+          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("save")}
         </Button>
       </DialogFooter>
     </form>
@@ -63,6 +66,8 @@ export function BranchEndDialog({ branch, onClose }: { branch: BranchRow | null;
 }
 
 function BranchEnd({ branch, onDone }: { branch: BranchRow; onDone: () => void }) {
+  const t = useTranslations("settings.branches");
+  const common = useTranslations("common");
   const run = useApiAction();
   const [busy, setBusy] = useState(false);
   const blocked = branch.activeStaff > 0;
@@ -71,7 +76,7 @@ function BranchEnd({ branch, onDone }: { branch: BranchRow; onDone: () => void }
     setBusy(true);
     const path = `/settings/branches/${branch.id}`;
     const result = await run(() => (branch.inUse ? api.post(`${path}/close`) : api.del(path)), {
-      success: branch.inUse ? `تم إغلاق الفرع «${branch.name}»` : `تم حذف الفرع «${branch.name}»`,
+      success: branch.inUse ? t("closedDone", { name: branch.name }) : t("deletedDone", { name: branch.name }),
       invalidate: TEAM_KEYS,
     });
     setBusy(false);
@@ -81,24 +86,18 @@ function BranchEnd({ branch, onDone }: { branch: BranchRow; onDone: () => void }
   return (
     <>
       <DialogHeader>
-        <DialogTitle>
-          {branch.inUse ? "إغلاق" : "حذف"} الفرع «{branch.name}»؟
-        </DialogTitle>
+        <DialogTitle>{t(branch.inUse ? "closeTitle" : "deleteTitle", { name: branch.name })}</DialogTitle>
         <DialogDescription>
-          {blocked
-            ? `ما زال فيه موظفون (${branch.activeStaff}). انقلهم إلى فرع آخر من تبويب «الموظفون»، ثم أغلقه.`
-            : branch.inUse
-              ? "تبقى حجوزاته وحركاته باسمه، ولا يُسجل فيه شيء جديد. يمكنك إعادة فتحه في أي وقت."
-              : "لم يُسجل في هذا الفرع شيء بعد، فيُحذف نهائياً."}
+          {blocked ? t("blocked", { count: branch.activeStaff }) : branch.inUse ? t("closeHelp") : t("deleteHelp")}
         </DialogDescription>
       </DialogHeader>
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
-          رجوع
+          {common("back")}
         </Button>
         {!blocked && (
           <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>
-            {busy && <Loader2 className="animate-spin" aria-hidden />} {branch.inUse ? "إغلاق الفرع" : "حذف الفرع"}
+            {busy && <Loader2 className="animate-spin" aria-hidden />} {branch.inUse ? t("submitClose") : t("submitDelete")}
           </Button>
         )}
       </DialogFooter>

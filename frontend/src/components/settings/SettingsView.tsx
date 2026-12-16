@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "use-intl";
 import { Building2, History, KeyRound, Settings, Store, Users } from "lucide-react";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -25,10 +26,11 @@ export function SettingsView() {
 }
 
 function OwnAccount() {
+  const t = useTranslations("settings.tabs");
   return (
     <div className="mx-auto max-w-6xl">
       <h1 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-800">
-        <KeyRound className="text-primary" aria-hidden /> حسابي
+        <KeyRound className="text-primary" aria-hidden /> {t("account")}
       </h1>
       <AccountPanel />
     </div>
@@ -37,6 +39,7 @@ function OwnAccount() {
 
 /** The open tab is in the URL, so a reload or a shared link shows the same one. */
 function AdminSettings() {
+  const t = useTranslations("settings");
   const router = useRouter();
   const pathname = usePathname();
   const tab = oneOf(useSearchParams().get("tab"), TABS, "agency");
@@ -51,9 +54,9 @@ function AdminSettings() {
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
         <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-          <Settings className="text-primary" aria-hidden /> الإعدادات
+          <Settings className="text-primary" aria-hidden /> {t("title")}
         </h1>
-        <p className="mt-1 text-sm text-muted-foreground">بيانات الوكالة وفروعها وحسابات الموظفين وسجل النشاطات.</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       <Tabs value={tab} onValueChange={(next) => router.replace(next === "agency" ? pathname : `${pathname}?tab=${next}`, { scroll: false })}>
@@ -61,22 +64,22 @@ function AdminSettings() {
           ref={tabList}
           variant="line"
           className="mb-4 w-full justify-start gap-1 overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto"
-          aria-label="أقسام الإعدادات"
+          aria-label={t("sections")}
         >
           <TabsTrigger value="agency" className="flex-none px-3 py-2">
-            <Building2 aria-hidden /> بيانات الوكالة
+            <Building2 aria-hidden /> {t("tabs.agency")}
           </TabsTrigger>
           <TabsTrigger value="branches" className="flex-none px-3 py-2">
-            <Store aria-hidden /> الفروع
+            <Store aria-hidden /> {t("tabs.branches")}
           </TabsTrigger>
           <TabsTrigger value="staff" className="flex-none px-3 py-2">
-            <Users aria-hidden /> الموظفون
+            <Users aria-hidden /> {t("tabs.staff")}
           </TabsTrigger>
           <TabsTrigger value="activity" className="flex-none px-3 py-2">
-            <History aria-hidden /> سجل النشاطات
+            <History aria-hidden /> {t("tabs.activity")}
           </TabsTrigger>
           <TabsTrigger value="account" className="flex-none px-3 py-2">
-            <KeyRound aria-hidden /> حسابي
+            <KeyRound aria-hidden /> {t("tabs.account")}
           </TabsTrigger>
         </TabsList>
 

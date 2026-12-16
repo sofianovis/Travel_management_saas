@@ -2,6 +2,7 @@
 
 import { Section } from "@/components/data/Section";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useTranslations } from "use-intl";
 import { Search, X } from "lucide-react";
 import { DateFilter } from "@/components/data/DateFilter";
 import { FilterSelect } from "@/components/data/FilterSelect";
@@ -14,7 +15,7 @@ import { useActivityPage, useStaff, type ActivityListParams } from "@/lib/api/qu
 import { formatDateTime } from "@/lib/format";
 import { DATE_ONLY_PATTERN } from "@/lib/forms/rules";
 import { pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
-import { ROLE_LABELS } from "@/lib/session";
+import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { cn } from "cn";
 
 const NO_FILTERS = { search: "", userId: "", from: "", to: "" } as const;
@@ -50,6 +51,9 @@ function useListParams(): [ActivityListParams, (next: Partial<ActivityListParams
 
 /** Who did what, newest first. */
 export function ActivityPanel() {
+  const t = useTranslations("settings.activity");
+  const labels = useTranslations("labels");
+  const stored = useStoredLabels();
   const [params, setParams] = useListParams();
   const { data, isPending, isFetching } = useActivityPage(params);
   const { data: staff = [] } = useStaff();
@@ -58,7 +62,7 @@ export function ActivityPanel() {
   const filtered = !!(params.search || params.userId || params.from || params.to);
 
   return (
-    <Section title="سجل النشاطات" description="ما سجله الموظفون وغيّروه، من الأحدث إلى الأقدم. لا يمكن تعديله.">
+    <Section title={t("title")} description={t("description")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 p-5">
         <div className="relative w-full md:w-72">
           <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -66,23 +70,23 @@ export function ActivityPanel() {
             type="search"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
-            placeholder="النشاط، رقم الحجز، الاسم..."
-            aria-label="البحث في سجل النشاطات"
+            placeholder={t("searchHint")}
+            aria-label={t("search")}
             className="ps-9"
           />
         </div>
         <FilterSelect
-          label="الموظف"
-          allLabel="كل الموظفين"
+          label={t("person")}
+          allLabel={t("everyone")}
           value={params.userId}
-          options={staff.map((user) => ({ value: user.id, label: user.isActive ? user.name : `${user.name} (سابق)` }))}
+          options={staff.map((user) => ({ value: user.id, label: user.isActive ? user.name : t("former", { name: user.name }) }))}
           onChange={(userId) => setParams({ userId, page: 1 })}
         />
-        <DateFilter label="من" value={params.from} onChange={(from) => setParams({ from, page: 1 })} />
-        <DateFilter label="إلى" value={params.to} onChange={(to) => setParams({ to, page: 1 })} />
+        <DateFilter label={t("from")} value={params.from} onChange={(from) => setParams({ from, page: 1 })} />
+        <DateFilter label={t("to")} value={params.to} onChange={(to) => setParams({ to, page: 1 })} />
         {filtered && (
           <Button variant="ghost" size="sm" onClick={() => setParams({ ...NO_FILTERS, page: 1 })}>
-            <X aria-hidden /> مسح التصفية
+            <X aria-hidden /> {t("clear")}
           </Button>
         )}
       </div>
@@ -98,9 +102,9 @@ export function ActivityPanel() {
           {data.items.map((entry) => (
             <li key={entry.id} className="px-5 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-bold text-gray-800">{entry.user?.name ?? "مستخدم محذوف"}</span>
-                {entry.user && <span className="text-xs text-muted-foreground">{ROLE_LABELS[entry.user.role]}</span>}
-                <Badge variant="secondary">{entry.action}</Badge>
+                <span className="font-bold text-gray-800">{entry.user?.name ?? t("deletedUser")}</span>
+                {entry.user && <span className="text-xs text-muted-foreground">{labels(`role.${entry.user.role}`)}</span>}
+                <Badge variant="secondary">{stored.action(entry.action)}</Badge>
                 <time dateTime={entry.createdAt} dir="ltr" className="ms-auto text-xs text-muted-foreground">
                   {formatDateTime(entry.createdAt)}
                 </time>
@@ -110,7 +114,7 @@ export function ActivityPanel() {
           ))}
         </ul>
       ) : (
-        <p className="py-12 text-center text-muted-foreground">{filtered ? "لا توجد نشاطات مطابقة." : "لا توجد نشاطات مسجلة بعد."}</p>
+        <p className="py-12 text-center text-muted-foreground">{filtered ? t("noMatch") : t("empty")}</p>
       )}
       {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
     </Section>

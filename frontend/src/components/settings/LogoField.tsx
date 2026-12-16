@@ -2,15 +2,18 @@
 
 import { useId, useState } from "react";
 import { useController, type Control } from "react-hook-form";
+import { useTranslations } from "use-intl";
 import { ImageIcon, Loader2, Trash2, Upload } from "lucide-react";
 import { SecureImage } from "@/components/SecureImage";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
+import { tr } from "@/lib/i18n/browser";
 import { uploadFile } from "@/lib/files";
 import type { AgencyFormValues } from "@/lib/forms/settings";
 
 /** The agency's logo. The file is uploaded when chosen; saving the form attaches it. */
 export function LogoField({ control }: { control: Control<AgencyFormValues> }) {
+  const t = useTranslations("settings.logo");
   const id = useId();
   const { field } = useController({ control, name: "logoFileId" });
   const [uploading, setUploading] = useState(false);
@@ -24,7 +27,7 @@ export function LogoField({ control }: { control: Control<AgencyFormValues> }) {
       const saved = await uploadFile(file, "agency_logo", file.name);
       field.onChange(saved.id);
     } catch (err) {
-      setError(errorMessage(err, "تعذر رفع الشعار"));
+      setError(errorMessage(err, tr("settings.logo.failed")));
     }
     setUploading(false);
   };
@@ -34,10 +37,10 @@ export function LogoField({ control }: { control: Control<AgencyFormValues> }) {
       <div className="flex h-28 items-center justify-center">
         {uploading ? (
           <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" aria-hidden /> جارٍ رفع الشعار...
+            <Loader2 className="size-4 animate-spin" aria-hidden /> {t("uploading")}
           </p>
         ) : field.value ? (
-          <SecureImage fileId={field.value} alt="شعار الوكالة" className="max-h-28 min-h-12 min-w-12 object-contain" />
+          <SecureImage fileId={field.value} alt={t("alt")} className="max-h-28 min-h-12 min-w-12 object-contain" />
         ) : (
           <ImageIcon className="size-10 text-muted-foreground" aria-hidden />
         )}
@@ -58,16 +61,16 @@ export function LogoField({ control }: { control: Control<AgencyFormValues> }) {
         />
         <Button asChild variant="outline" size="sm" className="cursor-pointer peer-focus-visible:ring-3 peer-focus-visible:ring-ring/50">
           <label htmlFor={id}>
-            <Upload aria-hidden /> {field.value ? "تغيير الشعار" : "رفع الشعار"}
+            <Upload aria-hidden /> {field.value ? t("change") : t("upload")}
           </label>
         </Button>
         {field.value && !uploading && (
           <Button type="button" variant="ghost" size="sm" onClick={() => field.onChange("")}>
-            <Trash2 aria-hidden /> إزالة
+            <Trash2 aria-hidden /> {t("remove")}
           </Button>
         )}
       </div>
-      <p className="text-xs text-muted-foreground">PNG أو JPG أو WebP، حتى 5 ميغابايت.</p>
+      <p className="text-xs text-muted-foreground">{t("help")}</p>
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {error}

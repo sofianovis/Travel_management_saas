@@ -3,6 +3,7 @@
 import { Section } from "@/components/data/Section";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState, type ReactNode } from "react";
+import { useTranslations } from "use-intl";
 import { Edit2, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Badge } from "@/components/ui/badge";
@@ -10,13 +11,14 @@ import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import { isAgencyAdmin, useBranches, useStaff } from "@/lib/api/queries";
 import type { StaffUser } from "@/lib/api/types";
-import { ROLE_LABELS } from "@/lib/session";
 import { DeactivateDialog, ReactivateDialog, StaffFormDialog } from "./StaffDialogs";
 
 type OpenDialog = { kind: "create" } | { kind: "edit" | "deactivate" | "reactivate"; user: StaffUser };
 
 /** Staff accounts: add, edit, deactivate, and bring former staff back. */
 export function StaffPanel() {
+  const t = useTranslations("settings.staff");
+  const common = useTranslations("common");
   const me = useSessionUser();
   const { data: staff, isPending } = useStaff();
   useBranches(); // loaded by the time a dialog offers them
@@ -32,15 +34,21 @@ export function StaffPanel() {
   const activeActions = (user: StaffUser) =>
     manageable(user) && (
       <>
-        <Button variant="ghost" size="icon" aria-label={`تعديل ${user.name}`} title="تعديل" onClick={() => setDialog({ kind: "edit", user })}>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label={t("edit", { name: user.name })}
+          title={common("edit")}
+          onClick={() => setDialog({ kind: "edit", user })}
+        >
           <Edit2 aria-hidden />
         </Button>
         {user.id !== me.id && (
           <Button
             variant="ghost"
             size="icon"
-            aria-label={`تعطيل حساب ${user.name}`}
-            title="تعطيل الحساب"
+            aria-label={t("deactivateLabel", { name: user.name })}
+            title={t("deactivate")}
             onClick={() => setDialog({ kind: "deactivate", user })}
           >
             <UserX aria-hidden />
@@ -52,18 +60,18 @@ export function StaffPanel() {
   const formerActions = (user: StaffUser) =>
     manageable(user) && (
       <Button variant="outline" size="sm" onClick={() => setDialog({ kind: "reactivate", user })}>
-        <UserCheck aria-hidden /> إعادة التفعيل
+        <UserCheck aria-hidden /> {t("reactivate")}
       </Button>
     );
 
   return (
     <div className="space-y-5">
       <Section
-        title="الموظفون"
-        description="المدير يرى كل الفروع ويدير الإعدادات. مدير الفرع والموظف يعملان في فرعهما فقط."
+        title={t("title")}
+        description={t("description")}
         action={
           <Button onClick={() => setDialog({ kind: "create" })}>
-            <UserPlus aria-hidden /> إضافة موظف
+            <UserPlus aria-hidden /> {t("add")}
           </Button>
         }
       >
@@ -71,7 +79,7 @@ export function StaffPanel() {
       </Section>
 
       {former.length > 0 && (
-        <Section title="موظفون سابقون" description="لا يستطيعون الدخول، ويبقى ما سجلوه بأسمائهم.">
+        <Section title={t("former")} description={t("formerHelp")}>
           <StaffTable users={former} actions={formerActions} />
         </Section>
       )}
@@ -84,14 +92,16 @@ export function StaffPanel() {
 }
 
 function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; loading?: boolean; actions: (user: StaffUser) => ReactNode }) {
+  const t = useTranslations("settings.staff");
+  const labels = useTranslations("labels");
   const me = useSessionUser();
   return (
     <CardTable>
       <CardTableHeader>
-        <TableHead className="ps-6">الموظف</TableHead>
-        <TableHead>الفرع</TableHead>
-        <TableHead>الصلاحية</TableHead>
-        <TableHead className="text-center">الإجراءات</TableHead>
+        <TableHead className="ps-6">{t("person")}</TableHead>
+        <TableHead>{t("branch")}</TableHead>
+        <TableHead>{t("role")}</TableHead>
+        <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
       <CardTableBody>
         {loading && <CardTableStatus loading columns={4} rows={1} empty={null} />}
@@ -99,17 +109,17 @@ function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; l
           <CardRow key={user.id}>
             <CardCell layout="title" className="ps-6">
               <p className="font-bold">
-                {user.name} {user.id === me.id && <span className="font-normal text-muted-foreground">(أنت)</span>}
+                {user.name} {user.id === me.id && <span className="font-normal text-muted-foreground">{t("you")}</span>}
               </p>
               <p className="text-xs text-muted-foreground">
                 <bdi dir="ltr">{user.email}</bdi>
               </p>
             </CardCell>
-            <CardCell label="الفرع">
-              {user.branch?.name ?? (isAgencyAdmin(user) ? "كل الفروع" : <span className="text-destructive">بدون فرع</span>)}
+            <CardCell label={t("branch")}>
+              {user.branch?.name ?? (isAgencyAdmin(user) ? t("allBranches") : <span className="text-destructive">{t("noBranch")}</span>)}
             </CardCell>
-            <CardCell label="الصلاحية">
-              <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{ROLE_LABELS[user.role]}</Badge>
+            <CardCell label={t("role")}>
+              <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{labels(`role.${user.role}`)}</Badge>
             </CardCell>
             <CardCell layout="actions">
               <div className="flex justify-center gap-1">{actions(user)}</div>
