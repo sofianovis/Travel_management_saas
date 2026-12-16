@@ -3,6 +3,7 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import { FileText, Paperclip, Upload, User } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { SecureImage } from "@/components/SecureImage";
 import { Button } from "@/components/ui/button";
 import type { Customer } from "@/lib/api/types";
@@ -25,6 +26,8 @@ export function CustomerFilesPanel({
   initial: Customer | null;
   onUploadingChange: (uploading: boolean) => void;
 }) {
+  const t = useTranslations("customers.files");
+  const common = useTranslations("common");
   const [files, setFiles] = useState<Record<Kind, StoredFileSummary | null>>({
     photo: initial?.photoFile ?? null,
     passport: initial?.passportFile ?? null,
@@ -46,7 +49,7 @@ export function CustomerFilesPanel({
     try {
       setFile(kind, await run());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "تعذر رفع الملف");
+      setError(err instanceof Error ? err.message : common("files.uploadFailed"));
     } finally {
       setUploading(null);
       onUploadingChange(false);
@@ -77,12 +80,12 @@ export function CustomerFilesPanel({
     <div className="space-y-6">
       <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
         <Paperclip className="mt-1 text-blue-500" size={20} aria-hidden />
-        <p className="text-xs text-blue-800">ارفع صورة الجواز والصورة الشخصية (خلفية بيضاء) لاستعمالهما لاحقاً في طلبات التأشيرة.</p>
+        <p className="text-xs text-blue-800">{t("intro")}</p>
       </div>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <Slot
-          label="صورة جواز السفر"
-          hint="صورة أو PDF، حتى 5 ميغابايت"
+          label={t("passport")}
+          hint={t("passportHint")}
           accept="image/jpeg,image/png,image/webp,application/pdf"
           busy={uploading === "passport"}
           disabled={uploading !== null}
@@ -93,14 +96,14 @@ export function CustomerFilesPanel({
             isPdf(file) ? (
               <FileText className="mb-2 text-red-400" size={32} aria-hidden />
             ) : (
-              <SecureImage fileId={file.id} alt="معاينة صورة الجواز" className="mb-2 h-16 w-auto rounded border-2 border-green-500 object-contain" />
+              <SecureImage fileId={file.id} alt={t("passportAlt")} className="mb-2 h-16 w-auto rounded border-2 border-green-500 object-contain" />
             )
           }
           emptyIcon={<Upload className="mb-2 text-gray-500" size={32} aria-hidden />}
         />
         <Slot
-          label="الصورة الشمسية (خلفية بيضاء)"
-          hint="JPG أو PNG أو WebP"
+          label={t("photo")}
+          hint={t("photoHint")}
           accept="image/jpeg,image/png,image/webp"
           busy={uploading === "photo"}
           disabled={uploading !== null}
@@ -108,7 +111,7 @@ export function CustomerFilesPanel({
           onRemove={() => setFile("photo", null)}
           file={files.photo}
           preview={(file) => (
-            <SecureImage fileId={file.id} alt="معاينة الصورة الشخصية" className="mb-2 size-16 rounded-full border-2 border-green-500 object-cover" />
+            <SecureImage fileId={file.id} alt={t("photoAlt")} className="mb-2 size-16 rounded-full border-2 border-green-500 object-cover" />
           )}
           emptyIcon={<User className="mb-2 text-gray-500" size={32} aria-hidden />}
         />
@@ -145,11 +148,13 @@ function Slot({
   onChange: (e: ChangeEvent<HTMLInputElement>) => void;
   onRemove: () => void;
 }) {
+  const t = useTranslations("customers.files");
+  const common = useTranslations("common");
   return (
     <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50 p-6 text-center">
       {busy ? (
         <p className="animate-pulse text-sm font-bold text-gray-500" role="status">
-          جارٍ الرفع...
+          {common("files.uploading")}
         </p>
       ) : file ? (
         <>
@@ -159,7 +164,7 @@ function Slot({
             {file.originalName}
           </p>
           <Button type="button" variant="link" size="xs" onClick={onRemove} className="mt-1 text-red-600">
-            إزالة
+            {common("remove")}
           </Button>
         </>
       ) : (
@@ -170,7 +175,7 @@ function Slot({
         </>
       )}
       <label className="mt-3">
-        <span className="sr-only">{`اختيار ملف: ${label}`}</span>
+        <span className="sr-only">{t("choose", { label })}</span>
         <input
           type="file"
           accept={accept}

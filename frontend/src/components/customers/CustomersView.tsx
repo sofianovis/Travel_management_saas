@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, Loader2, Search, UserPlus, Users } from "lucide-react";
+import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import {
@@ -23,15 +24,13 @@ import { api, errorMessage } from "@/lib/api/client";
 import { isAgencyAdmin, queryKeys, useApiAction, useCustomerPage, type CustomerListParams } from "@/lib/api/queries";
 import type { Customer, CustomerType } from "@/lib/api/types";
 import { CUSTOMER_TYPES } from "@/lib/api/values";
-import { CUSTOMER_TYPE_OPTIONS } from "@/lib/labels";
+import { useOptions } from "@/lib/i18n/use-options";
 import { exportCustomersCsv } from "./customer-utils";
 import { CustomerFormDialog, type CustomerFormTarget } from "./CustomerFormDialog";
 import { CustomerProfileDialog } from "./CustomerProfileDialog";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { CustomerStats } from "./CustomerStats";
 import { CustomerTable } from "./CustomerTable";
-
-const TYPE_CHOICES: Array<{ value: CustomerType | ""; label: string }> = [{ value: "", label: "الكل" }, ...CUSTOMER_TYPE_OPTIONS];
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams>) => void] {
@@ -60,6 +59,10 @@ function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams
 
 /** The customers page (CRM): counts, filters, the paged table and the customer dialogs. */
 export function CustomersView() {
+  const t = useTranslations("customers");
+  const common = useTranslations("common");
+  const options = useOptions();
+  const types: Array<{ value: CustomerType | ""; label: string }> = [{ value: "", label: common("all") }, ...options("customerType", CUSTOMER_TYPES)];
   const user = useSessionUser();
   const run = useApiAction();
   const [params, setParams] = useListParams();
@@ -77,7 +80,7 @@ export function CustomersView() {
     if (!deleting) return;
     // The API refuses customers with bookings, payments or Umrah places (409) and explains why.
     const result = await run(() => api.del(`/customers/${deleting.id}`), {
-      success: `تم حذف ${deleting.name}`,
+      success: t("delete.done", { name: deleting.name }),
       invalidate: [queryKeys.customers],
     });
     if (result.ok) setDeleting(null);
@@ -87,9 +90,9 @@ export function CustomersView() {
     setExporting(true);
     try {
       const count = await exportCustomersCsv({ search: params.search, type: params.type });
-      toast.success(`تم تصدير ${count} عميل`);
+      toast.success(t("exported", { count }));
     } catch (err) {
-      toast.error(errorMessage(err, "تعذر تصدير العملاء"));
+      toast.error(errorMessage(err, t("exportFailed")));
     } finally {
       setExporting(false);
     }
@@ -100,33 +103,33 @@ export function CustomersView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Users className="text-primary" aria-hidden /> إدارة علاقات العملاء (CRM)
+            <Users className="text-primary" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">قاعدة بيانات المسافرين والشركات وجوازات السفر.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-            {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} تصدير Excel
+            {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
           </Button>
           <Button onClick={() => setFormTarget({ kind: "create" })}>
-            <UserPlus aria-hidden /> إضافة عميل
+            <UserPlus aria-hidden /> {t("add")}
           </Button>
         </div>
       </div>
 
       <CustomerStats />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label="قائمة العملاء">
+      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
         <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
-          <ChoiceButtons label="نوع العميل" options={TYPE_CHOICES} value={params.type} onChange={(type) => setParams({ type, page: 1 })} />
+          <ChoiceButtons label={t("type")} options={types} value={params.type} onChange={(type) => setParams({ type, page: 1 })} />
           <div className="relative w-full md:w-96">
             <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
-              placeholder="الاسم (عربي/لاتيني)، الهاتف، الجواز، الهوية، البريد..."
-              aria-label="البحث في العملاء"
+              placeholder={t("searchHint")}
+              aria-label={t("search")}
               className="ps-9"
             />
           </div>
@@ -156,13 +159,11 @@ export function CustomersView() {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>حذف {deleting?.name}؟</AlertDialogTitle>
-            <AlertDialogDescription>
-              يُحذف الملف وصورته وصورة جوازه نهائياً. لا يمكن حذف عميل له حجوزات أو مدفوعات أو مقاعد عمرة.
-            </AlertDialogDescription>
+            <AlertDialogTitle>{t("delete.title", { name: deleting?.name ?? "" })}</AlertDialogTitle>
+            <AlertDialogDescription>{t("delete.body")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>إلغاء</AlertDialogCancel>
+            <AlertDialogCancel>{common("cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={(e) => {
@@ -171,7 +172,7 @@ export function CustomersView() {
                 void confirmDelete();
               }}
             >
-              حذف
+              {common("delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

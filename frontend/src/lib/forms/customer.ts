@@ -1,11 +1,22 @@
 import { z } from "zod";
 import type { Customer } from "@/lib/api/types";
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
+import { tr } from "../i18n/browser";
 import { optionalDate, optionalEmail, optionalPhone, optionalText, requiredPhone, requiredText } from "./fields";
 
-/** Tags the agency uses on customers. The blacklist tag also blocks Umrah bookings in the API. */
+/**
+ * Tags the agency uses on customers, stored as they are and shown through
+ * useStoredLabels(). The blacklist tag also blocks Umrah bookings in the API.
+ */
 export const BLACKLIST_TAG = "محظور (Blacklist)";
 export const CUSTOMER_TAGS = ["VIP", BLACKLIST_TAG, "معتمر وفي", "عائلة"] as const;
+/** Stored tag -> its name in the "labels.customerTag" texts. */
+export const TAG_KEYS = {
+  VIP: "vip",
+  [BLACKLIST_TAG]: "blacklist",
+  "معتمر وفي": "loyal",
+  عائلة: "family",
+} as const satisfies Record<(typeof CUSTOMER_TAGS)[number], string>;
 
 const followUp = z.object({
   id: z.string(),
@@ -22,8 +33,8 @@ export type FollowUpValue = z.infer<typeof followUp>;
  */
 export const customerSchema = z.object({
   type: z.enum(CUSTOMER_TYPES),
-  firstName: requiredText("الاسم", { max: 100 }),
-  lastName: requiredText("اللقب", { max: 100 }),
+  firstName: requiredText(() => tr("customers.form.firstNameRule"), { max: 100 }),
+  lastName: requiredText(() => tr("customers.form.lastNameRule"), { max: 100 }),
   firstNameLatin: optionalText(100),
   lastNameLatin: optionalText(100),
   gender: z.enum(GENDERS),
@@ -66,7 +77,8 @@ export const emptyCustomer: CustomerFormValues = {
   wilaya: "",
   dateOfBirth: "",
   placeOfBirth: "",
-  nationality: "جزائري",
+  // The form fills in "Algerian" in the reader's language.
+  nationality: "",
   nin: "",
   passport: "",
   passportIssue: "",

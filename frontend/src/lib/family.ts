@@ -1,7 +1,22 @@
 import type { Customer, CustomerSummary } from "./api/types";
 
+/** Stored as they are; shown through useStoredLabels(). */
 export const FAMILY_RELATIONS = ["زوجة", "زوج", "ابن", "ابنة", "أب", "أم", "أخ", "أخت", "قريب"] as const;
 export const FAMILY_HEAD = "رب العائلة";
+
+/** Stored relation -> its name in the "labels.familyRelation" texts. */
+export const RELATION_KEYS = {
+  [FAMILY_HEAD]: "head",
+  زوجة: "wife",
+  زوج: "husband",
+  ابن: "son",
+  ابنة: "daughter",
+  أب: "father",
+  أم: "mother",
+  أخ: "brother",
+  أخت: "sister",
+  قريب: "relative",
+} as const satisfies Record<(typeof FAMILY_RELATIONS)[number] | typeof FAMILY_HEAD, string>;
 
 /**
  * A family is the customers sharing one `familyId`: the id of the customer

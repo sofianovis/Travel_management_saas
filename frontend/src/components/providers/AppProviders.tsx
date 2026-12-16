@@ -1,7 +1,7 @@
 "use client";
 
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Direction } from "radix-ui";
 import { toast, Toaster } from "sonner";
 import { IntlProvider } from "use-intl";
@@ -76,7 +76,15 @@ export function AppProviders({ language, messages, children }: { language: Langu
       <Direction.Provider dir={direction}>
         <QueryClientProvider client={client}>
           {children}
-          <Toaster dir={direction} position="top-center" richColors closeButton toastOptions={{ className: "font-sans" }} />
+          <Toaster
+            dir={direction}
+            position="top-center"
+            richColors
+            closeButton
+            toastOptions={{ className: "font-sans" }}
+            // The default red is slightly too light to read easily (contrast 4.3).
+            style={{ "--error-text": "var(--color-red-700)" } as CSSProperties}
+          />
         </QueryClientProvider>
       </Direction.Provider>
     </IntlProvider>
