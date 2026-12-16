@@ -20,6 +20,9 @@ export const formatDateTime = (timestamp: string) => {
   return `${algiersDay.format(at)} ${algiersTime.format(at)}`;
 };
 
+/** An account number in its printed groups: bank, branch, account, key. */
+export const formatRib = (rib: string) => rib.replace(/^(\d{3})(\d{5})(\d{10})(\d{2})$/, "$1 $2 $3 $4");
+
 /** Whole days from today to a "YYYY-MM-DD" date; negative when it has passed. */
 export const daysUntil = (date: string, today = businessToday()) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
 

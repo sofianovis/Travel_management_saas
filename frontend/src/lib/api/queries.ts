@@ -29,7 +29,7 @@ import type {
   BookingStatus,
   BookingSummary,
   BookingType,
-  Branch,
+  BranchRow,
   CurrentShift,
   Customer,
   CustomerDetail,
@@ -151,8 +151,9 @@ export const useAgencySettings = () =>
   useQuery({ queryKey: queryKeys.settings, queryFn: () => api.get<AgencySettings>("/settings") });
 
 export const useBranches = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.branches, queryFn: list<Branch>("/settings/branches"), enabled });
+  useQuery({ queryKey: queryKeys.branches, queryFn: list<BranchRow>("/settings/branches"), enabled });
 
+/** Active accounts, then former staff (`isActive: false`). */
 export const useStaff = (enabled = true) =>
   useQuery({ queryKey: queryKeys.staff, queryFn: list<StaffUser>("/settings/users"), enabled });
 
@@ -335,8 +336,22 @@ export const useShifts = (page: number) =>
     placeholderData: keepPreviousData,
   });
 
-export const useActivity = (enabled = true) =>
-  useQuery({ queryKey: queryKeys.activity, queryFn: list<ActivityEntry>("/activity"), enabled });
+/** Filters of the activity log; they also live in the page URL. */
+export interface ActivityListParams {
+  page: number;
+  search: string;
+  userId: string;
+  from: string;
+  to: string;
+}
+
+/** One page of the agency's activity log (admins). */
+export const useActivityPage = (params: ActivityListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.activity, "page", params],
+    queryFn: ({ signal }) => api.get<Page<ActivityEntry>>("/activity", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
 
 /** Reference lists change rarely: kept fresh for 10 minutes. */
 const REFERENCE_STALE = 10 * 60_000;

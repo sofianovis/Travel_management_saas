@@ -227,7 +227,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
           >
             <option value="">كافة الفروع</option>
             {branches.map(b => (
-              <option key={b.id} value={b.id}>{b.name}</option>
+              <option key={b.id} value={b.id}>{b.closedAt ? `${b.name} (مغلق)` : b.name}</option>
             ))}
           </select>
         )}

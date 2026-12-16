@@ -24,5 +24,8 @@ export const EMAIL_MAX_LENGTH = 254;
 /** Loose phone check: digits with optional +, spaces, dashes, dots, parentheses. */
 export const PHONE_PATTERN = /^\+?[0-9\s().-]{6,20}$/;
 
+/** An Algerian bank (RIB) or postal (RIP) account number: 20 digits. */
+export const RIB_PATTERN = /^[0-9]{20}$/;
+
 /** Calendar date as sent by `<input type="date">`. */
 export const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,7 +1,7 @@
 import { ThrottlerModule } from '@nestjs/throttler';
 
 /**
- * Rate limits for the public auth endpoints (audit S9). Counters live in
+ * Rate limits for every endpoint that checks a password (audit S9). Counters live in
  * memory: correct for one backend process.
  * `req.ip` is the client, not a proxy, when TRUST_PROXY names the proxy
  * (see main.ts).
@@ -13,9 +13,12 @@ const MINUTE = 60_000;
 /** Client IP as Express sees it. */
 const ipOf = (req: Record<string, any>): string => req.ip ?? req.socket?.remoteAddress ?? 'unknown';
 
-/** The email being tried, normalised so "A@x.dz " and "a@x.dz" share a counter. */
-const emailOf = (req: Record<string, any>): string =>
-  typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+/**
+ * The account being tried: the email, normalised so "A@x.dz " and "a@x.dz"
+ * share a counter, or the signed-in user (changing a password).
+ */
+const accountOf = (req: Record<string, any>): string =>
+  typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : (req.user?.userId ?? '');
 
 export const AuthThrottlerModule = ThrottlerModule.forRoot({
   errorMessage: 'محاولات كثيرة جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
@@ -24,7 +27,7 @@ export const AuthThrottlerModule = ThrottlerModule.forRoot({
     // but stops one machine from trying passwords across many accounts.
     { name: 'ip', ttl: 15 * MINUTE, limit: 30, getTracker: ipOf },
     // Per IP + account: stops guessing one account's password.
-    { name: 'account', ttl: 15 * MINUTE, limit: 10, getTracker: (req) => `${ipOf(req)}|${emailOf(req)}` },
+    { name: 'account', ttl: 15 * MINUTE, limit: 10, getTracker: (req) => `${ipOf(req)}|${accountOf(req)}` },
   ],
 });
 

@@ -63,7 +63,7 @@ describe('booking a family', () => {
 
   it('writes the price agreed for one pilgrim to the activity log', async () => {
     await new Promise((r) => setTimeout(r, 300)); // activity is written after the response
-    const entry = (await api.get('/activity', a.token)).json.find((e: { details: string }) => e.details.includes(bk.reference));
+    const entry = (await api.get('/activity', a.token)).json.items.find((e: { details: string }) => e.details.includes(bk.reference));
     expect(entry.details).toContain('الابن: 60000.5 د.ج بدل 100000');
     expect(entry.details).not.toContain('الأم');
   });

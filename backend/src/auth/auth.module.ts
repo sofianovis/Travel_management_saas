@@ -3,6 +3,8 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 import { AuthController } from './auth.controller.js';
 import { SessionController } from './session.controller.js';
+import { AccountController } from './account.controller.js';
+import { ActivityModule } from '../activity/activity.module.js';
 import { AuthService } from './auth.service.js';
 import { JwtStrategy } from './jwt.strategy.js';
 import { RefreshTokensService } from './refresh-tokens.service.js';
@@ -12,6 +14,7 @@ import { AuthThrottlerModule } from './auth-throttle.js';
 @Module({
   imports: [
     PassportModule,
+    ActivityModule,
     AuthThrottlerModule,
     // registerAsync: the secret is read when the module is instantiated,
     // after main.ts has validated the environment, never at import time.
@@ -22,7 +25,7 @@ import { AuthThrottlerModule } from './auth-throttle.js';
       }),
     }),
   ],
-  controllers: [AuthController, SessionController],
+  controllers: [AuthController, SessionController, AccountController],
   providers: [AuthService, JwtStrategy, RefreshTokensService],
   // JwtModule is exported so other modules (e.g. system-admin impersonation)
   // sign tokens with the same, single source of configuration.

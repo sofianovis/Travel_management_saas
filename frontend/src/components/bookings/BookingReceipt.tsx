@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { AgencyLines, AgencyTerms } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useAgencySettings } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
-import { businessToday, formatMoney } from "@/lib/format";
+import { businessToday, formatMoney, formatRib } from "@/lib/format";
 import { BOOKING_PAYMENT_STATUS_LABELS, BOOKING_STATUS_LABELS, BOOKING_TYPE_LABELS } from "@/lib/labels";
 import { remainingOf } from "./booking-utils";
 
@@ -12,7 +13,7 @@ import { remainingOf } from "./booking-utils";
 export function BookingReceipt({ booking, onDone }: { booking: Booking; onDone: () => void }) {
   const { data: settings, isPending } = useAgencySettings();
 
-  const due = remainingOf(booking);
+  const due = booking.status === "cancelled" ? 0 : remainingOf(booking);
   return (
     <PrintSheet title={booking.reference} ready={!isPending} onDone={onDone}>
       <div style={{ padding: 40, color: "#1F2937", background: "white" }}>
@@ -21,7 +22,7 @@ export function BookingReceipt({ booking, onDone }: { booking: Booking; onDone: 
             <div>
               <h1 style={{ color: "#DC2626", margin: 0, fontSize: 24 }}>إيصال حجز خدمات سياحية</h1>
               <p style={{ margin: "5px 0 0", fontSize: 16, fontWeight: "bold" }}>{settings?.agencyName}</p>
-              <p style={{ margin: "2px 0 0", color: "#6b7280", fontSize: 13 }}>{[settings?.address, settings?.phone].filter(Boolean).join(" · ")}</p>
+              <AgencyLines settings={settings} />
             </div>
             <div style={{ textAlign: "left" }}>
               <p style={{ margin: 0, fontWeight: "bold" }}>رقم الحجز: {booking.reference}</p>
@@ -52,6 +53,18 @@ export function BookingReceipt({ booking, onDone }: { booking: Booking; onDone: 
               <Item label={BOOKING_PAYMENT_STATUS_LABELS[booking.paymentStatus]}>{due > 0 ? `المتبقي: ${formatMoney(due)}` : "لا شيء متبقٍ"}</Item>
             )}
           </div>
+
+          {due > 0 && settings?.rib && (
+            <p style={{ margin: "0 0 20px", fontSize: 13 }}>
+              للدفع بتحويل بنكي: {settings.bankName && `${settings.bankName}، `}
+              رقم الحساب{" "}
+              <bdi dir="ltr" style={{ fontWeight: "bold" }}>
+                {formatRib(settings.rib)}
+              </bdi>
+              ، مع ذكر رقم الحجز {booking.reference}.
+            </p>
+          )}
+          <AgencyTerms settings={settings} />
 
           <p style={{ margin: "40px 0 0", textAlign: "center", fontSize: 12, color: "#9ca3af", borderTop: "1px solid #f3f4f6", paddingTop: 20 }}>
             إيصال إلكتروني لا يحتاج إلى توقيع.

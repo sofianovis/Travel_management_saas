@@ -1,0 +1,110 @@
+import { z } from "zod";
+import type { AgencySettings, Branch, StaffUser } from "@/lib/api/types";
+import { AGENCY_ASSIGNABLE_ROLES } from "@/lib/api/values";
+import { amountText, currentPassword, email, newPassword, optionalEmail, optionalPhone, optionalText, requiredText } from "./fields";
+import { PASSWORD_MIN_LENGTH, RIB_PATTERN } from "./rules";
+
+/** A full web address, as the API wants it; "" when there is none. */
+const optionalLink = z
+  .string()
+  .trim()
+  .max(300, "الرابط طويل جداً (الحد الأقصى 300 حرف)")
+  .refine(
+    (value) => value === "" || z.url({ protocol: /^https?$/, hostname: z.regexes.domain }).safeParse(value).success,
+    "الرابط غير صالح (يجب أن يبدأ بـ https://)",
+  );
+
+/** The agency's details (PATCH /settings). */
+export const agencySchema = z.object({
+  agencyName: requiredText("اسم الوكالة", { min: 2, max: 120 }),
+  phone: optionalPhone,
+  email: optionalEmail,
+  address: optionalText(300),
+  logoFileId: z.string(),
+  rc: optionalText(50),
+  nif: optionalText(50),
+  nis: optionalText(50),
+  nai: optionalText(50),
+  bankName: optionalText(120),
+  // Typed with or without spaces between the groups; the API stores the digits.
+  rib: z.string().refine((value) => value.trim() === "" || RIB_PATTERN.test(value.replace(/[\s-]/g, "")), "رقم الحساب (RIB / RIP) يتكون من 20 رقماً"),
+  monthlyTarget: amountText("الهدف الشهري", { positive: true }),
+  whatsapp: optionalPhone,
+  workingHours: optionalText(200),
+  facebookUrl: optionalLink,
+  instagramUrl: optionalLink,
+  bookingTerms: optionalText(3000),
+  cancellationPolicy: optionalText(3000),
+});
+
+export type AgencyFormValues = z.input<typeof agencySchema>;
+
+export const toAgencyValues = (s: AgencySettings): AgencyFormValues => ({
+  agencyName: s.agencyName,
+  phone: s.phone ?? "",
+  email: s.email ?? "",
+  address: s.address ?? "",
+  logoFileId: s.logoFileId ?? "",
+  rc: s.rc ?? "",
+  nif: s.nif ?? "",
+  nis: s.nis ?? "",
+  nai: s.nai ?? "",
+  bankName: s.bankName ?? "",
+  rib: s.rib ?? "",
+  monthlyTarget: String(s.monthlyTarget),
+  whatsapp: s.whatsapp ?? "",
+  workingHours: s.workingHours ?? "",
+  facebookUrl: s.facebookUrl ?? "",
+  instagramUrl: s.instagramUrl ?? "",
+  bookingTerms: s.bookingTerms ?? "",
+  cancellationPolicy: s.cancellationPolicy ?? "",
+});
+
+/** A branch (POST and PATCH /settings/branches). */
+export const branchSchema = z.object({
+  name: requiredText("اسم الفرع", { min: 2, max: 100 }),
+  address: optionalText(300),
+  phone: optionalPhone,
+});
+
+export type BranchFormValues = z.input<typeof branchSchema>;
+
+export const toBranchValues = (branch: Branch | null): BranchFormValues => ({
+  name: branch?.name ?? "",
+  address: branch?.address ?? "",
+  phone: branch?.phone ?? "",
+});
+
+/** A staff account (POST and PATCH /settings/users). On edit, an empty password keeps the current one. */
+export const staffSchema = (editing: boolean) =>
+  z
+    .object({
+      name: requiredText("اسم الموظف", { min: 2, max: 100 }),
+      email,
+      password: editing ? z.union([z.literal(""), newPassword], `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل`) : newPassword,
+      role: z.enum([...AGENCY_ASSIGNABLE_ROLES, "superadmin"]),
+      branchId: z.string(),
+    })
+    // The API shows nothing to staff without a branch; admins see them all.
+    .refine((v) => v.branchId !== "" || v.role === "admin" || v.role === "superadmin", {
+      path: ["branchId"],
+      message: "اختر الفرع الذي يعمل فيه الموظف",
+    });
+
+export type StaffFormValues = z.input<ReturnType<typeof staffSchema>>;
+
+export const toStaffValues = (user: StaffUser | null, branchId: string): StaffFormValues => ({
+  name: user?.name ?? "",
+  email: user?.email ?? "",
+  password: "",
+  role: user?.role ?? "employee",
+  branchId: user ? (user.branchId ?? "") : branchId,
+});
+
+/** The user's own password (POST /auth/password). */
+export const passwordSchema = z
+  .object({ currentPassword, newPassword, confirmation: z.string() })
+  .refine((v) => v.newPassword !== v.currentPassword, { path: ["newPassword"], message: "اختر كلمة مرور مختلفة عن الحالية" })
+  .refine((v) => v.confirmation === v.newPassword, { path: ["confirmation"], message: "كلمتا المرور غير متطابقتين" });
+
+export type PasswordFormValues = z.input<typeof passwordSchema>;

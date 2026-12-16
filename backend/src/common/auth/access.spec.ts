@@ -96,6 +96,22 @@ describe('delete rights on business records (decision: admins only)', () => {
       expect(rolesGuardAllows(controller, method, user('employee'))).toBe(false);
       expect(rolesGuardAllows(controller, method, user('admin'))).toBe(true);
     }
+    // Agency details, branches, staff accounts and the audit trail are the admins' alone.
+    const { SettingsController } = await import('../../settings/settings.controller.js');
+    const { BranchesController } = await import('../../settings/branches.controller.js');
+    const { StaffController } = await import('../../settings/staff.controller.js');
+    const { ActivityController } = await import('../../activity/activity.controller.js');
+    const adminOnly: [new (...args: never[]) => object, string[]][] = [
+      [SettingsController, ['updateSettings']], [ActivityController, ['findPage']],
+      [BranchesController, ['findAll', 'create', 'update', 'close', 'reopen', 'remove']],
+      [StaffController, ['findAll', 'create', 'update', 'deactivate', 'reactivate']],
+    ];
+    for (const [controller, methods] of adminOnly) {
+      for (const method of methods) {
+        expect(rolesGuardAllows(controller, method, user('branch_manager')), method).toBe(false);
+        expect(rolesGuardAllows(controller, method, user('admin')), method).toBe(true);
+      }
+    }
     // Booking, taking money and withdrawing a pilgrim are daily work: staff keep them.
     for (const method of ['book', 'recordPayment', 'withdraw', 'updatePilgrim']) {
       expect(rolesGuardAllows(UmrahController, method, user('employee'))).toBe(true);

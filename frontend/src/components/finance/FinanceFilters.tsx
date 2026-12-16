@@ -1,6 +1,7 @@
 "use client";
 
 import { Search, X } from "lucide-react";
+import { DateFilter } from "@/components/data/DateFilter";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,14 +76,5 @@ export function FinanceFilters({
         )}
       </div>
     </div>
-  );
-}
-
-function DateFilter({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return (
-    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-      {label}
-      <Input type="date" value={value} onChange={(e) => onChange(e.target.value)} className="h-8 w-36 bg-card" />
-    </label>
   );
 }

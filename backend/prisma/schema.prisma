@@ -43,8 +43,11 @@ model Branch {
   name      String
   address   String?
   phone     String?
-  isMain    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isMain    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  // Closed branches keep their records and name but take no new work.
+  // The main branch cannot be closed (CHECK Branch_main_open_check).
+  closedAt  DateTime?
 
   // Relations
   users               User[]
@@ -117,18 +120,29 @@ model AgencySettings {
   agencyId String @unique
   agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
-  agencyName    String      @default("وكالة النزلاء للسياحة والسفر")
-  phone         String?
-  address       String?
-  rc            String?
-  nif           String?
-  nis           String?
-  nai           String?
-  logoFileId    String?     @unique
-  logoFile      StoredFile? @relation("AgencyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
-  currency      String      @default("DZD")
-  monthlyTarget Decimal     @default(5000000) @db.Decimal(14, 2)
-  updatedAt     DateTime    @updatedAt
+  agencyName         String      @default("وكالة النزلاء للسياحة والسفر")
+  phone              String?
+  address            String?
+  rc                 String?
+  nif                String?
+  nis                String?
+  nai                String?
+  email              String?
+  // Printed on receipts that still have money due.
+  bankName           String?
+  rib                String? // 20 digits, no spaces (CHECK AgencySettings_rib_check)
+  whatsapp           String?
+  facebookUrl        String?
+  instagramUrl       String?
+  workingHours       String?
+  // Printed under booking receipts and Umrah contracts.
+  bookingTerms       String?
+  cancellationPolicy String?
+  logoFileId         String?     @unique
+  logoFile           StoredFile? @relation("AgencyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  currency           String      @default("DZD")
+  monthlyTarget      Decimal     @default(5000000) @db.Decimal(14, 2)
+  updatedAt          DateTime    @updatedAt
 }
 
 // ====================================================

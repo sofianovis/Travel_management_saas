@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { ActivityService } from '../activity/activity.service.js';
 import { RefreshTokensService } from './refresh-tokens.service.js';
 
 // The real bcrypt, with compare observable (ESM namespaces cannot be spied on).
@@ -26,6 +27,7 @@ async function serviceWith(user: ReturnType<typeof account> | null) {
     jwt as unknown as JwtService,
     prisma as unknown as PrismaService,
     refreshTokens as unknown as RefreshTokensService,
+    { record: vi.fn() } as unknown as ActivityService,
   );
   await service.onModuleInit();
   return { service, jwt };

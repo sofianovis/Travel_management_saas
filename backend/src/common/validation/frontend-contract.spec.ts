@@ -25,6 +25,7 @@ import {
   PERIODS,
 } from '../../bookings/dto/booking.dto.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
+import { RIB_PATTERN } from './fields.js';
 import { DATE_ONLY_PATTERN, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
 
 /**
@@ -113,7 +114,8 @@ describe('frontend form rules match the API', () => {
     expect(rules.RESERVED_SUBDOMAINS).toEqual(RESERVED_SUBDOMAINS);
   });
 
-  it('phone and date patterns', () => {
+  it('phone, bank account and date patterns', () => {
+    expect(String(rules.RIB_PATTERN)).toBe(String(RIB_PATTERN));
     expect(String(rules.PHONE_PATTERN)).toBe(String(PHONE_PATTERN));
     expect(String(rules.DATE_ONLY_PATTERN)).toBe(String(DATE_ONLY_PATTERN));
   });

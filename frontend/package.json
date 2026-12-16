@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell src/components/providers src/components/ui src/components/form src/components/auth src/components/customers src/components/bookings src/components/umrah src/components/payments src/components/data src/components/finance \"src/app/(dashboard)/layout.tsx\" \"src/app/(dashboard)/customers\" \"src/app/(dashboard)/bookings\" \"src/app/(dashboard)/hajj-umrah\" \"src/app/(dashboard)/finance\" src/app/layout.tsx src/app/login src/app/register",
+    "lint:ratchet": "eslint --max-warnings 0 src/lib src/components/shell src/components/providers src/components/ui src/components/form src/components/auth src/components/customers src/components/bookings src/components/umrah src/components/payments src/components/data src/components/finance src/components/settings \"src/app/(dashboard)/layout.tsx\" \"src/app/(dashboard)/customers\" \"src/app/(dashboard)/bookings\" \"src/app/(dashboard)/hajj-umrah\" \"src/app/(dashboard)/finance\" \"src/app/(dashboard)/settings\" src/app/layout.tsx src/app/login src/app/register",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

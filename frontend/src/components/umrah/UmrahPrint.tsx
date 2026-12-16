@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
+import { AgencyLines, AgencyTerms } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useAgencySettings } from "@/lib/api/queries";
 import type { AgencySettings, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
@@ -34,11 +35,10 @@ const CENTER: CSSProperties = { ...CELL, textAlign: "center" };
 const dateTime = (date: string | null, time: string | null) => (date ? <bdi dir="ltr">{[date, time].filter(Boolean).join(" ")}</bdi> : "—");
 
 function AgencyHeader({ settings }: { settings?: AgencySettings }) {
-  const contact = [settings?.address, settings?.phone].filter(Boolean).join(" · ");
   return (
     <>
       <h1 style={{ margin: 0, fontSize: 22 }}>{settings?.agencyName}</h1>
-      {contact && <p style={{ margin: "4px 0 0", fontSize: 12, color: "#444" }}>{contact}</p>}
+      <AgencyLines settings={settings} />
     </>
   );
 }
@@ -129,6 +129,7 @@ function ContractSheet({ pkg, pilgrim, settings }: SheetProps & { pilgrim: Pilgr
         <li>يلتزم المعتمر باحترام قوانين وأنظمة المملكة العربية السعودية وتوجيهات مشرف الرحلة طيلة فترة الإقامة.</li>
         <li>يعتبر هذا العقد وثيقة رسمية ملزمة للطرفين بعد التوقيع عليها.</li>
       </ol>
+      <AgencyTerms settings={settings} />
       <Signatures right="توقيع وبصمة المعتمر" left="ختم وتوقيع الوكالة" />
     </div>
   );

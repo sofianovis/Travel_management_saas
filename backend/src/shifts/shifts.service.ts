@@ -1,6 +1,7 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { CASH_METHOD, SHIFT_CLOSED, SHIFT_OPEN } from './till.js';
 import { money } from '../common/money.js';
@@ -32,7 +33,7 @@ export class ShiftsService {
   }
 
   async open(userId: string, agencyId: string, branchId: string | null, startingCash: number) {
-    if (branchId) await this.assertBranchInAgency(branchId, agencyId);
+    if (branchId) await assertOpenBranch(this.prisma, branchId, agencyId);
 
     const existing = await this.prisma.tillShift.findFirst({
       where: { userId, agencyId, status: SHIFT_OPEN },
@@ -98,11 +99,5 @@ export class ShiftsService {
     const where = { shiftId, method: CASH_METHOD, ...COUNTED };
     const rows = await db.financeTransaction.groupBy({ by: ['type'], where, _sum: { amount: true } });
     return totalsOf(rows);
-  }
-
-  private async assertBranchInAgency(branchId: string, agencyId: string) {
-    const branch = await this.prisma.branch.findFirst({ where: { id: branchId, agencyId }, select: { id: true } });
-    // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
-    if (!branch) throw new BadRequestException('الفرع غير موجود');
   }
 }

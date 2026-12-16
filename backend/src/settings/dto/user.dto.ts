@@ -10,6 +10,7 @@ import {
   MinLength,
 } from 'class-validator';
 import { EmptyToUndefined, Trim, TrimToNull } from '../../common/validation/transforms.js';
+import { OptionalId } from '../../common/validation/fields.js';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, MSG } from '../../common/validation/rules.js';
 import { AGENCY_ASSIGNABLE_ROLES, type AgencyAssignableRole } from '../../common/auth/roles.js';
 
@@ -77,5 +78,12 @@ export class UpdateUserDto {
   @IsOptional()
   @TrimToNull()
   @IsUUID('all', { message: 'الفرع غير صالح' })
+  branchId?: string | null;
+}
+
+
+/** `POST /settings/users/:id/reactivate`. Without `branchId`, the account returns to its last branch. */
+export class ReactivateUserDto {
+  @OptionalId('الفرع غير صالح')
   branchId?: string | null;
 }

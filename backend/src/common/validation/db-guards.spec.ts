@@ -8,7 +8,7 @@ import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_ST
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
-import { TIME_OF_DAY_PATTERN } from './fields.js';
+import { RIB_PATTERN, TIME_OF_DAY_PATTERN } from './fields.js';
 
 /**
  * The database CHECK constraints (prisma/migrations, step 8) must allow
@@ -40,6 +40,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   FinanceTransaction_source_check: LEDGER_SOURCES,
 };
 const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
+/** Rules that are not a list of values: e2e covers them. */
+const OTHER_CHECKS = ['Branch_main_open_check'];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */
 function checksInMigrations(): Map<string, string> {
@@ -70,7 +72,11 @@ describe('database value guards match the DTOs', () => {
     for (const name of TIME_CHECKS) expect(checks.get(name)).toContain(`'${TIME_OF_DAY_PATTERN.source}'`);
   });
 
+  it('the bank account check uses the DTO pattern', () => {
+    expect(checks.get('AgencySettings_rib_check')).toContain(`'${RIB_PATTERN.source}'`);
+  });
+
   it('every CHECK in the migrations is covered by this test', () => {
-    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS].sort());
+    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS, 'AgencySettings_rib_check', ...OTHER_CHECKS].sort());
   });
 });

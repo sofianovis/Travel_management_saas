@@ -93,6 +93,20 @@ export class RefreshTokensService {
     if (row) await this.revokeFamily(row.familyId);
   }
 
+  /**
+   * Ends the user's sign-ins on every other device. The one `token` belongs
+   * to goes on; without a usable token, all of them end.
+   */
+  async revokeOthers(userId: string, token: string | undefined): Promise<void> {
+    const current = token
+      ? await this.prisma.refreshToken.findFirst({ where: { tokenHash: hashOf(token), userId }, select: { familyId: true } })
+      : null;
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null, ...(current ? { familyId: { not: current.familyId } } : {}) },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async revokeFamily(familyId: string): Promise<void> {
     await this.prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
   }

@@ -6,6 +6,7 @@ import { RegisterDto } from './dto/register.dto.js';
 import { Role } from '../common/auth/roles.js';
 import { AGENCY_SUSPENDED, JwtPayload } from './jwt.strategy.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { ActivityService } from '../activity/activity.service.js';
 import { IssuedRefreshToken, RefreshTokensService, SESSION_ENDED } from './refresh-tokens.service.js';
 
 /** What sign-in returns: the JSON body, plus a refresh token the controller puts in a cookie. */
@@ -40,6 +41,7 @@ export class AuthService implements OnModuleInit {
     private jwtService: JwtService,
     private prisma: PrismaService,
     private refreshTokens: RefreshTokensService,
+    private activity: ActivityService,
   ) {}
 
   async onModuleInit() {
@@ -89,6 +91,22 @@ export class AuthService implements OnModuleInit {
   /** Sign-out: the refresh token stops working at once, not when it expires. */
   async logout(token: string | undefined): Promise<void> {
     if (token) await this.refreshTokens.revoke(token);
+  }
+
+  /**
+   * A signed-in user changes their own password. `refreshToken` is this
+   * device's cookie: its sign-in goes on, those of other devices end. Wrong
+   * answers are 400, not 401, which the frontend takes as an ended session.
+   */
+  async changePassword(caller: AuthUser, currentPassword: string, newPassword: string, refreshToken: string | undefined): Promise<void> {
+    if (caller.impersonatedBy) throw new ForbiddenException('لا يمكن تغيير كلمة المرور أثناء جلسة الدعم الفني');
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: caller.userId }, select: { password: true } });
+    if (!(await bcrypt.compare(currentPassword, user.password))) throw new BadRequestException('كلمة المرور الحالية غير صحيحة');
+    if (currentPassword === newPassword) throw new BadRequestException('اختر كلمة مرور مختلفة عن الحالية');
+
+    await this.prisma.user.update({ where: { id: caller.userId }, data: { password: await bcrypt.hash(newPassword, BCRYPT_COST) } });
+    await this.refreshTokens.revokeOthers(caller.userId, refreshToken);
+    this.activity.record(caller, 'تغيير كلمة المرور', 'غيّر كلمة مرور حسابه');
   }
 
   async registerAgency(data: RegisterDto) {

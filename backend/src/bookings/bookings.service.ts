@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
+import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
@@ -66,7 +67,7 @@ export class BookingsService {
 
   async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
-    if (branchId) await this.assertBranchInAgency(branchId, agencyId);
+    if (branchId) await assertOpenBranch(this.prisma, branchId, agencyId);
     const amount = dto.amount ?? 0;
     const paidAmount = dto.paidAmount ?? 0;
     this.assertPaidWithinPrice(amount, paidAmount);
@@ -391,11 +392,6 @@ export class BookingsService {
     const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { id: true } });
     // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
     if (!customer) throw new BadRequestException('العميل غير موجود');
-  }
-
-  private async assertBranchInAgency(branchId: string, agencyId: string) {
-    const branch = await this.prisma.branch.findFirst({ where: { id: branchId, agencyId }, select: { id: true } });
-    if (!branch) throw new BadRequestException('الفرع غير موجود');
   }
 
   /**

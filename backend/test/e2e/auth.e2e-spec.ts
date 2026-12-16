@@ -122,7 +122,7 @@ describe('impersonation', () => {
     expect((await api.get('/bookings', res.json.access_token)).status).toBe(200);
     expect((await api.get('/auth/me', res.json.access_token)).json.impersonated).toBe(true);
 
-    const feed = (await api.get('/activity', adminB.token)).json as Array<{ action: string }>;
+    const feed = (await api.get('/activity', adminB.token)).json.items as Array<{ action: string }>;
     expect(feed.map((e) => e.action)).toContain('دخول الدعم الفني');
   });
 

@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { AgencyLines } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useAgencySettings } from "@/lib/api/queries";
 import type { LedgerEntry } from "@/lib/api/types";
@@ -32,7 +33,7 @@ export function FinanceSheet({
         <div style={{ display: "flex", justifyContent: "space-between", borderBottom: "2px solid #1F2937", paddingBottom: 20, marginBottom: 24 }}>
           <div>
             <h1 style={{ margin: 0, fontSize: 22 }}>{settings?.agencyName}</h1>
-            <p style={{ margin: "4px 0 0", fontSize: 13, color: "#6b7280" }}>{[settings?.address, settings?.phone].filter(Boolean).join(" · ")}</p>
+            <AgencyLines settings={settings} />
           </div>
           <div style={{ textAlign: "left" }}>
             <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>

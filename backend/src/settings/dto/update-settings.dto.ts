@@ -1,15 +1,22 @@
 import { Transform } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsEmail, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
-import { Centimes, MAX_AMOUNT, OptionalId } from '../../common/validation/fields.js';
+import { Centimes, MAX_AMOUNT, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
+import { stack } from '../../common/validation/stack.js';
+
+/** Optional web page: a full http(s) address, "" stored as null. */
+const OptionalLink = (label: string) =>
+  stack(
+    IsOptional(),
+    TrimToNull(),
+    IsUrl({ protocols: ['http', 'https'], require_protocol: true }, { message: `${label} غير صالح (يجب أن يبدأ بـ https://)` }),
+    MaxLength(300, { message: MSG.tooLong(300) }),
+  );
 
 /**
- * Agency profile fields an agency admin may change.
- *
- * Only columns that exist on `AgencySettings` are accepted. The settings
- * page also sends email, bank, tax, social and policy fields; those have no
- * columns yet, so they are dropped until the schema adds them.
+ * Agency profile fields an agency admin may change. Everything is optional:
+ * a field left out is unchanged, "" clears it.
  */
 export class UpdateSettingsDto {
   @IsOptional()
@@ -28,6 +35,25 @@ export class UpdateSettingsDto {
   @IsString({ message: MSG.string })
   @MaxLength(300, { message: MSG.tooLong(300) })
   address?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsEmail({}, { message: MSG.email })
+  @MaxLength(254, { message: MSG.tooLong(254) })
+  email?: string | null;
+
+  @OptionalPhone() whatsapp?: string | null;
+  @OptionalLink('رابط فيسبوك') facebookUrl?: string | null;
+  @OptionalLink('رابط إنستغرام') instagramUrl?: string | null;
+  @OptionalText(200) workingHours?: string | null;
+
+  /** Printed on receipts that still have money due. */
+  @OptionalText(120) bankName?: string | null;
+  @OptionalRib() rib?: string | null;
+
+  /** Printed under booking receipts and Umrah contracts; line breaks are kept. */
+  @OptionalText(3000) bookingTerms?: string | null;
+  @OptionalText(3000) cancellationPolicy?: string | null;
 
   // Algerian company identifiers (RC, NIF, NIS, NAI): free text for now,
   // their exact formats are validated once confirmed with the business.

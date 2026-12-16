@@ -137,7 +137,20 @@ describe('UpdateSettingsDto', () => {
       taxRate: 19,
       isActive: true,
     });
-    expect(dto).toEqual({ agencyName: 'وكالة الأمل', phone: null, currency: 'DZD', monthlyTarget: 2500000 });
+    expect(dto).toEqual({ agencyName: 'وكالة الأمل', phone: null, currency: 'DZD', monthlyTarget: 2500000, bankName: 'BNA' });
+  });
+
+  it('stores the bank account number without the spaces typed between groups', async () => {
+    expect((await validate(UpdateSettingsDto, { rib: ' 007 99999 0012345678-90 ' })).rib).toBe('00799999001234567890');
+    expect((await validate(UpdateSettingsDto, { rib: '  ' })).rib).toBeNull();
+    expect(await errorsOf(UpdateSettingsDto, { rib: '0079999900123456789' })).toEqual(['rib']);
+  });
+
+  it('accepts only full web addresses as links', async () => {
+    expect((await validate(UpdateSettingsDto, { facebookUrl: 'https://facebook.com/agency' })).facebookUrl).toBe('https://facebook.com/agency');
+    for (const facebookUrl of ['facebook.com/agency', 'javascript:alert(1)']) {
+      expect(await errorsOf(UpdateSettingsDto, { facebookUrl })).toEqual(['facebookUrl']);
+    }
   });
 
   it('ignores a NaN monthly target (sent as null) instead of failing the save', async () => {

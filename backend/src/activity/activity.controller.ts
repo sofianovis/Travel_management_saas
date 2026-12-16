@@ -2,7 +2,9 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { ActivityService } from './activity.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { AdminOnly } from '../common/auth/access.decorators.js';
 import { readScope } from '../common/auth/scope.js';
+import { ListActivityQueryDto } from './dto/activity.dto.js';
 
 /**
  * Read-only: entries are written by the server when something happens
@@ -13,9 +15,10 @@ import { readScope } from '../common/auth/scope.js';
 export class ActivityController {
   constructor(private readonly service: ActivityService) {}
 
-  /** The agency for admins (or the branch they pick), the caller's branch for staff. */
+  /** Admins only: the whole agency, or the branch they pick. */
+  @AdminOnly()
   @Get()
-  getLogs(@Query('branchId') branchId: string, @CurrentUser() user: AuthUser) {
-    return this.service.getLogs(readScope(user, branchId));
+  findPage(@Query() query: ListActivityQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.findPage(readScope(user, query.branchId), query);
   }
 }

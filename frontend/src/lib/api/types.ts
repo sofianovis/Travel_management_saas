@@ -81,6 +81,15 @@ export interface Branch {
   phone: string | null;
   isMain: boolean;
   createdAt: Timestamp;
+  /** Set on a closed branch: its records stay, nothing new goes in. */
+  closedAt: Timestamp | null;
+}
+
+/** A branch in the settings list. */
+export interface BranchRow extends Branch {
+  activeStaff: number;
+  /** Something was recorded in it: it can be closed but not deleted. */
+  inUse: boolean;
 }
 
 /** A staff account (never includes the password). */
@@ -106,6 +115,16 @@ export interface AgencySettings {
   nif: string | null;
   nis: string | null;
   nai: string | null;
+  email: string | null;
+  whatsapp: string | null;
+  facebookUrl: string | null;
+  instagramUrl: string | null;
+  workingHours: string | null;
+  bankName: string | null;
+  /** 20 digits, no spaces. */
+  rib: string | null;
+  bookingTerms: string | null;
+  cancellationPolicy: string | null;
   logoFileId: string | null;
   logoFile: StoredFileSummary | null;
   currency: string;

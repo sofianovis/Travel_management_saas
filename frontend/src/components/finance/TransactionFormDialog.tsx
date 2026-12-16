@@ -53,10 +53,13 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
     defaultValues: emptyTransaction(localStorage.getItem(SELECTED_BRANCH_KEY) || user?.branchId || ""),
   });
   const { control, handleSubmit, setValue, clearErrors, formState } = form;
-  const [type, customerId, customerName, target, method] = useWatch({
+  const [type, customerId, customerName, target, method, branchId] = useWatch({
     control,
-    name: ["type", "customerId", "customerName", "target", "method"],
+    name: ["type", "customerId", "customerName", "target", "method", "branchId"],
   });
+  const openBranches = branches.filter((b) => !b.closedAt);
+  // The admin may be looking at a closed branch's records: ask for an open one.
+  const closedBranch = branches.find((b) => b.id === branchId && b.closedAt);
 
   const income = type === "income";
   const debtQuery = useDebts(customerId, income && customerId !== "");
@@ -207,8 +210,15 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         maxLength={1000}
         autoComplete="off"
       />
-      {!debt && branches.length > 1 && (
-        <SelectField control={control} name="branchId" label="الفرع" options={branches.map((b) => ({ value: b.id, label: b.name }))} />
+      {!debt && (openBranches.length > 1 || closedBranch) && (
+        <SelectField
+          control={control}
+          name="branchId"
+          label="الفرع"
+          placeholder="اختر الفرع"
+          options={openBranches.map((b) => ({ value: b.id, label: b.name }))}
+          description={closedBranch && `فرع «${closedBranch.name}» مغلق. اختر الفرع الذي تُسجل فيه الحركة.`}
+        />
       )}
       {debt && <p className="text-xs text-muted-foreground">تُسجل الدفعة بتاريخ اليوم وتُخصم من المتبقي على الحجز.</p>}
 

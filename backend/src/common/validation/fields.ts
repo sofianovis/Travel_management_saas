@@ -1,8 +1,8 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateBy } from 'class-validator';
+import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateBy } from 'class-validator';
 import { stack } from './stack.js';
 import { TrimToNull } from './transforms.js';
-import { MSG, PHONE_PATTERN } from './rules.js';
+import { MSG, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from './rules.js';
 import { isCalendarDate } from '../dates.js';
 
 /**
@@ -47,6 +47,26 @@ export const OptionalDate = () => stack(IsOptional(), TrimToNull(), CalendarDate
 
 /** Optional phone number, "" stored as null. */
 export const OptionalPhone = () => stack(IsOptional(), TrimToNull(), Matches(PHONE_PATTERN, { message: MSG.phone }));
+
+/** An Algerian bank (RIB) or postal (RIP) account number: 20 digits. Same pattern as the DB CHECK. */
+export const RIB_PATTERN = /^[0-9]{20}$/;
+
+/** Optional account number; spaces and dashes typed between the groups are dropped, "" is stored as null. */
+export const OptionalRib = () =>
+  stack(
+    IsOptional(),
+    Transform(({ value }) => (typeof value === 'string' ? value.replace(/[\s-]/g, '') || null : value)),
+    Matches(RIB_PATTERN, { message: 'رقم الحساب (RIB / RIP) يتكون من 20 رقماً' }),
+  );
+
+/** A password being set: the length policy. Never trimmed, spaces count. */
+export const NewPassword = () =>
+  stack(
+    IsNotEmpty({ message: 'كلمة المرور مطلوبة' }),
+    IsString({ message: MSG.string }),
+    MinLength(PASSWORD_MIN_LENGTH, { message: `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل` }),
+    MaxLength(PASSWORD_MAX_LENGTH, { message: MSG.tooLong(PASSWORD_MAX_LENGTH) }),
+  );
 
 /** Optional value from a fixed list, "" stored as null (nullable columns). */
 export const OptionalChoice = (values: readonly string[]) =>
