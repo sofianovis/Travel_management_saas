@@ -35,6 +35,8 @@ export default {
     notImage: "Ce fichier n’est pas une image valide",
   },
   print: {
+    title: "Imprimer le document",
+    language: "Choisissez la langue du document imprimé.",
     popup: "Autorisez les fenêtres contextuelles (pop-ups) pour imprimer ou exporter le document",
     failed: "Une erreur est survenue pendant la création du PDF",
   },

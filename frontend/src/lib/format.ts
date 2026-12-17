@@ -1,8 +1,5 @@
 /** Small display helpers shared by the pages. */
 
-/** "9.500 دج", with centimes only when there are some. */
-export const formatMoney = (value: number) => `${value.toLocaleString("ar-DZ")} دج`;
-
 /** `a - b` counted in centimes, so decimal amounts subtract exactly. */
 export const subtractMoney = (a: number, b: number) => (Math.round(a * 100) - Math.round(b * 100)) / 100;
 

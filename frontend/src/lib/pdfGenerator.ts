@@ -19,7 +19,7 @@ export const generatePDF = async (elementId: string, filename: string) => {
     }
 
     printWindow.document.write(`
-      <html dir="rtl">
+      <html lang="${element.lang}" dir="${element.dir}">
         <head>
           <style>
             @media print {

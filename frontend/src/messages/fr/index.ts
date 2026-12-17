@@ -7,12 +7,13 @@ import finance from "./finance";
 import labels from "./labels";
 import payments from "./payments";
 import platform from "./platform";
+import print from "./print";
 import settings from "./settings";
 import shell from "./shell";
 import umrah from "./umrah";
 import validation from "./validation";
 
 /** Every French text, by area. */
-const messages = { auth, bookings, common, customers, dashboard, finance, labels, payments, platform, settings, shell, umrah, validation };
+const messages = { auth, bookings, common, customers, dashboard, finance, labels, payments, platform, print, settings, shell, umrah, validation };
 
 export default messages;

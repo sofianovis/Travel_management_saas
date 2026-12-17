@@ -1,7 +1,7 @@
 /**
  * The values the API accepts for coded fields, copied from the backend DTOs.
  *
- * They are English keys, labelled in lib/labels.ts. Keep this file free of imports:
+ * They are English keys, labelled in src/messages/<language>/labels.ts. Keep this file free of imports:
  * the backend's contract test (backend/src/common/validation/frontend-contract.spec.ts)
  * loads it and fails when a list here differs from the backend's.
  */
