@@ -1,0 +1,106 @@
+import { Transform } from 'class-transformer';
+import { IsEmail, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { Trim, TrimToNull } from '../../common/validation/transforms.js';
+import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
+import { Centimes, MAX_AMOUNT, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
+import { stack } from '../../common/validation/stack.js';
+import { later, say, type Text } from '../../common/i18n/language.js';
+
+/** Optional web page: a full http(s) address, "" stored as null. */
+const OptionalLink = (label: Text) =>
+  stack(
+    IsOptional(),
+    TrimToNull(),
+    IsUrl({ protocols: ['http', 'https'], require_protocol: true }, { message: () => say(
+      `${label()} غير صالح (يجب أن يبدأ بـ https://)`,
+      `${label()} non valide (il doit commencer par https://)`,
+    ) }),
+    MaxLength(300, { message: MSG.tooLong(300) }),
+  );
+
+/**
+ * Agency profile fields an agency admin may change. Everything is optional:
+ * a field left out is unchanged, "" clears it.
+ */
+export class UpdateSettingsDto {
+  @IsOptional()
+  @Trim()
+  @IsString({ message: MSG.string })
+  @Length(2, 120, { message: later('اسم الوكالة يجب أن يكون بين 2 و 120 حرفاً', 'Nom de l’agence : entre 2 et 120 caractères') })
+  agencyName?: string;
+
+  @IsOptional()
+  @TrimToNull()
+  @Matches(PHONE_PATTERN, { message: later('رقم الهاتف غير صالح', 'Numéro de téléphone non valide') })
+  phone?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString({ message: MSG.string })
+  @MaxLength(300, { message: MSG.tooLong(300) })
+  address?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsEmail({}, { message: MSG.email })
+  @MaxLength(254, { message: MSG.tooLong(254) })
+  email?: string | null;
+
+  @OptionalPhone() whatsapp?: string | null;
+  @OptionalLink(later('رابط فيسبوك', 'Lien Facebook')) facebookUrl?: string | null;
+  @OptionalLink(later('رابط إنستغرام', 'Lien Instagram')) instagramUrl?: string | null;
+  @OptionalText(200) workingHours?: string | null;
+
+  /** Printed on receipts that still have money due. */
+  @OptionalText(120) bankName?: string | null;
+  @OptionalRib() rib?: string | null;
+
+  /** Printed under booking receipts and Umrah contracts; line breaks are kept. */
+  @OptionalText(3000) bookingTerms?: string | null;
+  @OptionalText(3000) cancellationPolicy?: string | null;
+
+  // Algerian company identifiers (RC, NIF, NIS, NAI): free text for now,
+  // their exact formats are validated once confirmed with the business.
+  @IsOptional()
+  @TrimToNull()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  rc?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  nif?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  nis?: string | null;
+
+  @IsOptional()
+  @TrimToNull()
+  @IsString({ message: MSG.string })
+  @MaxLength(50, { message: MSG.tooLong(50) })
+  nai?: string | null;
+
+  /** Uploaded first via POST /files (purpose agency_logo); "" or null removes it. */
+  @OptionalId(later('الشعار غير صالح', 'Logo non valide'))
+  logoFileId?: string | null;
+
+  @IsOptional()
+  @Trim()
+  @Matches(/^[A-Z]{3}$/, { message: later('رمز العملة يجب أن يكون من 3 أحرف (مثل DZD)', 'Le code de la devise comporte 3 lettres (ex. DZD)') })
+  currency?: string;
+
+  // The page sends parseFloat(input): NaN arrives as null. A non-nullable
+  // column cannot take null, so null/"" mean "leave unchanged".
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === null ? undefined : Number(value)))
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: later('الهدف الشهري يجب أن يكون رقماً', 'Objectif mensuel : saisissez un nombre') })
+  @Min(0, { message: later('الهدف الشهري لا يمكن أن يكون سالباً', 'Objectif mensuel : ne peut pas être négatif') })
+  @Max(MAX_AMOUNT, { message: later('الهدف الشهري كبير جداً', 'Objectif mensuel : montant trop élevé') })
+  @Centimes(later('الهدف الشهري', 'Objectif mensuel'))
+  monthlyTarget?: number;
+}

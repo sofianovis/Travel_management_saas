@@ -1,0 +1,193 @@
+"use client";
+
+import Link from "next/link";
+import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Building2, CalendarDays, Edit2, FolderOpen, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
+import { useTranslations } from "use-intl";
+import { SortHead } from "@/components/data/SortHead";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { TableHead } from "@/components/ui/table";
+import type { PackageListParams } from "@/lib/api/queries";
+import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
+import { ROOM_TYPES } from "@/lib/api/values";
+import { packagePrice } from "@/lib/forms/umrah";
+import { useMoney } from "@/lib/i18n/use-money";
+import { cn } from "cn";
+import { PACKAGE_STATUS_STYLE, freeSeats } from "./umrah-utils";
+
+const COLUMNS = 6;
+
+export interface PackageRowActions {
+  onBook: (pkg: UmrahPackage) => void;
+  onEdit: (pkg: UmrahPackage) => void;
+  /** Left out for users who may not delete (the API allows agency admins only). */
+  onDelete?: (pkg: UmrahPackage) => void;
+}
+
+export const packageHref = (id: string) => `/hajj-umrah/${id}`;
+
+export function PackageStatusBadge({ status }: { status: PackageStatus }) {
+  const t = useTranslations("labels");
+  return (
+    <Badge variant="outline" className={cn("font-bold", PACKAGE_STATUS_STYLE[status])}>
+      {t(`packageStatus.${status}`)}
+    </Badge>
+  );
+}
+
+/** Seats taken out of the capacity, as text and a bar. */
+export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacity"> }) {
+  const t = useTranslations();
+  const percent = Math.min(100, Math.round((pkg.booked / pkg.capacity) * 100));
+  return (
+    <div className="min-w-28">
+      <p className="mb-1 flex justify-between text-xs">
+        <span className="font-bold text-gray-700">{t("umrah.occupancy", { booked: pkg.booked, capacity: pkg.capacity })}</span>
+        <span className="text-gray-500">{t("common.percent", { value: String(percent) })}</span>
+      </p>
+      <div aria-hidden className="h-2 overflow-hidden rounded-full bg-gray-100">
+        <div
+          className={cn("h-full rounded-full", percent >= 100 ? "bg-red-500" : percent > 80 ? "bg-orange-500" : "bg-green-500")}
+          style={{ width: `${percent}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** One page of packages. The name opens the package's own page. */
+export function PackageTable({
+  packages,
+  loading,
+  sort,
+  onSort,
+  ...actions
+}: {
+  packages: UmrahPackage[];
+  loading: boolean;
+  sort: Pick<PackageListParams, "sort" | "direction">;
+  onSort: (sort: PackageSort) => void;
+} & PackageRowActions) {
+  const t = useTranslations("umrah.table");
+  const sorts: ReadonlyArray<{ value: PackageSort; label: string }> = [
+    { value: "departure", label: t("travelDate") },
+    { value: "name", label: t("name") },
+  ];
+  return (
+    <CardTable className="min-h-[300px]" toolbar={<CardSort columns={sorts} sort={sort} onSort={onSort} />}>
+      <CardTableHeader>
+        <SortHead column="name" label={t("package")} sort={sort} onSort={onSort} className="ps-6" />
+        <SortHead column="departure" label={t("travelDate")} sort={sort} onSort={onSort} />
+        <TableHead>{t("hotels")}</TableHead>
+        <TableHead>{t("price")}</TableHead>
+        <TableHead>{t("seats")}</TableHead>
+        <TableHead className="text-center">{t("actions")}</TableHead>
+      </CardTableHeader>
+      <CardTableBody>
+        {packages.length === 0 ? (
+          <CardTableStatus loading={loading} columns={COLUMNS} rows={4} empty={t("empty")} />
+        ) : (
+          packages.map((pkg) => <PackageRow key={pkg.id} pkg={pkg} loading={loading} {...actions} />)
+        )}
+      </CardTableBody>
+    </CardTable>
+  );
+}
+
+function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPackage; loading: boolean } & PackageRowActions) {
+  const t = useTranslations("umrah.table");
+  const umrah = useTranslations("umrah");
+  const common = useTranslations("common");
+  const labels = useTranslations("labels");
+  const money = useMoney();
+  const prices = ROOM_TYPES.map((room) => [room, packagePrice(pkg, room)] as const).filter(([, price]) => price !== null);
+  const blocked = pkg.status !== "open" ? umrah("blocked.closed") : freeSeats(pkg) === 0 ? umrah("blocked.full") : null;
+
+  return (
+    <CardRow className={cn(loading && "opacity-60")}>
+      <CardCell layout="title" className="ps-6">
+        <PackageStatusBadge status={pkg.status} />
+        <p className="mt-1">
+          <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:text-primary">
+            {pkg.name}
+          </Link>
+        </p>
+        {pkg.flight && (
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
+            <PlaneTakeoff aria-hidden className="size-3" /> {pkg.flight}
+          </p>
+        )}
+      </CardCell>
+      <CardCell label={t("travelDate")}>
+        <p className="flex items-center gap-1 font-bold text-gray-800">
+          <CalendarDays aria-hidden className="size-4 text-primary" /> <span dir="ltr">{pkg.departure ?? "—"}</span>
+        </p>
+        {pkg.returnDate && (
+          <p className="mt-0.5 text-xs text-gray-500">{t.rich("return", { date: pkg.returnDate, d: (chunks) => <span dir="ltr">{chunks}</span> })}</p>
+        )}
+      </CardCell>
+      <CardCell label={t("hotels")} className="text-xs text-gray-600">
+        {!pkg.makkahHotel && !pkg.madinahHotel && "—"}
+        <Hotel city={umrah("makkah")} name={pkg.makkahHotel} />
+        <Hotel city={umrah("madinah")} name={pkg.madinahHotel} />
+      </CardCell>
+      <CardCell label={t("price")}>
+        {prices.length === 0 ? (
+          <span className="text-muted-foreground">—</span>
+        ) : (
+          prices.map(([room, price]) => (
+            <p key={room} className="text-xs text-gray-500">
+              {t.rich("labelled", {
+                label: labels(`roomType.${room}`),
+                value: money(price ?? 0),
+                v: (chunks) => <span className="font-bold text-gray-900">{chunks}</span>,
+              })}
+            </p>
+          ))
+        )}
+      </CardCell>
+      <CardCell label={t("seats")}>
+        <Occupancy pkg={pkg} />
+      </CardCell>
+      <CardCell layout="actions">
+        <div className="flex items-center justify-center gap-1">
+          <Button size="sm" onClick={() => onBook(pkg)} disabled={blocked !== null} title={blocked ?? undefined}>
+            <UserPlus aria-hidden /> {t("book")}
+          </Button>
+          <Button variant="outline" size="sm" asChild>
+            <Link href={packageHref(pkg.id)} aria-label={t("openLabel", { name: pkg.name })}>
+              <FolderOpen aria-hidden /> {t("open")}
+            </Link>
+          </Button>
+          <Button variant="ghost" size="icon-sm" onClick={() => onEdit(pkg)} aria-label={t("edit", { name: pkg.name })} title={common("edit")}>
+            <Edit2 aria-hidden />
+          </Button>
+          {onDelete && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onDelete(pkg)}
+              aria-label={t("delete", { name: pkg.name })}
+              title={common("delete")}
+              className="hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          )}
+        </div>
+      </CardCell>
+    </CardRow>
+  );
+}
+
+function Hotel({ city, name }: { city: string; name: string | null }) {
+  const t = useTranslations("umrah.table");
+  if (!name) return null;
+  return (
+    <p className="flex items-center gap-1">
+      <Building2 aria-hidden className="size-3 text-amber-500" />
+      <span>{t.rich("labelled", { label: city, value: name, v: (chunks) => <span className="font-medium text-gray-800">{chunks}</span> })}</span>
+    </p>
+  );
+}

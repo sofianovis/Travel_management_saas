@@ -1,0 +1,84 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Role } from '../auth/roles.js';
+import { LANGUAGES } from '../../auth/dto/language.dto.js';
+import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
+import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
+import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
+import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
+import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
+import { FILE_PURPOSES } from '../../files/file-types.js';
+import { RIB_PATTERN, TIME_OF_DAY_PATTERN } from './fields.js';
+
+/**
+ * The database CHECK constraints (prisma/migrations, step 8) must allow
+ * exactly what the API accepts: a value missing from a CHECK turns a valid
+ * request into a 500, an extra one lets stale values in. Prisma does not know
+ * about CHECKs, so this test is what keeps both sides in step.
+ */
+const EXPECTED: Record<string, readonly string[]> = {
+  User_role_check: Object.values(Role),
+  User_language_check: LANGUAGES,
+  Agency_plan_check: PLAN_NAMES,
+  Customer_type_check: CUSTOMER_TYPES,
+  Customer_gender_check: GENDERS,
+  Customer_bloodType_check: BLOOD_TYPES,
+  UmrahPackage_status_check: PACKAGE_STATUSES,
+  Pilgrim_visaStatus_check: VISA_STATUSES,
+  Pilgrim_roomType_check: ROOM_TYPES,
+  FinanceTransaction_type_check: TRANSACTION_TYPES,
+  FinanceTransaction_category_check: TRANSACTION_CATEGORIES,
+  FinanceTransaction_method_check: PAYMENT_METHODS,
+  FinanceTransaction_status_check: TRANSACTION_STATUSES,
+  GeneralBooking_type_check: BOOKING_TYPES,
+  GeneralBooking_status_check: BOOKING_STATUSES,
+  GeneralBooking_paymentStatus_check: PAYMENT_STATUSES,
+  // Bookings store the ledger's own methods (step 14).
+  GeneralBooking_paymentMethod_check: PAYMENT_METHODS,
+  UmrahBooking_paymentMethod_check: PAYMENT_METHODS,
+  TillShift_status_check: [SHIFT_OPEN, SHIFT_CLOSED],
+  StoredFile_purpose_check: FILE_PURPOSES,
+  FinanceTransaction_source_check: LEDGER_SOURCES,
+};
+const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
+/** Rules that are not a list of values: e2e covers them. */
+const OTHER_CHECKS = ['Branch_main_open_check'];
+
+/** Latest definition of every CHECK constraint across the migrations, in order. */
+function checksInMigrations(): Map<string, string> {
+  const dir = join(process.cwd(), 'prisma', 'migrations');
+  const checks = new Map<string, string>();
+  for (const name of readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort()) {
+    const sql = readFileSync(join(dir, name, 'migration.sql'), 'utf8');
+    for (const m of sql.matchAll(/DROP CONSTRAINT (?:IF EXISTS )?"(\w+)"/g)) checks.delete(m[1]);
+    for (const m of sql.matchAll(/ADD CONSTRAINT "(\w+_check)"\s+CHECK \(([\s\S]*?)\);/g)) checks.set(m[1], m[2]);
+  }
+  return checks;
+}
+
+const listIn = (expr: string) => {
+  const inner = /IN \(([^)]*)\)/.exec(expr)?.[1] ?? '';
+  return [...inner.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
+};
+
+describe('database value guards match the DTOs', () => {
+  const checks = checksInMigrations();
+
+  it.each(Object.entries(EXPECTED))('%s allows exactly the DTO values', (name, values) => {
+    expect(checks.has(name)).toBe(true);
+    expect([...listIn(checks.get(name)!)].sort()).toEqual([...values].sort());
+  });
+
+  it('time-of-day checks use the DTO pattern', () => {
+    for (const name of TIME_CHECKS) expect(checks.get(name)).toContain(`'${TIME_OF_DAY_PATTERN.source}'`);
+  });
+
+  it('the bank account check uses the DTO pattern', () => {
+    expect(checks.get('AgencySettings_rib_check')).toContain(`'${RIB_PATTERN.source}'`);
+  });
+
+  it('every CHECK in the migrations is covered by this test', () => {
+    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS, 'AgencySettings_rib_check', ...OTHER_CHECKS].sort());
+  });
+});

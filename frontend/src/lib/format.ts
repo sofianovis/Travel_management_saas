@@ -1,0 +1,32 @@
+/** Small display helpers shared by the pages. */
+
+/** `a - b` counted in centimes, so decimal amounts subtract exactly. */
+export const subtractMoney = (a: number, b: number) => (Math.round(a * 100) - Math.round(b * 100)) / 100;
+
+/** en-CA formats dates as YYYY-MM-DD. */
+const algiersDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit" });
+
+const algiersTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Algiers", hour: "2-digit", minute: "2-digit" });
+
+/** Today in Algeria as "YYYY-MM-DD", whatever the computer's time zone (the API counts days the same way). */
+export const businessToday = (now: Date = new Date()) => algiersDay.format(now);
+
+/** A timestamp as Algerian day and time: "2026-12-16 09:30". */
+export const formatDateTime = (timestamp: string) => {
+  const at = new Date(timestamp);
+  return `${algiersDay.format(at)} ${algiersTime.format(at)}`;
+};
+
+/** An account number in its printed groups: bank, branch, account, key. */
+export const formatRib = (rib: string) => rib.replace(/^(\d{3})(\d{5})(\d{10})(\d{2})$/, "$1 $2 $3 $4");
+
+/** Whole days from today to a "YYYY-MM-DD" date; negative when it has passed. */
+export const daysUntil = (date: string, today = businessToday()) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+
+/** wa.me link for an Algerian number (0XXXXXXXXX becomes +213XXXXXXXXX), with an optional message. */
+export function whatsappUrl(phone: string | null, text?: string): string | null {
+  const digits = phone?.replace(/[^\d+]/g, "");
+  if (!digits) return null;
+  const number = digits.startsWith("0") ? `213${digits.slice(1)}` : digits.replace(/^\+/, "");
+  return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}

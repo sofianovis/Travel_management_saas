@@ -1,0 +1,40 @@
+import type ar from "../ar/payments";
+import type { Translation } from "../types";
+
+export default {
+  title: "Paiements de la réservation {reference}",
+  price: "Prix",
+  paid: "Payé",
+  due: "Reste à payer",
+  pending: "Dont {amount} à encaisser : ce montant ne peut pas être remboursé avant la confirmation de la banque.",
+  kind: "Type d’opération",
+  receive: "Recevoir un paiement",
+  refund: "Rembourser le client",
+  amount: "Montant",
+  refundTooMuch: "Le remboursement ne peut pas dépasser {amount}",
+  tooMuch: "Le montant dépasse le reste à payer ({amount})",
+  refundSaved: "Remboursement enregistré",
+  saved: "Paiement enregistré",
+  refundAmount: "Montant remboursé",
+  receivedAmount: "Montant reçu maintenant",
+  allPaid: "Tout le payé",
+  allDue: "Tout le reste",
+  method: "Mode de paiement",
+  refundMethod: "Mode de remboursement",
+  chequeNote: "Numéro du chèque et banque",
+  note: "Numéro de l’opération ou remarque (facultatif)",
+  chequeHelp:
+    "Le chèque est déduit du reste à payer dès maintenant, mais reste « à encaisser » dans les finances jusqu’à ce que vous confirmiez son encaissement.",
+  help: "L’opération est enregistrée à la date du jour dans les finances et dans votre caisse ouverte.",
+  submitRefund: "Enregistrer le remboursement",
+  submit: "Enregistrer le paiement",
+  choice: {
+    label: "Montant payé",
+    all: "Rembourser la totalité ({amount})",
+    part: "Rembourser une partie",
+    partHint: "Le reste est conservé comme frais d’annulation.",
+    none: "Ne rien rembourser",
+    noneHint: "La totalité est conservée comme frais d’annulation.",
+    amount: "Montant remboursé au client",
+  },
+} satisfies Translation<typeof ar>;

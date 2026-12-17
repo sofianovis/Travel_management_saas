@@ -25,8 +25,14 @@ model Agency {
   settings            AgencySettings?
   customers           Customer[]
   umrahPackages       UmrahPackage[]
+  umrahBookings       UmrahBooking[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
+  bookingCounters     BookingCounter[]
+  tillShifts          TillShift[]           @relation("AgencyToTillShift")
+  activityLogs        ActivityLog[]         @relation("AgencyToActivityLog")
+  files               StoredFile[]
+  invoices            SubscriptionInvoice[]
 }
 
 model Branch {
@@ -37,13 +43,22 @@ model Branch {
   name      String
   address   String?
   phone     String?
-  isMain    Boolean  @default(false)
-  createdAt DateTime @default(now())
+  isMain    Boolean   @default(false)
+  createdAt DateTime  @default(now())
+  // Closed branches keep their records and name but take no new work.
+  // The main branch cannot be closed (CHECK Branch_main_open_check).
+  closedAt  DateTime?
 
   // Relations
   users               User[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
+  tillShifts          TillShift[]          @relation("BranchToTillShift")
+  customers           Customer[]
+  umrahPackages       UmrahPackage[]
+  umrahBookings       UmrahBooking[]
+
+  @@index([agencyId])
 }
 
 model User {
@@ -54,12 +69,61 @@ model User {
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  email     String   @unique
-  password  String // Hashed
-  role      String   @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
-  name      String
-  isActive  Boolean  @default(true)
+  email                String               @unique
+  password             String // Hashed
+  role                 String               @default("employee") // superadmin (null agency), admin (agency owner), branch_manager, employee
+  name                 String
+  isActive             Boolean              @default(true)
+  language             String? // ar, fr; null: never chosen
+  createdAt            DateTime             @default(now())
+  tillShifts           TillShift[]          @relation("UserToTillShift")
+  activityLogs         ActivityLog[]        @relation("UserToActivityLog")
+  refreshTokens        RefreshToken[]
+  tasks                UserTask[]
+  bookings             GeneralBooking[]     @relation("BookingCreator")
+  umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
+  financeEntries       FinanceTransaction[] @relation("FinanceCreator")
+  financeStatusChanges FinanceTransaction[] @relation("FinanceStatusChanger")
+
+  @@index([agencyId])
+  @@index([branchId])
+}
+
+// A user's own quick tasks, shown on the dashboard.
+model UserTask {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  done      Boolean  @default(false)
   createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// Refresh tokens (roadmap step 12). The browser holds the secret in an
+// httpOnly cookie; only its SHA-256 is stored, so a database leak gives no
+// usable token. Each use replaces the token with a new one in the same
+// family; reusing a replaced token (a stolen copy) revokes the family.
+model RefreshToken {
+  id              String    @id @default(uuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// One sign-in: every rotation of it shares this id.
+  familyId        String
+  tokenHash       String    @unique
+  /// This token stops working (idle timeout).
+  expiresAt       DateTime
+  /// The whole sign-in stops working, however active (absolute timeout).
+  familyExpiresAt DateTime
+  /// Set when the token was rotated (replaced by a newer one).
+  usedAt          DateTime?
+  /// Set on sign-out, theft detection, password change or deactivation.
+  revokedAt       DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([userId])
+  @@index([familyId])
 }
 
 // ====================================================
@@ -70,17 +134,29 @@ model AgencySettings {
   agencyId String @unique
   agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
-  agencyName    String   @default("وكالة النزلاء للسياحة والسفر")
-  phone         String?
-  address       String?
-  rc            String?
-  nif           String?
-  nis           String?
-  nai           String?
-  logoUrl       String?
-  currency      String   @default("DZD")
-  monthlyTarget Float    @default(5000000)
-  updatedAt     DateTime @updatedAt
+  agencyName         String      @default("وكالة النزلاء للسياحة والسفر")
+  phone              String?
+  address            String?
+  rc                 String?
+  nif                String?
+  nis                String?
+  nai                String?
+  email              String?
+  // Printed on receipts that still have money due.
+  bankName           String?
+  rib                String? // 20 digits, no spaces (CHECK AgencySettings_rib_check)
+  whatsapp           String?
+  facebookUrl        String?
+  instagramUrl       String?
+  workingHours       String?
+  // Printed under booking receipts and Umrah contracts.
+  bookingTerms       String?
+  cancellationPolicy String?
+  logoFileId         String?     @unique
+  logoFile           StoredFile? @relation("AgencyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  currency           String      @default("DZD")
+  monthlyTarget      Decimal     @default(5000000) @db.Decimal(14, 2)
+  updatedAt          DateTime    @updatedAt
 }
 
 // ====================================================
@@ -90,6 +166,11 @@ model Customer {
   id       String @id @default(uuid())
   agencyId String
   agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  // Branch that created the record. Information only: customers are shared by
+  // the whole agency (step 5), so access never filters on it.
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
   // Names
   name           String
@@ -105,7 +186,7 @@ model Customer {
   email    String?
 
   // Classification
-  type   String   @default("عادي")
+  type   String   @default("Regular")
   tags   String[] @default([])
   joined DateTime @default(now())
 
@@ -115,14 +196,14 @@ model Customer {
   wilaya       String?
   bloodType    String?
   nationality  String?
-  dateOfBirth  String?
+  dateOfBirth  DateTime? @db.Date
   placeOfBirth String?
   nin          String?
 
   // Passport
   passport       String?
-  passportIssue  String?
-  passportExpiry String?
+  passportIssue  DateTime? @db.Date
+  passportExpiry DateTime? @db.Date
 
   // Mahram
   mahramName     String?
@@ -136,17 +217,22 @@ model Customer {
   familyId       String?
   familyRelation String?
 
-  // Media 
-  passportImageName String?
-  personalPhotoName String?
-  personalPhotoData String?
-  passportImageData String?
+  // Media (private file storage, step 7)
+  photoFileId    String?     @unique
+  photoFile      StoredFile? @relation("CustomerPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  passportFileId String?     @unique
+  passportFile   StoredFile? @relation("CustomerPassport", fields: [passportFileId], references: [id], onDelete: SetNull)
 
   followUps Json?
 
   financeTransactions FinanceTransaction[]
+  /// Places this customer travels on, whoever paid for them.
   pilgrims            Pilgrim[]
+  umrahBookings       UmrahBooking[]       @relation("UmrahPayer")
   generalBookings     GeneralBooking[]
+
+  @@index([agencyId, branchId])
+  @@index([agencyId, joined])
 }
 
 // ====================================================
@@ -157,34 +243,83 @@ model UmrahPackage {
   agencyId String
   agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
+  // Branch that created the package. Information only, like Customer.branchId.
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
   name          String
-  status        String  @default("مسودة")
+  status        String    @default("draft") // draft, open, closed, completed
   flight        String?
-  departure     String?
+  departure     DateTime? @db.Date
   departureTime String?
   departurePort String?
-  returnDate    String?
+  returnDate    DateTime? @db.Date
   returnTime    String?
   arrivalPort   String?
 
   capacity Int @default(50)
 
   // Prices
-  priceQuad   Float?
-  priceTriple Float?
-  priceDouble Float?
+  priceQuad   Decimal? @db.Decimal(14, 2)
+  priceTriple Decimal? @db.Decimal(14, 2)
+  priceDouble Decimal? @db.Decimal(14, 2)
 
   // Costs
-  costFlight Float?
-  costHotel  Float?
-  costVisa   Float?
+  costFlight Decimal? @db.Decimal(14, 2)
+  costHotel  Decimal? @db.Decimal(14, 2)
+  costVisa   Decimal? @db.Decimal(14, 2)
 
   // Hotels & Team
   makkahHotel  String?
   madinahHotel String?
   guideName    String?
 
+  bookings UmrahBooking[]
   pilgrims Pilgrim[]
+
+  @@index([agencyId, branchId])
+  @@index([agencyId, departure])
+}
+
+/// Places sold together on a package: one payer, one balance (step 14).
+/// Owed = its pilgrims' prices + cancellationFees - paidAmount. A booking
+/// whose pilgrims all withdrew stays, with any money kept as a fee.
+model UmrahBooking {
+  id        String @id @default(uuid())
+  /// Number shown to staff and customers, per agency and year (U-2026-0001).
+  reference String
+  agencyId  String
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  /// Branch that made the booking. Information only: Umrah is agency-wide.
+  branchId String?
+  branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
+
+  packageId String
+  package   UmrahPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  /// Who pays; they may or may not travel. The database checks this link when
+  /// the transaction ends (DEFERRABLE, see the migration).
+  customerId String
+  customer   Customer @relation("UmrahPayer", fields: [customerId], references: [id], onDelete: NoAction)
+
+  paidAmount       Decimal @default(0) @db.Decimal(14, 2)
+  /// Money kept when pilgrims withdrew.
+  cancellationFees Decimal @default(0) @db.Decimal(14, 2)
+  paymentMethod    String? // last method used
+  notes            String?
+
+  createdAt   DateTime @default(now())
+  createdById String?
+  createdBy   User?    @relation("UmrahBookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  pilgrims      Pilgrim[]
+  ledgerEntries FinanceTransaction[]
+
+  @@unique([agencyId, reference])
+  @@index([packageId])
+  @@index([customerId])
+  @@index([createdById])
 }
 
 // ====================================================
@@ -195,60 +330,118 @@ model Pilgrim {
   packageId String
   package   UmrahPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
 
-  linkedCustomerId String?
-  customer         Customer? @relation(fields: [linkedCustomerId], references: [id])
+  bookingId String
+  booking   UmrahBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
 
-  name        String
-  dateOfBirth String?
-  nationality String  @default("جزائري")
-  passport    String?
+  /// The pilgrim's own customer file: name, passport and birth date are read
+  /// from it. Checked when the transaction ends, like UmrahBooking.customerId.
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: NoAction)
 
-  visaStatus String  @default("قيد المعالجة")
+  visaStatus String  @default("pending") // pending, passport_received, at_embassy, ready, delivered, rejected
   visaNumber String?
 
   roomType   String  @default("quad")
   roomNumber String?
   busNumber  String?
 
-  pricePaid Float @default(0)
+  /// Agreed at booking; later changes of the package's price do not touch it.
+  price Decimal @db.Decimal(14, 2)
+
+  @@index([packageId])
+  @@index([bookingId])
+  @@index([customerId])
 }
 
 // ====================================================
 // 5. Finance Transactions
 // ====================================================
 model FinanceTransaction {
-  id       String @id @default(uuid())
-  agencyId String
-  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  id        String @id @default(uuid())
+  /// Voucher number shown to staff and customers, per agency and year (F-2026-0001).
+  reference String
+  agencyId  String
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  type     String // مدخول, مصروف
-  date     String
-  category String
-  amount   Float
-  cost     Float   @default(0)
-  method   String  @default("Cash")
-  status   String  @default("مؤكد")
-  ref      String?
-  notes    String?
+  type              String // income, expense
+  /// The day written on the voucher.
+  date              DateTime  @db.Date
+  /// The day the money counts in totals and reports: `date`, or the day a
+  /// cheque cleared. NULL while it is pending and after it bounced.
+  countedOn         DateTime? @db.Date
+  category          String // keys in finance.dto.ts (flight_sales, refunds...)
+  amount            Decimal   @db.Decimal(14, 2)
+  cost              Decimal   @default(0) @db.Decimal(14, 2)
+  method            String    @default("Cash")
+  status            String    @default("confirmed") // confirmed, pending, bounced, voided
+  /// Last change of status: who cleared, bounced or voided it, when and why.
+  statusChangedAt   DateTime?
+  statusChangedById String?
+  statusChangedBy   User?     @relation("FinanceStatusChanger", fields: [statusChangedById], references: [id], onDelete: SetNull)
+  statusNote        String?
+  ref               String? // external number: invoice, cheque, booking
+  notes             String?
+  notesFr           String? // automatic entries: the note in French (`notes` is in Arabic)
 
   supplierName String?
 
   customerId String?
   customer   Customer? @relation(fields: [customerId], references: [id])
 
-  createdAt DateTime @default(now())
+  createdAt   DateTime   @default(now())
+  /// Who recorded it (unknown before step 14, or when the user was deleted).
+  createdById String?
+  createdBy   User?      @relation("FinanceCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  shiftId     String?
+  shift       TillShift? @relation(fields: [shiftId], references: [id])
+
+  /// manual | booking | umrah (step 9). Automatic entries are written by
+  /// LedgerService and change only through their booking or pilgrim.
+  source    String          @default("manual")
+  /// The booking this entry pays, adjusts or refunds. Kept as NULL (with
+  /// `ref` still naming it) once the booking is deleted.
+  bookingId String?
+  booking   GeneralBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  /// Same, for an Umrah booking (step 14).
+  umrahBookingId String?
+  umrahBooking   UmrahBooking? @relation(fields: [umrahBookingId], references: [id], onDelete: SetNull)
+
+  @@unique([agencyId, reference])
+  @@index([agencyId, branchId])
+  @@index([agencyId, date])
+  @@index([agencyId, countedOn])
+  @@index([customerId])
+  @@index([createdById])
+  @@index([statusChangedById])
+  @@index([shiftId])
+  @@index([bookingId])
+  @@index([umrahBookingId])
 }
 
 // ====================================================
 // 6. General Bookings (Flights, Hotels, Visas)
 // ====================================================
+/// Last booking number given out, per agency, series and year (common/references.ts).
+model BookingCounter {
+  agencyId   String
+  agency     Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  series     String // B: general bookings, U: Umrah, F: finance vouchers
+  year       Int
+  lastNumber Int
+
+  @@id([agencyId, series, year])
+}
+
 model GeneralBooking {
-  id       String @id @default(uuid())
-  agencyId String
-  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  id        String @id @default(uuid())
+  /// Number shown to staff and customers, per agency and year (B-2026-0001).
+  reference String
+  agencyId  String
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -261,19 +454,158 @@ model GeneralBooking {
   type        String
   destination String?
   provider    String?
-  date        String?
-  returnDate  String?
+  date        DateTime? @db.Date
+  returnDate  DateTime? @db.Date
   pnr         String?
 
-  status        String  @default("قيد المعالجة")
-  paymentStatus String  @default("غير مدفوع")
-  amount        Float   @default(0)
-  paidAmount    Float   @default(0)
-  cost          Float   @default(0)
-  notes         String?
-  paymentMethod String?
-  passengers    String?
-  attachments   String?
+  status           String      @default("pending") // confirmed, pending, cancelled
+  paymentStatus    String      @default("unpaid") // unpaid, partial, paid: set by the API from the two amounts
+  amount           Decimal     @default(0) @db.Decimal(14, 2)
+  paidAmount       Decimal     @default(0) @db.Decimal(14, 2)
+  cost             Decimal     @default(0) @db.Decimal(14, 2)
+  notes            String?
+  paymentMethod    String?
+  passengers       String?
+  attachmentFileId String?     @unique
+  attachmentFile   StoredFile? @relation("BookingAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)
 
+  /// Payments, adjustments and refunds recorded for this booking (step 9).
+  ledgerEntries FinanceTransaction[]
+
+  createdAt   DateTime   @default(now())
+  /// Who made the booking (unknown before step 14, or when the user was deleted).
+  createdById String?
+  createdBy   User?      @relation("BookingCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  shiftId     String?
+  shift       TillShift? @relation(fields: [shiftId], references: [id])
+
+  @@unique([agencyId, reference])
+  @@index([agencyId, branchId])
+  @@index([agencyId, createdAt])
+  @@index([createdById])
+  @@index([agencyId, date])
+  @@index([customerId])
+  @@index([shiftId])
+}
+
+model TillShift {
+  id                  String               @id @default(uuid())
+  agencyId            String
+  agency              Agency               @relation("AgencyToTillShift", fields: [agencyId], references: [id], onDelete: Cascade)
+  branchId            String?
+  branch              Branch?              @relation("BranchToTillShift", fields: [branchId], references: [id], onDelete: SetNull)
+  userId              String
+  user                User                 @relation("UserToTillShift", fields: [userId], references: [id], onDelete: Cascade)
+  openedAt            DateTime             @default(now())
+  closedAt            DateTime?
+  startingCash        Decimal              @default(0) @db.Decimal(14, 2)
+  actualEndingCash    Decimal?             @db.Decimal(14, 2)
+  expectedEndingCash  Decimal?             @db.Decimal(14, 2)
+  discrepancy         Decimal?             @db.Decimal(14, 2)
+  status              String               @default("OPEN")
+  financeTransactions FinanceTransaction[]
+  generalBookings     GeneralBooking[]
+
+  @@index([agencyId, branchId])
+  @@index([userId, status])
+}
+
+model ActivityLog {
+  id        String   @id @default(uuid())
+  agencyId  String
+  agency    Agency   @relation("AgencyToActivityLog", fields: [agencyId], references: [id], onDelete: Cascade)
+  branchId  String?
+  userId    String
+  user      User     @relation("UserToActivityLog", fields: [userId], references: [id], onDelete: Cascade)
+  action    String
+  details   String // in Arabic
+  detailsFr String? // the same in French; NULL: names only, or written before French
+  createdAt DateTime @default(now())
+
+  @@index([agencyId, createdAt])
+}
+
+// ==========================
+// SYSTEM LOOKUPS (GLOBAL)
+// ==========================
+model Airline {
+  id   String  @id @default(uuid())
+  name String  @unique
+  code String?
+}
+
+model Hotel {
+  id   String @id @default(uuid())
+  name String
+  city String
+}
+
+model Airport {
+  id   String @id @default(uuid())
+  name String
+  code String @unique
+}
+
+// ====================================================
+// Files (step 7): uploaded documents and images. The bytes live in private
+// storage (FILES_DIR on disk, S3-compatible later) under `storageKey`; only
+// metadata is in the database. Each file belongs to one agency and is linked
+// from at most one record (the @unique link columns above).
+// ====================================================
+model StoredFile {
+  id           String   @id @default(uuid())
+  agencyId     String
+  agency       Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  /// customer_photo | customer_passport | booking_attachment | agency_logo
+  purpose      String
+  /// Name of the file on the uploader's computer, shown to users only.
+  originalName String
+  /// Detected from the file content, never taken from the client.
+  mimeType     String
+  size         Int
+  storageKey   String   @unique
+  createdById  String?
+  createdAt    DateTime @default(now())
+
+  customerPhoto     Customer?       @relation("CustomerPhoto")
+  customerPassport  Customer?       @relation("CustomerPassport")
+  bookingAttachment GeneralBooking? @relation("BookingAttachment")
+  agencyLogo        AgencySettings? @relation("AgencyLogo")
+
+  @@index([agencyId, createdAt])
+}
+
+// ====================================================
+// Platform billing and announcements. These tables existed in the database
+// before they were described here (found in step 8); the system-admin pages
+// do not use them yet.
+// ====================================================
+model SubscriptionPlan {
+  id          String  @id @default(uuid())
+  name        String  @unique
+  displayName String
+  price       Decimal @db.Decimal(14, 2)
+  features    Json?
+}
+
+model SubscriptionInvoice {
+  id        String    @id @default(uuid())
+  agencyId  String
+  // No cascade: an agency with invoices cannot be deleted (system-admin
+  // returns 409), so billing records are never lost silently.
+  agency    Agency    @relation(fields: [agencyId], references: [id])
+  amount    Decimal   @db.Decimal(14, 2)
+  planName  String
+  status    String    @default("PENDING")
+  dueDate   DateTime
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
+}
+
+model SystemAnnouncement {
+  id        String   @id @default(uuid())
+  title     String
+  content   String
+  type      String   @default("info")
   createdAt DateTime @default(now())
 }

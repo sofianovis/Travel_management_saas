@@ -1,0 +1,209 @@
+"use client";
+
+import { useState } from "react";
+import { useTranslations } from "use-intl";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2 } from "lucide-react";
+import { z } from "zod";
+import { SelectField } from "@/components/form/SelectField";
+import { TextField } from "@/components/form/TextField";
+import { useSessionUser } from "@/components/shell/SessionContext";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { api } from "@/lib/api/client";
+import { isAgencyAdmin, useApiAction, useBranches } from "@/lib/api/queries";
+import type { StaffUser } from "@/lib/api/types";
+import { AGENCY_ASSIGNABLE_ROLES } from "@/lib/api/values";
+import { PASSWORD_MAX_LENGTH } from "@/lib/forms/rules";
+import { staffSchema, toStaffValues, type StaffFormValues } from "@/lib/forms/settings";
+import { tr } from "@/lib/i18n/browser";
+import { useOptions } from "@/lib/i18n/use-options";
+import { updateSessionUser } from "@/lib/session";
+import { TEAM_KEYS } from "./settings-utils";
+
+/** Branches staff can work in: closed ones are left out. */
+function useOpenBranches() {
+  const { data = [] } = useBranches();
+  return data.filter((branch) => !branch.closedAt);
+}
+
+/** Adds a staff account, or edits `user`. */
+export function StaffFormDialog({ open, user, onClose }: { open: boolean; user: StaffUser | null; onClose: () => void }) {
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+        {open && <StaffForm key={user?.id ?? "new"} user={user} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => void }) {
+  const options = useOptions();
+  const me = useSessionUser();
+  const t = useTranslations("settings.staff");
+  const common = useTranslations("common");
+  const run = useApiAction();
+  const branches = useOpenBranches();
+  const self = user?.id === me.id;
+  // Nobody changes their own role, and a platform admin's role is not an agency's to give.
+  const roleFixed = self || user?.role === "superadmin";
+  const { control, handleSubmit, formState } = useForm<StaffFormValues>({
+    resolver: zodResolver(staffSchema(user !== null)),
+    defaultValues: toStaffValues(user, branches.length === 1 ? branches[0].id : ""),
+  });
+
+  const onSubmit = handleSubmit(async ({ role, password, ...values }) => {
+    const body = { ...values, ...(roleFixed ? {} : { role }), ...(self ? {} : { password }) };
+    const save = () => (user ? api.patch<StaffUser>(`/settings/users/${user.id}`, body) : api.post<StaffUser>("/settings/users", body));
+    const result = await run(save, { success: user ? t("saved") : t("added"), invalidate: TEAM_KEYS });
+    if (!result.ok) return;
+    // Shows the new name in the top bar at once.
+    if (self) updateSessionUser({ ...me, name: result.data.name, email: result.data.email, branchId: result.data.branchId });
+    onDone();
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <DialogHeader>
+        <DialogTitle>{user ? t("editTitle", { name: user.name }) : t("add")}</DialogTitle>
+        <DialogDescription>{self ? t("selfHelp") : user ? t("editHelp") : t("addHelp")}</DialogDescription>
+      </DialogHeader>
+      <TextField control={control} name="name" label={t("name")} maxLength={100} autoComplete="off" />
+      <TextField control={control} name="email" label={t("email")} type="email" dir="ltr" maxLength={254} autoComplete="off" />
+      {!self && (
+        <TextField
+          control={control}
+          name="password"
+          label={user ? t("newPassword") : t("password")}
+          type="password"
+          dir="ltr"
+          maxLength={PASSWORD_MAX_LENGTH}
+          autoComplete="new-password"
+          description={user ? t("passwordHelp") : undefined}
+        />
+      )}
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+        {!roleFixed && <SelectField control={control} name="role" label={t("role")} options={options("role", AGENCY_ASSIGNABLE_ROLES)} />}
+        <SelectField
+          control={control}
+          name="branchId"
+          label={t("branch")}
+          placeholder={t("chooseBranch")}
+          emptyLabel={user && !user.branchId ? t("noBranch") : undefined}
+          options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
+        />
+      </div>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          {common("back")}
+        </Button>
+        <Button type="submit" disabled={formState.isSubmitting}>
+          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {user ? t("save") : t("add")}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+interface UserDialogProps {
+  user: StaffUser | null;
+  onClose: () => void;
+}
+
+/** Ends a person's access; the account can be brought back later. */
+export function DeactivateDialog({ user, onClose }: UserDialogProps) {
+  return (
+    <Dialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">{user && <Deactivate key={user.id} user={user} onDone={onClose} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function Deactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
+  const t = useTranslations("settings.staff");
+  const common = useTranslations("common");
+  const run = useApiAction();
+  const [busy, setBusy] = useState(false);
+
+  const confirm = async () => {
+    setBusy(true);
+    const result = await run(() => api.del(`/settings/users/${user.id}`), { success: t("deactivated", { name: user.name }), invalidate: TEAM_KEYS });
+    setBusy(false);
+    if (result.ok) onDone();
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t("deactivateTitle", { name: user.name })}</DialogTitle>
+        <DialogDescription>{t("deactivateHelp")}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          {common("back")}
+        </Button>
+        <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>
+          {busy && <Loader2 className="animate-spin" aria-hidden />} {t("deactivate")}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+/** Gives a former staff member their access back, in an open branch. */
+export function ReactivateDialog({ user, onClose }: UserDialogProps) {
+  return (
+    <Dialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">{user && <Reactivate key={user.id} user={user} onDone={onClose} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function Reactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
+  const t = useTranslations("settings.staff");
+  const common = useTranslations("common");
+  const run = useApiAction();
+  const branches = useOpenBranches();
+  const labels = useTranslations("labels");
+  const needsBranch = !isAgencyAdmin(user);
+  const { control, handleSubmit, formState } = useForm({
+    resolver: zodResolver(z.object({ branchId: needsBranch ? z.string().min(1, { error: () => tr("settings.rules.branch") }) : z.string() })),
+    // Their last branch, unless it closed meanwhile.
+    defaultValues: { branchId: branches.find((branch) => branch.id === user.branchId)?.id ?? "" },
+  });
+
+  const onSubmit = handleSubmit(async (values) => {
+    const result = await run(() => api.post(`/settings/users/${user.id}/reactivate`, values), {
+      success: t("reactivated", { name: user.name }),
+      invalidate: TEAM_KEYS,
+    });
+    if (result.ok) onDone();
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4">
+      <DialogHeader>
+        <DialogTitle>{t("reactivateTitle", { name: user.name })}</DialogTitle>
+        <DialogDescription>{t("reactivateHelp", { role: labels(`role.${user.role}`) })}</DialogDescription>
+      </DialogHeader>
+      <SelectField
+        control={control}
+        name="branchId"
+        label={t("branch")}
+        placeholder={t("chooseBranch")}
+        emptyLabel={needsBranch ? undefined : t("noBranch")}
+        options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
+      />
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          {common("back")}
+        </Button>
+        <Button type="submit" disabled={formState.isSubmitting}>
+          {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("reactivate")}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

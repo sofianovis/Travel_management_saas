@@ -1,40 +1,60 @@
+# ------------------------------------------------------------------
 # Dependencies
+# ------------------------------------------------------------------
 node_modules/
 .pnp
 .pnp.js
 
-# Testing
-coverage/
-
-# Next.js
-.next/
-out/
-build/
+# ------------------------------------------------------------------
+# Build output & caches
+# ------------------------------------------------------------------
 dist/
+build/
+out/
+.next/
+coverage/
+*.tsbuildinfo
 
-# Misc
-.DS_Store
-*.pem
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# Env
+# ------------------------------------------------------------------
+# Environment & secrets (commit only *.env.example templates)
+# ------------------------------------------------------------------
 .env
-.env*.local
+.env.*
+!.env.example
+*.pem
+*.key
 
-# SQLite DB
+# ------------------------------------------------------------------
+# Runtime data (user uploads may contain passports / personal data)
+# ------------------------------------------------------------------
+backend/uploads/
+backend/storage/
+backend/backups/
 *.db
 *.sqlite
 *.sqlite3
 
-# Uploads
-backend/uploads/
+# ------------------------------------------------------------------
+# Local scratch files: keep throwaway scripts out of the repo.
+# Put experiments under a scratch/ folder, never next to source.
+# ------------------------------------------------------------------
+scratch/
+scratch_*
+tmp/
 
-# Scripts
-fix_*.js
-update_*.js
-*.js
-!frontend/*.js
-!backend/*.js
+# ------------------------------------------------------------------
+# Logs & OS / editor noise
+# ------------------------------------------------------------------
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Backups made by infrastructure/compose.yml (personal data)
+infrastructure/backups/

@@ -1,0 +1,50 @@
+/**
+ * The values the API accepts for coded fields, copied from the backend DTOs.
+ *
+ * They are English keys, labelled in src/messages/<language>/labels.ts. Keep this file free of imports:
+ * the backend's contract test (backend/src/common/validation/frontend-contract.spec.ts)
+ * loads it and fails when a list here differs from the backend's.
+ */
+
+export const ROLES = ["superadmin", "admin", "branch_manager", "employee"] as const;
+/** Roles an agency admin can give to staff. */
+export const AGENCY_ASSIGNABLE_ROLES = ["admin", "branch_manager", "employee"] as const;
+export const PLAN_NAMES = ["basic", "pro", "enterprise"] as const;
+
+export const CUSTOMER_TYPES = ["Regular", "VIP", "Corporate"] as const;
+export const GENDERS = ["male", "female"] as const;
+export const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;
+
+export const BOOKING_TYPES = ["flight", "hotel", "visa", "transport"] as const;
+export const BOOKING_STATUSES = ["confirmed", "pending", "cancelled"] as const;
+/** Statuses a form may set; cancelling is its own request (POST /bookings/:id/cancel). */
+export const OPEN_BOOKING_STATUSES = ["confirmed", "pending"] as const;
+/** Worked out by the API from the price and the amount paid. */
+export const BOOKING_PAYMENT_STATUSES = ["unpaid", "partial", "paid"] as const;
+/** Filters and sorting of the bookings table. */
+export const BOOKING_SORTS = ["createdAt", "date", "customerName", "amount"] as const;
+export const BOOKING_PERIODS = ["today", "week", "month"] as const;
+export const BOOKING_DATE_FIELDS = ["travel", "booked"] as const;
+
+/** How money changes hands, on the finance page and on bookings. */
+export const PAYMENT_METHODS = ["Cash", "CIB", "BaridiMob", "Bank Transfer", "Cheque"] as const;
+
+export const TRANSACTION_TYPES = ["income", "expense"] as const;
+/** Only "confirmed" entries count in totals; a cheque received is "pending" until the bank answers. */
+export const TRANSACTION_STATUSES = ["confirmed", "pending", "bounced", "voided"] as const;
+export const INCOME_CATEGORIES = ["flight_sales", "hotel_sales", "visa_sales", "transport_sales", "umrah_sales", "other_income"] as const;
+export const EXPENSE_CATEGORIES = ["supplier_payments", "operating_costs", "salaries", "marketing", "refunds", "other_expense"] as const;
+/** Sorting of the ledger table, and the dashboard's periods. */
+export const TRANSACTION_SORTS = ["date", "amount"] as const;
+export const OVERVIEW_PERIODS = ["all", "month", "week", "today"] as const;
+/** Where a ledger entry came from: typed in on the finance page, or written by a booking / Umrah payment. */
+export const LEDGER_SOURCES = ["manual", "booking", "umrah"] as const;
+
+export const PACKAGE_STATUSES = ["draft", "open", "closed", "completed"] as const;
+/** Sorting of the packages table. */
+export const PACKAGE_SORTS = ["departure", "name"] as const;
+export const ROOM_TYPES = ["quad", "triple", "double"] as const;
+/** In the order a visa moves; "rejected" ends it. */
+export const VISA_STATUSES = ["pending", "passport_received", "at_embassy", "ready", "delivered", "rejected"] as const;
+
+export const FILE_PURPOSES = ["customer_photo", "customer_passport", "booking_attachment", "agency_logo"] as const;

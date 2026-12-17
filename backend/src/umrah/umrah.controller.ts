@@ -1,53 +1,107 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
-import { UmrahService } from './umrah.service.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { UmrahPackagesService } from './umrah-packages.service.js';
+import { UmrahBookingsService } from './umrah-bookings.service.js';
+import { AdminOnly } from '../common/auth/access.decorators.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { writeBranch } from '../common/auth/scope.js';
+import type { LedgerActor } from '../finance/ledger.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import {
+  CreatePackageDto,
+  CreateUmrahBookingDto,
+  ListPackagesQueryDto,
+  UmrahPaymentDto,
+  UpdatePackageDto,
+  UpdatePilgrimDto,
+  WithdrawPilgrimsDto,
+} from './dto/umrah.dto.js';
 
-@UseGuards(JwtAuthGuard)
+/**
+ * Umrah packages and their bookings are shared by the agency's branches.
+ * Money received or refunded is filed under the caller's branch: staff
+ * without a branch cannot move money (writeBranch refuses).
+ */
+const actorOf = (user: AuthUser): LedgerActor => ({ userId: user.userId, agencyId: user.agencyId, branchId: writeBranch(user) });
+
 @Controller('umrah')
 export class UmrahController {
-  constructor(private readonly umrahService: UmrahService) {}
+  constructor(
+    private readonly packages: UmrahPackagesService,
+    private readonly bookings: UmrahBookingsService,
+  ) {}
+
+  // --- Lists (declared before ':id', which would otherwise match them) ---
+
+  /** One page of packages, with search, status filter and sorting. */
+  @Get()
+  findPage(@Query() query: ListPackagesQueryDto, @CurrentUser() user: AuthUser) {
+    return this.packages.findPage(user.agencyId, query);
+  }
+
+  /** Every package with light fields, for the dashboard and the navbar search. */
+  @Get('summary')
+  findSummary(@CurrentUser() user: AuthUser) {
+    return this.packages.findSummary(user.agencyId);
+  }
+
+  /** The numbers on top of the Umrah page. */
+  @Get('stats')
+  stats(@CurrentUser() user: AuthUser) {
+    return this.packages.stats(user.agencyId);
+  }
+
+  /** Every Umrah booking with its balance and travellers' names: debts, dashboard, search. */
+  @Get('bookings')
+  findBookings(@CurrentUser() user: AuthUser) {
+    return this.bookings.findSummary(user.agencyId);
+  }
+
+  // --- Packages ---
 
   @Post()
-  create(@Body() data: any, @CurrentUser() user: any) {
-    return this.umrahService.create(data, user.agencyId, user.branchId);
+  create(@Body() dto: CreatePackageDto, @CurrentUser() user: AuthUser) {
+    return this.packages.create(dto, user.agencyId, user.branchId);
   }
 
-  @Get()
-  findAll(@Query('branchId') branchId: string, @CurrentUser() user: any) {
-    const filterBranch = user.role !== 'admin' ? user.branchId : branchId;
-    return this.umrahService.findAll(user.agencyId, filterBranch);
-  }
-
+  /** The package with its bookings and manifest. */
   @Get(':id')
-  findOne(@Param('id') id: string, @CurrentUser() user: any) {
-    const filterBranch = user.role !== 'admin' ? user.branchId : undefined;
-    return this.umrahService.findOne(id, user.agencyId, filterBranch);
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.packages.findOne(id, user.agencyId);
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
-    return this.umrahService.update(id, data, user.agencyId);
+  update(@Param('id') id: string, @Body() dto: UpdatePackageDto, @CurrentUser() user: AuthUser) {
+    return this.packages.update(id, dto, user.agencyId);
   }
 
+  @AdminOnly()
   @Delete(':id')
-  remove(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.umrahService.remove(id, user.agencyId);
+  remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.packages.remove(id, user.agencyId);
   }
 
-  // --- Pilgrims (Manifest) endpoints ---
-  @Post(':id/pilgrims')
-  addPilgrim(@Param('id') id: string, @Body() data: any, @CurrentUser() user: any) {
-    return this.umrahService.addPilgrim(id, data, user.agencyId);
+  // --- Bookings and pilgrims ---
+
+  @Post(':id/bookings')
+  book(@Param('id') id: string, @Body() dto: CreateUmrahBookingDto, @CurrentUser() user: AuthUser) {
+    return this.bookings.create(id, dto, actorOf(user));
   }
 
-  @Delete(':id/pilgrims/:pilgrimId')
-  removePilgrim(@Param('id') id: string, @Param('pilgrimId') pilgrimId: string, @CurrentUser() user: any) {
-    return this.umrahService.removePilgrim(id, pilgrimId, user.agencyId);
+  @Post('bookings/:bookingId/payments')
+  @HttpCode(200)
+  recordPayment(@Param('bookingId') bookingId: string, @Body() dto: UmrahPaymentDto, @CurrentUser() user: AuthUser) {
+    return this.bookings.recordPayment(bookingId, dto, actorOf(user));
   }
 
-  @Patch(':id/pilgrims/:pilgrimId')
-  updatePilgrim(@Param('id') id: string, @Param('pilgrimId') pilgrimId: string, @Body() data: any, @CurrentUser() user: any) {
-    return this.umrahService.updatePilgrim(id, pilgrimId, data, user.agencyId);
+  @Post('bookings/:bookingId/withdraw')
+  @HttpCode(200)
+  withdraw(@Param('bookingId') bookingId: string, @Body() dto: WithdrawPilgrimsDto, @CurrentUser() user: AuthUser) {
+    return this.bookings.withdraw(bookingId, dto, actorOf(user));
+  }
+
+  /** Visa, room, bus or price of one pilgrim. */
+  @Patch('pilgrims/:pilgrimId')
+  updatePilgrim(@Param('pilgrimId') pilgrimId: string, @Body() dto: UpdatePilgrimDto, @CurrentUser() user: AuthUser) {
+    return this.bookings.updatePilgrim(pilgrimId, dto, user);
   }
 }

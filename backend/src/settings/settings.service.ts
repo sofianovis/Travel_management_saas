@@ -1,102 +1,79 @@
 import { Injectable } from '@nestjs/common';
+import { ActivityService } from '../activity/activity.service.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { UpdateSettingsDto } from './dto/update-settings.dto.js';
+import { later, say, type Text } from '../common/i18n/language.js';
 
+/** Logo metadata returned with the settings; the image comes from GET /files/:id. */
+const SETTINGS_FILES = { logoFile: { select: FILE_SUMMARY } } as const;
+const DEFAULT_AGENCY_NAME = later('وكالة جديدة', 'Nouvelle agence');
+
+/** Names used in the activity log. Complete, so a new field cannot change unnoticed. */
+const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
+  agencyName: later('اسم الوكالة', 'nom de l’agence'),
+  phone: later('الهاتف', 'téléphone'),
+  email: later('البريد الإلكتروني', 'e-mail'),
+  address: later('العنوان', 'adresse'),
+  whatsapp: later('واتساب', 'WhatsApp'),
+  facebookUrl: later('فيسبوك', 'Facebook'),
+  instagramUrl: later('إنستغرام', 'Instagram'),
+  workingHours: later('أوقات العمل', 'horaires d’ouverture'),
+  bankName: later('البنك', 'banque'),
+  rib: later('رقم الحساب البنكي', 'compte bancaire'),
+  bookingTerms: later('شروط الحجز', 'conditions de réservation'),
+  cancellationPolicy: later('سياسة الإلغاء', 'conditions d’annulation'),
+  rc: later('السجل التجاري', 'registre de commerce'),
+  nif: later('الرقم الجبائي', 'identification fiscale'),
+  nis: later('رقم التعريف الإحصائي', 'identification statistique'),
+  nai: later('رقم المادة', 'article d’imposition'),
+  logoFileId: later('الشعار', 'logo'),
+  currency: later('العملة', 'devise'),
+  monthlyTarget: later('الهدف الشهري', 'objectif mensuel'),
+};
+
+/** The agency's own details. */
 @Injectable()
 export class SettingsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly filesService: FilesService,
+    private readonly activity: ActivityService,
+  ) {}
 
   async getSettings(agencyId: string) {
-    let settings = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
-    if (!settings) {
-      settings = await this.prisma.agencySettings.create({
-        data: { agencyId, agencyName: "وكالة جديدة" }
-      });
+    const settings = await this.prisma.agencySettings.findUnique({ where: { agencyId }, include: SETTINGS_FILES });
+    return (
+      settings ??
+      this.prisma.agencySettings.create({
+        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME() },
+        include: SETTINGS_FILES,
+      })
+    );
+  }
+
+  /** Upsert: agencies created before settings existed have no row yet. */
+  async updateSettings(user: AuthUser, dto: UpdateSettingsDto) {
+    const { agencyId } = user;
+    const { logoFileId, ...fields } = dto;
+    const current = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
+    const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current?.logoFileId ?? null);
+    const settings = await this.prisma.agencySettings.upsert({
+      where: { agencyId },
+      update: { ...fields, logoFileId: logo.value },
+      create: { ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME() },
+      include: SETTINGS_FILES,
+    });
+    await this.filesService.discard([logo.replaced]);
+
+    // Printed on contracts and receipts (and customers pay into the account), so changes are traced.
+    const changed = (Object.keys(FIELD_LABELS) as Array<keyof UpdateSettingsDto>).filter(
+      (key) => dto[key] !== undefined && String(settings[key] ?? '') !== String(current?.[key] ?? ''),
+    );
+    if (changed.length > 0) {
+      this.activity.record(user, 'تعديل بيانات الوكالة', () => changed.map((key) => FIELD_LABELS[key]()).join(say('، ', ', ')));
     }
     return settings;
   }
-
-  updateSettings(agencyId: string, data: any) {
-    return this.prisma.agencySettings.update({
-      where: { agencyId },
-      data,
-    });
-  }
-
-  // ==========================================
-  // BRANCHES MANAGEMENT
-  // ==========================================
-  getBranches(agencyId: string) {
-    return this.prisma.branch.findMany({
-      where: { agencyId },
-      orderBy: { createdAt: 'asc' }
-    });
-  }
-
-  createBranch(agencyId: string, data: any) {
-    return this.prisma.branch.create({
-      data: {
-        ...data,
-        agencyId,
-      }
-    });
-  }
-
-  updateBranch(agencyId: string, id: string, data: any) {
-    return this.prisma.branch.update({
-      where: { id, agencyId },
-      data,
-    });
-  }
-
-  deleteBranch(agencyId: string, id: string) {
-    // Only allow deletion if not main branch (prevent deleting the only branch)
-    return this.prisma.branch.deleteMany({
-      where: { id, agencyId, isMain: false }
-    });
-  }
-
-  // ==========================================
-  // USERS MANAGEMENT
-  // ==========================================
-  getUsers(agencyId: string) {
-    return this.prisma.user.findMany({
-      where: { agencyId },
-      include: { branch: true },
-      orderBy: { createdAt: 'asc' }
-    });
-  }
-
-  createUser(agencyId: string, data: any) {
-    const bcrypt = require('bcryptjs');
-    const hashedPassword = bcrypt.hashSync(data.password, 10);
-    return this.prisma.user.create({
-      data: {
-        name: data.name,
-        email: data.email,
-        password: hashedPassword,
-        role: data.role || 'employee',
-        branchId: data.branchId,
-        agencyId,
-      }
-    });
-  }
-
-  updateUser(agencyId: string, id: string, data: any) {
-    const updateData: any = { ...data };
-    if (data.password) {
-      const bcrypt = require('bcryptjs');
-      updateData.password = bcrypt.hashSync(data.password, 10);
-    }
-    return this.prisma.user.update({
-      where: { id, agencyId },
-      data: updateData,
-    });
-  }
-
-  deleteUser(agencyId: string, id: string) {
-    return this.prisma.user.deleteMany({
-      where: { id, agencyId }
-    });
-  }
 }
-

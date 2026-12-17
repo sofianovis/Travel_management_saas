@@ -1,0 +1,32 @@
+/** The sign-in and agency sign-up pages. */
+export default {
+  email: "البريد الإلكتروني",
+  password: "كلمة المرور",
+  login: {
+    title: "منصة النزلاء",
+    subtitle: "مرحباً بك مجدداً، سجل دخولك لإدارة وكالتك",
+    newAgency: "وكالة جديدة؟ <link>سجل وكالتك الآن</link>",
+    forgotten: "نسيت كلمة المرور؟ اطلب من مدير وكالتك إعادة تعيينها من صفحة الإعدادات.",
+    submit: "دخول",
+    submitting: "جاري الدخول...",
+    wrongCredentials: "البريد الإلكتروني أو كلمة المرور غير صحيحة",
+    failed: "تعذر تسجيل الدخول",
+  },
+  register: {
+    title: "انضم إلى النزلاء",
+    subtitle: "أنشئ حساب وكالتك مجاناً وابدأ في تنظيم أعمالك",
+    haveAccount: "لديك حساب بالفعل؟ <link>تسجيل الدخول</link>",
+    agencyName: "اسم الوكالة",
+    agencyPlaceholder: "وكالة السفر والسياحة...",
+    subdomain: "النطاق الفرعي (رابط منصتك)",
+    subdomainHelp: "أحرف لاتينية صغيرة وأرقام وشرطة (-)، من 3 إلى 63 حرفاً.",
+    subdomainInvalid: "النطاق الفرعي يجب أن يتكون من 3 إلى 63 حرفاً لاتينياً صغيراً أو رقماً أو شرطة (-)",
+    subdomainReserved: "هذا النطاق الفرعي محجوز",
+    adminName: "اسم المدير",
+    adminPlaceholder: "الاسم الكامل",
+    passwordHelp: "8 أحرف على الأقل.",
+    submit: "إنشاء الحساب وبدء العمل",
+    submitting: "جاري إنشاء الحساب...",
+    failed: "حدث خطأ أثناء التسجيل",
+  },
+} as const;
