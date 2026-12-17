@@ -8,6 +8,7 @@ import { useAgencySettings } from "@/lib/api/queries";
 import type { AgencySettings, LedgerEntry } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useNotes } from "@/lib/notes";
 import { partyOf } from "./finance-utils";
 
 /** Style of a cell in the printed tables. */
@@ -54,6 +55,7 @@ export function VoucherPrint({ entry, onDone }: { entry: LedgerEntry; onDone: ()
 
 function Voucher({ entry, settings }: { entry: LedgerEntry; settings?: AgencySettings }) {
   const t = useTranslations("print.voucher");
+  const notes = useNotes()(entry);
   const labels = useTranslations("labels");
   const money = useMoney();
   const income = entry.type === "income";
@@ -61,7 +63,7 @@ function Voucher({ entry, settings }: { entry: LedgerEntry; settings?: AgencySet
     [income ? t("from") : t("to"), partyOf(entry)],
     [t("amount"), money(entry.amount)],
     [t("category"), labels(`transactionCategory.${entry.category}`)],
-    [t("notes"), entry.notes],
+    [t("notes"), notes],
     [t("method"), labels(`paymentMethod.${entry.method}`)],
     [t("ref"), entry.ref],
     [t("by"), entry.createdBy?.name ?? null],

@@ -37,7 +37,7 @@ function flatten(errors: ValidationError[], parent = ''): FieldError[] {
  *   on once the frontend sends exact payloads.
  * - `transform`: payloads become DTO instances, so `@Transform` (trim,
  *   empty-string-to-undefined) runs before validation.
- * - Messages are Arabic and set on each decorator (see `MSG` in rules.ts).
+ * - Messages are set on each decorator, in both languages (see `MSG` in rules.ts and common/i18n/language.ts).
  * - Parameters typed `any` are not validated; modules are migrated to DTOs
  *   one at a time.
  *

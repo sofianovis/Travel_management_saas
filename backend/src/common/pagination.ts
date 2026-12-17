@@ -1,5 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
+import { later } from './i18n/language.js';
 
 /** Rows per page when the client does not ask; also the frontend default. */
 export const DEFAULT_PAGE_SIZE = 25;
@@ -13,15 +14,15 @@ export const MAX_PAGE_SIZE = 100;
 export class PageQueryDto {
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'رقم الصفحة غير صالح' })
-  @Min(1, { message: 'رقم الصفحة غير صالح' })
+  @IsInt({ message: later('رقم الصفحة غير صالح', 'Numéro de page non valide') })
+  @Min(1, { message: later('رقم الصفحة غير صالح', 'Numéro de page non valide') })
   page: number = 1;
 
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'حجم الصفحة غير صالح' })
-  @Min(1, { message: 'حجم الصفحة غير صالح' })
-  @Max(MAX_PAGE_SIZE, { message: `حجم الصفحة لا يتجاوز ${MAX_PAGE_SIZE}` })
+  @IsInt({ message: later('حجم الصفحة غير صالح', 'Taille de page non valide') })
+  @Min(1, { message: later('حجم الصفحة غير صالح', 'Taille de page non valide') })
+  @Max(MAX_PAGE_SIZE, { message: later(`حجم الصفحة لا يتجاوز ${MAX_PAGE_SIZE}`, `La taille de page ne dépasse pas ${MAX_PAGE_SIZE}`) })
   pageSize: number = DEFAULT_PAGE_SIZE;
 }
 

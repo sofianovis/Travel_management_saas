@@ -2,6 +2,7 @@ import { ConflictException, Injectable } from '@nestjs/common';
 import { FinanceTransaction, Prisma } from '@prisma/client';
 import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { today } from '../common/dates.js';
+import { inBoth, say, type Text } from '../common/i18n/language.js';
 import { nextReference } from '../common/references.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { initialStatus, REFUND_CATEGORY, type LedgerSource, type TransactionCategory, type TransactionType } from './finance-rules.js';
@@ -40,6 +41,8 @@ export interface LedgerEntry {
   /** Finance payment method ('Cash', 'BaridiMob'…): decides whether the till counts it. */
   method: string;
   notes: string;
+  /** The same in French: colleagues and printed vouchers may use either language. */
+  notesFr?: string;
   ref?: string | null;
   bookingId?: string | null;
   umrahBookingId?: string | null;
@@ -54,7 +57,7 @@ export interface PaymentChange {
   /** Category of the income line, e.g. 'flight_sales'. Refunds use REFUND_CATEGORY. */
   incomeCategory: TransactionCategory;
   method: string;
-  notes: { payment: string; refund: string };
+  notes: { payment: Text; refund: Text };
   /** Typed by staff (a cheque number...), added to the entry's notes. */
   note?: string | null;
   ref?: string | null;
@@ -105,13 +108,16 @@ export class LedgerService {
     const delta = paymentDelta(change.previous, change.current);
     if (!delta) return null;
     const income = delta.type === 'income';
+    const text = income ? change.notes.payment : change.notes.refund;
+    const notes = inBoth(() => [text(), change.note].filter(Boolean).join(' - '));
     return this.record(tx, actor, {
       source: change.source,
       type: delta.type,
       category: income ? change.incomeCategory : REFUND_CATEGORY,
       amount: delta.amount,
       method: change.method,
-      notes: [income ? change.notes.payment : change.notes.refund, change.note].filter(Boolean).join(' - '),
+      notes: notes.ar,
+      notesFr: notes.fr,
       ref: change.ref,
       bookingId: change.bookingId,
       umrahBookingId: change.umrahBookingId,
@@ -136,7 +142,10 @@ export class LedgerService {
     const received = money(paidAmount).minus(pending);
     if (received.lt(refund)) {
       throw new ConflictException(
-        `على هذا الحجز مبلغ لم يُحصّل بعد (${pending} د.ج)، وأقصى ما يمكن استرجاعه الآن هو ${received} د.ج. سجّل نتيجة الشيك في المالية أولاً`,
+        say(
+          `على هذا الحجز مبلغ لم يُحصّل بعد (${pending} د.ج)، وأقصى ما يمكن استرجاعه الآن هو ${received} د.ج. سجّل نتيجة الشيك في المالية أولاً`,
+          `Un montant de cette réservation n’est pas encore encaissé (${pending} DA) ; le remboursement possible est de ${received} DA au maximum. Enregistrez d’abord le résultat du chèque dans les finances`,
+        ),
       );
     }
   }

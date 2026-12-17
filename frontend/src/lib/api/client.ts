@@ -4,7 +4,7 @@ import { apiFetch } from "./fetch";
 
 /**
  * Typed API client. Every call resolves to the parsed JSON body, or throws
- * an ApiError carrying the API's Arabic message. Callers never see a raw
+ * an ApiError carrying the API's message, in the page's language. Callers never see a raw
  * error body where they expected data (an error object used to reach
  * `.map()` and crash the page).
  */

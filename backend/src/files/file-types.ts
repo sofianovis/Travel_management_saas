@@ -1,3 +1,5 @@
+import { later } from '../common/i18n/language.js';
+
 /**
  * What may be uploaded, and how a file's real type is recognised.
  *
@@ -24,11 +26,14 @@ export const ALLOWED_TYPES: Record<FilePurpose, readonly string[]> = {
 };
 
 export const FILE_MESSAGES = {
-  imagesOnly: 'الملف يجب أن يكون صورة بصيغة JPEG أو PNG أو WebP',
-  imagesOrPdf: 'الملف يجب أن يكون صورة (JPEG أو PNG أو WebP) أو مستند PDF',
-  tooLarge: 'حجم الملف يتجاوز 5 ميغابايت',
-  missing: 'يرجى اختيار ملف',
-  notFound: 'الملف غير موجود',
+  imagesOnly: later('الملف يجب أن يكون صورة بصيغة JPEG أو PNG أو WebP', 'Le fichier doit être une image JPEG, PNG ou WebP'),
+  imagesOrPdf: later(
+    'الملف يجب أن يكون صورة (JPEG أو PNG أو WebP) أو مستند PDF',
+    'Le fichier doit être une image (JPEG, PNG ou WebP) ou un document PDF',
+  ),
+  tooLarge: later('حجم الملف يتجاوز 5 ميغابايت', 'Le fichier dépasse 5 Mo'),
+  missing: later('يرجى اختيار ملف', 'Choisissez un fichier'),
+  notFound: later('الملف غير موجود', 'Fichier introuvable'),
 } as const;
 
 const startsWith = (data: Buffer, bytes: number[], offset = 0) =>

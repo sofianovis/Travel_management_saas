@@ -13,6 +13,7 @@ export const ACTION_KEYS = {
   "دفعة حجز": "bookingPaid",
   "استرجاع دفعة": "bookingRefunded",
   "إلغاء حجز": "bookingCancelled",
+  "حذف حجز": "bookingDeleted",
   "تعديل بيانات الوكالة": "agencyEdited",
   "إضافة فرع": "branchAdded",
   "تعديل فرع": "branchEdited",

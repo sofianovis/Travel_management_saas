@@ -4,32 +4,33 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
+import { later, say, type Text } from '../common/i18n/language.js';
 
 /** Logo metadata returned with the settings; the image comes from GET /files/:id. */
 const SETTINGS_FILES = { logoFile: { select: FILE_SUMMARY } } as const;
-const DEFAULT_AGENCY_NAME = 'وكالة جديدة';
+const DEFAULT_AGENCY_NAME = later('وكالة جديدة', 'Nouvelle agence');
 
 /** Names used in the activity log. Complete, so a new field cannot change unnoticed. */
-const FIELD_LABELS: Record<keyof UpdateSettingsDto, string> = {
-  agencyName: 'اسم الوكالة',
-  phone: 'الهاتف',
-  email: 'البريد الإلكتروني',
-  address: 'العنوان',
-  whatsapp: 'واتساب',
-  facebookUrl: 'فيسبوك',
-  instagramUrl: 'إنستغرام',
-  workingHours: 'أوقات العمل',
-  bankName: 'البنك',
-  rib: 'رقم الحساب البنكي',
-  bookingTerms: 'شروط الحجز',
-  cancellationPolicy: 'سياسة الإلغاء',
-  rc: 'السجل التجاري',
-  nif: 'الرقم الجبائي',
-  nis: 'رقم التعريف الإحصائي',
-  nai: 'رقم المادة',
-  logoFileId: 'الشعار',
-  currency: 'العملة',
-  monthlyTarget: 'الهدف الشهري',
+const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
+  agencyName: later('اسم الوكالة', 'nom de l’agence'),
+  phone: later('الهاتف', 'téléphone'),
+  email: later('البريد الإلكتروني', 'e-mail'),
+  address: later('العنوان', 'adresse'),
+  whatsapp: later('واتساب', 'WhatsApp'),
+  facebookUrl: later('فيسبوك', 'Facebook'),
+  instagramUrl: later('إنستغرام', 'Instagram'),
+  workingHours: later('أوقات العمل', 'horaires d’ouverture'),
+  bankName: later('البنك', 'banque'),
+  rib: later('رقم الحساب البنكي', 'compte bancaire'),
+  bookingTerms: later('شروط الحجز', 'conditions de réservation'),
+  cancellationPolicy: later('سياسة الإلغاء', 'conditions d’annulation'),
+  rc: later('السجل التجاري', 'registre de commerce'),
+  nif: later('الرقم الجبائي', 'identification fiscale'),
+  nis: later('رقم التعريف الإحصائي', 'identification statistique'),
+  nai: later('رقم المادة', 'article d’imposition'),
+  logoFileId: later('الشعار', 'logo'),
+  currency: later('العملة', 'devise'),
+  monthlyTarget: later('الهدف الشهري', 'objectif mensuel'),
 };
 
 /** The agency's own details. */
@@ -46,7 +47,7 @@ export class SettingsService {
     return (
       settings ??
       this.prisma.agencySettings.create({
-        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME },
+        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME() },
         include: SETTINGS_FILES,
       })
     );
@@ -61,7 +62,7 @@ export class SettingsService {
     const settings = await this.prisma.agencySettings.upsert({
       where: { agencyId },
       update: { ...fields, logoFileId: logo.value },
-      create: { ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME },
+      create: { ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME() },
       include: SETTINGS_FILES,
     });
     await this.filesService.discard([logo.replaced]);
@@ -71,7 +72,7 @@ export class SettingsService {
       (key) => dto[key] !== undefined && String(settings[key] ?? '') !== String(current?.[key] ?? ''),
     );
     if (changed.length > 0) {
-      this.activity.record(user, 'تعديل بيانات الوكالة', changed.map((key) => FIELD_LABELS[key]).join('، '));
+      this.activity.record(user, 'تعديل بيانات الوكالة', () => changed.map((key) => FIELD_LABELS[key]()).join(say('، ', ', ')));
     }
     return settings;
   }

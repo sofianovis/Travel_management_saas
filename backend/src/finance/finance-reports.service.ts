@@ -7,6 +7,7 @@ import { addDays, businessDate, dateOnly } from '../common/dates.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
 import type { FinanceReportQueryDto } from './dto/finance.dto.js';
 import { balancesOf, COUNTED, periodStart, REFUND_CATEGORY, totalsOf, type OverviewPeriod } from './finance-rules.js';
+import { say } from '../common/i18n/language.js';
 
 const TOP_CUSTOMERS = 3;
 const RECENT_ENTRIES = 4;
@@ -44,7 +45,10 @@ export class FinanceReportsService {
 
   /** Money in and out between two days, by category and by payment method. */
   async report(scope: ReadScope, { from, to }: Pick<FinanceReportQueryDto, 'from' | 'to'>) {
-    if (to < from) throw new BadRequestException('تاريخ النهاية لا يمكن أن يسبق تاريخ البداية');
+    if (to < from) throw new BadRequestException(say(
+      'تاريخ النهاية لا يمكن أن يسبق تاريخ البداية',
+      'La date de fin ne peut pas précéder la date de début',
+    ));
     const where = { ...scopeWhere(scope), ...COUNTED, countedOn: { gte: dateOnly(from), lte: dateOnly(to) } };
     const [categories, methods] = await Promise.all([
       this.prisma.financeTransaction.groupBy({
@@ -86,7 +90,7 @@ export class FinanceReportsService {
       this.prisma.financeTransaction.groupBy({ by: ['customerId', 'type'], where: { ...where, customerId: { not: null } }, _sum: { amount: true } }),
       this.prisma.financeTransaction.findMany({
         where: { ...scopeWhere(scope), status: { not: 'voided' } },
-        select: { id: true, reference: true, type: true, category: true, status: true, amount: true, date: true, notes: true },
+        select: { id: true, reference: true, type: true, category: true, status: true, amount: true, date: true, notes: true, notesFr: true },
         orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         take: RECENT_ENTRIES,
       }),

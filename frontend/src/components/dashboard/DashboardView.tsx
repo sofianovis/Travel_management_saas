@@ -11,6 +11,7 @@ import { useAgencySettings, useCustomerSummary, useDebts, useFinanceOverview, us
 import type { FinanceOverview, OverviewPeriod, UmrahPackageSummary } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
 import { debtsByCustomer, Panel, PanelStatus, PERIODS, periodFilter, type CustomerDebt } from "./dashboard-utils";
 import { MonthlyTarget } from "./MonthlyTarget";
@@ -188,6 +189,7 @@ function PersonRow({ name, phone, amount, tone }: { name: string; phone: string 
 function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent"]; isError: boolean }) {
   const t = useTranslations("dashboard.recent");
   const labels = useTranslations("labels");
+  const notes = useNotes();
   const money = useMoney();
   return (
     <Panel title={t("title")} icon={Clock} tone="text-blue-600">
@@ -200,7 +202,7 @@ function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent
               <span className={cn("shrink-0", entry.type === "income" ? "text-green-700" : "text-red-700")}>{money(entry.amount)}</span>
             </p>
             <p className="mt-0.5 text-gray-600">
-              {entry.notes || labels(`transactionCategory.${entry.category}`)}
+              {notes(entry) || labels(`transactionCategory.${entry.category}`)}
               {/* A pending, bounced or voided entry is not money received. */}
               {entry.status !== "confirmed" && <span className="font-bold text-orange-700"> ({labels(`transactionStatus.${entry.status}`)})</span>}
             </p>

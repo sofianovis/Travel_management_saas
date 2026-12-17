@@ -1,5 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { say } from '../common/i18n/language.js';
 
 /** A short personal list, not a project tool; also keeps the unpaged GET small. */
 export const MAX_TASKS = 100;
@@ -18,20 +19,23 @@ export class TasksService {
 
   async create(userId: string, text: string) {
     if ((await this.prisma.userTask.count({ where: { userId } })) >= MAX_TASKS) {
-      throw new ConflictException(`بلغت الحد الأقصى (${MAX_TASKS} مهمة). احذف المهام المنجزة أولاً.`);
+      throw new ConflictException(say(
+        `بلغت الحد الأقصى (${MAX_TASKS} مهمة). احذف المهام المنجزة أولاً.`,
+        `Vous avez atteint le maximum (${MAX_TASKS} tâches). Supprimez d’abord les tâches terminées.`,
+      ));
     }
     return this.prisma.userTask.create({ data: { userId, text }, select: PUBLIC });
   }
 
   async setDone(userId: string, id: string, done: boolean) {
     const { count } = await this.prisma.userTask.updateMany({ where: { id, userId }, data: { done } });
-    if (count === 0) throw new NotFoundException('المهمة غير موجودة');
+    if (count === 0) throw new NotFoundException(say('المهمة غير موجودة', 'Tâche introuvable'));
     return { id, done };
   }
 
   async remove(userId: string, id: string) {
     const { count } = await this.prisma.userTask.deleteMany({ where: { id, userId } });
-    if (count === 0) throw new NotFoundException('المهمة غير موجودة');
+    if (count === 0) throw new NotFoundException(say('المهمة غير موجودة', 'Tâche introuvable'));
     return { id };
   }
 }

@@ -80,6 +80,7 @@ export default {
     bookingPaid: "Paiement de réservation",
     bookingRefunded: "Remboursement",
     bookingCancelled: "Réservation annulée",
+    bookingDeleted: "Réservation supprimée",
     agencyEdited: "Agence modifiée",
     branchAdded: "Succursale ajoutée",
     branchEdited: "Succursale modifiée",

@@ -1,6 +1,7 @@
 import { MoneyInput, money } from '../common/money.js';
 import { addDays } from '../common/dates.js';
 import type { BOOKING_TYPES, DATE_FIELDS, PAYMENT_STATUSES, PERIODS } from './dto/booking.dto.js';
+import { later, type Text } from '../common/i18n/language.js';
 
 /**
  * Booking rules that need no database. Pure functions, so they are tested on
@@ -9,15 +10,15 @@ import type { BOOKING_TYPES, DATE_FIELDS, PAYMENT_STATUSES, PERIODS } from './dt
 
 type ValueOf<T extends readonly unknown[]> = T[number];
 
-/** Arabic names used in the notes of ledger entries. */
-export const BOOKING_TYPE_NAMES: Record<ValueOf<typeof BOOKING_TYPES>, string> = {
-  flight: 'طيران',
-  hotel: 'فندق',
-  visa: 'فيزا',
-  transport: 'نقل',
+/** Names used in the notes of ledger entries. */
+export const BOOKING_TYPE_NAMES: Record<ValueOf<typeof BOOKING_TYPES>, Text> = {
+  flight: later('طيران', 'Vol'),
+  hotel: later('فندق', 'Hôtel'),
+  visa: later('فيزا', 'Visa'),
+  transport: later('نقل', 'Transport'),
 };
 
-export const bookingTypeName = (type: string): string => BOOKING_TYPE_NAMES[type as keyof typeof BOOKING_TYPE_NAMES] ?? type;
+export const bookingTypeName = (type: string): string => BOOKING_TYPE_NAMES[type as keyof typeof BOOKING_TYPE_NAMES]?.() ?? type;
 
 /** The ledger category of what a booking earns; each booking type has its own (finance-rules.ts). */
 export const salesCategory = (type: string) => `${type as (typeof BOOKING_TYPES)[number]}_sales` as const;

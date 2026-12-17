@@ -8,8 +8,9 @@ import { money } from '../common/money.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { COUNTED, totalsOf } from '../finance/finance-rules.js';
 import type { ListShiftsQueryDto } from './dto/shift.dto.js';
+import { later, say } from '../common/i18n/language.js';
 
-const ALREADY_OPEN = 'لديك وردية مفتوحة بالفعل، يرجى إغلاقها أولاً';
+const ALREADY_OPEN = later('لديك وردية مفتوحة بالفعل، يرجى إغلاقها أولاً', 'Vous avez déjà une caisse ouverte. Fermez-la d’abord');
 
 @Injectable()
 export class ShiftsService {
@@ -39,7 +40,7 @@ export class ShiftsService {
       where: { userId, agencyId, status: SHIFT_OPEN },
       select: { id: true },
     });
-    if (existing) throw new ConflictException(ALREADY_OPEN);
+    if (existing) throw new ConflictException(ALREADY_OPEN());
 
     // The unique index "TillShift_one_open_per_user" (userId WHERE status = 'OPEN')
     // stops a simultaneous second request that passed the check above.
@@ -48,7 +49,7 @@ export class ShiftsService {
         data: { userId, agencyId, branchId, startingCash, status: SHIFT_OPEN },
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException(ALREADY_OPEN);
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException(ALREADY_OPEN());
       throw error;
     }
   }
@@ -61,8 +62,8 @@ export class ShiftsService {
     return this.prisma.$transaction(async (tx) => {
       // Another user's shift, or another agency's, is reported as not found.
       const shift = await tx.tillShift.findFirst({ where: { id, agencyId, userId } });
-      if (!shift) throw new NotFoundException('الوردية غير موجودة');
-      if (shift.status === SHIFT_CLOSED) throw new ConflictException('هذه الوردية مغلقة بالفعل');
+      if (!shift) throw new NotFoundException(say('الوردية غير موجودة', 'Caisse introuvable'));
+      if (shift.status === SHIFT_CLOSED) throw new ConflictException(say('هذه الوردية مغلقة بالفعل', 'Cette caisse est déjà fermée'));
 
       // Exact decimal arithmetic: no float drift to round away.
       const expectedEndingCash = shift.startingCash.plus((await this.cashOf(tx, id)).net);
@@ -73,7 +74,7 @@ export class ShiftsService {
         where: { id, status: SHIFT_OPEN },
         data: { status: SHIFT_CLOSED, closedAt: new Date(), actualEndingCash, expectedEndingCash, discrepancy },
       });
-      if (count === 0) throw new ConflictException('هذه الوردية مغلقة بالفعل');
+      if (count === 0) throw new ConflictException(say('هذه الوردية مغلقة بالفعل', 'Cette caisse est déjà fermée'));
 
       return tx.tillShift.findUniqueOrThrow({ where: { id } });
     });

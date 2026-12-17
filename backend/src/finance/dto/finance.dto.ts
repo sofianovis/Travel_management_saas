@@ -13,6 +13,7 @@ import {
   RequiredAmount,
 } from '../../common/validation/fields.js';
 import { OVERVIEW_PERIODS, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES, type OverviewPeriod } from '../finance-rules.js';
+import { later } from '../../common/i18n/language.js';
 
 /** Statuses a new entry may ask for; the others have their own requests. */
 export const NEW_TRANSACTION_STATUSES = ['confirmed', 'pending'] as const;
@@ -28,19 +29,19 @@ const SORT_DIRECTIONS = ['asc', 'desc'] as const;
  * `createdById` and `createdAt`.
  */
 export class CreateFinanceDto {
-  @IsIn(TRANSACTION_TYPES, { message: 'نوع العملية يجب أن يكون دخلاً أو مصروفاً' })
+  @IsIn(TRANSACTION_TYPES, { message: later('نوع العملية يجب أن يكون دخلاً أو مصروفاً', 'Le type d’opération doit être une recette ou une dépense') })
   type: (typeof TRANSACTION_TYPES)[number];
 
   /** Must be one of the type's own categories (checked in the service). */
-  @IsIn(TRANSACTION_CATEGORIES, { message: 'التصنيف غير صالح' })
+  @IsIn(TRANSACTION_CATEGORIES, { message: later('التصنيف غير صالح', 'Catégorie non valide') })
   category: string;
 
   /** Required and strictly positive: the type says whether money comes in or goes out. */
-  @RequiredAmount('المبلغ', { positive: true })
+  @RequiredAmount(later('المبلغ', 'Montant'), { positive: true })
   amount: number;
 
   /** Purchase cost behind an income line (used for margins). */
-  @OptionalAmount('التكلفة') cost?: number;
+  @OptionalAmount(later('التكلفة', 'Coût')) cost?: number;
 
   @Trim()
   @CalendarDate()
@@ -56,11 +57,11 @@ export class CreateFinanceDto {
   @OptionalText(200) supplierName?: string | null;
 
   /** Must be a customer of the caller's agency (checked in the service). */
-  @OptionalId('العميل غير صالح')
+  @OptionalId(later('العميل غير صالح', 'Client non valide'))
   customerId?: string | null;
 
   /** Only honoured for agency admins; must belong to the caller's agency. */
-  @OptionalId('الفرع غير صالح')
+  @OptionalId(later('الفرع غير صالح', 'Succursale non valide'))
   branchId?: string | null;
 }
 
@@ -74,7 +75,7 @@ export class UpdateFinanceDto extends PartialType(
 
 /** `POST /finance/:id/settle`: a pending cheque or transfer cleared, or bounced. */
 export class SettleFinanceDto {
-  @IsIn(SETTLE_OUTCOMES, { message: 'نتيجة التحصيل غير صالحة' })
+  @IsIn(SETTLE_OUTCOMES, { message: later('نتيجة التحصيل غير صالحة', 'Résultat de l’encaissement non valide') })
   outcome: (typeof SETTLE_OUTCOMES)[number];
 
   @OptionalText(500) note?: string | null;
@@ -84,7 +85,7 @@ export class SettleFinanceDto {
 export class VoidFinanceDto {
   @Trim()
   @IsString({ message: MSG.string })
-  @Length(3, 500, { message: 'سبب الإلغاء مطلوب (3 أحرف على الأقل)' })
+  @Length(3, 500, { message: later('سبب الإلغاء مطلوب (3 أحرف على الأقل)', 'Le motif de l’annulation est obligatoire (3 caractères au minimum)') })
   reason: string;
 }
 
@@ -146,6 +147,6 @@ export class FinanceOverviewQueryDto extends FinanceStatsQueryDto {
 export class FinanceDebtsQueryDto extends FinanceStatsQueryDto {
   @IsOptional()
   @TrimToUndefined()
-  @IsUUID('all', { message: 'العميل غير صالح' })
+  @IsUUID('all', { message: later('العميل غير صالح', 'Client non valide') })
   customerId?: string;
 }

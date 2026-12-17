@@ -3,8 +3,9 @@ import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type FinanceListParams } from "@/lib/api/queries";
 import type { Debt, LedgerEntry, TransactionStatus, TransactionType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
-import { tr } from "@/lib/i18n/browser";
+import { currentLanguage, tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
+import { notesIn } from "@/lib/notes";
 import { cn } from "cn";
 
 /** What money changing on this page touches: the ledger, shifts, the bookings it pays, and customers' payment history. */
@@ -72,7 +73,7 @@ const csvColumns = (): CsvColumn<LedgerEntry>[] => [
   [tr("finance.csv.countedOn"), (t) => t.countedOn],
   [tr("finance.csv.party"), partyOf],
   [tr("finance.csv.ref"), (t) => t.ref],
-  [tr("finance.csv.notes"), (t) => t.notes],
+  [tr("finance.csv.notes"), (t) => notesIn(currentLanguage(), t)],
   [tr("finance.csv.statusNote"), (t) => t.statusNote],
   [tr("finance.csv.by"), (t) => t.createdBy?.name ?? null],
 ];

@@ -30,6 +30,7 @@ import {
 } from '../../common/validation/fields.js';
 import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
+import { later } from '../../common/i18n/language.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -54,7 +55,7 @@ export const MAX_CAPACITY = 10_000;
 export class CreatePackageDto {
   @Trim()
   @IsString({ message: MSG.string })
-  @Length(1, 200, { message: 'اسم البرنامج مطلوب (200 حرف كحد أقصى)' })
+  @Length(1, 200, { message: later('اسم البرنامج مطلوب (200 حرف كحد أقصى)', 'Le nom du programme est obligatoire (200 caractères au maximum)') })
   name: string;
 
   @OptionalRequiredChoice(PACKAGE_STATUSES) status?: string;
@@ -73,20 +74,20 @@ export class CreatePackageDto {
   /** Seats; "" or null keep the default (50) / current value. */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value === null ? undefined : typeof value === 'string' ? Number(value) : value))
-  @IsInt({ message: 'السعة يجب أن تكون عدداً صحيحاً' })
-  @Min(1, { message: 'السعة يجب أن تكون مقعداً واحداً على الأقل' })
-  @Max(MAX_CAPACITY, { message: 'السعة كبيرة جداً' })
+  @IsInt({ message: later('السعة يجب أن تكون عدداً صحيحاً', 'Le nombre de places doit être un nombre entier') })
+  @Min(1, { message: later('السعة يجب أن تكون مقعداً واحداً على الأقل', 'Il faut au moins une place') })
+  @Max(MAX_CAPACITY, { message: later('السعة كبيرة جداً', 'Le nombre de places est trop grand') })
   capacity?: number;
 
   /** Price per person, by room type. Changing it does not touch places already booked. */
-  @OptionalAmount('سعر الغرفة الرباعية') priceQuad?: number;
-  @OptionalAmount('سعر الغرفة الثلاثية') priceTriple?: number;
-  @OptionalAmount('سعر الغرفة الثنائية') priceDouble?: number;
+  @OptionalAmount(later('سعر الغرفة الرباعية', 'Prix en chambre quadruple')) priceQuad?: number;
+  @OptionalAmount(later('سعر الغرفة الثلاثية', 'Prix en chambre triple')) priceTriple?: number;
+  @OptionalAmount(later('سعر الغرفة الثنائية', 'Prix en chambre double')) priceDouble?: number;
 
   /** Cost per registered pilgrim, by item (used for the expected profit). */
-  @OptionalAmount('تكلفة الطيران') costFlight?: number;
-  @OptionalAmount('تكلفة الفندق') costHotel?: number;
-  @OptionalAmount('تكلفة التأشيرة') costVisa?: number;
+  @OptionalAmount(later('تكلفة الطيران', 'Coût du vol')) costFlight?: number;
+  @OptionalAmount(later('تكلفة الفندق', 'Coût de l’hôtel')) costHotel?: number;
+  @OptionalAmount(later('تكلفة التأشيرة', 'Coût du visa')) costVisa?: number;
 }
 
 export class UpdatePackageDto extends PartialType(CreatePackageDto) {}
@@ -110,46 +111,52 @@ export class ListPackagesQueryDto extends PageQueryDto {
 
 /** One traveller. Names and passports come from their customer file. */
 export class NewPilgrimDto {
-  @IsUUID('all', { message: 'المعتمر غير صالح' })
+  @IsUUID('all', { message: later('المعتمر غير صالح', 'Pèlerin non valide') })
   customerId: string;
 
-  @IsIn(ROOM_TYPES, { message: 'نوع الغرفة غير صالح' })
+  @IsIn(ROOM_TYPES, { message: later('نوع الغرفة غير صالح', 'Type de chambre non valide') })
   roomType: string;
 
   /** A price agreed for this person (child, discount); the package's price when left out. */
-  @OptionalAmount('سعر المعتمر') price?: number;
+  @OptionalAmount(later('سعر المعتمر', 'Prix du pèlerin')) price?: number;
 }
 
 /** `POST /umrah/:id/bookings`: places for one or more people, paid by one customer. */
 export class CreateUmrahBookingDto {
   /** Who pays. They travel only if they are also listed in `pilgrims`. */
-  @IsUUID('all', { message: 'يرجى اختيار العميل' })
+  @IsUUID('all', { message: later('يرجى اختيار العميل', 'Choisissez le client') })
   customerId: string;
 
-  @IsArray({ message: 'قائمة المعتمرين غير صالحة' })
-  @ArrayMinSize(1, { message: 'يرجى اختيار معتمر واحد على الأقل' })
-  @ArrayMaxSize(MAX_GROUP_SIZE, { message: `لا يمكن تسجيل أكثر من ${MAX_GROUP_SIZE} معتمراً في عملية واحدة` })
-  @ArrayUnique((p: NewPilgrimDto) => p?.customerId, { message: 'لا يمكن تسجيل المعتمر نفسه مرتين' })
-  @ValidateNested({ each: true, message: 'قائمة المعتمرين غير صالحة' })
+  @IsArray({ message: later('قائمة المعتمرين غير صالحة', 'Liste de pèlerins non valide') })
+  @ArrayMinSize(1, { message: later('يرجى اختيار معتمر واحد على الأقل', 'Choisissez au moins un pèlerin') })
+  @ArrayMaxSize(MAX_GROUP_SIZE, { message: later(
+    `لا يمكن تسجيل أكثر من ${MAX_GROUP_SIZE} معتمراً في عملية واحدة`,
+    `Pas plus de ${MAX_GROUP_SIZE} pèlerins par réservation`,
+  ) })
+  @ArrayUnique((p: NewPilgrimDto) => p?.customerId, { message: later(
+    'لا يمكن تسجيل المعتمر نفسه مرتين',
+    'Le même pèlerin ne peut pas être inscrit deux fois',
+  ) })
+  @ValidateNested({ each: true, message: later('قائمة المعتمرين غير صالحة', 'Liste de pèlerins non valide') })
   @Type(() => NewPilgrimDto)
   pilgrims: NewPilgrimDto[];
 
   /** Received now; later payments go to POST /umrah/bookings/:id/payments. */
-  @OptionalAmount('المبلغ المدفوع') paidAmount?: number;
+  @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;
   @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
   @OptionalText(5000) notes?: string | null;
 }
 
 /** `POST /umrah/bookings/:id/payments`: money received from, or given back to, the payer now. */
 export class UmrahPaymentDto {
-  @IsIn(MONEY_DIRECTIONS, { message: 'نوع العملية غير صالح' })
+  @IsIn(MONEY_DIRECTIONS, { message: later('نوع العملية غير صالح', 'Type d’opération non valide') })
   direction: (typeof MONEY_DIRECTIONS)[number];
 
   /** The amount of this movement, not the new total. */
-  @RequiredAmount('المبلغ', { positive: true })
+  @RequiredAmount(later('المبلغ', 'Montant'), { positive: true })
   amount: number;
 
-  @IsIn(PAYMENT_METHODS, { message: 'طريقة الدفع غير صالحة' })
+  @IsIn(PAYMENT_METHODS, { message: later('طريقة الدفع غير صالحة', 'Mode de paiement non valide') })
   method: string;
 
   /** Cheque or transfer number, or anything worth reading next to the entry. */
@@ -162,15 +169,15 @@ export class UmrahPaymentDto {
  * is refunded or kept as a fee.
  */
 export class WithdrawPilgrimsDto {
-  @IsArray({ message: 'قائمة المعتمرين غير صالحة' })
-  @ArrayMinSize(1, { message: 'يرجى اختيار معتمر واحد على الأقل' })
-  @ArrayMaxSize(MAX_GROUP_SIZE, { message: 'قائمة المعتمرين طويلة جداً' })
-  @ArrayUnique({ message: 'المعتمر مكرر في القائمة' })
-  @IsUUID('all', { each: true, message: 'المعتمر غير صالح' })
+  @IsArray({ message: later('قائمة المعتمرين غير صالحة', 'Liste de pèlerins non valide') })
+  @ArrayMinSize(1, { message: later('يرجى اختيار معتمر واحد على الأقل', 'Choisissez au moins un pèlerin') })
+  @ArrayMaxSize(MAX_GROUP_SIZE, { message: later('قائمة المعتمرين طويلة جداً', 'La liste de pèlerins est trop longue') })
+  @ArrayUnique({ message: later('المعتمر مكرر في القائمة', 'Un pèlerin figure deux fois dans la liste') })
+  @IsUUID('all', { each: true, message: later('المعتمر غير صالح', 'Pèlerin non valide') })
   pilgrimIds: string[];
 
   /** Required even when 0, so keeping the money is always a choice. */
-  @RequiredAmount('مبلغ الاسترجاع')
+  @RequiredAmount(later('مبلغ الاسترجاع', 'Montant du remboursement'))
   refundAmount: number;
 
   /** How the refund is paid out; the booking's last method when left out. */
@@ -185,5 +192,5 @@ export class UpdatePilgrimDto {
   @OptionalRequiredChoice(ROOM_TYPES) roomType?: string;
   @OptionalText(20) roomNumber?: string | null;
   @OptionalText(20) busNumber?: string | null;
-  @OptionalAmount('سعر المعتمر') price?: number;
+  @OptionalAmount(later('سعر المعتمر', 'Prix du pèlerin')) price?: number;
 }

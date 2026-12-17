@@ -7,6 +7,7 @@ import { pageArgs, type Page } from '../common/pagination.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { dateOnly } from '../common/dates.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
+import { say } from '../common/i18n/language.js';
 
 /** File metadata returned with a customer; the bytes come from GET /files/:id. */
 const CUSTOMER_FILES = {
@@ -56,7 +57,7 @@ export class CustomersService {
     });
 
     this.activityService
-      .logAction(userId, agencyId, branchId, 'عميل جديد', `تمت إضافة العميل ${customer.name}`)
+      .logAction(userId, agencyId, branchId, 'عميل جديد', () => say(`تمت إضافة العميل ${customer.name}`, `Client ajouté : ${customer.name}`))
       .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
 
     return customer;
@@ -142,7 +143,7 @@ export class CustomersService {
         },
       },
     });
-    if (!customer) throw new NotFoundException('العميل غير موجود');
+    if (!customer) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
     return {
       ...customer,
       umrahBookings: customer.umrahBookings.map(({ pilgrims, ...booking }) => ({
@@ -180,7 +181,10 @@ export class CustomersService {
     const counts = history?._count;
     if (counts && counts.generalBookings + counts.financeTransactions + counts.pilgrims + counts.umrahBookings > 0) {
       throw new ConflictException(
-        `لا يمكن حذف العميل لأن له سجلاً (حجوزات: ${counts.generalBookings}، مدفوعات: ${counts.financeTransactions}، رحلات عمرة: ${counts.pilgrims}، حجوزات عمرة: ${counts.umrahBookings})`,
+        say(
+          `لا يمكن حذف العميل لأن له سجلاً (حجوزات: ${counts.generalBookings}، مدفوعات: ${counts.financeTransactions}، رحلات عمرة: ${counts.pilgrims}، حجوزات عمرة: ${counts.umrahBookings})`,
+          `Impossible de supprimer ce client : il a un historique (réservations : ${counts.generalBookings}, paiements : ${counts.financeTransactions}, voyages Omra : ${counts.pilgrims}, réservations Omra : ${counts.umrahBookings})`,
+        ),
       );
     }
     const deleted = await this.prisma.customer.delete({ where: { id } });
@@ -197,7 +201,7 @@ export class CustomersService {
       where: { id, agencyId },
       select: { photoFileId: true, passportFileId: true },
     });
-    if (!found) throw new NotFoundException('العميل غير موجود');
+    if (!found) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
     return found;
   }
 

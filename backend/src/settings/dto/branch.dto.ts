@@ -2,6 +2,7 @@ import { PartialType } from '@nestjs/mapped-types';
 import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
+import { later } from '../../common/i18n/language.js';
 
 /**
  * Branch fields an agency admin may set. `isMain` and `agencyId` are not
@@ -11,7 +12,7 @@ import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
 export class CreateBranchDto {
   @Trim()
   @IsString({ message: MSG.string })
-  @Length(2, 100, { message: 'اسم الفرع يجب أن يكون بين 2 و 100 حرف' })
+  @Length(2, 100, { message: later('اسم الفرع يجب أن يكون بين 2 و 100 حرف', 'Nom de la succursale : entre 2 et 100 caractères') })
   name: string;
 
   @IsOptional()
@@ -22,7 +23,7 @@ export class CreateBranchDto {
 
   @IsOptional()
   @TrimToNull()
-  @Matches(PHONE_PATTERN, { message: 'رقم الهاتف غير صالح' })
+  @Matches(PHONE_PATTERN, { message: later('رقم الهاتف غير صالح', 'Numéro de téléphone non valide') })
   phone?: string | null;
 }
 

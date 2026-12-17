@@ -6,6 +6,7 @@ import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { CreatePackageDto, ListPackagesQueryDto, UpdatePackageDto } from './dto/umrah.dto.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
+import { say } from '../common/i18n/language.js';
 
 const WITH_COUNT = { _count: { select: { pilgrims: true } } } as const satisfies Prisma.UmrahPackageInclude;
 
@@ -90,7 +91,7 @@ export class UmrahPackagesService {
         pilgrims: { include: PILGRIM_INCLUDE, orderBy: [{ booking: { createdAt: 'asc' } }, { customer: { name: 'asc' } }, { id: 'asc' }] },
       },
     });
-    if (!pkg) throw new NotFoundException('البرنامج غير موجود');
+    if (!pkg) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));
     const { bookings, pilgrims, ...rest } = pkg;
     return { ...packageView(rest), bookings: bookings.map(bookingView), pilgrims: pilgrims.map(pilgrimView) };
   }
@@ -104,7 +105,10 @@ export class UmrahPackagesService {
         dto.returnDate !== undefined ? dateOnly(dto.returnDate) : existing.returnDate,
       );
       if (dto.capacity !== undefined && dto.capacity < existing._count.pilgrims) {
-        throw new BadRequestException(`السعة لا يمكن أن تكون أقل من عدد المعتمرين المسجلين (${existing._count.pilgrims})`);
+        throw new BadRequestException(say(
+          `السعة لا يمكن أن تكون أقل من عدد المعتمرين المسجلين (${existing._count.pilgrims})`,
+          `Le nombre de places ne peut pas être inférieur au nombre de pèlerins inscrits (${existing._count.pilgrims})`,
+        ));
       }
       return tx.umrahPackage.update({ where: { id }, data: { ...this.toData(dto), name: dto.name }, include: WITH_COUNT });
     });
@@ -120,10 +124,16 @@ export class UmrahPackagesService {
     await this.prisma.$transaction(async (tx) => {
       const pkg = await lockPackage(tx, id, agencyId);
       if (pkg._count.pilgrims > 0) {
-        throw new ConflictException(`لا يمكن حذف برنامج فيه معتمرون (${pkg._count.pilgrims}): ألغِ حجوزاتهم أولاً`);
+        throw new ConflictException(say(
+          `لا يمكن حذف برنامج فيه معتمرون (${pkg._count.pilgrims}): ألغِ حجوزاتهم أولاً`,
+          `Un programme qui a des pèlerins (${pkg._count.pilgrims}) ne peut pas être supprimé : annulez d’abord leurs réservations`,
+        ));
       }
       const kept = await tx.umrahBooking.count({ where: { packageId: id, paidAmount: { gt: 0 } } });
-      if (kept > 0) throw new ConflictException(`لا يمكن حذف البرنامج: احتُفظ برسوم إلغاء على حجوزات فيه (${kept})`);
+      if (kept > 0) throw new ConflictException(say(
+        `لا يمكن حذف البرنامج: احتُفظ برسوم إلغاء على حجوزات فيه (${kept})`,
+        `Suppression impossible : des frais d’annulation ont été gardés sur des réservations de ce programme (${kept})`,
+      ));
       await tx.umrahPackage.delete({ where: { id } });
     });
     return { success: true };
@@ -133,7 +143,7 @@ export class UmrahPackagesService {
 
   private assertDates(departure?: Date | null, returnDate?: Date | null) {
     if (endsBeforeStart(departure, returnDate)) {
-      throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الانطلاق');
+      throw new BadRequestException(say('تاريخ العودة لا يمكن أن يسبق تاريخ الانطلاق', 'La date de retour ne peut pas précéder la date de départ'));
     }
   }
 
@@ -170,6 +180,6 @@ export class UmrahPackagesService {
 export async function lockPackage(tx: Prisma.TransactionClient, id: string, agencyId: string) {
   const locked = await tx.$queryRaw<unknown[]>`
     SELECT "id" FROM "UmrahPackage" WHERE "id" = ${id} AND "agencyId" = ${agencyId} FOR UPDATE`;
-  if (locked.length === 0) throw new NotFoundException('البرنامج غير موجود');
+  if (locked.length === 0) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));
   return tx.umrahPackage.findUniqueOrThrow({ where: { id }, include: WITH_COUNT });
 }

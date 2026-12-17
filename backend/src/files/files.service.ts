@@ -8,6 +8,7 @@ import { isAgencyAdmin } from '../common/auth/roles.js';
 import { readScope } from '../common/auth/scope.js';
 import { FileStorage } from './storage/file-storage.js';
 import { ALLOWED_TYPES, FILE_MESSAGES, FilePurpose, IMAGE_TYPES, cleanFileName, detectFileType } from './file-types.js';
+import { say } from '../common/i18n/language.js';
 
 /** What the API returns about a file (never the storage key). */
 export const FILE_SUMMARY = {
@@ -62,7 +63,10 @@ export class FilesService {
   async upload(user: AuthUser, purpose: FilePurpose, file: { buffer: Buffer; originalname?: string }) {
     // The logo is part of the agency settings, which only admins may change.
     if (purpose === 'agency_logo' && !isAgencyAdmin(user)) {
-      throw new ForbiddenException('غير مصرح لك بهذه العملية. الصلاحية لمدير الوكالة فقط.');
+      throw new ForbiddenException(say(
+        'غير مصرح لك بهذه العملية. الصلاحية لمدير الوكالة فقط.',
+        'Vous n’êtes pas autorisé à effectuer cette action. Elle est réservée à l’administrateur de l’agence.',
+      ));
     }
     const saved = await this.store(user.agencyId, purpose, file.buffer, file.originalname, user.userId);
     void this.sweepOrphans(user.agencyId);
@@ -77,7 +81,7 @@ export class FilesService {
     const mimeType = detectFileType(buffer);
     if (!mimeType || !ALLOWED_TYPES[purpose].includes(mimeType)) {
       const imagesOnly = ALLOWED_TYPES[purpose] === IMAGE_TYPES;
-      throw new BadRequestException(imagesOnly ? FILE_MESSAGES.imagesOnly : FILE_MESSAGES.imagesOrPdf);
+      throw new BadRequestException(imagesOnly ? FILE_MESSAGES.imagesOnly() : FILE_MESSAGES.imagesOrPdf());
     }
 
     const id = randomUUID();
@@ -107,7 +111,7 @@ export class FilesService {
           select: { ...FILE_SUMMARY, storageKey: true, createdById: true, ...LINKS },
         })
       : null;
-    if (!file || !this.mayRead(user, file)) throw new NotFoundException(FILE_MESSAGES.notFound);
+    if (!file || !this.mayRead(user, file)) throw new NotFoundException(FILE_MESSAGES.notFound());
     return { file, stream: await this.storage.read(file.storageKey) };
   }
 
@@ -126,8 +130,14 @@ export class FilesService {
     if (requested === undefined || requested === current) return { value: undefined, replaced: null };
     if (requested !== null) {
       const file = await this.prisma.storedFile.findFirst({ where: { id: requested, agencyId, purpose }, select: LINKS });
-      if (!file) throw new BadRequestException('الملف المرفق غير موجود. يرجى رفعه من جديد');
-      if (isLinked(file)) throw new BadRequestException('الملف المرفق مستخدم في سجل آخر. يرجى رفعه من جديد');
+      if (!file) throw new BadRequestException(say(
+        'الملف المرفق غير موجود. يرجى رفعه من جديد',
+        'Le fichier joint est introuvable. Envoyez-le de nouveau',
+      ));
+      if (isLinked(file)) throw new BadRequestException(say(
+        'الملف المرفق مستخدم في سجل آخر. يرجى رفعه من جديد',
+        'Le fichier joint est déjà utilisé ailleurs. Envoyez-le de nouveau',
+      ));
     }
     return { value: requested, replaced: current };
   }

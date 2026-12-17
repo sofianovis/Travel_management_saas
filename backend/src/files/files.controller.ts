@@ -6,9 +6,10 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { FILE_MESSAGES, FILE_PURPOSES, type FilePurpose } from './file-types.js';
 import { FilesService } from './files.service.js';
 import { SingleFileUploadInterceptor } from './upload.interceptor.js';
+import { later } from '../common/i18n/language.js';
 
 export class UploadFileDto {
-  @IsIn(FILE_PURPOSES, { message: 'نوع المرفق غير معروف' })
+  @IsIn(FILE_PURPOSES, { message: later('نوع المرفق غير معروف', 'Type de pièce jointe inconnu') })
   purpose: FilePurpose;
 }
 
@@ -25,7 +26,7 @@ export class FilesController {
   @Post()
   @UseInterceptors(SingleFileUploadInterceptor)
   upload(@CurrentUser() user: AuthUser, @Body() body: UploadFileDto, @UploadedFile() file?: Express.Multer.File) {
-    if (!file) throw new BadRequestException(FILE_MESSAGES.missing);
+    if (!file) throw new BadRequestException(FILE_MESSAGES.missing());
     return this.filesService.upload(user, body.purpose, file);
   }
 

@@ -12,6 +12,7 @@ import { ForbiddenException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { env } from '../config/env.js';
 import type { IssuedRefreshToken } from './refresh-tokens.service.js';
+import { say } from '../common/i18n/language.js';
 
 export const REFRESH_COOKIE = 'elnouzalaa_rt';
 
@@ -56,5 +57,5 @@ export function readRefreshCookie(req: Request): string | undefined {
 }
 
 export function assertCsrfHeader(req: Request) {
-  if (!req.headers[CSRF_HEADER]) throw new ForbiddenException('طلب غير مسموح');
+  if (!req.headers[CSRF_HEADER]) throw new ForbiddenException(say('طلب غير مسموح', 'Requête non autorisée'));
 }

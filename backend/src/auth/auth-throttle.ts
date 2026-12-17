@@ -1,4 +1,5 @@
 import { ThrottlerModule } from '@nestjs/throttler';
+import { later } from '../common/i18n/language.js';
 
 /**
  * Rate limits for every endpoint that checks a password (audit S9). Counters live in
@@ -21,7 +22,10 @@ const accountOf = (req: Record<string, any>): string =>
   typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : (req.user?.userId ?? '');
 
 export const AuthThrottlerModule = ThrottlerModule.forRoot({
-  errorMessage: 'محاولات كثيرة جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
+  errorMessage: later(
+    'محاولات كثيرة جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
+    'Trop de tentatives. Patientez un peu, puis réessayez.',
+  ),
   throttlers: [
     // Per IP: generous, because an agency's staff often share one office IP,
     // but stops one machine from trying passwords across many accounts.

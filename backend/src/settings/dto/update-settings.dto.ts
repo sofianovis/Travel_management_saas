@@ -4,13 +4,17 @@ import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
 import { Centimes, MAX_AMOUNT, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
 import { stack } from '../../common/validation/stack.js';
+import { later, say, type Text } from '../../common/i18n/language.js';
 
 /** Optional web page: a full http(s) address, "" stored as null. */
-const OptionalLink = (label: string) =>
+const OptionalLink = (label: Text) =>
   stack(
     IsOptional(),
     TrimToNull(),
-    IsUrl({ protocols: ['http', 'https'], require_protocol: true }, { message: `${label} غير صالح (يجب أن يبدأ بـ https://)` }),
+    IsUrl({ protocols: ['http', 'https'], require_protocol: true }, { message: () => say(
+      `${label()} غير صالح (يجب أن يبدأ بـ https://)`,
+      `${label()} non valide (il doit commencer par https://)`,
+    ) }),
     MaxLength(300, { message: MSG.tooLong(300) }),
   );
 
@@ -22,12 +26,12 @@ export class UpdateSettingsDto {
   @IsOptional()
   @Trim()
   @IsString({ message: MSG.string })
-  @Length(2, 120, { message: 'اسم الوكالة يجب أن يكون بين 2 و 120 حرفاً' })
+  @Length(2, 120, { message: later('اسم الوكالة يجب أن يكون بين 2 و 120 حرفاً', 'Nom de l’agence : entre 2 et 120 caractères') })
   agencyName?: string;
 
   @IsOptional()
   @TrimToNull()
-  @Matches(PHONE_PATTERN, { message: 'رقم الهاتف غير صالح' })
+  @Matches(PHONE_PATTERN, { message: later('رقم الهاتف غير صالح', 'Numéro de téléphone non valide') })
   phone?: string | null;
 
   @IsOptional()
@@ -43,8 +47,8 @@ export class UpdateSettingsDto {
   email?: string | null;
 
   @OptionalPhone() whatsapp?: string | null;
-  @OptionalLink('رابط فيسبوك') facebookUrl?: string | null;
-  @OptionalLink('رابط إنستغرام') instagramUrl?: string | null;
+  @OptionalLink(later('رابط فيسبوك', 'Lien Facebook')) facebookUrl?: string | null;
+  @OptionalLink(later('رابط إنستغرام', 'Lien Instagram')) instagramUrl?: string | null;
   @OptionalText(200) workingHours?: string | null;
 
   /** Printed on receipts that still have money due. */
@@ -82,21 +86,21 @@ export class UpdateSettingsDto {
   nai?: string | null;
 
   /** Uploaded first via POST /files (purpose agency_logo); "" or null removes it. */
-  @OptionalId('الشعار غير صالح')
+  @OptionalId(later('الشعار غير صالح', 'Logo non valide'))
   logoFileId?: string | null;
 
   @IsOptional()
   @Trim()
-  @Matches(/^[A-Z]{3}$/, { message: 'رمز العملة يجب أن يكون من 3 أحرف (مثل DZD)' })
+  @Matches(/^[A-Z]{3}$/, { message: later('رمز العملة يجب أن يكون من 3 أحرف (مثل DZD)', 'Le code de la devise comporte 3 lettres (ex. DZD)') })
   currency?: string;
 
   // The page sends parseFloat(input): NaN arrives as null. A non-nullable
   // column cannot take null, so null/"" mean "leave unchanged".
   @IsOptional()
   @Transform(({ value }) => (value === '' || value === null ? undefined : Number(value)))
-  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: 'الهدف الشهري يجب أن يكون رقماً' })
-  @Min(0, { message: 'الهدف الشهري لا يمكن أن يكون سالباً' })
-  @Max(MAX_AMOUNT, { message: 'الهدف الشهري كبير جداً' })
-  @Centimes('الهدف الشهري')
+  @IsNumber({ allowNaN: false, allowInfinity: false }, { message: later('الهدف الشهري يجب أن يكون رقماً', 'Objectif mensuel : saisissez un nombre') })
+  @Min(0, { message: later('الهدف الشهري لا يمكن أن يكون سالباً', 'Objectif mensuel : ne peut pas être négatif') })
+  @Max(MAX_AMOUNT, { message: later('الهدف الشهري كبير جداً', 'Objectif mensuel : montant trop élevé') })
+  @Centimes(later('الهدف الشهري', 'Objectif mensuel'))
   monthlyTarget?: number;
 }

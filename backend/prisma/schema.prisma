@@ -384,6 +384,7 @@ model FinanceTransaction {
   statusNote        String?
   ref               String? // external number: invoice, cheque, booking
   notes             String?
+  notesFr           String? // automatic entries: the note in French (`notes` is in Arabic)
 
   supplierName String?
 
@@ -517,7 +518,8 @@ model ActivityLog {
   userId    String
   user      User     @relation("UserToActivityLog", fields: [userId], references: [id], onDelete: Cascade)
   action    String
-  details   String
+  details   String // in Arabic
+  detailsFr String? // the same in French; NULL: names only, or written before French
   createdAt DateTime @default(now())
 
   @@index([agencyId, createdAt])

@@ -1,4 +1,4 @@
-import { tr } from "../i18n/browser";
+import { currentLanguage, tr } from "../i18n/browser";
 import { endSessionLocally, getAccessToken, isImpersonating, loginUrl, refreshAccessToken, SELECTED_BRANCH_KEY, stopImpersonation } from "../session";
 
 /**
@@ -24,6 +24,8 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 
   const send = (token: string | null) => {
     const headers = new Headers(init?.headers);
+    // The API answers in the language of the open page.
+    if (isBrowser) headers.set("Accept-Language", currentLanguage());
     if (token) headers.set("Authorization", `Bearer ${token}`);
     return fetch(url, { ...init, headers });
   };
@@ -62,7 +64,7 @@ export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Pr
 }
 
 /**
- * The API's own explanation of a refused request (its `message`, in Arabic),
+ * The API's own explanation of a refused request (its `message`, in the page's language),
  * or `fallback` when the body has none.
  */
 export async function apiErrorMessage(res: Response, fallback = tr("common.errors.failed")): Promise<string> {

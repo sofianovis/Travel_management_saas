@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
+import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
 import { bookingHref, isEditable, partyOf, SignedAmount, StatusBadge } from "./finance-utils";
 
@@ -65,6 +66,7 @@ export function TransactionTable({
 function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { entry: LedgerEntry; loading: boolean } & TransactionActions) {
   const t = useTranslations("finance.table");
   const labels = useTranslations("labels");
+  const notes = useNotes()(e);
   const href = bookingHref(e);
   const party = partyOf(e);
   const final = e.status === "voided" || e.status === "bounced";
@@ -102,7 +104,7 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
               {e.ref}
             </span>
           ))}
-        {e.notes && <p className="line-clamp-2 text-xs text-gray-500">{e.notes}</p>}
+        {notes && <p className="line-clamp-2 text-xs text-gray-500">{notes}</p>}
         {e.statusNote && (
           <p className="mt-1 text-xs font-medium text-gray-700">
             {t(e.status === "voided" ? "voidReason" : "bankNote", { note: e.statusNote })}

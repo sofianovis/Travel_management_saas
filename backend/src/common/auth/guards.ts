@@ -3,6 +3,7 @@ import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { IS_PUBLIC, ROLES, SYSTEM_ADMIN_ONLY } from './access.decorators.js';
 import type { AuthUser } from './auth-user.js';
+import { say } from '../i18n/language.js';
 
 /** Metadata from the handler first, then from its controller. */
 const read = <T>(reflector: Reflector, key: string, context: ExecutionContext) =>
@@ -34,11 +35,14 @@ export class RolesGuard implements CanActivate {
     const user: AuthUser | undefined = context.switchToHttp().getRequest().user;
 
     if (read<boolean>(this.reflector, SYSTEM_ADMIN_ONLY, context) && !user?.isSystemAdmin) {
-      throw new ForbiddenException('هذه العملية مخصصة لمدير المنصة فقط');
+      throw new ForbiddenException(say('هذه العملية مخصصة لمدير المنصة فقط', 'Cette action est réservée à l’administrateur de la plateforme'));
     }
     const roles = read<string[]>(this.reflector, ROLES, context);
     if (roles && (!user || !roles.includes(user.role))) {
-      throw new ForbiddenException('غير مصرح لك بهذه العملية. الصلاحية لمدير الوكالة فقط.');
+      throw new ForbiddenException(say(
+        'غير مصرح لك بهذه العملية. الصلاحية لمدير الوكالة فقط.',
+        'Vous n’êtes pas autorisé à effectuer cette action. Elle est réservée à l’administrateur de l’agence.',
+      ));
     }
     return true;
   }

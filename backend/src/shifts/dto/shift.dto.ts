@@ -3,20 +3,21 @@ import { MSG } from '../../common/validation/rules.js';
 import { TrimToUndefined } from '../../common/validation/transforms.js';
 import { PageQueryDto } from '../../common/pagination.js';
 import { OptionalId, RequiredAmount } from '../../common/validation/fields.js';
+import { later } from '../../common/i18n/language.js';
 
 /** Opening a till shift: the cash counted in the drawer at the start. */
 export class OpenShiftDto {
-  @RequiredAmount('الرصيد الافتتاحي')
+  @RequiredAmount(later('الرصيد الافتتاحي', 'Fond de caisse'))
   startingCash: number;
 
   /** Only honoured for agency admins; must belong to the caller's agency. */
-  @OptionalId('الفرع غير صالح')
+  @OptionalId(later('الفرع غير صالح', 'Succursale non valide'))
   branchId?: string | null;
 }
 
 /** Closing a till shift: the cash actually counted in the drawer at the end. */
 export class CloseShiftDto {
-  @RequiredAmount('المبلغ الفعلي في الصندوق')
+  @RequiredAmount(later('المبلغ الفعلي في الصندوق', 'Montant réel en caisse'))
   actualEndingCash: number;
 }
 

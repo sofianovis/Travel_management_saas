@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateAirlineDto, CreateAirportDto, CreateHotelDto } from './dto/lookup.dto.js';
+import { say } from '../common/i18n/language.js';
 
 /** Prisma error code for "record to delete does not exist". */
 const RECORD_NOT_FOUND = 'P2025';
@@ -23,7 +24,7 @@ export class LookupsService {
   }
 
   deleteAirline(id: string) {
-    return this.orNotFound(this.prisma.airline.delete({ where: { id } }), 'شركة الطيران غير موجودة');
+    return this.orNotFound(this.prisma.airline.delete({ where: { id } }), say('شركة الطيران غير موجودة', 'Compagnie aérienne introuvable'));
   }
 
   getHotels() {
@@ -35,7 +36,7 @@ export class LookupsService {
   }
 
   deleteHotel(id: string) {
-    return this.orNotFound(this.prisma.hotel.delete({ where: { id } }), 'الفندق غير موجود');
+    return this.orNotFound(this.prisma.hotel.delete({ where: { id } }), say('الفندق غير موجود', 'Hôtel introuvable'));
   }
 
   getAirports() {
@@ -47,7 +48,7 @@ export class LookupsService {
   }
 
   deleteAirport(id: string) {
-    return this.orNotFound(this.prisma.airport.delete({ where: { id } }), 'المطار غير موجود');
+    return this.orNotFound(this.prisma.airport.delete({ where: { id } }), say('المطار غير موجود', 'Aéroport introuvable'));
   }
 
   /** Turns Prisma's "record not found" on delete into a 404 instead of a 500. */

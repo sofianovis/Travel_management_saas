@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Money, ZERO } from '../common/money.js';
 import { addDays } from '../common/dates.js';
+import { say } from '../common/i18n/language.js';
 
 /**
  * The finance ledger's vocabulary and the rules that need no database. Pure
@@ -50,7 +51,10 @@ export function initialStatus(type: string, method: string, requested?: string):
   if (type === 'income' && method === 'Cheque') return 'pending';
   if (requested !== 'pending') return 'confirmed';
   if (type !== 'income' || method === 'Cash') {
-    throw new BadRequestException('حالة الانتظار خاصة بالمقبوضات عبر البنك أو الشيكات');
+    throw new BadRequestException(say(
+      'حالة الانتظار خاصة بالمقبوضات عبر البنك أو الشيكات',
+      'L’état « à encaisser » ne concerne que les recettes par banque ou par chèque',
+    ));
   }
   return 'pending';
 }

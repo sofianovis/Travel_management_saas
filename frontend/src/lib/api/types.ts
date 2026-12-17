@@ -309,6 +309,8 @@ export interface FinanceTransaction {
   /** Number outside the app (invoice, cheque), or the booking it pays. */
   ref: string | null;
   notes: string | null;
+  /** Entries written by the app: `notes` in French (`notes` is in Arabic). Show them with `useNotes`. */
+  notesFr: string | null;
   supplierName: string | null;
   customerId: string | null;
   createdAt: Timestamp;
@@ -381,7 +383,7 @@ export interface FinanceOverview {
   /** The last 7 days, oldest first. */
   days: Array<{ date: DateOnly; collected: number }>;
   topCustomers: Array<{ id: string; name: string; phone: string | null; paid: number }>;
-  recent: Array<Pick<FinanceTransaction, "id" | "reference" | "type" | "category" | "status" | "amount" | "date" | "notes">>;
+  recent: Array<Pick<FinanceTransaction, "id" | "reference" | "type" | "category" | "status" | "amount" | "date" | "notes" | "notesFr">>;
 }
 
 // --- Umrah ----------------------------------------------------------------

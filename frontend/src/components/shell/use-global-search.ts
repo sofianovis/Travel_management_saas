@@ -3,6 +3,7 @@
 import { useTranslations } from "use-intl";
 import { useBookingSummary, useCustomerSummary, useFinanceSearch, useUmrahBookings, useUmrahSummary } from "@/lib/api/queries";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useNotes } from "@/lib/notes";
 
 export type SearchKind = "customer" | "umrah" | "pilgrim" | "booking" | "entry";
 
@@ -25,6 +26,7 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
   const t = useTranslations("shell.search");
   const labels = useTranslations("labels");
   const money = useMoney();
+  const notes = useNotes();
   const enabled = term.length >= MIN_SEARCH_LENGTH;
   const customers = useCustomerSummary(enabled);
   const packages = useUmrahSummary(enabled);
@@ -84,7 +86,7 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
     results.push({
       kind: "entry",
       id: entry.id,
-      title: entry.notes || labels(`transactionCategory.${entry.category}`),
+      title: notes(entry) || labels(`transactionCategory.${entry.category}`),
       subtitle: `${entry.reference} · ${money(entry.amount)}`,
       url: `/finance?q=${entry.reference}`,
     });

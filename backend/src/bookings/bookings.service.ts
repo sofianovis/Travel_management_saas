@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ActivityService } from '../activity/activity.service.js';
+import { ActivityService, type LogDetails } from '../activity/activity.service.js';
 import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
@@ -19,6 +19,7 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { addDays, businessDate, businessDayStart, dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { nextReference } from '../common/references.js';
+import { say } from '../common/i18n/language.js';
 
 /** Returned with a booking: attachment metadata (bytes come from GET /files/:id), who made it, and uncleared cheques. */
 const BOOKING_DETAILS = {
@@ -97,7 +98,9 @@ export class BookingsService {
       return this.readBack(tx, created.id);
     });
 
-    this.logActivity(userId, agencyId, branchId, 'حجز جديد', `تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`);
+    this.logActivity(userId, agencyId, branchId, 'حجز جديد', () =>
+      say(`تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`, `Réservation ${booking.reference} pour ${booking.customerName}`),
+    );
     return booking;
   }
 
@@ -153,7 +156,7 @@ export class BookingsService {
       where: { id, ...scopeWhere(scope) },
       include: BOOKING_DETAILS,
     });
-    if (!booking) throw new NotFoundException('الحجز غير موجود');
+    if (!booking) throw new NotFoundException(say('الحجز غير موجود', 'Réservation introuvable'));
     return bookingView(booking);
   }
 
@@ -203,7 +206,10 @@ export class BookingsService {
     const booking = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, scope);
       if (!refund && existing.status === 'cancelled') {
-        throw new ConflictException('الحجز ملغى؛ أعد فتحه أولاً لتسجيل دفعة');
+        throw new ConflictException(say(
+          'الحجز ملغى؛ أعد فتحه أولاً لتسجيل دفعة',
+          'La réservation est annulée ; rouvrez-la avant d’enregistrer un paiement',
+        ));
       }
       if (refund) await this.assertRefundWithinPaid(tx, existing, dto.amount);
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
@@ -214,7 +220,12 @@ export class BookingsService {
     this.logActivity(
       user.userId, user.agencyId, booking.branchId,
       refund ? 'استرجاع دفعة' : 'دفعة حجز',
-      `${refund ? 'استرجاع' : 'دفعة'} ${dto.amount} د.ج على الحجز ${booking.reference} (${booking.customerName})`,
+      () => {
+        const about = `${booking.reference} (${booking.customerName})`;
+        return refund
+          ? say(`استرجاع ${dto.amount} د.ج على الحجز ${about}`, `Remboursement de ${dto.amount} DA sur la réservation ${about}`)
+          : say(`دفعة ${dto.amount} د.ج على الحجز ${about}`, `Paiement de ${dto.amount} DA sur la réservation ${about}`);
+      },
     );
     return booking;
   }
@@ -227,14 +238,18 @@ export class BookingsService {
   async cancel(id: string, dto: CancelBookingDto, scope: ReadScope, user: AuthUser) {
     const booking = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, scope);
-      if (existing.status === 'cancelled') throw new ConflictException('الحجز ملغى من قبل');
+      if (existing.status === 'cancelled') throw new ConflictException(say('الحجز ملغى من قبل', 'La réservation est déjà annulée'));
       await this.assertRefundWithinPaid(tx, existing, dto.refundAmount);
       const method = dto.method ?? existing.paymentMethod;
       return this.settle(tx, existing, existing.paidAmount.minus(dto.refundAmount), method, user, { status: 'cancelled' });
     });
     this.logActivity(
       user.userId, user.agencyId, booking.branchId, 'إلغاء حجز',
-      `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج`,
+      () =>
+        say(
+          `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج`,
+          `Réservation ${booking.reference} annulée (${booking.customerName}), remboursé : ${dto.refundAmount} DA`,
+        ),
     );
     return booking;
   }
@@ -249,6 +264,13 @@ export class BookingsService {
       );
       // Its ledger entries stay, with bookingId set to NULL and ref naming it.
       return tx.generalBooking.delete({ where: { id } });
+    });
+    this.logActivity(user.userId, user.agencyId, deleted.branchId, 'حذف حجز', () => {
+      const about = `${deleted.reference} (${deleted.customerName})`;
+      return say(
+        `تم حذف الحجز ${about}، المسترجع: ${deleted.paidAmount} د.ج`,
+        `Réservation ${about} supprimée, remboursé : ${deleted.paidAmount} DA`,
+      );
     });
     await this.filesService.discard([deleted.attachmentFileId]);
     return deleted;
@@ -324,7 +346,7 @@ export class BookingsService {
     scope: ReadScope,
   ): Promise<StoredBooking> {
     const booking = await db.generalBooking.findFirst({ where: { id, ...scopeWhere(scope) } });
-    if (!booking) throw new NotFoundException('الحجز غير موجود');
+    if (!booking) throw new NotFoundException(say('الحجز غير موجود', 'Réservation introuvable'));
     return booking;
   }
 
@@ -351,7 +373,6 @@ export class BookingsService {
     method: string | null,
     note?: string | null,
   ) {
-    const type = bookingTypeName(booking.type);
     return this.ledger.recordPaymentChange(tx, actor, {
       source: 'booking',
       previous,
@@ -359,8 +380,11 @@ export class BookingsService {
       incomeCategory: salesCategory(booking.type),
       method: method ?? DEFAULT_METHOD,
       notes: {
-        payment: `دفعة حجز تلقائية: ${booking.customerName} - ${type}`,
-        refund: `استرجاع دفعة حجز: ${booking.customerName} - ${type} (${booking.reference})`,
+        payment: () => `${say('دفعة حجز تلقائية:', 'Paiement de réservation :')} ${booking.customerName} - ${bookingTypeName(booking.type)}`,
+        refund: () => `${say(
+          'استرجاع دفعة حجز:',
+          'Remboursement de réservation :',
+        )} ${booking.customerName} - ${bookingTypeName(booking.type)} (${booking.reference})`,
       },
       note,
       ref: booking.reference,
@@ -369,29 +393,38 @@ export class BookingsService {
     });
   }
 
-  private logActivity(userId: string, agencyId: string, branchId: string | null, action: string, details: string) {
+  private logActivity(userId: string, agencyId: string, branchId: string | null, action: string, details: LogDetails) {
     this.activityService
       .logAction(userId, agencyId, branchId, action, details)
       .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
   }
 
   private assertPaidWithinPrice(amount: MoneyInput, paidAmount: MoneyInput) {
-    if (money(paidAmount).gt(amount)) throw new BadRequestException('المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز');
+    if (money(paidAmount).gt(amount)) throw new BadRequestException(say(
+      'المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز',
+      'Le montant payé ne peut pas dépasser le prix de la réservation',
+    ));
   }
 
   private async assertRefundWithinPaid(tx: Prisma.TransactionClient, booking: StoredBooking, refund: MoneyInput) {
-    if (booking.paidAmount.lt(refund)) throw new BadRequestException('مبلغ الاسترجاع يتجاوز ما دفعه العميل');
+    if (booking.paidAmount.lt(refund)) throw new BadRequestException(say(
+      'مبلغ الاسترجاع يتجاوز ما دفعه العميل',
+      'Le remboursement dépasse ce que le client a payé',
+    ));
     await this.ledger.assertRefundable(tx, { bookingId: booking.id }, booking.paidAmount, refund);
   }
 
   private assertDatesInOrder(date?: Date | null, returnDate?: Date | null) {
-    if (endsBeforeStart(date, returnDate)) throw new BadRequestException('تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب');
+    if (endsBeforeStart(date, returnDate)) throw new BadRequestException(say(
+      'تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب',
+      'La date de retour ne peut pas précéder la date de départ',
+    ));
   }
 
   private async assertCustomerInAgency(customerId: string, agencyId: string) {
     const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { id: true } });
     // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
-    if (!customer) throw new BadRequestException('العميل غير موجود');
+    if (!customer) throw new BadRequestException(say('العميل غير موجود', 'Client introuvable'));
   }
 
   /**

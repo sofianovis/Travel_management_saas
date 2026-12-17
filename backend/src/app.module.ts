@@ -1,5 +1,6 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { useRequestLanguage } from './common/i18n/language.js';
 import { ResponseSerializerInterceptor } from './common/serialization/response-serializer.js';
 import { JwtAuthGuard, RolesGuard } from './common/auth/guards.js';
 import { FilesModule } from './files/files.module.js';
@@ -28,4 +29,9 @@ import { TasksModule } from './tasks/tasks.module.js';
     { provide: APP_INTERCEPTOR, useClass: ResponseSerializerInterceptor },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    // Before the guards, so their refusals are in the caller's language too.
+    consumer.apply(useRequestLanguage).forRoutes('{*path}');
+  }
+}

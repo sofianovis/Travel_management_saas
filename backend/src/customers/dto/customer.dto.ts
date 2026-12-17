@@ -24,6 +24,7 @@ import {
   OptionalRequiredChoice,
   OptionalText,
 } from '../../common/validation/fields.js';
+import { later } from '../../common/i18n/language.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -40,13 +41,13 @@ const MAX_FOLLOW_UPS = 200;
 
 /** A follow-up note on a customer (stored in the `followUps` JSON column). */
 export class FollowUpDto {
-  @IsNotEmpty({ message: 'معرّف المتابعة مطلوب' })
+  @IsNotEmpty({ message: later('معرّف المتابعة مطلوب', 'L’identifiant de la note est obligatoire') })
   @IsString({ message: MSG.string })
   @MaxLength(50, { message: MSG.tooLong(50) })
   id: string;
 
   @Trim()
-  @IsNotEmpty({ message: 'نص المتابعة مطلوب' })
+  @IsNotEmpty({ message: later('نص المتابعة مطلوب', 'Le texte de la note est obligatoire') })
   @IsString({ message: MSG.string })
   @MaxLength(1000, { message: MSG.tooLong(1000) })
   text: string;
@@ -54,7 +55,7 @@ export class FollowUpDto {
   @IsISO8601({}, { message: MSG.date })
   date: string;
 
-  @IsBoolean({ message: 'حالة المتابعة غير صالحة' })
+  @IsBoolean({ message: later('حالة المتابعة غير صالحة', 'État de la note non valide') })
   isDone: boolean;
 }
 
@@ -67,7 +68,7 @@ export class CreateCustomerDto {
   /** Full Arabic name; the page builds it from first + last name. */
   @Trim()
   @IsString({ message: MSG.string })
-  @Length(2, 200, { message: 'اسم العميل مطلوب (بين 2 و 200 حرف)' })
+  @Length(2, 200, { message: later('اسم العميل مطلوب (بين 2 و 200 حرف)', 'Nom du client : entre 2 et 200 caractères') })
   name: string;
 
   @OptionalText(200) nameLatin?: string | null;
@@ -92,8 +93,8 @@ export class CreateCustomerDto {
 
   @IsOptional()
   @Transform(({ value }) => (value === null ? undefined : value))
-  @IsArray({ message: 'الوسوم يجب أن تكون قائمة' })
-  @ArrayMaxSize(MAX_TAGS, { message: `الحد الأقصى ${MAX_TAGS} وسماً` })
+  @IsArray({ message: later('الوسوم يجب أن تكون قائمة', 'Les étiquettes doivent former une liste') })
+  @ArrayMaxSize(MAX_TAGS, { message: later(`الحد الأقصى ${MAX_TAGS} وسماً`, `${MAX_TAGS} étiquettes au maximum`) })
   @IsString({ each: true, message: MSG.string })
   @MaxLength(50, { each: true, message: MSG.tooLong(50) })
   tags?: string[];
@@ -127,13 +128,13 @@ export class CreateCustomerDto {
   @OptionalText(50) familyRelation?: string | null;
 
   // ---- Files (uploaded first via POST /files; "" or null removes) ------
-  @OptionalId('الصورة الشخصية غير صالحة') photoFileId?: string | null;
-  @OptionalId('صورة الجواز غير صالحة') passportFileId?: string | null;
+  @OptionalId(later('الصورة الشخصية غير صالحة', 'Photo d’identité non valide')) photoFileId?: string | null;
+  @OptionalId(later('صورة الجواز غير صالحة', 'Image du passeport non valide')) passportFileId?: string | null;
 
   // ---- Follow-ups --------------------------------------------------------
   @IsOptional()
-  @IsArray({ message: 'المتابعات يجب أن تكون قائمة' })
-  @ArrayMaxSize(MAX_FOLLOW_UPS, { message: `الحد الأقصى ${MAX_FOLLOW_UPS} متابعة` })
+  @IsArray({ message: later('المتابعات يجب أن تكون قائمة', 'Les notes doivent former une liste') })
+  @ArrayMaxSize(MAX_FOLLOW_UPS, { message: later(`الحد الأقصى ${MAX_FOLLOW_UPS} متابعة`, `${MAX_FOLLOW_UPS} notes au maximum`) })
   @ValidateNested({ each: true })
   @Type(() => FollowUpDto)
   followUps?: FollowUpDto[];

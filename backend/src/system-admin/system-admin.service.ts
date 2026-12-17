@@ -6,6 +6,7 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { AuthService } from '../auth/auth.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { FilesService } from '../files/files.service.js';
+import { say } from '../common/i18n/language.js';
 
 /** Prisma error code for a foreign-key violation. */
 const FOREIGN_KEY_VIOLATION = 'P2003';
@@ -41,7 +42,10 @@ export class SystemAdminService {
   async setAgencyStatus(agencyId: string, isActive: boolean, callerAgencyId: string) {
     await this.findAgencyOrThrow(agencyId);
     if (!isActive && agencyId === callerAgencyId) {
-      throw new BadRequestException('لا يمكن تعطيل وكالة مدير المنصة');
+      throw new BadRequestException(say(
+        'لا يمكن تعطيل وكالة مدير المنصة',
+        'L’agence de l’administrateur de la plateforme ne peut pas être suspendue',
+      ));
     }
     // TODO(roadmap step 6): sign-in and every request must refuse inactive agencies.
     return this.prisma.agency.update({ where: { id: agencyId }, data: { isActive } });
@@ -69,15 +73,18 @@ export class SystemAdminService {
    */
   async impersonateAgency(agencyId: string, platformAdmin: AuthUser) {
     const agency = await this.prisma.agency.findUnique({ where: { id: agencyId }, select: { isActive: true } });
-    if (!agency) throw new NotFoundException('الوكالة غير موجودة');
+    if (!agency) throw new NotFoundException(say('الوكالة غير موجودة', 'Agence introuvable'));
     // Its users are refused on every request, the support session would be too.
-    if (!agency.isActive) throw new ConflictException('الوكالة معلقة: أعد تفعيلها قبل الدخول إلى حسابها');
+    if (!agency.isActive) throw new ConflictException(say(
+      'الوكالة معلقة: أعد تفعيلها قبل الدخول إلى حسابها',
+      'L’agence est suspendue : réactivez-la avant d’entrer dans son compte',
+    ));
 
     const user = await this.prisma.user.findFirst({
       where: { agencyId, role: Role.Admin, isActive: true },
       orderBy: { createdAt: 'asc' },
     });
-    if (!user) throw new NotFoundException('لا يوجد مدير نشط لهذه الوكالة');
+    if (!user) throw new NotFoundException(say('لا يوجد مدير نشط لهذه الوكالة', 'Cette agence n’a pas d’administrateur actif'));
 
     // Recorded before the token is issued: no unrecorded support session.
     await this.activityService.logAction(
@@ -85,7 +92,11 @@ export class SystemAdminService {
       agencyId,
       null,
       'دخول الدعم الفني',
-      `دخل فريق دعم المنصة (${platformAdmin.email}) إلى حساب الوكالة بصفة ${user.name} لمدة ساعة`,
+      () =>
+        say(
+          `دخل فريق دعم المنصة (${platformAdmin.email}) إلى حساب الوكالة بصفة ${user.name} لمدة ساعة`,
+          `L’assistance de la plateforme (${platformAdmin.email}) est entrée dans le compte de l’agence en tant que ${user.name}, pour une heure`,
+        ),
     );
     this.logger.log(`Impersonation: ${platformAdmin.email} -> agency ${agencyId} as user ${user.id}`);
 
@@ -99,7 +110,10 @@ export class SystemAdminService {
    */
   async deleteAgency(agencyId: string, callerAgencyId: string) {
     await this.findAgencyOrThrow(agencyId);
-    if (agencyId === callerAgencyId) throw new BadRequestException('لا يمكن حذف وكالة مدير المنصة');
+    if (agencyId === callerAgencyId) throw new BadRequestException(say(
+      'لا يمكن حذف وكالة مدير المنصة',
+      'L’agence de l’administrateur de la plateforme ne peut pas être supprimée',
+    ));
     try {
       const deleted = await this.prisma.agency.delete({ where: { id: agencyId } });
       // The StoredFile rows went with the cascade; now the bytes on disk.
@@ -109,7 +123,10 @@ export class SystemAdminService {
       // Subscription invoices reference the agency without a cascade: billing
       // records are not deleted silently.
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === FOREIGN_KEY_VIOLATION) {
-        throw new ConflictException('لا يمكن حذف وكالة لديها فواتير اشتراك مسجلة');
+        throw new ConflictException(say(
+          'لا يمكن حذف وكالة لديها فواتير اشتراك مسجلة',
+          'Une agence qui a des factures d’abonnement ne peut pas être supprimée',
+        ));
       }
       throw error;
     }
@@ -117,7 +134,7 @@ export class SystemAdminService {
 
   private async findAgencyOrThrow(agencyId: string) {
     const agency = await this.prisma.agency.findUnique({ where: { id: agencyId }, select: { id: true } });
-    if (!agency) throw new NotFoundException('الوكالة غير موجودة');
+    if (!agency) throw new NotFoundException(say('الوكالة غير موجودة', 'Agence introuvable'));
   }
 
   // ---------------------------------------------------------------------------

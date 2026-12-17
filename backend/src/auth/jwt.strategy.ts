@@ -5,6 +5,7 @@ import { env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { Role } from '../common/auth/roles.js';
+import { later } from '../common/i18n/language.js';
 
 /** Claims signed by AuthService.login and by impersonation. */
 export interface JwtPayload {
@@ -18,8 +19,14 @@ export interface JwtPayload {
   impersonatedBy?: string;
 }
 
-export const ACCOUNT_DISABLED = 'تم تعطيل هذا الحساب. يرجى التواصل مع مدير الوكالة.';
-export const AGENCY_SUSPENDED = 'تم تعليق حساب الوكالة. يرجى التواصل مع إدارة المنصة.';
+export const ACCOUNT_DISABLED = later(
+  'تم تعطيل هذا الحساب. يرجى التواصل مع مدير الوكالة.',
+  'Ce compte est désactivé. Contactez l’administrateur de l’agence.',
+);
+export const AGENCY_SUSPENDED = later(
+  'تم تعليق حساب الوكالة. يرجى التواصل مع إدارة المنصة.',
+  'Le compte de l’agence est suspendu. Contactez l’administration de la plateforme.',
+);
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -52,8 +59,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       },
     });
     // A deleted user (or agency, which cascades) ends the session.
-    if (!user || !user.isActive) throw new UnauthorizedException(ACCOUNT_DISABLED);
-    if (!user.agency.isActive) throw new UnauthorizedException(AGENCY_SUSPENDED);
+    if (!user || !user.isActive) throw new UnauthorizedException(ACCOUNT_DISABLED());
+    if (!user.agency.isActive) throw new UnauthorizedException(AGENCY_SUSPENDED());
 
     return {
       userId: user.id,

@@ -32,6 +32,7 @@ import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { formatDateTime, whatsappUrl } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
@@ -70,6 +71,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
   const common = useTranslations("common");
   const labels = useTranslations("labels");
   const money = useMoney();
+  const notes = useNotes();
   const stored = useStoredLabels();
   const { data: everyone = [] } = useCustomerSummary();
   const family = familyMembersOf(customer, everyone);
@@ -224,7 +226,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                         <div>
                           <p className="text-sm font-bold text-gray-900">
                             {labels(`transactionCategory.${trx.category}`)}{" "}
-                            {trx.notes && <span className="text-xs font-normal text-gray-500">({trx.notes})</span>}
+                            {notes(trx) && <span className="text-xs font-normal text-gray-500">({notes(trx)})</span>}
                           </p>
                           <p dir="ltr" className="mt-0.5 text-page-start text-xs text-gray-500">
                             {[trx.date, labels(`paymentMethod.${trx.method}`), trx.ref].filter(Boolean).join(" • ")}

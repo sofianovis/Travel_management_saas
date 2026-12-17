@@ -14,6 +14,7 @@ import {
   RequiredAmount,
 } from '../../common/validation/fields.js';
 import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
+import { later } from '../../common/i18n/language.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -42,19 +43,19 @@ export const MONEY_DIRECTIONS = ['payment', 'refund'] as const;
  */
 export class CreateBookingDto {
   /** Must be a customer of the caller's agency (checked in the service). */
-  @OptionalId('العميل غير صالح')
+  @OptionalId(later('العميل غير صالح', 'Client non valide'))
   customerId?: string | null;
 
   /** Free-text name, used when the booking is not linked to a customer record. */
   @Trim()
   @IsString({ message: MSG.string })
-  @Length(1, 200, { message: 'اسم العميل مطلوب' })
+  @Length(1, 200, { message: later('اسم العميل مطلوب', 'Le nom du client est obligatoire') })
   customerName: string;
 
   @OptionalPhone() phone?: string | null;
 
   /** Required: the column has no default. */
-  @IsIn(BOOKING_TYPES, { message: 'نوع الحجز غير صالح' })
+  @IsIn(BOOKING_TYPES, { message: later('نوع الحجز غير صالح', 'Type de réservation non valide') })
   type: string;
 
   @OptionalText(200) destination?: string | null;
@@ -66,22 +67,22 @@ export class CreateBookingDto {
   @OptionalText(50) pnr?: string | null;
 
   @OptionalRequiredChoice(OPEN_BOOKING_STATUSES) status?: string;
-  @OptionalAmount('السعر') amount?: number;
-  @OptionalAmount('التكلفة') cost?: number;
+  @OptionalAmount(later('السعر', 'Prix')) amount?: number;
+  @OptionalAmount(later('التكلفة', 'Coût')) cost?: number;
   /** Received when the booking is made; later payments go to POST /bookings/:id/payments. */
-  @OptionalAmount('المبلغ المدفوع') paidAmount?: number;
+  @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;
   @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
 
   @OptionalText(2000) passengers?: string | null;
   /** Uploaded first via POST /files (purpose booking_attachment); "" or null removes it. */
-  @OptionalId('المرفق غير صالح') attachmentFileId?: string | null;
+  @OptionalId(later('المرفق غير صالح', 'Pièce jointe non valide')) attachmentFileId?: string | null;
   @OptionalText(5000) notes?: string | null;
 
   /**
    * Target branch. Only honoured for agency admins (others always book in
    * their own branch); must belong to the caller's agency.
    */
-  @OptionalId('الفرع غير صالح')
+  @OptionalId(later('الفرع غير صالح', 'Succursale non valide'))
   branchId?: string | null;
 }
 
@@ -96,14 +97,14 @@ export class UpdateBookingDto extends PartialType(
 
 /** `POST /bookings/:id/payments`: money received from, or given back to, the customer now. */
 export class BookingPaymentDto {
-  @IsIn(MONEY_DIRECTIONS, { message: 'نوع العملية غير صالح' })
+  @IsIn(MONEY_DIRECTIONS, { message: later('نوع العملية غير صالح', 'Type d’opération non valide') })
   direction: (typeof MONEY_DIRECTIONS)[number];
 
   /** The amount of this movement, not the new total. */
-  @RequiredAmount('المبلغ', { positive: true })
+  @RequiredAmount(later('المبلغ', 'Montant'), { positive: true })
   amount: number;
 
-  @IsIn(PAYMENT_METHODS, { message: 'طريقة الدفع غير صالحة' })
+  @IsIn(PAYMENT_METHODS, { message: later('طريقة الدفع غير صالحة', 'Mode de paiement non valide') })
   method: string;
 
   /** Cheque or transfer number, or anything worth reading next to the entry. */
@@ -113,7 +114,7 @@ export class BookingPaymentDto {
 /** `POST /bookings/:id/cancel`. What is not refunded stays as a cancellation fee. */
 export class CancelBookingDto {
   /** Required even when 0, so keeping the money is always a choice. */
-  @RequiredAmount('مبلغ الاسترجاع')
+  @RequiredAmount(later('مبلغ الاسترجاع', 'Montant du remboursement'))
   refundAmount: number;
 
   /** How the refund is paid out; the booking's own method when left out. */

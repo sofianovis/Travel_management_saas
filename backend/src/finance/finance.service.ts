@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ActivityService } from '../activity/activity.service.js';
+import { ActivityService, type LogDetails } from '../activity/activity.service.js';
 import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
@@ -13,6 +13,7 @@ import { feesAfterRefund } from '../umrah/umrah-rules.js';
 import { CreateFinanceDto, ListFinanceQueryDto, SettleFinanceDto, UpdateFinanceDto, VoidFinanceDto } from './dto/finance.dto.js';
 import { categoriesOf, initialStatus } from './finance-rules.js';
 import type { LedgerActor } from './ledger.service.js';
+import { say } from '../common/i18n/language.js';
 
 /** What the ledger table shows with each entry. */
 const ENTRY_DETAILS = {
@@ -41,7 +42,10 @@ export class FinanceService {
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await assertOpenBranch(this.prisma, branchId, agencyId);
     this.assertCategoryFits(dto.type, dto.category);
-    if (dto.date > businessDate()) throw new BadRequestException('لا يمكن تسجيل حركة بتاريخ لم يأتِ بعد');
+    if (dto.date > businessDate()) throw new BadRequestException(say(
+      'لا يمكن تسجيل حركة بتاريخ لم يأتِ بعد',
+      'Une opération ne peut pas porter une date future',
+    ));
 
     const method = dto.method ?? DEFAULT_METHOD;
     const status = initialStatus(dto.type, method, dto.status);
@@ -71,7 +75,11 @@ export class FinanceService {
         include: ENTRY_DETAILS,
       }),
     );
-    this.log(actor, 'إضافة مالية', `${dto.type === 'income' ? 'دخل' : 'مصروف'} ${entry.amount} د.ج (${entry.reference})`);
+    this.log(actor, 'إضافة مالية', () =>
+      dto.type === 'income'
+        ? say(`دخل ${entry.amount} د.ج (${entry.reference})`, `Recette de ${entry.amount} DA (${entry.reference})`)
+        : say(`مصروف ${entry.amount} د.ج (${entry.reference})`, `Dépense de ${entry.amount} DA (${entry.reference})`),
+    );
     return entry;
   }
 
@@ -94,7 +102,7 @@ export class FinanceService {
 
   async findOne(id: string, scope: ReadScope) {
     const entry = await this.prisma.financeTransaction.findFirst({ where: { id, ...scopeWhere(scope) }, include: ENTRY_DETAILS });
-    if (!entry) throw new NotFoundException('المعاملة غير موجودة');
+    if (!entry) throw new NotFoundException(say('المعاملة غير موجودة', 'Opération introuvable'));
     return entry;
   }
 
@@ -127,11 +135,14 @@ export class FinanceService {
       where: { id, status: existing.status },
       data: { status: 'voided', countedOn: null, statusChangedAt: new Date(), statusChangedById: userId, statusNote: dto.reason },
     });
-    if (count === 0) throw new ConflictException('تغيرت حالة هذه الحركة، حدّث الصفحة ثم أعد المحاولة');
+    if (count === 0) throw new ConflictException(say(
+      'تغيرت حالة هذه الحركة، حدّث الصفحة ثم أعد المحاولة',
+      'L’état de cette opération a changé. Actualisez la page, puis réessayez',
+    ));
     this.log(
       { agencyId: scope.agencyId, branchId: existing.branchId, userId },
       'إلغاء حركة مالية',
-      `${existing.reference} (${existing.amount} د.ج): ${dto.reason}`,
+      () => `${existing.reference} (${existing.amount} ${say('د.ج):', 'DA) :')} ${dto.reason}`,
     );
     return this.findOne(id, scope);
   }
@@ -159,13 +170,13 @@ export class FinanceService {
           statusNote: dto.note,
         },
       });
-      if (count === 0) throw new ConflictException('هذه الحركة ليست في انتظار التحصيل');
+      if (count === 0) throw new ConflictException(say('هذه الحركة ليست في انتظار التحصيل', 'Cette opération n’est pas en attente d’encaissement'));
       if (!cleared) await this.takeBack(tx, entry);
     });
     this.log(
       { agencyId: scope.agencyId, branchId: entry.branchId, userId },
       cleared ? 'تحصيل مبلغ' : 'مبلغ لم يُحصّل',
-      `${entry.reference} (${entry.amount} د.ج)${entry.ref ? ` - ${entry.ref}` : ''}`,
+      () => `${entry.reference} (${entry.amount} ${say('د.ج', 'DA')})${entry.ref ? ` - ${entry.ref}` : ''}`,
     );
     return this.findOne(id, scope);
   }
@@ -212,7 +223,7 @@ export class FinanceService {
       const contains = { contains: query.search, mode: 'insensitive' as const };
       // `id` too: vouchers printed before step 14 carry it.
       where.OR = [
-        ...(['reference', 'ref', 'notes', 'supplierName', 'id'] as const).map((field) => ({ [field]: contains })),
+        ...(['reference', 'ref', 'notes', 'notesFr', 'supplierName', 'id'] as const).map((field) => ({ [field]: contains })),
         { customer: { name: contains } },
       ];
     }
@@ -232,28 +243,40 @@ export class FinanceService {
       where: { id, ...scopeWhere(scope) },
       include: { shift: { select: { status: true } } },
     });
-    if (!entry) throw new NotFoundException('المعاملة غير موجودة');
+    if (!entry) throw new NotFoundException(say('المعاملة غير موجودة', 'Opération introuvable'));
     if (entry.source !== 'manual') {
-      throw new ConflictException(`هذه الحركة مسجلة تلقائياً من الحجز ${entry.ref ?? ''}: سجّل دفعة أو استرجاعاً على الحجز نفسه`);
+      throw new ConflictException(say(
+        `هذه الحركة مسجلة تلقائياً من الحجز ${entry.ref ?? ''}: سجّل دفعة أو استرجاعاً على الحجز نفسه`,
+        `Cette opération vient automatiquement de la réservation ${entry.ref ?? ''} : enregistrez un paiement ou un remboursement sur la réservation elle-même`,
+      ));
     }
-    if (entry.status === 'voided' || entry.status === 'bounced') throw new ConflictException('هذه الحركة ملغاة أو مرفوضة ولا يمكن تغييرها');
+    if (entry.status === 'voided' || entry.status === 'bounced') throw new ConflictException(say(
+      'هذه الحركة ملغاة أو مرفوضة ولا يمكن تغييرها',
+      'Cette opération est annulée ou rejetée et ne peut plus changer',
+    ));
     if (entry.shift?.status === SHIFT_CLOSED) {
-      throw new ConflictException('هذه الحركة تابعة لوردية مغلقة: سجّل حركة معاكسة بدل تغييرها');
+      throw new ConflictException(say(
+        'هذه الحركة تابعة لوردية مغلقة: سجّل حركة معاكسة بدل تغييرها',
+        'Cette opération appartient à une caisse fermée : enregistrez une opération inverse au lieu de la modifier',
+      ));
     }
     return entry;
   }
 
   private assertCategoryFits(type: string, category: string) {
-    if (!categoriesOf(type).includes(category)) throw new BadRequestException('التصنيف لا يناسب نوع العملية');
+    if (!categoriesOf(type).includes(category)) throw new BadRequestException(say(
+      'التصنيف لا يناسب نوع العملية',
+      'La catégorie ne correspond pas au type d’opération',
+    ));
   }
 
   private async assertCustomerInAgency(customerId: string, agencyId: string) {
     const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { id: true } });
     // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
-    if (!customer) throw new BadRequestException('العميل غير موجود');
+    if (!customer) throw new BadRequestException(say('العميل غير موجود', 'Client introuvable'));
   }
 
-  private log(actor: LedgerActor, action: string, details: string) {
+  private log(actor: LedgerActor, action: string, details: LogDetails) {
     this.activityService
       .logAction(actor.userId, actor.agencyId, actor.branchId, action, details)
       .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));

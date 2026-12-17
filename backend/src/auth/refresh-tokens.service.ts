@@ -2,11 +2,12 @@ import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { later } from '../common/i18n/language.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Same message for every refusal: the client only needs to sign in again. */
-export const SESSION_ENDED = 'انتهت الجلسة. يرجى تسجيل الدخول من جديد.';
+export const SESSION_ENDED = later('انتهت الجلسة. يرجى تسجيل الدخول من جديد.', 'La session a expiré. Reconnectez-vous.');
 
 /** A new refresh token for the browser cookie. */
 export interface IssuedRefreshToken {
@@ -63,7 +64,7 @@ export class RefreshTokensService {
     const row = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashOf(token) } });
     const now = new Date();
     if (!row || row.revokedAt || row.expiresAt <= now || row.familyExpiresAt <= now) {
-      throw new UnauthorizedException(SESSION_ENDED);
+      throw new UnauthorizedException(SESSION_ENDED());
     }
 
     if (!row.usedAt) {
@@ -84,7 +85,7 @@ export class RefreshTokensService {
     // A replaced token came back long after: someone kept a copy.
     await this.revokeFamily(row.familyId);
     this.logger.warn(`Refresh token reuse detected: sign-in ${row.familyId} of user ${row.userId} revoked`);
-    throw new UnauthorizedException(SESSION_ENDED);
+    throw new UnauthorizedException(SESSION_ENDED());
   }
 
   /** Ends the sign-in this token belongs to (sign-out). Unknown tokens are ignored. */

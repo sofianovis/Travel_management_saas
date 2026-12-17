@@ -49,7 +49,7 @@ export class LocalDiskStorage extends FileStorage {
     try {
       await stat(path);
     } catch {
-      throw new NotFoundException(FILE_MESSAGES.notFound);
+      throw new NotFoundException(FILE_MESSAGES.notFound());
     }
     return createReadStream(path);
   }

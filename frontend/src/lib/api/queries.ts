@@ -108,7 +108,7 @@ export interface ActionOptions {
 
 /**
  * Runs a change against the API and reports it: a toast with the API's
- * (Arabic) message on failure, an optional success toast, and the affected
+ * message on failure, an optional success toast, and the affected
  * lists refetched. Returns whether it worked, and the API's reply.
  */
 export function useApiAction() {

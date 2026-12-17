@@ -1,6 +1,7 @@
 import { ForbiddenException } from '@nestjs/common';
 import { isAgencyAdmin } from './roles.js';
 import type { AuthUser } from './auth-user.js';
+import { later } from '../i18n/language.js';
 
 /**
  * The one place that decides which branch a request may read or write.
@@ -22,11 +23,14 @@ export interface ReadScope {
   branchId?: string;
 }
 
-const NO_BRANCH = 'لم يتم تعيين فرع لحسابك بعد. يرجى التواصل مع مدير الوكالة.';
+const NO_BRANCH = later(
+  'لم يتم تعيين فرع لحسابك بعد. يرجى التواصل مع مدير الوكالة.',
+  'Votre compte n’est rattaché à aucune succursale. Contactez l’administrateur de l’agence.',
+);
 
 /** The staff member's branch, or 403 when they have none. */
 function ownBranch(user: AuthUser): string {
-  if (!user.branchId) throw new ForbiddenException(NO_BRANCH);
+  if (!user.branchId) throw new ForbiddenException(NO_BRANCH());
   return user.branchId;
 }
 

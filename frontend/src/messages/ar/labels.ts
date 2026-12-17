@@ -78,6 +78,7 @@ export default {
     bookingPaid: "دفعة حجز",
     bookingRefunded: "استرجاع دفعة",
     bookingCancelled: "إلغاء حجز",
+    bookingDeleted: "حذف حجز",
     agencyEdited: "تعديل بيانات الوكالة",
     branchAdded: "إضافة فرع",
     branchEdited: "تعديل فرع",

@@ -9,6 +9,7 @@ import { AGENCY_SUSPENDED, JwtPayload } from './jwt.strategy.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { IssuedRefreshToken, RefreshTokensService, SESSION_ENDED } from './refresh-tokens.service.js';
+import { later, say } from '../common/i18n/language.js';
 
 /** What sign-in returns: the JSON body, plus a refresh token the controller puts in a cookie. */
 export interface StartedSession {
@@ -17,7 +18,7 @@ export interface StartedSession {
 }
 
 const BCRYPT_COST = 10;
-const INVALID_CREDENTIALS = 'البريد الإلكتروني أو كلمة المرور غير صحيحة';
+const INVALID_CREDENTIALS = later('البريد الإلكتروني أو كلمة المرور غير صحيحة', 'Adresse e-mail ou mot de passe incorrect');
 
 /** The user fields needed to issue a session. */
 interface SessionUser {
@@ -61,8 +62,8 @@ export class AuthService implements OnModuleInit {
       include: { agency: { select: { isActive: true } } },
     });
     const passwordOk = await bcrypt.compare(password, user?.password ?? this.dummyHash);
-    if (!user || !passwordOk || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS);
-    if (!user.agency.isActive) throw new ForbiddenException(AGENCY_SUSPENDED);
+    if (!user || !passwordOk || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS());
+    if (!user.agency.isActive) throw new ForbiddenException(AGENCY_SUSPENDED());
     return this.startSession(user);
   }
 
@@ -77,7 +78,7 @@ export class AuthService implements OnModuleInit {
    * deactivated user or suspended agency cannot renew.
    */
   async refresh(token: string | undefined): Promise<StartedSession> {
-    if (!token) throw new UnauthorizedException(SESSION_ENDED);
+    if (!token) throw new UnauthorizedException(SESSION_ENDED());
     const rotation = await this.refreshTokens.rotate(token);
     const user = await this.prisma.user.findUnique({
       where: { id: rotation.userId },
@@ -85,7 +86,7 @@ export class AuthService implements OnModuleInit {
     });
     if (!user || !user.isActive || !user.agency.isActive) {
       await this.refreshTokens.revokeFamily(rotation.familyId);
-      throw new UnauthorizedException(SESSION_ENDED);
+      throw new UnauthorizedException(SESSION_ENDED());
     }
     return { body: this.issueSession(user), refresh: rotation.next };
   }
@@ -101,29 +102,41 @@ export class AuthService implements OnModuleInit {
    * answers are 400, not 401, which the frontend takes as an ended session.
    */
   async changePassword(caller: AuthUser, currentPassword: string, newPassword: string, refreshToken: string | undefined): Promise<void> {
-    if (caller.impersonatedBy) throw new ForbiddenException('لا يمكن تغيير كلمة المرور أثناء جلسة الدعم الفني');
+    if (caller.impersonatedBy) throw new ForbiddenException(say(
+      'لا يمكن تغيير كلمة المرور أثناء جلسة الدعم الفني',
+      'Le mot de passe ne peut pas être changé pendant une session d’assistance',
+    ));
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: caller.userId }, select: { password: true } });
-    if (!(await bcrypt.compare(currentPassword, user.password))) throw new BadRequestException('كلمة المرور الحالية غير صحيحة');
-    if (currentPassword === newPassword) throw new BadRequestException('اختر كلمة مرور مختلفة عن الحالية');
+    if (!(await bcrypt.compare(currentPassword, user.password))) throw new BadRequestException(say(
+      'كلمة المرور الحالية غير صحيحة',
+      'Le mot de passe actuel est incorrect',
+    ));
+    if (currentPassword === newPassword) throw new BadRequestException(say(
+      'اختر كلمة مرور مختلفة عن الحالية',
+      'Choisissez un mot de passe différent de l’actuel',
+    ));
 
     await this.prisma.user.update({ where: { id: caller.userId }, data: { password: await bcrypt.hash(newPassword, BCRYPT_COST) } });
     await this.refreshTokens.revokeOthers(caller.userId, refreshToken);
-    this.activity.record(caller, 'تغيير كلمة المرور', 'غيّر كلمة مرور حسابه');
+    this.activity.record(caller, 'تغيير كلمة المرور', later('غيّر كلمة مرور حسابه', 'A changé le mot de passe de son compte'));
   }
 
   /** Remembers the caller's language, so it follows them to every device. */
   async setLanguage(caller: AuthUser, language: LanguageDto['language']): Promise<void> {
     // Support reads the page in its own language without changing the user's.
-    if (caller.impersonatedBy) throw new ForbiddenException('لا يمكن تغيير لغة الحساب أثناء جلسة الدعم الفني');
+    if (caller.impersonatedBy) throw new ForbiddenException(say(
+      'لا يمكن تغيير لغة الحساب أثناء جلسة الدعم الفني',
+      'La langue du compte ne peut pas être changée pendant une session d’assistance',
+    ));
     await this.prisma.user.update({ where: { id: caller.userId }, data: { language } });
   }
 
   async registerAgency(data: RegisterDto) {
     const existingAgency = await this.prisma.agency.findUnique({ where: { subdomain: data.subdomain } });
-    if (existingAgency) throw new BadRequestException('اسم النطاق الفرعي محجوز بالفعل.');
+    if (existingAgency) throw new BadRequestException(say('اسم النطاق الفرعي محجوز بالفعل.', 'Ce sous-domaine est déjà pris.'));
 
     const existingUser = await this.prisma.user.findUnique({ where: { email: data.email } });
-    if (existingUser) throw new BadRequestException('البريد الإلكتروني مستخدم بالفعل.');
+    if (existingUser) throw new BadRequestException(say('البريد الإلكتروني مستخدم بالفعل.', 'Cette adresse e-mail est déjà utilisée.'));
 
     const hashedPassword = await bcrypt.hash(data.password, BCRYPT_COST);
 
@@ -137,7 +150,7 @@ export class AuthService implements OnModuleInit {
         },
       });
       const branch = await tx.branch.create({
-        data: { name: 'الفرع الرئيسي', isMain: true, agencyId: agency.id },
+        data: { name: say('الفرع الرئيسي', 'Succursale principale'), isMain: true, agencyId: agency.id },
       });
       return tx.user.create({
         data: {
@@ -184,7 +197,7 @@ export class AuthService implements OnModuleInit {
    */
   async currentUser(caller: AuthUser) {
     const user = await this.prisma.user.findUnique({ where: { id: caller.userId }, select: SESSION_USER_SELECT });
-    if (!user) throw new UnauthorizedException(INVALID_CREDENTIALS);
+    if (!user) throw new UnauthorizedException(INVALID_CREDENTIALS());
     return { ...publicUser(user), impersonated: Boolean(caller.impersonatedBy) };
   }
 }

@@ -1,3 +1,5 @@
+import { later } from '../i18n/language.js';
+
 /**
  * Shared validation rules, so the same field is validated the same way in
  * every DTO (registration, user management, ...).
@@ -14,14 +16,14 @@ export const SUBDOMAIN_PATTERN = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 /** Subdomains that must never be given to an agency. */
 export const RESERVED_SUBDOMAINS = ['www', 'api', 'app', 'admin', 'mail', 'static', 'cdn', 'auth', 'dashboard'];
 
-/** Generic Arabic validation messages, so the UI never shows library English. */
+/** Generic validation messages, so the UI never shows library English. */
 export const MSG = {
-  string: 'القيمة يجب أن تكون نصاً',
-  tooLong: (max: number) => `النص طويل جداً (الحد الأقصى ${max} حرف)`,
-  email: 'البريد الإلكتروني غير صالح',
-  phone: 'رقم الهاتف غير صالح',
-  date: 'التاريخ غير صالح (الصيغة المطلوبة YYYY-MM-DD)',
-  invalidChoice: 'القيمة المختارة غير صالحة',
+  string: later('القيمة يجب أن تكون نصاً', 'La valeur doit être un texte'),
+  tooLong: (max: number) => later(`النص طويل جداً (الحد الأقصى ${max} حرف)`, `Texte trop long (${max} caractères au maximum)`),
+  email: later('البريد الإلكتروني غير صالح', 'Adresse e-mail non valide'),
+  phone: later('رقم الهاتف غير صالح', 'Numéro de téléphone non valide'),
+  date: later('التاريخ غير صالح (الصيغة المطلوبة YYYY-MM-DD)', 'Date non valide (format attendu : AAAA-MM-JJ)'),
+  invalidChoice: later('القيمة المختارة غير صالحة', 'La valeur choisie n’est pas valide'),
 } as const;
 
 /** Calendar date as sent by `<input type="date">`. */

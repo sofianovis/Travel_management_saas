@@ -1,6 +1,7 @@
 import { IsBoolean, IsIn, Matches, ValidateIf } from 'class-validator';
 import { TrimLower, TrimToNull } from '../../common/validation/transforms.js';
 import { DATE_ONLY_PATTERN, MSG } from '../../common/validation/rules.js';
+import { later } from '../../common/i18n/language.js';
 
 /**
  * Plan names, as stored in Agency.plan and in the SubscriptionPlan table.
@@ -11,7 +12,7 @@ import { DATE_ONLY_PATTERN, MSG } from '../../common/validation/rules.js';
 export const PLAN_NAMES = ['basic', 'pro', 'enterprise'] as const;
 
 export class AgencyStatusDto {
-  @IsBoolean({ message: 'حالة التفعيل يجب أن تكون صحيح أو خطأ' })
+  @IsBoolean({ message: later('حالة التفعيل يجب أن تكون صحيح أو خطأ', 'L’état d’activation doit être vrai ou faux') })
   isActive: boolean;
 }
 

@@ -14,6 +14,7 @@ import type { LedgerEntry } from "@/lib/api/types";
 import { categoriesOf, toEditValues, transactionEditSchema, voidSchema, type TransactionEditValues } from "@/lib/forms/finance";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
+import { useNotes } from "@/lib/notes";
 import { FINANCE_KEYS } from "./finance-utils";
 
 /** Dialogs acting on one ledger entry: correct it, void it, or record what the bank did. */
@@ -137,6 +138,7 @@ export function SettleEntryDialog({ entry, onClose }: DialogProps) {
 
 function SettleForm({ entry, onDone }: FormProps) {
   const t = useTranslations("finance.settle");
+  const notes = useNotes()(entry);
   const money = useMoney();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ defaultValues: { note: "" } });
@@ -155,7 +157,7 @@ function SettleForm({ entry, onDone }: FormProps) {
     <form noValidate className="space-y-4" onSubmit={(e) => e.preventDefault()}>
       <DialogHeader>
         <DialogTitle>{t("title", { amount: money(entry.amount) })}</DialogTitle>
-        <DialogDescription>{[entry.customer?.name, entry.notes].filter(Boolean).join(" · ") || entry.reference}</DialogDescription>
+        <DialogDescription>{[entry.customer?.name, notes].filter(Boolean).join(" · ") || entry.reference}</DialogDescription>
       </DialogHeader>
       <ul className="space-y-1 rounded-lg bg-muted p-3 text-xs text-muted-foreground">
         <li>{t("helpDone")}</li>

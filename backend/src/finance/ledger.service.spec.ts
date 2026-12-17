@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { LedgerService, paymentDelta } from './ledger.service.js';
 import { REFUND_CATEGORY } from './finance-rules.js';
+import { say } from '../common/i18n/language.js';
 
 const actor = { userId: 'u1', agencyId: 'a1', branchId: 'b1' };
 
@@ -32,7 +33,7 @@ describe('LedgerService', () => {
     source: 'booking' as const,
     incomeCategory: 'flight_sales' as const,
     method: 'BaridiMob',
-    notes: { payment: 'دفعة', refund: 'استرجاع' },
+    notes: { payment: () => say('دفعة', 'Paiement'), refund: () => say('استرجاع', 'Remboursement') },
     ref: 'B-1',
     bookingId: 'B-1',
     customerId: 'c1',
@@ -72,7 +73,7 @@ describe('LedgerService', () => {
   it('a cheque waits for the bank and does not count yet; the typed note is kept', async () => {
     const tx = fakeTx();
     await ledger.recordPaymentChange(asTx(tx), actor, { ...change, method: 'Cheque', note: 'شيك 12', previous: 0, current: 10 });
-    expect(dataOf(tx)).toMatchObject({ status: 'pending', countedOn: null, notes: 'دفعة - شيك 12' });
+    expect(dataOf(tx)).toMatchObject({ status: 'pending', countedOn: null, notes: 'دفعة - شيك 12', notesFr: 'Paiement - شيك 12' });
   });
 
   it('no change, no entry', async () => {

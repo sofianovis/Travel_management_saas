@@ -4,6 +4,7 @@ import { stack } from './stack.js';
 import { TrimToNull } from './transforms.js';
 import { MSG, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from './rules.js';
 import { isCalendarDate } from '../dates.js';
+import { later, say, type Text } from '../i18n/language.js';
 
 /**
  * Reusable field decorators for DTOs. Each one is the complete rule set for
@@ -18,12 +19,12 @@ export const MAX_AMOUNT = 10_000_000_000;
  * database would otherwise round 10.005 silently. Non-numbers are left to
  * IsNumber so the user sees one message.
  */
-export const Centimes = (label: string) =>
+export const Centimes = (label: Text) =>
   ValidateBy({
     name: 'centimes',
     validator: {
       validate: (value: unknown) => typeof value !== 'number' || Math.abs(value * 100 - Math.round(value * 100)) < 1e-6,
-      defaultMessage: () => `${label} يقبل رقمين بعد الفاصلة على الأكثر`,
+      defaultMessage: () => say(`${label()} يقبل رقمين بعد الفاصلة على الأكثر`, `${label()} : deux chiffres après la virgule au maximum`),
     },
   });
 
@@ -36,11 +37,14 @@ export const TIME_OF_DAY_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 /** Optional time of day; "" stored as null. */
 export const OptionalTime = () =>
-  stack(IsOptional(), TrimToNull(), Matches(TIME_OF_DAY_PATTERN, { message: 'الوقت غير صالح (الصيغة المطلوبة HH:MM)' }));
+  stack(IsOptional(), TrimToNull(), Matches(TIME_OF_DAY_PATTERN, { message: later(
+    'الوقت غير صالح (الصيغة المطلوبة HH:MM)',
+    'Heure non valide (format attendu : HH:MM)',
+  ) }));
 
 /** A real calendar day as `YYYY-MM-DD` (stored in a DATE column; 2026-02-31 is refused). */
 export const CalendarDate = () =>
-  ValidateBy({ name: 'calendarDate', validator: { validate: isCalendarDate, defaultMessage: () => MSG.date } });
+  ValidateBy({ name: 'calendarDate', validator: { validate: isCalendarDate, defaultMessage: MSG.date } });
 
 /** Optional calendar date; "" stored as null. */
 export const OptionalDate = () => stack(IsOptional(), TrimToNull(), CalendarDate());
@@ -56,15 +60,18 @@ export const OptionalRib = () =>
   stack(
     IsOptional(),
     Transform(({ value }) => (typeof value === 'string' ? value.replace(/[\s-]/g, '') || null : value)),
-    Matches(RIB_PATTERN, { message: 'رقم الحساب (RIB / RIP) يتكون من 20 رقماً' }),
+    Matches(RIB_PATTERN, { message: later('رقم الحساب (RIB / RIP) يتكون من 20 رقماً', 'Le numéro de compte (RIB / RIP) comporte 20 chiffres') }),
   );
 
 /** A password being set: the length policy. Never trimmed, spaces count. */
 export const NewPassword = () =>
   stack(
-    IsNotEmpty({ message: 'كلمة المرور مطلوبة' }),
+    IsNotEmpty({ message: later('كلمة المرور مطلوبة', 'Le mot de passe est obligatoire') }),
     IsString({ message: MSG.string }),
-    MinLength(PASSWORD_MIN_LENGTH, { message: `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل` }),
+    MinLength(PASSWORD_MIN_LENGTH, { message: later(
+      `كلمة المرور يجب أن تتكون من ${PASSWORD_MIN_LENGTH} أحرف على الأقل`,
+      `Le mot de passe doit comporter au moins ${PASSWORD_MIN_LENGTH} caractères`,
+    ) }),
     MaxLength(PASSWORD_MAX_LENGTH, { message: MSG.tooLong(PASSWORD_MAX_LENGTH) }),
   );
 
@@ -84,21 +91,24 @@ export const OptionalRequiredChoice = (values: readonly string[]) =>
   );
 
 /** Optional reference to another record by UUID, "" stored as null. */
-export const OptionalId = (message: string) => stack(IsOptional(), TrimToNull(), IsUUID('all', { message }));
+export const OptionalId = (message: Text) => stack(IsOptional(), TrimToNull(), IsUUID('all', { message }));
 
 /**
  * Required money amount. Accepts numbers or numeric strings (form inputs).
  * `positive: true` refuses 0 (a transaction amount); otherwise 0 is allowed
  * (an opening or counted cash balance).
  */
-export const RequiredAmount = (label: string, { positive = false } = {}) =>
+export const RequiredAmount = (label: Text, { positive = false } = {}) =>
   stack(
     Transform(({ value }) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value)),
-    IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${label} مطلوب ويجب أن يكون رقماً` }),
+    IsNumber({ allowNaN: false, allowInfinity: false }, { message: () => say(
+      `${label()} مطلوب ويجب أن يكون رقماً`,
+      `${label()} : saisissez un nombre`,
+    ) }),
     positive
-      ? Min(0.01, { message: `${label} يجب أن يكون أكبر من صفر` })
-      : Min(0, { message: `${label} لا يمكن أن يكون سالباً` }),
-    Max(MAX_AMOUNT, { message: `${label} كبير جداً` }),
+      ? Min(0.01, { message: () => say(`${label()} يجب أن يكون أكبر من صفر`, `${label()} : doit être supérieur à zéro`) })
+      : Min(0, { message: () => say(`${label()} لا يمكن أن يكون سالباً`, `${label()} : ne peut pas être négatif`) }),
+    Max(MAX_AMOUNT, { message: () => say(`${label()} كبير جداً`, `${label()} : montant trop élevé`) }),
     Centimes(label),
   );
 
@@ -106,12 +116,12 @@ export const RequiredAmount = (label: string, { positive = false } = {}) =>
  * Optional money amount for a non-nullable numeric column.
  * Accepts numbers or numeric strings; "" and null mean "leave unchanged".
  */
-export const OptionalAmount = (label: string) =>
+export const OptionalAmount = (label: Text) =>
   stack(
     IsOptional(),
     Transform(({ value }) => (value === '' || value === null ? undefined : typeof value === 'string' ? Number(value) : value)),
-    IsNumber({ allowNaN: false, allowInfinity: false }, { message: `${label} يجب أن يكون رقماً` }),
-    Min(0, { message: `${label} لا يمكن أن يكون سالباً` }),
-    Max(MAX_AMOUNT, { message: `${label} كبير جداً` }),
+    IsNumber({ allowNaN: false, allowInfinity: false }, { message: () => say(`${label()} يجب أن يكون رقماً`, `${label()} : saisissez un nombre`) }),
+    Min(0, { message: () => say(`${label()} لا يمكن أن يكون سالباً`, `${label()} : ne peut pas être négatif`) }),
+    Max(MAX_AMOUNT, { message: () => say(`${label()} كبير جداً`, `${label()} : montant trop élevé`) }),
     Centimes(label),
   );

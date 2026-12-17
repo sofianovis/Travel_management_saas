@@ -5,6 +5,7 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SHIFT_OPEN } from '../shifts/till.js';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto.js';
+import { say } from '../common/i18n/language.js';
 
 /** Everything that can belong to a branch. Former staff count too: they are part of its history. */
 const CONTENT_COUNTS = {
@@ -63,17 +64,22 @@ export class BranchesService {
       where: { id },
       data: { name: dto.name, address: dto.address, phone: dto.phone },
     });
-    this.activity.record(user, 'تعديل فرع', updated.name === branch.name ? branch.name : `${branch.name} أصبح ${updated.name}`);
+    this.activity.record(user, 'تعديل فرع', () =>
+      updated.name === branch.name ? branch.name : say(`${branch.name} أصبح ${updated.name}`, `${branch.name} devient ${updated.name}`),
+    );
     return updated;
   }
 
   async close(user: AuthUser, id: string) {
     const branch = await this.findOrThrow(user.agencyId, id);
-    if (branch.isMain) throw new ConflictException('لا يمكن إغلاق الفرع الرئيسي');
-    if (branch.closedAt) throw new ConflictException('الفرع مغلق بالفعل');
+    if (branch.isMain) throw new ConflictException(say('لا يمكن إغلاق الفرع الرئيسي', 'La succursale principale ne peut pas être fermée'));
+    if (branch.closedAt) throw new ConflictException(say('الفرع مغلق بالفعل', 'La succursale est déjà fermée'));
     await this.assertNoActiveStaff(id);
     const openShifts = await this.prisma.tillShift.count({ where: { branchId: id, status: SHIFT_OPEN } });
-    if (openShifts > 0) throw new ConflictException('يوجد صندوق يومي مفتوح في هذا الفرع. أغلق الصندوق أولاً.');
+    if (openShifts > 0) throw new ConflictException(say(
+      'يوجد صندوق يومي مفتوح في هذا الفرع. أغلق الصندوق أولاً.',
+      'Une caisse est ouverte dans cette succursale. Fermez-la d’abord.',
+    ));
 
     const closed = await this.prisma.branch.update({ where: { id }, data: { closedAt: new Date() } });
     this.activity.record(user, 'إغلاق فرع', branch.name);
@@ -82,7 +88,7 @@ export class BranchesService {
 
   async reopen(user: AuthUser, id: string) {
     const branch = await this.findOrThrow(user.agencyId, id);
-    if (!branch.closedAt) throw new ConflictException('الفرع مفتوح بالفعل');
+    if (!branch.closedAt) throw new ConflictException(say('الفرع مفتوح بالفعل', 'La succursale est déjà ouverte'));
     const reopened = await this.prisma.branch.update({ where: { id }, data: { closedAt: null } });
     this.activity.record(user, 'إعادة فتح فرع', branch.name);
     return reopened;
@@ -91,11 +97,14 @@ export class BranchesService {
   /** Returns the deleted branch; 409 for the main branch or one that was used. */
   async remove(user: AuthUser, id: string) {
     const branch = await this.findOrThrow(user.agencyId, id);
-    if (branch.isMain) throw new ConflictException('لا يمكن حذف الفرع الرئيسي');
+    if (branch.isMain) throw new ConflictException(say('لا يمكن حذف الفرع الرئيسي', 'La succursale principale ne peut pas être supprimée'));
     await this.assertNoActiveStaff(id);
     const { _count } = await this.prisma.branch.findUniqueOrThrow({ where: { id }, select: { _count: { select: CONTENT_COUNTS } } });
     if (Object.values(_count).some((count) => count > 0)) {
-      throw new ConflictException('في هذا الفرع سجلات سابقة (حجوزات أو حركات أو موظفون). أغلقه بدل حذفه حتى يبقى السجل كاملاً.');
+      throw new ConflictException(say(
+        'في هذا الفرع سجلات سابقة (حجوزات أو حركات أو موظفون). أغلقه بدل حذفه حتى يبقى السجل كاملاً.',
+        'Cette succursale a un historique (réservations, opérations ou personnel). Fermez-la au lieu de la supprimer, pour garder l’historique complet.',
+      ));
     }
     const deleted = await this.prisma.branch.delete({ where: { id } });
     this.activity.record(user, 'حذف فرع', branch.name);
@@ -105,19 +114,25 @@ export class BranchesService {
   /** 404 whether the branch does not exist or belongs to another agency. */
   private async findOrThrow(agencyId: string, id: string): Promise<Branch> {
     const branch = await this.prisma.branch.findFirst({ where: { id, agencyId } });
-    if (!branch) throw new NotFoundException('الفرع غير موجود');
+    if (!branch) throw new NotFoundException(say('الفرع غير موجود', 'Succursale introuvable'));
     return branch;
   }
 
   /** Staff of a closed branch could see nothing and record nothing. */
   private async assertNoActiveStaff(branchId: string) {
     const count = await this.prisma.user.count({ where: { branchId, isActive: true } });
-    if (count > 0) throw new ConflictException(`ما زال في الفرع موظفون (${count}). انقلهم إلى فرع آخر أولاً.`);
+    if (count > 0) throw new ConflictException(say(
+      `ما زال في الفرع موظفون (${count}). انقلهم إلى فرع آخر أولاً.`,
+      `Du personnel travaille encore dans cette succursale (${count}). Affectez-le d’abord à une autre.`,
+    ));
   }
 
   /** Two branches with one name cannot be told apart in the lists and reports. */
   private async assertNameFree(agencyId: string, name: string, exceptId?: string) {
     const taken = await this.prisma.branch.findFirst({ where: { agencyId, name, id: { not: exceptId } }, select: { closedAt: true } });
-    if (taken) throw new ConflictException(taken.closedAt ? 'يوجد فرع مغلق بهذا الاسم. أعد فتحه أو اختر اسماً آخر.' : 'يوجد فرع بهذا الاسم');
+    if (taken) throw new ConflictException(taken.closedAt ? say(
+      'يوجد فرع مغلق بهذا الاسم. أعد فتحه أو اختر اسماً آخر.',
+      'Une succursale fermée porte ce nom. Rouvrez-la ou choisissez un autre nom.',
+    ) : say('يوجد فرع بهذا الاسم', 'Une succursale porte déjà ce nom'));
   }
 }
