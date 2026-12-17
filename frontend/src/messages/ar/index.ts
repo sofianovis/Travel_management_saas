@@ -6,12 +6,13 @@ import dashboard from "./dashboard";
 import finance from "./finance";
 import labels from "./labels";
 import payments from "./payments";
+import platform from "./platform";
 import settings from "./settings";
 import shell from "./shell";
 import umrah from "./umrah";
 import validation from "./validation";
 
 /** Every Arabic text, by area. */
-const messages = { auth, bookings, common, customers, dashboard, finance, labels, payments, settings, shell, umrah, validation };
+const messages = { auth, bookings, common, customers, dashboard, finance, labels, payments, platform, settings, shell, umrah, validation };
 
 export default messages;

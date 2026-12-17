@@ -28,6 +28,7 @@ export default {
   files: {
     uploading: "Envoi du fichier…",
     uploadFailed: "L’envoi du fichier a échoué. Réessayez.",
+    loading: "{name} (chargement)",
     openFailed: "Impossible d’ouvrir le fichier",
     tooLarge: "Le fichier dépasse 5 Mo",
     imageFailed: "Impossible de traiter l’image",

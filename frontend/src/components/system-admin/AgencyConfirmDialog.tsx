@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "use-intl";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,6 +31,8 @@ export function AgencyConfirmDialog({ confirm, onClose }: { confirm: AgencyConfi
 }
 
 function Content({ confirm: { kind, agency }, onClose }: { confirm: AgencyConfirm; onClose: () => void }) {
+  const t = useTranslations("platform");
+  const common = useTranslations("common");
   const run = useApiAction();
   const [busy, setBusy] = useState(false);
   const name = agency.settings?.agencyName || agency.name;
@@ -39,7 +42,7 @@ function Content({ confirm: { kind, agency }, onClose }: { confirm: AgencyConfir
   const proceed = async () => {
     setBusy(true);
     await run(() => (deleting ? api.del(url) : api.patch(`${url}/status`, { isActive: false })), {
-      success: deleting ? `تم حذف ${name}` : `تم إيقاف ${name}`,
+      success: deleting ? t("confirm.deleted", { name }) : t("confirm.suspended", { name }),
       invalidate: [queryKeys.agencies],
     });
     setBusy(false);
@@ -49,17 +52,11 @@ function Content({ confirm: { kind, agency }, onClose }: { confirm: AgencyConfir
   return (
     <>
       <AlertDialogHeader>
-        <AlertDialogTitle>
-          {deleting ? "حذف" : "إيقاف"} {name}؟
-        </AlertDialogTitle>
-        <AlertDialogDescription>
-          {deleting
-            ? "الحذف نهائي ويشمل كل بيانات الوكالة: الحسابات والعملاء والحجوزات والحركات المالية والملفات. لا يمكن التراجع عنه."
-            : "لن يتمكن موظفو الوكالة من الدخول حتى تعيد تفعيلها. بياناتها تبقى محفوظة."}
-        </AlertDialogDescription>
+        <AlertDialogTitle>{deleting ? t("confirm.deleteTitle", { name }) : t("confirm.suspendTitle", { name })}</AlertDialogTitle>
+        <AlertDialogDescription>{deleting ? t("confirm.deleteText") : t("confirm.suspendText")}</AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter>
-        <AlertDialogCancel>رجوع</AlertDialogCancel>
+        <AlertDialogCancel>{common("back")}</AlertDialogCancel>
         <AlertDialogAction
           variant="destructive"
           disabled={busy}
@@ -69,7 +66,7 @@ function Content({ confirm: { kind, agency }, onClose }: { confirm: AgencyConfir
             void proceed();
           }}
         >
-          {deleting ? "حذف نهائي" : "إيقاف"}
+          {deleting ? t("delete") : t("suspend")}
         </AlertDialogAction>
       </AlertDialogFooter>
     </>

@@ -33,8 +33,8 @@ export function PackageFormDialog({ target, onClose }: { target: PackageFormTarg
   );
 }
 
-/** As the platform writes them in its list of hotels. */
-const CITY = { makkah: "مكة", madinah: "المدينة" };
+/** The platform's hotels carry their city as it was typed, in Arabic or in French. */
+const CITY = { makkah: /مكة|mecque|makkah/i, madinah: /المدينة|m[eé]dine|madinah/i };
 
 /**
  * Names to choose from, each once. The value already stored stays in the
@@ -66,7 +66,7 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
   const departure = useWatch({ control, name: "departure" });
 
   const airportItems = airports.map((a) => ({ name: a.name, detail: a.code }));
-  const hotelsIn = (city: string) => hotels.filter((h) => h.city.includes(city));
+  const hotelsIn = (city: RegExp) => hotels.filter((h) => city.test(h.city));
 
   const onSubmit = handleSubmit(async (values) => {
     const payload = toPackagePayload(values);

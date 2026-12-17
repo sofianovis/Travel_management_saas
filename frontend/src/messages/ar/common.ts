@@ -27,6 +27,7 @@ export default {
   files: {
     uploading: "جارٍ رفع الملف...",
     uploadFailed: "تعذر رفع الملف. يرجى المحاولة مرة أخرى",
+    loading: "{name} (جارٍ التحميل)",
     openFailed: "تعذر فتح الملف",
     tooLarge: "حجم الملف يتجاوز 5 ميغابايت",
     imageFailed: "تعذرت معالجة الصورة",
