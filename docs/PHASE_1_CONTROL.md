@@ -1,0 +1,209 @@
+# Phase 1: control
+
+Detailed plan, 2026-12-20. Piece 1 is built (2026-12-20); the others are not started.
+Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md).
+
+**Goal:** an owner can give the program to employees without being present:
+everyone does only what they are allowed to, nothing about money disappears, and
+the owner sees what the agency really earns.
+
+Seven pieces, each built, tested, shown and committed before the next one.
+
+| # | Piece | Size | Database change |
+|---|---|---|---|
+| 1 | Protected history (**done**) | small | yes |
+| 2 | No duplicate customers | small | yes |
+| 3 | Rights per employee | large | yes |
+| 4 | Profit report | medium | no |
+| 5 | Complete documents | medium | yes |
+| 6 | Password reset by email | medium | yes |
+| 7 | Two-step sign-in | medium | yes |
+
+Pieces 6 and 7 come last: they are only needed before going online.
+
+---
+
+## 1. Protected history
+
+**Today**
+- An admin can delete a paid booking. The money is refunded in the journal, but
+  the booking is gone and its number is missing from the series.
+- Changing the price or the cost of a booking, the prices of an Umrah programme
+  or the description of a manual entry leaves no trace in the activity log.
+- Only the program protects the journal. Nothing in the database does.
+
+**New rules**
+- A booking that ever had a payment, even one fully refunded, can be cancelled but
+  not deleted. Same for an Umrah programme with such a booking: close it instead.
+- A booking entered by mistake, with no money on it, can still be deleted.
+- Those changes are logged with the old and the new value.
+- The database itself refuses to delete a journal line or change its amount, type,
+  method, date or number. A wrong entry is voided, as today.
+- An agency that has journal lines can be suspended, but no longer deleted, by the
+  platform admin.
+
+This reverses the decision of 2026-12-13 ("deleting a paid booking refunds it").
+
+It also prepares the rules on accounting and till software that apply from
+2027-01-01 (unalterable data). It is not a compliance certificate: the official
+models are to be checked with an accountant.
+
+**Screens:** "Delete" is offered only when it is possible; otherwise "Cancel".
+
+**Done (2026-12-20)**
+- The database refuses to delete or rewrite a journal line (trigger), and to delete
+  a booking or an agency that has any (foreign keys). Migration
+  `20261224000000_permanent_ledger`, described in `backend/prisma/MIGRATIONS.md`.
+- It also keeps a line's status moving forward only: a voided or bounced entry
+  cannot be brought back.
+- Bookings and Umrah programmes carry `everPaid`, which decides the button shown.
+  A programme that cannot be deleted offers "Close registration" instead.
+- New lines in the activity log, in both languages: price or cost of a booking,
+  prices and costs of a programme, description of a manual entry. Deleting a
+  programme is logged too; it left no trace before.
+- Bookings deleted before this date cannot come back: their journal lines stay,
+  with the booking number but without a link.
+
+## 2. No duplicate customers
+
+**Today:** the same passport can be entered twice. The local database already has
+one passport and one national number used twice in the same agency.
+
+**New rules**
+- In one agency, a passport number and a national number (NIN) belong to one
+  customer only.
+- Spaces, dashes and lower case no longer hide a duplicate.
+- Customers without a passport are still accepted (children, renewal under way).
+- The message names the existing customer and opens their file.
+
+**Before it goes in:** existing duplicates are listed, and you choose which file is
+right. Nothing is merged or deleted automatically.
+
+## 3. Rights per employee
+
+**Today:** a branch manager has exactly the rights of an employee. Any employee can
+refund any amount, record expenses, change Umrah prices and see every cost.
+
+**How it works**
+- The role fills in a list of rights; the admin then ticks or unticks any of them
+  for one person.
+- A change takes effect at once, without signing in again.
+- The server enforces each right. Hiding a button is only a convenience.
+
+| Right | Admin | Branch manager | Employee |
+|---|---|---|---|
+| Lower a price already partly paid, sell below cost or below the Umrah price | yes | yes | no |
+| Give money back (refund, cancellation, withdrawal) | yes | yes | no |
+| Record expenses | yes | yes | no |
+| See the whole branch's journal (otherwise: only one's own entries) | yes | yes | no |
+| See the cost of a booking | yes | yes | yes |
+| See profits and Umrah costs | yes | yes | no |
+| Create and change Umrah programmes | yes | yes | no |
+| Export lists | yes | yes | no |
+| Read the branch's activity log | yes | yes | no |
+| Void a journal entry | yes | no | no |
+| Delete a record without money | yes | no | no |
+
+Always reserved to the admin: agency details, branches, staff accounts.
+
+Everyone keeps the daily work: customers, bookings, payments received, their own
+till, debts to collect, visas and rooms.
+
+**Refund limit:** an amount per person **and per day**, so that one large refund
+cannot be split into small ones. Empty means no limit. Above it the program
+refuses, and a manager does it from their own account. Requests for approval inside
+the program can come later if agencies ask for them.
+
+**Export:** the button disappears and every export is logged. Someone who can read
+a list can still copy it by hand.
+
+**Screens:** Settings > Staff, a "Rights" part in the employee's form, and a
+"Custom rights" mark in the list.
+
+## 4. Profit report
+
+**Today:** costs are entered but never added up. The finance report shows money in
+and out, not profit.
+
+**Screen:** Finance > Profits. Choose a period and a branch, then group by service,
+Umrah programme, employee or branch.
+
+| Column | Content |
+|---|---|
+| Sales | Price of confirmed bookings made in the period, paid or not |
+| Cost | Cost entered on those bookings; for Umrah, the programme's cost per pilgrim |
+| Gross profit | Sales minus cost, and the percentage |
+
+Below the table: operating expenses, salaries, marketing and other expenses, then
+the result of the period.
+
+**Rules**
+- Payments to suppliers are shown but not deducted: the cost is already in the
+  booking, and deducting both would count it twice.
+- Bookings without a cost are counted and listed, because they make the profit look
+  higher than it is.
+- A cancelled booking counts for the fee kept. The cancellation form asks one new
+  question: how much did the supplier keep?
+
+**Limits for now:** Umrah costs are estimates per pilgrim, and the cost of a pilgrim
+who withdraws is not known. Real costs per trip come in phase 2, supplier accounts
+in phase 3.
+
+## 5. Complete documents
+
+**Today:** the logo is saved but never printed, and there is no field for the
+licence or the insurance.
+
+- New fields in Settings > Agency: licence number, category (A or B) and expiry;
+  insurance company, policy number and expiry.
+- One header for all printed documents: logo, name, contacts, registration numbers,
+  licence.
+- Amounts in words on receipts, vouchers and contracts, in Arabic or French
+  depending on the document's language.
+- A reminder on the dashboard 60 days before the licence or the insurance expires.
+- Your real support phone in the menu, instead of 0555-00-00-00.
+
+The contract's clauses do not change here. The new contract comes in phase 2, when
+we have the official Umrah model.
+
+## 6. Password reset by email
+
+**Today:** an admin can give an employee a new password, but nobody can help an
+owner who forgot theirs.
+
+- "Forgot password?" on the sign-in page sends a link valid for 30 minutes, once.
+- The answer is the same whether the address exists or not.
+- Requests are limited, and all open sessions end after the change.
+
+**Needed:** an email service and your domain name. Until then, on your computer,
+messages go to a test mailbox and nothing is really sent.
+
+New dependency: `nodemailer`.
+
+## 7. Two-step sign-in
+
+- After the password, a 6-digit code from a phone app such as Google Authenticator.
+  No SMS, so no cost per sign-in.
+- Optional for everyone, recommended to owners, mandatory for the platform admin.
+- Ten recovery codes for a lost phone; the owner can also reset it for an employee.
+
+New dependency: a small library that draws the QR code.
+
+---
+
+## How each piece is delivered
+
+1. Backup of the local database before any change to its structure.
+2. Automatic tests for the rules, including attempts to get around them.
+3. Check in the browser, in Arabic and French, on computer and phone sizes.
+4. Commit on your computer; push to GitHub only after your yes.
+
+## Decisions needed
+
+| # | Question | Recommendation |
+|---|---|---|
+| 1 | Is the table of rights in piece 3 right for your agencies? | Yes, then adjust with the pilot agency |
+| 2 | Can an employee see the cost of a booking? | Yes: they usually buy the ticket themselves |
+| 3 | Can a branch manager see profits? | Yes; note that a programme's Umrah profit covers all branches |
+| 4 | Support phone number to display | Yours to give |
+| 5 | Email service and domain name | Not now; needed for piece 6 to send real messages |
