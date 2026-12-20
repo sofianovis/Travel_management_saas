@@ -1,6 +1,6 @@
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
 import { createValidationPipe } from '../../common/validation/validation.pipe.js';
-import { CreateCustomerDto, UpdateCustomerDto } from './customer.dto.js';
+import { CreateCustomerDto, CustomerMatchQueryDto, UpdateCustomerDto } from './customer.dto.js';
 
 const pipe = createValidationPipe();
 const body = (metatype: ArgumentMetadata['metatype']): ArgumentMetadata => ({ type: 'body', metatype });
@@ -77,6 +77,21 @@ describe('CreateCustomerDto', () => {
     expect(errors.map((e) => e.field).sort()).toEqual(['passportFileId', 'photoFileId']);
   });
 
+  it('stores passport and national numbers in one clean form, so a duplicate cannot hide', async () => {
+    for (const typed of ['ab 12-34', 'Ab.1234', 'AB١٢٣٤', 'ab۱۲۳۴', 'Ａｂ１２３４', ' ab\u00a012\u201334 ']) {
+      const dto = await validate(CreateCustomerDto, { ...pagePayload, passport: typed, nin: typed });
+      expect([dto.passport, dto.nin], typed).toEqual(['AB1234', 'AB1234']);
+    }
+    const blank = await validate(CreateCustomerDto, { ...pagePayload, passport: ' - ', nin: '' });
+    expect([blank.passport, blank.nin]).toEqual([null, null]);
+  });
+
+  it('refuses other characters in those numbers instead of dropping them', async () => {
+    const errors = await errorsOf(CreateCustomerDto, { ...pagePayload, passport: 'N°123', nin: 'رقم123' });
+    expect(errors.map((e) => e.field).sort()).toEqual(['nin', 'passport']);
+    expect(errors.find((e) => e.field === 'passport')?.message).toContain('رقم الجواز');
+  });
+
   it('validates each follow-up', async () => {
     const errors = await errorsOf(CreateCustomerDto, {
       ...pagePayload,
@@ -91,8 +106,26 @@ describe('UpdateCustomerDto', () => {
     await expect(validate(UpdateCustomerDto, { notes: 'ملاحظة' })).resolves.toEqual({ notes: 'ملاحظة' });
   });
 
+  it('leaves numbers that are not sent unchanged, and clears a blank one', async () => {
+    await expect(validate(UpdateCustomerDto, { notes: 'x' })).resolves.not.toHaveProperty('passport');
+    await expect(validate(UpdateCustomerDto, { passport: '' })).resolves.toEqual({ passport: null });
+  });
+
   it('keeps the type unchanged when blank instead of writing null to a required column', async () => {
     const dto = await validate(UpdateCustomerDto, { type: '' });
     expect(dto.type).toBeUndefined();
+  });
+});
+
+describe('CustomerMatchQueryDto', () => {
+  const query = (payload: unknown) => pipe.transform(payload, { type: 'query', metatype: CustomerMatchQueryDto }) as Promise<CustomerMatchQueryDto>;
+
+  it('cleans the numbers like a save does', async () => {
+    await expect(query({ passport: 'ab 12-34', nin: '' })).resolves.toEqual({ passport: 'AB1234', nin: null });
+  });
+
+  it('accepts only a customer id as the one to leave out', async () => {
+    await expect(query({ except: '0b9f1c52-6d3e-4f7a-9a3c-2e1d4b5a6c7d' })).resolves.toEqual({ except: '0b9f1c52-6d3e-4f7a-9a3c-2e1d4b5a6c7d' });
+    await expect(query({ except: "x' OR 1=1" })).rejects.toBeInstanceOf(BadRequestException);
   });
 });

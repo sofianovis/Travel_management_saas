@@ -49,6 +49,45 @@ export const CalendarDate = () =>
 /** Optional calendar date; "" stored as null. */
 export const OptionalDate = () => stack(IsOptional(), TrimToNull(), CalendarDate());
 
+/**
+ * Passport and national (NIN) numbers are stored in one clean form, so the same
+ * document cannot be entered twice behind spaces, dashes, lower case or
+ * Arabic-Indic digits (phase 1, piece 2). Same pattern as the database CHECKs
+ * `Customer_passport_check` and `Customer_nin_check`.
+ */
+export const DOCUMENT_NUMBER_PATTERN = /^[A-Z0-9]+$/;
+
+/** What people type between the groups of a number: spaces of any kind, dashes, dots, slashes, underscores. */
+const DOCUMENT_SEPARATORS = /[\s\u2010-\u2015./_-]/g;
+
+/**
+ * "ab 12-34", "Ab.1234" and "AB١٢٣٤" all become "AB1234"; a blank value becomes
+ * null. Any other character is kept, so the pattern refuses it instead of the
+ * number silently changing. The migration `20261225000000_unique_customer_documents`
+ * cleaned the stored numbers the same way.
+ */
+export function normalizeDocumentNumber(value: string): string | null {
+  const clean = value
+    .normalize('NFKC') // full-width letters and digits become plain ones
+    .replace(/[\u0660-\u0669]/g, (digit) => String(digit.charCodeAt(0) - 0x0660)) // Arabic-Indic
+    .replace(/[\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) - 0x06f0)) // Eastern Arabic-Indic
+    .replace(DOCUMENT_SEPARATORS, '')
+    .toUpperCase();
+  return clean === '' ? null : clean;
+}
+
+/** Optional passport or national number, stored in its clean form; "" stored as null. */
+export const OptionalDocumentNumber = (label: Text, max: number) =>
+  stack(
+    IsOptional(),
+    Transform(({ value }) => (typeof value === 'string' ? normalizeDocumentNumber(value) : value)),
+    IsString({ message: MSG.string }),
+    MaxLength(max, { message: MSG.tooLong(max) }),
+    Matches(DOCUMENT_NUMBER_PATTERN, {
+      message: () => say(`${label()} يقبل الحروف اللاتينية والأرقام فقط`, `${label()} : lettres latines et chiffres uniquement`),
+    }),
+  );
+
 /** Optional phone number, "" stored as null. */
 export const OptionalPhone = () => stack(IsOptional(), TrimToNull(), Matches(PHONE_PATTERN, { message: MSG.phone }));
 

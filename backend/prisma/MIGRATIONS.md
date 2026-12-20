@@ -70,6 +70,10 @@ Prisma ignores these database objects, so they live only in migration SQL.
   matching DTO constant; `src/common/validation/db-guards.spec.ts` fails when
   they differ. To change a list, write a migration that drops and re-adds the
   constraint, and update the DTO in the same commit.
+- **`Customer_passport_check` and `Customer_nin_check`**: passport and national
+  numbers are stored clean, capitals and digits only (`DOCUMENT_NUMBER_PATTERN`
+  in `src/common/validation/fields.ts`; db-guards.spec.ts compares them). Prisma
+  does see the unique indexes that go with them (`@@unique` on Customer).
 - **`TillShift_one_open_per_user`**, a partial unique index that allows at most
   one open till shift per user.
 - **`FinanceTransaction_permanent`**, a trigger that keeps the money journal as
@@ -80,6 +84,21 @@ Prisma ignores these database objects, so they live only in migration SQL.
   it again in the same file (`ALTER TABLE "FinanceTransaction" DISABLE TRIGGER
   "FinanceTransaction_permanent"`). `TRUNCATE` does not fire it: only the test
   setup uses that.
+
+## Duplicate customers
+
+`20261225000000_unique_customer_documents` stops if two customers of one
+agency share a passport or national number, or if a number holds characters
+other than letters and digits. The error lists them, and the database stays
+as it was: PostgreSQL runs the whole file as one transaction. Nothing is
+merged or deleted automatically: the agency says which file is right, then the
+other one is corrected (a typo) or deleted if it has no history. Then mark the
+failed attempt and apply again:
+
+```sh
+npx prisma migrate resolve --rolled-back 20261225000000_unique_customer_documents
+npm run db:migrate
+```
 
 ## Value conventions
 

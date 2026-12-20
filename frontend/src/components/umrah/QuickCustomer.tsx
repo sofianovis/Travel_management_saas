@@ -1,10 +1,11 @@
 "use client";
 
 import type { KeyboardEvent } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { DuplicateWarning, type DocumentHolder } from "@/components/customers/DuplicateWarning";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,7 @@ export function QuickCustomer({
 }) {
   const t = useTranslations("umrah.quick");
   const common = useTranslations("common");
+  const duplicate = useTranslations("customers.duplicate");
   const stored = useStoredLabels();
   const relations = FAMILY_RELATIONS.map((value) => ({ value, label: stored.relation(value) }));
   const run = useApiAction();
@@ -38,6 +40,13 @@ export function QuickCustomer({
     resolver: zodResolver(quickCustomerSchema),
     defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", familyRelation: "قريب" },
   });
+  const passport = useWatch({ control, name: "passport" });
+
+  /** The passport typed is already on file: that customer is used, and no file is created. */
+  const chooseExisting = async (holder: DocumentHolder) => {
+    const result = await run(() => api.get<Customer>(`/customers/${holder.id}`), { fallback: t("failed") });
+    if (result.ok) onCreated(result.data);
+  };
 
   const save = handleSubmit(async ({ familyRelation, ...person }) => {
     const result = await run(
@@ -70,6 +79,7 @@ export function QuickCustomer({
         <TextField control={control} name="dateOfBirth" label={t("birth")} type="date" />
         {payer && <SelectField control={control} name="familyRelation" label={t("relation")} options={relations} />}
       </div>
+      <DuplicateWarning passport={passport} except={null} actionLabel={duplicate("use")} onAction={(holder) => void chooseExisting(holder)} />
       <div className="flex gap-2">
         <Button type="button" size="sm" onClick={() => void save()} disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />} {t("submit")}

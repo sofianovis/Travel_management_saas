@@ -154,7 +154,15 @@ export function CustomersView() {
           setFormTarget({ kind: "edit", customer });
         }}
       />
-      <CustomerFormDialog target={formTarget} onClose={() => setFormTarget(null)} />
+      <CustomerFormDialog
+        target={formTarget}
+        onClose={() => setFormTarget(null)}
+        onOpenCustomer={(id) => {
+          // The file the typed passport or national number already belongs to.
+          setFormTarget(null);
+          setViewingId(id);
+        }}
+      />
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>

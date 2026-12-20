@@ -32,6 +32,7 @@ import type {
   CurrentShift,
   Customer,
   CustomerDetail,
+  CustomerMatch,
   CustomerStats,
   CustomerSummary,
   CustomerType,
@@ -185,6 +186,18 @@ export const useCustomer = (id: string | null) =>
     queryKey: [...queryKeys.customers, "detail", id],
     queryFn: () => api.get<CustomerDetail>(`/customers/${id}`),
     enabled: id !== null,
+  });
+
+/**
+ * Who already holds this passport or national number in the agency, for the
+ * forms to warn before saving; `except` is the customer being edited. The API
+ * cleans the numbers as it does on save, and refuses such a number anyway.
+ */
+export const useCustomerMatch = (passport: string, nin: string, except: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "match", passport, nin, except],
+    queryFn: ({ signal }) => api.get<CustomerMatch>("/customers/match", { query: { passport, nin, except }, signal }),
+    enabled: passport !== "" || nin !== "",
   });
 
 /** Suggestions while typing a customer's name, phone or passport; idle under two characters. */

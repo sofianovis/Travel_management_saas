@@ -190,6 +190,12 @@ export type CustomerSummary = Pick<
   "id" | "name" | "nameLatin" | "phone" | "passport" | "type" | "tags" | "familyId" | "familyRelation" | "joined"
 >;
 
+/** GET /customers/match: who already holds a passport or national number (phase 1, piece 2). */
+export interface CustomerMatch {
+  passport: { id: string; name: string } | null;
+  nin: { id: string; name: string } | null;
+}
+
 /** An Umrah trip the customer travels on, whoever pays (GET /customers/:id). */
 export interface CustomerTrip {
   id: string;

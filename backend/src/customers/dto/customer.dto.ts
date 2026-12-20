@@ -19,6 +19,7 @@ import { MSG } from '../../common/validation/rules.js';
 import {
   OptionalChoice,
   OptionalDate,
+  OptionalDocumentNumber,
   OptionalId,
   OptionalPhone,
   OptionalRequiredChoice,
@@ -37,6 +38,10 @@ export const GENDERS = ['male', 'female'] as const;
 export const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as const;
 
 const MAX_TAGS = 20;
+
+/** Names of the two document numbers in messages; also used by the duplicate refusal. */
+export const PASSPORT_LABEL = later('رقم الجواز', 'Le numéro de passeport');
+export const NIN_LABEL = later('رقم التعريف الوطني', 'Le NIN');
 const MAX_FOLLOW_UPS = 200;
 
 /** A follow-up note on a customer (stored in the `followUps` JSON column). */
@@ -107,11 +112,16 @@ export class CreateCustomerDto {
   @OptionalText(50) nationality?: string | null;
   @OptionalDate() dateOfBirth?: string | null;
   @OptionalText(100) placeOfBirth?: string | null;
-  /** National identification number. Format check pending business confirmation. */
-  @OptionalText(30) nin?: string | null;
+  /**
+   * National identification number, stored without spaces or dashes; one
+   * customer per number in an agency. Its length is not checked: pending
+   * business confirmation.
+   */
+  @OptionalDocumentNumber(NIN_LABEL, 30) nin?: string | null;
 
   // ---- Passport ----------------------------------------------------------
-  @OptionalText(30) passport?: string | null;
+  /** Stored without spaces or dashes, in capitals; one customer per passport in an agency. */
+  @OptionalDocumentNumber(PASSPORT_LABEL, 30) passport?: string | null;
   @OptionalDate() passportIssue?: string | null;
   @OptionalDate() passportExpiry?: string | null;
 
@@ -153,4 +163,15 @@ export class ListCustomersQueryDto extends PageQueryDto {
   search?: string;
 
   @OptionalChoice(CUSTOMER_TYPES) type?: string;
+}
+
+/**
+ * `GET /customers/match`: which customer already holds this passport or
+ * national number, checked by the form while typing. Same cleaning as on save.
+ */
+export class CustomerMatchQueryDto {
+  @OptionalDocumentNumber(PASSPORT_LABEL, 30) passport?: string | null;
+  @OptionalDocumentNumber(NIN_LABEL, 30) nin?: string | null;
+  /** The customer being edited, who may keep their own numbers. */
+  @OptionalId(later('معرّف العميل غير صالح', 'Identifiant du client non valide')) except?: string | null;
 }

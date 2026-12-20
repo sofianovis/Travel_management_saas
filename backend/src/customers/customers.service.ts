@@ -2,12 +2,13 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './dto/customer.dto.js';
+import { CreateCustomerDto, ListCustomersQueryDto, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { dateOnly } from '../common/dates.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
-import { say } from '../common/i18n/language.js';
+import { say, type Text } from '../common/i18n/language.js';
+import { DOCUMENT_NUMBER_PATTERN, normalizeDocumentNumber } from '../common/validation/fields.js';
 
 /** File metadata returned with a customer; the bytes come from GET /files/:id. */
 const CUSTOMER_FILES = {
@@ -33,6 +34,37 @@ const CUSTOMER_SUMMARY = {
   joined: true,
 } as const satisfies Prisma.CustomerSelect;
 
+/**
+ * The numbers that identify a person. In one agency each belongs to one
+ * customer only (unique indexes `Customer_agencyId_passport_key` and
+ * `Customer_agencyId_nin_key`); customers without them are still accepted.
+ */
+const DOCUMENT_FIELDS = ['passport', 'nin'] as const;
+type DocumentField = (typeof DOCUMENT_FIELDS)[number];
+/** Cleaned numbers from a DTO: `undefined` or null means "not given", so not checked. */
+type DocumentNumbers = Partial<Record<DocumentField, string | null>>;
+const DOCUMENT_LABELS: Record<DocumentField, Text> = { passport: PASSPORT_LABEL, nin: NIN_LABEL };
+
+/** The customer already holding a number. */
+export type DocumentHolder = { id: string; name: string };
+
+/**
+ * The refusal of a number another customer holds. Besides the message, the
+ * body names that customer (`duplicate`), so the page can open their file.
+ */
+function duplicateRefusal(field: DocumentField, value: string, holder: DocumentHolder) {
+  const label = DOCUMENT_LABELS[field];
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    message: say(
+      `${label()} ${value} مسجل في ملف العميل ${holder.name}`,
+      `${label()} ${value} figure déjà dans la fiche de ${holder.name}`,
+    ),
+    duplicate: { field, ...holder },
+  });
+}
+
 /** A passport expiring within this many days counts as "expiring soon". */
 export const PASSPORT_WARNING_DAYS = 180;
 
@@ -47,14 +79,17 @@ export class CustomersService {
   ) {}
 
   async create(dto: CreateCustomerDto, agencyId: string, branchId: string | null, userId: string) {
+    await this.refuseDuplicates(agencyId, dto, null);
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, null);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, null);
-    const customer = await this.prisma.customer.create({
-      // branchId records the creating user's branch (information only:
-      // customers are shared agency-wide).
-      data: { ...this.toData(dto), name: dto.name, agencyId, branchId, photoFileId: photo.value, passportFileId: passport.value },
-      include: CUSTOMER_FILES,
-    });
+    const customer = await this.duplicateSafe(agencyId, dto, null, () =>
+      this.prisma.customer.create({
+        // branchId records the creating user's branch (information only:
+        // customers are shared agency-wide).
+        data: { ...this.toData(dto), name: dto.name, agencyId, branchId, photoFileId: photo.value, passportFileId: passport.value },
+        include: CUSTOMER_FILES,
+      }),
+    );
 
     this.activityService
       .logAction(userId, agencyId, branchId, 'عميل جديد', () => say(`تمت إضافة العميل ${customer.name}`, `Client ajouté : ${customer.name}`))
@@ -71,6 +106,11 @@ export class CustomersService {
       where.OR = (['name', 'nameLatin', 'phone', 'whatsapp', 'email', 'passport', 'nin'] as const).map((field) => ({
         [field]: contains,
       }));
+      // Numbers are stored clean: "ab 12-34" also finds AB1234.
+      const number = normalizeDocumentNumber(query.search);
+      if (number && number !== query.search && DOCUMENT_NUMBER_PATTERN.test(number)) {
+        where.OR.push({ passport: { contains: number } }, { nin: { contains: number } });
+      }
     }
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customer.findMany({
@@ -108,6 +148,23 @@ export class CustomersService {
       return row && typeof row._count === 'object' ? (row._count._all ?? 0) : 0;
     };
     return { total, vip: countOf('VIP'), corporate: countOf('Corporate'), passportsExpiring };
+  }
+
+  /**
+   * Who already holds this passport or national number in the agency, for
+   * the form to warn while typing. `except` is the customer being edited.
+   */
+  async findMatches(agencyId: string, numbers: DocumentNumbers, except: string | null | undefined) {
+    const holders: Record<DocumentField, DocumentHolder | null> = { passport: null, nin: null };
+    for (const field of DOCUMENT_FIELDS) {
+      const value = numbers[field];
+      if (!value) continue;
+      holders[field] = await this.prisma.customer.findFirst({
+        where: { agencyId, [field]: value, ...(except ? { id: { not: except } } : {}) },
+        select: { id: true, name: true },
+      });
+    }
+    return holders;
   }
 
   /**
@@ -156,13 +213,16 @@ export class CustomersService {
 
   async update(id: string, dto: UpdateCustomerDto, agencyId: string) {
     const existing = await this.findFiles(id, agencyId);
+    await this.refuseDuplicates(agencyId, dto, id);
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, existing.photoFileId);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, existing.passportFileId);
-    const customer = await this.prisma.customer.update({
-      where: { id },
-      data: { ...this.toData(dto), name: dto.name, photoFileId: photo.value, passportFileId: passport.value },
-      include: CUSTOMER_FILES,
-    });
+    const customer = await this.duplicateSafe(agencyId, dto, id, () =>
+      this.prisma.customer.update({
+        where: { id },
+        data: { ...this.toData(dto), name: dto.name, photoFileId: photo.value, passportFileId: passport.value },
+        include: CUSTOMER_FILES,
+      }),
+    );
     await this.filesService.discard([photo.replaced, passport.replaced]);
     return customer;
   }
@@ -194,6 +254,31 @@ export class CustomersService {
   }
 
   // ---------------------------------------------------------------------------
+
+  /** Refuses (409, naming the holder) a passport or national number another customer of the agency holds. */
+  private async refuseDuplicates(agencyId: string, numbers: DocumentNumbers, except: string | null) {
+    const holders = await this.findMatches(agencyId, numbers, except);
+    for (const field of DOCUMENT_FIELDS) {
+      const holder = holders[field];
+      if (holder) throw duplicateRefusal(field, numbers[field]!, holder);
+    }
+  }
+
+  /**
+   * Runs a write that the check above already allowed. If another save took
+   * the same number in between, the unique index refuses it (P2002): the
+   * check then names the new holder, instead of an error 500.
+   */
+  private async duplicateSafe<T>(agencyId: string, numbers: DocumentNumbers, except: string | null, write: () => Promise<T>) {
+    try {
+      return await write();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        await this.refuseDuplicates(agencyId, numbers, except);
+      }
+      throw error;
+    }
+  }
 
   /** The customer's file links; 404 if it is not in this agency (also for other agencies' ids). */
   private async findFiles(id: string, agencyId: string) {

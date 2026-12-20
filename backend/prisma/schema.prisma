@@ -198,9 +198,11 @@ model Customer {
   nationality  String?
   dateOfBirth  DateTime? @db.Date
   placeOfBirth String?
+  /// Stored clean (A-Z and 0-9 only, CHECK); one customer per number in an agency.
   nin          String?
 
   // Passport
+  /// Stored clean (A-Z and 0-9 only, CHECK); one customer per passport in an agency.
   passport       String?
   passportIssue  DateTime? @db.Date
   passportExpiry DateTime? @db.Date
@@ -231,6 +233,8 @@ model Customer {
   umrahBookings       UmrahBooking[]       @relation("UmrahPayer")
   generalBookings     GeneralBooking[]
 
+  @@unique([agencyId, passport])
+  @@unique([agencyId, nin])
   @@index([agencyId, branchId])
   @@index([agencyId, joined])
 }

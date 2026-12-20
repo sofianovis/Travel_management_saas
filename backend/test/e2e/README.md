@@ -12,6 +12,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `ledger.e2e-spec.ts` | Booking and Umrah money always matches the finance entries (append-only corrections, refunds, till link) |
 | `permanent-ledger.e2e-spec.ts` | The database refuses to delete or rewrite the journal; old and new values in the activity log |
 | `money-and-dates.e2e-spec.ts` | Exact centimes, `YYYY-MM-DD` dates, database CHECK guards |
+| `customer-duplicates.e2e-spec.ts` | One customer per passport and national number in an agency, whatever the spelling; the check while typing; the database refuses too |
 | `records.e2e-spec.ts` | Create/update/delete contracts of customers, bookings, finance entries and settings |
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |
 | `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |

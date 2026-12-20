@@ -1,6 +1,6 @@
 # Phase 1: control
 
-Detailed plan, 2026-12-20. Piece 1 is built (2026-12-20); the others are not started.
+Detailed plan, 2026-12-20. Pieces 1 and 2 are built (2026-12-20); the others are not started.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md).
 
 **Goal:** an owner can give the program to employees without being present:
@@ -12,7 +12,7 @@ Seven pieces, each built, tested, shown and committed before the next one.
 | # | Piece | Size | Database change |
 |---|---|---|---|
 | 1 | Protected history (**done**) | small | yes |
-| 2 | No duplicate customers | small | yes |
+| 2 | No duplicate customers (**done**) | small | yes |
 | 3 | Rights per employee | large | yes |
 | 4 | Profit report | medium | no |
 | 5 | Complete documents | medium | yes |
@@ -78,6 +78,20 @@ one passport and one national number used twice in the same agency.
 
 **Before it goes in:** existing duplicates are listed, and you choose which file is
 right. Nothing is merged or deleted automatically.
+
+**Done (2026-12-20)**
+- The local data had no real duplicate: the "repeated" numbers were two empty
+  fields. They are now stored as blank.
+- Numbers are stored clean: capitals and digits only, without spaces, dashes,
+  dots or slashes; Arabic digits become 0-9. Other characters are refused.
+- The database refuses a second customer with the same number in an agency
+  (unique indexes) and any number not in its clean form (CHECK). Migration
+  `20261225000000_unique_customer_documents`: if duplicates exist, it stops,
+  lists them and changes nothing (`backend/prisma/MIGRATIONS.md`).
+- The customer form and the quick form of an Umrah booking warn as soon as a
+  known number is typed: "Open file" on the customers page, "Use this file" in
+  the booking, which picks the existing customer instead of creating one.
+- Searching "ab 123-456" now finds AB123456.
 
 ## 3. Rights per employee
 

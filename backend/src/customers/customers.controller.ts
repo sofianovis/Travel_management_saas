@@ -3,7 +3,7 @@ import { CustomersService } from './customers.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { AdminOnly } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { CreateCustomerDto, ListCustomersQueryDto, UpdateCustomerDto } from './dto/customer.dto.js';
+import { CreateCustomerDto, CustomerMatchQueryDto, ListCustomersQueryDto, UpdateCustomerDto } from './dto/customer.dto.js';
 
 /**
  * Customers are shared by the agency's branches (`branchId` only records where
@@ -35,6 +35,16 @@ export class CustomersController {
   @Get('stats')
   stats(@CurrentUser() user: AuthUser) {
     return this.service.stats(user.agencyId);
+  }
+
+  /**
+   * `?passport=&nin=&except=`: the customer already holding each number
+   * (`{ passport, nin }`, each `{ id, name }` or null), for the form to warn
+   * before saving. Saving refuses such a number anyway (409).
+   */
+  @Get('match')
+  findMatches(@Query() query: CustomerMatchQueryDto, @CurrentUser() user: AuthUser) {
+    return this.service.findMatches(user.agencyId, query, query.except);
   }
 
   // Static routes above must stay before ':id'.

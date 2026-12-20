@@ -32,12 +32,25 @@ import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { cn } from "cn";
 import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
 import { CustomerFilesPanel } from "./CustomerFilesPanel";
+import { DuplicateWarning } from "./DuplicateWarning";
 
 export type CustomerFormTarget = { kind: "create" } | { kind: "edit"; customer: Customer; tab?: Tab };
 type Tab = "profile" | "files" | "family" | "notes";
 
-/** Creates or edits a customer. Family links save at once; everything else on "save". */
-export function CustomerFormDialog({ target, onClose }: { target: CustomerFormTarget | null; onClose: () => void }) {
+/**
+ * Creates or edits a customer. Family links save at once; everything else on "save".
+ * `onOpenCustomer` shows another customer's file, offered when the passport or
+ * national number typed is already theirs.
+ */
+export function CustomerFormDialog({
+  target,
+  onClose,
+  onOpenCustomer,
+}: {
+  target: CustomerFormTarget | null;
+  onClose: () => void;
+  onOpenCustomer: (id: string) => void;
+}) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Fixed height, so the dialog does not jump between tabs; a click outside must not discard typed data. */}
@@ -46,7 +59,9 @@ export function CustomerFormDialog({ target, onClose }: { target: CustomerFormTa
         className="flex h-[92dvh] max-h-[860px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {/* Keyed so every opening starts from that customer's saved values. */}
-        {target && <CustomerForm key={target.kind === "edit" ? target.customer.id : "new"} target={target} onDone={onClose} />}
+        {target && (
+          <CustomerForm key={target.kind === "edit" ? target.customer.id : "new"} target={target} onDone={onClose} onOpenCustomer={onOpenCustomer} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -60,7 +75,7 @@ const UPPER = (value: string) => value.toUpperCase();
 /** Fields per tab, to open the tab holding the first error after a refused submit. */
 const FILES_FIELDS = new Set(["photoFileId", "passportFileId"]);
 
-function CustomerForm({ target, onDone }: { target: CustomerFormTarget; onDone: () => void }) {
+function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerFormTarget; onDone: () => void; onOpenCustomer: (id: string) => void }) {
   const t = useTranslations("customers");
   const common = useTranslations("common");
   const labels = useTranslations("labels");
@@ -82,6 +97,8 @@ function CustomerForm({ target, onDone }: { target: CustomerFormTarget; onDone: 
   const type = useWatch({ control, name: "type" });
   const gender = useWatch({ control, name: "gender" });
   const tags = useWatch({ control, name: "tags" });
+  const passportNumber = useWatch({ control, name: "passport" });
+  const nin = useWatch({ control, name: "nin" });
 
   const toggleTag = (tag: string) =>
     form.setValue("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag], { shouldDirty: true });
@@ -231,6 +248,13 @@ function CustomerForm({ target, onDone }: { target: CustomerFormTarget; onDone: 
                       <TextField control={control} name="passportIssue" label={t("form.passportIssue")} type="date" />
                       <TextField control={control} name="passportExpiry" label={t("form.passportExpiry")} type="date" />
                     </div>
+                    <DuplicateWarning
+                      passport={passportNumber}
+                      nin={nin}
+                      except={editing?.id ?? null}
+                      actionLabel={t("duplicate.open")}
+                      onAction={(holder) => onOpenCustomer(holder.id)}
+                    />
                   </FieldSet>
 
                   <FieldSet className="rounded-xl bg-muted p-4">

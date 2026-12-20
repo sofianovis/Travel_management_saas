@@ -115,6 +115,14 @@ export default {
     notes: "Remarques générales",
     notesHint: "Autres remarques…",
   },
+  duplicate: {
+    passport: "Ce numéro de passeport figure déjà dans la fiche de {name}.",
+    nin: "Ce NIN figure déjà dans la fiche de {name}.",
+    both: "Ce passeport et ce NIN figurent déjà dans la fiche de {name}.",
+    hint: "Une seconde fiche avec le même numéro ne sera pas enregistrée.",
+    open: "Ouvrir sa fiche",
+    use: "Utiliser cette fiche",
+  },
   followUps: {
     placeholder: "Note ou rappel (exemple : appeler la semaine prochaine pour confirmer le visa)…",
     label: "Nouvelle note",
