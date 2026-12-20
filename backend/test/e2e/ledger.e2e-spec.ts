@@ -83,13 +83,22 @@ describe('booking payments', () => {
     expect((await api.post(`/finance/${manual.json.id}/void`, a.token, { reason: 'خطأ' })).status).toBe(200);
   });
 
-  it('records a refund when a paid booking is deleted, keeping the history', async () => {
-    expect((await api.del(`/bookings/${id}`, a.token)).status).toBe(200);
+  it('a booking that ever had money on it is never deleted, even fully refunded', async () => {
+    const refusal = async () => {
+      const res = await api.del(`/bookings/${id}`, a.token);
+      expect(res.status).toBe(409);
+      expect(res.json.message).toContain('ألغِه');
+    };
+    await refusal();
+    expect((await move('refund', 30000)).json).toMatchObject({ paidAmount: 0, everPaid: true });
+    await refusal();
     const rows = await rowsOf();
     expect(rows).toHaveLength(4);
-    expect(rows[3]).toMatchObject({ type: 'expense', amount: '30000.00' });
     expect(netOf(rows)).toBe(0);
-    expect(rows.every((r) => r.bookingId === null)).toBe(true);
+    expect(rows.every((r) => r.bookingId === id)).toBe(true);
+    // Cancelling is the way out, and the booking stays.
+    expect((await api.post(`/bookings/${id}/cancel`, a.token, { refundAmount: 0 })).json).toMatchObject({ status: 'cancelled', everPaid: true });
+    await refusal();
   });
 });
 
@@ -154,7 +163,7 @@ describe('till shifts', () => {
 });
 
 describe('Umrah money', () => {
-  it('refunds a withdrawn pilgrim; its entries are kept when the package goes', async () => {
+  it('refunds a withdrawn pilgrim; its entries and the package stay', async () => {
     const x = (await api.post('/customers', a.token, { name: 'معتمر' })).json.id;
     const pkg = (await api.post('/umrah', a.token, { name: 'برنامج دفتر', status: 'open', priceQuad: 150000 })).json.id;
     const bk = (await api.post(`/umrah/${pkg}/bookings`, a.token, {
@@ -167,11 +176,11 @@ describe('Umrah money', () => {
 
     const pilgrimId = (await api.get(`/umrah/${pkg}`, a.token)).json.pilgrims[0].id;
     expect((await api.post(`/umrah/bookings/${bk.id}/withdraw`, a.token, { pilgrimIds: [pilgrimId], refundAmount: 150000 })).status).toBe(200);
-    expect((await api.del(`/umrah/${pkg}`, a.token)).status).toBe(200);
+    expect((await api.del(`/umrah/${pkg}`, a.token)).status).toBe(409);
 
     const rows = await ledgerFor(api, bk.reference, a.user.agencyId);
     expect(rows).toHaveLength(2);
     expect(netOf(rows)).toBe(0);
-    expect(rows.every((r) => r.source === 'umrah')).toBe(true);
+    expect(rows.every((r) => r.source === 'umrah' && r.umrahBookingId === bk.id)).toBe(true);
   });
 });

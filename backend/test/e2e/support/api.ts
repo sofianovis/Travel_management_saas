@@ -223,6 +223,7 @@ export interface LedgerRow {
   method: string;
   source: string;
   bookingId: string | null;
+  umrahBookingId: string | null;
   shiftId: string | null;
   branchId: string | null;
   date: string;
@@ -234,7 +235,7 @@ export interface LedgerRow {
  */
 export async function ledgerFor(api: Api, ref: string, agencyId?: string): Promise<LedgerRow[]> {
   const { rows } = await api.db.query<LedgerRow>(
-    `SELECT type, category, amount::text AS amount, method, source, "bookingId", "shiftId", "branchId", date::text AS date
+    `SELECT type, category, amount::text AS amount, method, source, "bookingId", "umrahBookingId", "shiftId", "branchId", date::text AS date
        FROM "FinanceTransaction" WHERE ref = $1 AND ($2::text IS NULL OR "agencyId" = $2) ORDER BY "createdAt"`,
     [ref, agencyId ?? null],
   );

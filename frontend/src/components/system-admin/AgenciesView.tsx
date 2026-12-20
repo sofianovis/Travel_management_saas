@@ -164,15 +164,18 @@ function AgencyRow({ agency, onConfirm }: { agency: AgencySummary; onConfirm: (c
               <PlayCircle aria-hidden />
             </Button>
           )}
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("deleteName", { name })}
-            title={t("delete")}
-            onClick={() => onConfirm({ kind: "delete", agency })}
-          >
-            <Trash2 aria-hidden />
-          </Button>
+          {/* Money records must stay: such an agency is suspended, not deleted. */}
+          {usage.financeTransactions === 0 && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("deleteName", { name })}
+              title={t("delete")}
+              onClick={() => onConfirm({ kind: "delete", agency })}
+            >
+              <Trash2 aria-hidden />
+            </Button>
+          )}
         </div>
       </CardCell>
     </CardRow>

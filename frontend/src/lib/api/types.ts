@@ -256,6 +256,8 @@ export interface Booking {
   paidAmount: number;
   /** The part of `paidAmount` the bank has not cleared yet (cheques). */
   pendingAmount: number;
+  /** Money was recorded on it, even if all was refunded since: it can be cancelled, not deleted. */
+  everPaid: boolean;
   cost: number;
   notes: string | null;
   /** Method of the last payment or refund. */
@@ -404,6 +406,8 @@ export interface UmrahPackage {
   capacity: number;
   /** Places taken. */
   booked: number;
+  /** Money was recorded on its bookings, even if all was refunded since: it can be closed, not deleted. */
+  everPaid: boolean;
   /** Price per person; null or 0 when the package has no such room. */
   priceQuad: number | null;
   priceTriple: number | null;
@@ -578,7 +582,8 @@ export interface AgencySummary {
   createdAt: Timestamp;
   settings: Omit<AgencySettings, "logoFile"> | null;
   users: { id: string; name: string; email: string }[];
-  _count: { users: number; generalBookings: number; customers: number; umrahPackages: number };
+  /** An agency with `financeTransactions` can be suspended, not deleted. */
+  _count: { users: number; generalBookings: number; customers: number; umrahPackages: number; financeTransactions: number };
 }
 
 /** One of the signed-in user's quick tasks (dashboard). */

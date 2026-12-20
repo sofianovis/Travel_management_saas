@@ -60,6 +60,8 @@ export default {
     remindTitle: "تذكير على واتساب",
     openFile: "فتح المرفق: {name}",
     openFileTitle: "فتح المرفق",
+    cancel: "إلغاء الحجز {reference}",
+    cancelTitle: "إلغاء الحجز",
     delete: "حذف الحجز {reference}",
   },
   bulk: {
@@ -71,6 +73,7 @@ export default {
     paid: "على هذه الحجوزات مبالغ مدفوعة، ألغِ كل واحد منها على حدة لتحديد مصير المبلغ: {list}",
     alreadyCancelled: "الحجوزات المحددة ملغاة من قبل",
     cancelled: "تم إلغاء الحجوزات ({count, number})",
+    notDeletable: "سُجّلت مدفوعات على هذه الحجوزات فلا يمكن حذفها، ويمكن إلغاؤها: {list}",
     deleted: "تم حذف الحجوزات ({count, number})",
     failed: "تعذر تنفيذ {failed, number} من {total, number}: {reason}",
   },
@@ -87,7 +90,6 @@ export default {
     one: "حذف الحجز {reference}؟",
     many: "حذف الحجوزات المحددة ({count, number})؟",
     body: "الحذف نهائي ويشمل المرفقات.",
-    refund: "سيُسجل في المالية استرجاع {amount} للعميل. للاحتفاظ بالحجز أو برسوم منه، ألغِه بدل حذفه.",
   },
   cancel: {
     title: "إلغاء الحجز {reference}؟",

@@ -18,6 +18,7 @@ function fakePrisma() {
       update: vi.fn(),
       delete: vi.fn(),
     },
+    financeTransaction: { count: vi.fn().mockResolvedValue(0) },
     user: { findFirst: vi.fn() },
   };
 }
@@ -82,6 +83,13 @@ describe('SystemAdminService', () => {
     await expect(serviceWith(db).deleteAgency('ag2', 'ag1')).rejects.toBeInstanceOf(ConflictException);
     // Nothing was deleted, so the agency's files stay too.
     expect(filesService.removeAgencyFiles).not.toHaveBeenCalled();
+  });
+
+  it('409 when the agency has journal entries: they must stay', async () => {
+    const db = fakePrisma();
+    db.financeTransaction.count.mockResolvedValue(3);
+    await expect(serviceWith(db).deleteAgency('ag2', 'ag1')).rejects.toBeInstanceOf(ConflictException);
+    expect(db.agency.delete).not.toHaveBeenCalled();
   });
 
   it("deleting an agency also removes its stored files", async () => {

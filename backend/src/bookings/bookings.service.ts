@@ -15,23 +15,30 @@ import {
 import { bookingTypeName, paymentStatusOf, periodRange, salesCategory } from './booking-rules.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
+import { describeChanges, moneyChange } from '../common/changes.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { addDays, businessDate, businessDayStart, dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { nextReference } from '../common/references.js';
-import { say } from '../common/i18n/language.js';
+import { later, say } from '../common/i18n/language.js';
 
-/** Returned with a booking: attachment metadata (bytes come from GET /files/:id), who made it, and uncleared cheques. */
+/** Returned with a booking: attachment metadata (bytes come from GET /files/:id), who made it, and its journal entries. */
 const BOOKING_DETAILS = {
   attachmentFile: { select: FILE_SUMMARY },
   createdBy: { select: { id: true, name: true } },
   ledgerEntries: { where: { status: 'pending' }, select: { amount: true } },
+  _count: { select: { ledgerEntries: true } },
 } as const satisfies Prisma.GeneralBookingInclude;
 
-/** `pendingAmount`: the part of `paidAmount` the bank has not cleared yet. */
-const bookingView = ({ ledgerEntries, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
+/**
+ * - `pendingAmount`: the part of `paidAmount` the bank has not cleared yet.
+ * - `everPaid`: money was recorded on it, even if all of it was refunded
+ *   since. Such a booking is cancelled, never deleted.
+ */
+const bookingView = ({ ledgerEntries, _count, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
   ...booking,
   pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
+  everPaid: _count.ledgerEntries > 0 || booking.paidAmount.gt(0),
 });
 
 /** The light fields the dashboard and the navbar search need. */
@@ -163,16 +170,17 @@ export class BookingsService {
   /**
    * Edits the booking itself. Money already received is not touched, but a
    * new price can change the payment status. A cancelled booking is reopened
-   * by setting its status back to confirmed or pending.
+   * by setting its status back to confirmed or pending. A new price or cost is
+   * recorded in the activity log with the old one.
    */
-  async update(id: string, dto: UpdateBookingDto, scope: ReadScope) {
+  async update(id: string, dto: UpdateBookingDto, scope: ReadScope, user: AuthUser) {
     const found = await this.findInScope(this.prisma, id, scope);
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     const attachment = await this.filesService.prepareLink(
       scope.agencyId, 'booking_attachment', dto.attachmentFileId, found.attachmentFileId,
     );
 
-    const booking = await this.prisma.$transaction(async (tx) => {
+    const { before, booking } = await this.prisma.$transaction(async (tx) => {
       // Read again under a lock: a payment may have arrived meanwhile.
       const existing = await this.lockInScope(tx, id, scope);
       const amount = dto.amount ?? existing.amount;
@@ -181,7 +189,7 @@ export class BookingsService {
         dto.date === undefined ? existing.date : dateOnly(dto.date),
         dto.returnDate === undefined ? existing.returnDate : dateOnly(dto.returnDate),
       );
-      return tx.generalBooking.update({
+      const updated = await tx.generalBooking.update({
         where: { id },
         data: {
           ...this.toData(dto),
@@ -191,7 +199,13 @@ export class BookingsService {
         },
         include: BOOKING_DETAILS,
       });
+      return { before: existing, booking: updated };
     });
+    const changes = describeChanges(`${booking.reference} (${booking.customerName})`, [
+      moneyChange(later('السعر', 'prix'), before.amount, booking.amount),
+      moneyChange(later('التكلفة', 'coût'), before.cost, booking.cost),
+    ]);
+    if (changes) this.logActivity(user.userId, user.agencyId, booking.branchId, 'تعديل سعر حجز', changes);
     await this.filesService.discard([attachment.replaced]);
     return bookingView(booking);
   }
@@ -254,23 +268,25 @@ export class BookingsService {
     return booking;
   }
 
-  /** Deleting a paid booking refunds what was paid (decision 2026-12-13), then deletes it. */
+  /**
+   * Deletes a booking entered by mistake. One that ever had money on it is
+   * history, even fully refunded: it can only be cancelled (decided
+   * 2026-12-20; the database refuses too).
+   */
   async remove(id: string, scope: ReadScope, user: AuthUser) {
     const deleted = await this.prisma.$transaction(async (tx) => {
-      const existing = await this.lockInScope(tx, id, scope);
-      await this.assertRefundWithinPaid(tx, existing, existing.paidAmount);
-      await this.recordPaymentChange(
-        tx, this.actorFor(user, existing.branchId), { ...existing, paidAmount: ZERO }, existing.paidAmount, existing.paymentMethod,
-      );
-      // Its ledger entries stay, with bookingId set to NULL and ref naming it.
+      // Locked: no payment can arrive between the check and the deletion.
+      await this.lockInScope(tx, id, scope);
+      const { everPaid, reference } = await this.readBack(tx, id);
+      if (everPaid) throw new ConflictException(say(
+        `سُجّلت مدفوعات على الحجز ${reference}، فلا يمكن حذفه: ألغِه ليبقى في السجل`,
+        `Des paiements ont été enregistrés sur la réservation ${reference} : elle ne peut pas être supprimée. Annulez-la, elle restera dans l’historique`,
+      ));
       return tx.generalBooking.delete({ where: { id } });
     });
     this.logActivity(user.userId, user.agencyId, deleted.branchId, 'حذف حجز', () => {
       const about = `${deleted.reference} (${deleted.customerName})`;
-      return say(
-        `تم حذف الحجز ${about}، المسترجع: ${deleted.paidAmount} د.ج`,
-        `Réservation ${about} supprimée, remboursé : ${deleted.paidAmount} DA`,
-      );
+      return say(`تم حذف الحجز ${about}`, `Réservation ${about} supprimée`);
     });
     await this.filesService.discard([deleted.attachmentFileId]);
     return deleted;

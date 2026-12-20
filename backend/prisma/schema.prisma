@@ -361,7 +361,9 @@ model FinanceTransaction {
   /// Voucher number shown to staff and customers, per agency and year (F-2026-0001).
   reference String
   agencyId  String
-  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  /// An agency with a journal is suspended, never deleted. A trigger also
+  /// refuses deleting or rewriting entries (see prisma/MIGRATIONS.md).
+  agency    Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
 
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
@@ -401,14 +403,15 @@ model FinanceTransaction {
   /// manual | booking | umrah (step 9). Automatic entries are written by
   /// LedgerService and change only through their booking or pilgrim.
   source    String          @default("manual")
-  /// The booking this entry pays, adjusts or refunds. Kept as NULL (with
-  /// `ref` still naming it) once the booking is deleted.
+  /// The booking this entry pays, adjusts or refunds. Such a booking cannot
+  /// be deleted. NULL (with `ref` still naming it) for those deleted before
+  /// that rule (phase 1, piece 1).
   bookingId String?
-  booking   GeneralBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  booking   GeneralBooking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   /// Same, for an Umrah booking (step 14).
   umrahBookingId String?
-  umrahBooking   UmrahBooking? @relation(fields: [umrahBookingId], references: [id], onDelete: SetNull)
+  umrahBooking   UmrahBooking? @relation(fields: [umrahBookingId], references: [id], onDelete: Restrict)
 
   @@unique([agencyId, reference])
   @@index([agencyId, branchId])

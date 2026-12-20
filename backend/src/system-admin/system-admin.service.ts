@@ -33,7 +33,7 @@ export class SystemAdminService {
         // Only what the page shows. Whole user rows used to be returned,
         // password hashes included.
         users: { where: { role: Role.Admin }, select: { id: true, name: true, email: true } },
-        _count: { select: { users: true, generalBookings: true, customers: true, umrahPackages: true } },
+        _count: { select: { users: true, generalBookings: true, customers: true, umrahPackages: true, financeTransactions: true } },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -104,9 +104,9 @@ export class SystemAdminService {
   }
 
   /**
-   * Deletes an agency and, through the database cascades, all of its data.
-   * One statement, so it cannot stop half-way as the former table-by-table
-   * deletes could.
+   * Deletes an agency that never recorded any money and, through the database
+   * cascades, all of its data, in one statement. Once it has a money journal it
+   * can only be suspended: those records must stay (decided 2026-12-20).
    */
   async deleteAgency(agencyId: string, callerAgencyId: string) {
     await this.findAgencyOrThrow(agencyId);
@@ -114,6 +114,12 @@ export class SystemAdminService {
       'لا يمكن حذف وكالة مدير المنصة',
       'L’agence de l’administrateur de la plateforme ne peut pas être supprimée',
     ));
+    if ((await this.prisma.financeTransaction.count({ where: { agencyId } })) > 0) {
+      throw new ConflictException(say(
+        'للوكالة حركات مالية يجب أن تبقى محفوظة: أوقفها بدل حذفها',
+        'Cette agence a des opérations financières, qui doivent être conservées : suspendez-la au lieu de la supprimer',
+      ));
+    }
     try {
       const deleted = await this.prisma.agency.delete({ where: { id: agencyId } });
       // The StoredFile rows went with the cascade; now the bytes on disk.

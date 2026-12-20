@@ -17,6 +17,7 @@ export default {
     closed: "التسجيل غير مفتوح في هذا البرنامج",
     full: "البرنامج ممتلئ",
   },
+  closed: "أُغلق التسجيل في {name}. لإعادة فتحه غيّر الحالة من «تعديل».",
   occupancy: "{booked, number} من {capacity, number}",
   makkah: "مكة",
   madinah: "المدينة",
@@ -35,11 +36,13 @@ export default {
     open: "فتح",
     openLabel: "فتح برنامج {name}",
     edit: "تعديل {name}",
+    close: "إغلاق التسجيل في {name}",
+    closeTitle: "إغلاق التسجيل",
     delete: "حذف {name}",
   },
   delete: {
     title: "حذف برنامج {name}؟",
-    body: "الحذف نهائي، ولا يمكن حذف برنامج ما زال فيه معتمرون أو رسوم إلغاء محتفظ بها.",
+    body: "الحذف نهائي، ويشمل الحجوزات الملغاة في هذا البرنامج.",
     done: "تم حذف البرنامج",
   },
   form: {

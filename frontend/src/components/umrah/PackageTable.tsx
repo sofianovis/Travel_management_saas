@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
-import { Building2, CalendarDays, Edit2, FolderOpen, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
+import { Building2, CalendarDays, Edit2, FolderOpen, Lock, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,8 @@ const COLUMNS = 6;
 export interface PackageRowActions {
   onBook: (pkg: UmrahPackage) => void;
   onEdit: (pkg: UmrahPackage) => void;
+  /** Takes no more bookings. */
+  onClose: (pkg: UmrahPackage) => void;
   /** Left out for users who may not delete (the API allows agency admins only). */
   onDelete?: (pkg: UmrahPackage) => void;
 }
@@ -95,7 +97,7 @@ export function PackageTable({
   );
 }
 
-function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPackage; loading: boolean } & PackageRowActions) {
+function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: UmrahPackage; loading: boolean } & PackageRowActions) {
   const t = useTranslations("umrah.table");
   const umrah = useTranslations("umrah");
   const common = useTranslations("common");
@@ -163,7 +165,8 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
           <Button variant="ghost" size="icon-sm" onClick={() => onEdit(pkg)} aria-label={t("edit", { name: pkg.name })} title={common("edit")}>
             <Edit2 aria-hidden />
           </Button>
-          {onDelete && (
+          {/* A package with pilgrims, or money recorded on it, stays in the history: it is closed, not deleted. */}
+          {onDelete && pkg.booked === 0 && !pkg.everPaid ? (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -174,6 +177,12 @@ function PackageRow({ pkg, loading, onBook, onEdit, onDelete }: { pkg: UmrahPack
             >
               <Trash2 aria-hidden />
             </Button>
+          ) : (
+            pkg.status === "open" && (
+              <Button variant="ghost" size="icon-sm" onClick={() => onClose(pkg)} aria-label={t("close", { name: pkg.name })} title={t("closeTitle")}>
+                <Lock aria-hidden />
+              </Button>
+            )
           )}
         </div>
       </CardCell>

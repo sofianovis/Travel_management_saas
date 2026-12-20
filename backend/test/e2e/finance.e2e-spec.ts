@@ -86,11 +86,10 @@ describe('cheques', () => {
     const paid = await api.post(`/bookings/${booking.id}/payments`, a.token, { direction: 'payment', amount: 8000, method: 'Cheque', note: 'شيك رقم 15' });
     expect(paid.json).toMatchObject({ paidAmount: 10000, pendingAmount: 8000, paymentStatus: 'paid' });
 
-    // That money has not arrived: it cannot be given back, and the booking cannot be deleted.
+    // That money has not arrived: it cannot be given back.
     const refund = (amount: number) => api.post(`/bookings/${booking.id}/payments`, a.token, { direction: 'refund', amount, method: 'Cash' });
     expect((await refund(2001)).status).toBe(409);
     expect((await api.post(`/bookings/${booking.id}/cancel`, a.token, { refundAmount: 10000 })).status).toBe(409);
-    expect((await api.del(`/bookings/${booking.id}`, a.token)).status).toBe(409);
 
     const item = (await api.get('/finance?status=pending&method=Cheque', a.token)).json.items[0];
     expect(item.notes).toMatch(/شيك رقم 15$/);

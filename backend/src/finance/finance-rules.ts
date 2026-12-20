@@ -1,7 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { Money, ZERO } from '../common/money.js';
 import { addDays } from '../common/dates.js';
-import { say } from '../common/i18n/language.js';
+import { later, say, type Text } from '../common/i18n/language.js';
 
 /**
  * The finance ledger's vocabulary and the rules that need no database. Pure
@@ -21,6 +21,23 @@ export const EXPENSE_CATEGORIES = ['supplier_payments', 'operating_costs', 'sala
 export const TRANSACTION_CATEGORIES = [...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES] as const;
 export type TransactionCategory = (typeof TRANSACTION_CATEGORIES)[number];
 export const REFUND_CATEGORY = 'refunds' satisfies TransactionCategory;
+
+/** Names used in the activity log, the same as on the page. */
+const CATEGORY_NAMES: Record<TransactionCategory, Text> = {
+  flight_sales: later('مبيعات طيران', 'Ventes de billets d’avion'),
+  hotel_sales: later('مبيعات فنادق', 'Ventes d’hôtels'),
+  visa_sales: later('خدمات تأشيرة', 'Services de visa'),
+  transport_sales: later('مبيعات نقل', 'Ventes de transport'),
+  umrah_sales: later('حج وعمرة', 'Hadj et Omra'),
+  other_income: later('إيرادات أخرى', 'Autres recettes'),
+  supplier_payments: later('مدفوعات للموردين', 'Paiements aux fournisseurs'),
+  operating_costs: later('مصاريف تشغيلية', 'Charges d’exploitation'),
+  salaries: later('رواتب وأجور', 'Salaires'),
+  marketing: later('تسويق وإعلانات', 'Marketing et publicité'),
+  refunds: later('إرجاع أموال للعملاء', 'Remboursements aux clients'),
+  other_expense: later('مصاريف أخرى', 'Autres dépenses'),
+};
+export const categoryName = (category: string): string => CATEGORY_NAMES[category as TransactionCategory]?.() ?? category;
 
 export const PAYMENT_METHODS = ['Cash', 'CIB', 'BaridiMob', 'Bank Transfer', 'Cheque'] as const;
 

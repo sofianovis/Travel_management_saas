@@ -11,9 +11,10 @@ import { findOpenShiftId, SHIFT_CLOSED } from '../shifts/till.js';
 import { paymentStatusOf } from '../bookings/booking-rules.js';
 import { feesAfterRefund } from '../umrah/umrah-rules.js';
 import { CreateFinanceDto, ListFinanceQueryDto, SettleFinanceDto, UpdateFinanceDto, VoidFinanceDto } from './dto/finance.dto.js';
-import { categoriesOf, initialStatus } from './finance-rules.js';
+import { categoriesOf, categoryName, initialStatus } from './finance-rules.js';
 import type { LedgerActor } from './ledger.service.js';
-import { say } from '../common/i18n/language.js';
+import { describeChanges, textChange } from '../common/changes.js';
+import { later, say } from '../common/i18n/language.js';
 
 /** What the ledger table shows with each entry. */
 const ENTRY_DETAILS = {
@@ -106,12 +107,15 @@ export class FinanceService {
     return entry;
   }
 
-  /** Corrects what describes a manual entry; its money never changes (see UpdateFinanceDto). */
-  async update(id: string, dto: UpdateFinanceDto, scope: ReadScope) {
+  /**
+   * Corrects what describes a manual entry; its money never changes (see
+   * UpdateFinanceDto). The activity log keeps the old description.
+   */
+  async update(id: string, dto: UpdateFinanceDto, scope: ReadScope, userId: string) {
     const existing = await this.findManual(id, scope);
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     if (dto.category) this.assertCategoryFits(existing.type, dto.category);
-    return this.prisma.financeTransaction.update({
+    const entry = await this.prisma.financeTransaction.update({
       where: { id },
       data: {
         category: dto.category,
@@ -122,6 +126,15 @@ export class FinanceService {
       },
       include: ENTRY_DETAILS,
     });
+    const changes = describeChanges(entry.reference, [
+      textChange(later('التصنيف', 'catégorie'), () => categoryName(existing.category), () => categoryName(entry.category)),
+      textChange(later('المرجع', 'référence'), existing.ref, entry.ref),
+      textChange(later('الملاحظات', 'notes'), existing.notes, entry.notes),
+      textChange(later('المورد', 'fournisseur'), existing.supplierName, entry.supplierName),
+      textChange(later('العميل', 'client'), existing.customer?.name ?? null, entry.customer?.name ?? null),
+    ]);
+    if (changes) this.log({ agencyId: scope.agencyId, branchId: entry.branchId, userId }, 'تعديل حركة مالية', changes);
+    return entry;
   }
 
   /**
@@ -241,7 +254,7 @@ export class FinanceService {
   private async findManual(id: string, scope: ReadScope) {
     const entry = await this.prisma.financeTransaction.findFirst({
       where: { id, ...scopeWhere(scope) },
-      include: { shift: { select: { status: true } } },
+      include: { shift: { select: { status: true } }, customer: { select: { name: true } } },
     });
     if (!entry) throw new NotFoundException(say('المعاملة غير موجودة', 'Opération introuvable'));
     if (entry.source !== 'manual') {

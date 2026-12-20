@@ -59,15 +59,20 @@ describe('dates and blanks', () => {
   });
 });
 
+/** A copy of an entry with one other value: existing entries cannot be changed (permanent-ledger.e2e-spec.ts). */
+const newEntry = (type: string, source: string) =>
+  `INSERT INTO "FinanceTransaction" (id, reference, "agencyId", date, "countedOn", category, amount, type, source)
+   SELECT gen_random_uuid()::text, 'F-GUARD', "agencyId", date, date, category, amount, ${type}, ${source} FROM "FinanceTransaction" LIMIT 1`;
+
 describe('database guards', () => {
   it.each([
-    ['finance type', `UPDATE "FinanceTransaction" SET type = 'مدخول'`],
-    ['finance source', `UPDATE "FinanceTransaction" SET source = 'import'`],
+    ['finance type', newEntry(`'مدخول'`, 'source')],
+    ['finance source', newEntry('type', `'import'`)],
     ['booking status', `UPDATE "GeneralBooking" SET status = 'done'`],
     ['user role', `UPDATE "User" SET role = 'root'`],
     ['package time', `UPDATE "UmrahPackage" SET "departureTime" = '25:00'`],
   ])('refuse an invalid %s even outside the API', async (_label, sql) => {
-    // Seed one row of each kind so the UPDATE has something to hit.
+    // Seed one row of each kind so the statement has something to hit.
     await api.post('/bookings', a.token, { customerName: 'x', type: 'flight', amount: 1 });
     await api.post('/umrah', a.token, { name: 'x', priceQuad: 1 });
     await expect(api.db.query(sql)).rejects.toMatchObject({ code: '23514' }); // check_violation

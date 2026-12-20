@@ -104,9 +104,11 @@ describe('bookings', () => {
     expect((await api.patch(`/bookings/${id}`, a.token, { amount: 50000 })).status).toBe(400);
   });
 
-  it('deletes, then 404', async () => {
-    expect((await api.del(`/bookings/${id}`, a.token)).status).toBe(200);
-    expect((await api.get(`/bookings/${id}`, a.token)).status).toBe(404);
+  it('deletes one nobody paid, then 404', async () => {
+    const mistake = (await api.post('/bookings', a.token, { ...modal, paidAmount: 0 })).json;
+    expect(mistake.everPaid).toBe(false);
+    expect((await api.del(`/bookings/${mistake.id}`, a.token)).status).toBe(200);
+    expect((await api.get(`/bookings/${mistake.id}`, a.token)).status).toBe(404);
   });
 });
 

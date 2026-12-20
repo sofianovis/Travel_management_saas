@@ -10,7 +10,8 @@ import { useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
-import { isAgencyAdmin, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
+import { api } from "@/lib/api/client";
+import { isAgencyAdmin, useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -20,6 +21,7 @@ import { PackageDeleteDialog } from "./PackageDeleteDialog";
 import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
 import { PackageTable } from "./PackageTable";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
+import { UMRAH_KEYS } from "./umrah-utils";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [PackageListParams, (next: Partial<PackageListParams>) => void] {
@@ -62,6 +64,7 @@ export function UmrahView() {
     ...options("packageStatus", PACKAGE_STATUSES),
   ];
   const admin = isAgencyAdmin(useSessionUser());
+  const run = useApiAction();
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useUmrahPage(params);
   const { data: stats } = useUmrahStats();
@@ -71,6 +74,13 @@ export function UmrahView() {
   const [formTarget, setFormTarget] = useState<PackageFormTarget | null>(null);
   const [booking, setBooking] = useState<UmrahPackage | null>(null);
   const [deleting, setDeleting] = useState<UmrahPackage | null>(null);
+
+  /** No confirmation: "Edit" opens it again, and the message says so. */
+  const closePackage = (pkg: UmrahPackage) =>
+    run(() => api.patch(`/umrah/${pkg.id}`, { status: "closed" satisfies PackageStatus }), {
+      success: t("closed", { name: pkg.name }),
+      invalidate: UMRAH_KEYS,
+    });
 
   const sortBy = (sort: PackageSort) => {
     const first = sort === "name" ? "asc" : "desc"; // names A→Z, latest departures first
@@ -128,6 +138,7 @@ export function UmrahView() {
           onSort={sortBy}
           onBook={setBooking}
           onEdit={(pkg) => setFormTarget({ kind: "edit", pkg })}
+          onClose={(pkg) => void closePackage(pkg)}
           onDelete={admin ? setDeleting : undefined}
         />
 

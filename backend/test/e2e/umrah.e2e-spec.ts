@@ -132,19 +132,26 @@ describe('booking a family', () => {
     expect(refused.json.message).toContain('رحلات عمرة: 1');
   });
 
-  it('a package goes only once it is empty and no money is left on it', async () => {
+  it('a package that ever had money on it is closed, never deleted', async () => {
     expect((await api.del(`/umrah/${pkg}`, a.token)).status).toBe(409);
     const ids = (await manifest(pkg)).map((p) => p.id);
     const all = await api.post(`/umrah/bookings/${bk.id}/withdraw`, a.token, { pilgrimIds: ids, refundAmount: 210000 });
     expect(all.json).toMatchObject({ places: 0, cancellationFees: 10000, total: 10000, remaining: 0 });
-    const kept = await api.del(`/umrah/${pkg}`, a.token);
-    expect(kept.status).toBe(409);
-    expect(kept.json.message).toContain('رسوم إلغاء');
     await pay(bk.id, 10000, 'refund');
-    expect((await api.del(`/umrah/${pkg}`, a.token)).status).toBe(200);
-    expect((await api.get(`/umrah/${pkg}`, a.token)).status).toBe(404);
-    // The ledger outlives the package and nets to zero.
     expect(netOf(await ledgerFor(api, bk.reference, a.user.agencyId))).toBe(0);
+    const refused = await api.del(`/umrah/${pkg}`, a.token);
+    expect(refused.status).toBe(409);
+    expect(refused.json.message).toContain('أغلقه');
+    expect((await api.patch(`/umrah/${pkg}`, a.token, { status: 'closed' })).json).toMatchObject({ status: 'closed', booked: 0, everPaid: true });
+  });
+
+  it('one entered by mistake, where nobody paid, can be deleted with its withdrawn bookings', async () => {
+    const mistake = await newPackage();
+    const booked = (await book(mistake, payer, [son])).json;
+    await api.post(`/umrah/bookings/${booked.id}/withdraw`, a.token, { pilgrimIds: [await pilgrimOf(mistake, son)], refundAmount: 0 });
+    expect((await api.get(`/umrah/${mistake}`, a.token)).json).toMatchObject({ booked: 0, everPaid: false });
+    expect((await api.del(`/umrah/${mistake}`, a.token)).status).toBe(200);
+    expect((await api.get(`/umrah/${mistake}`, a.token)).status).toBe(404);
   });
 });
 

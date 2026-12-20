@@ -71,13 +71,13 @@ export class UmrahController {
 
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdatePackageDto, @CurrentUser() user: AuthUser) {
-    return this.packages.update(id, dto, user.agencyId);
+    return this.packages.update(id, dto, user);
   }
 
   @AdminOnly()
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.packages.remove(id, user.agencyId);
+    return this.packages.remove(id, user);
   }
 
   // --- Bookings and pilgrims ---

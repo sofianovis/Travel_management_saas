@@ -41,7 +41,7 @@ export default {
     suspended: "« {name} » suspendue",
     deleteTitle: "Supprimer « {name} » ?",
     deleteText:
-      "Toutes les données de l’agence sont supprimées définitivement : comptes, clients, réservations, opérations financières et fichiers. Cette action est irréversible.",
+      "Toutes les données de l’agence sont supprimées définitivement : comptes, clients, réservations et fichiers. Cette action est irréversible.",
     deleted: "« {name} » supprimée",
   },
   lookups: {

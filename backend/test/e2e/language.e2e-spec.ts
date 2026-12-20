@@ -51,12 +51,12 @@ it('each colleague reads the log and automatic notes in their own language', asy
   expect(entry).toMatchObject({ notes: 'دفعة حجز تلقائية: Amine - طيران', notesFr: 'Paiement de réservation\u00a0: Amine - Vol' });
   expect((await ask('GET', '/finance?page=1&pageSize=5&search=Paiement', 'ar')).json.total).toBe(1);
 
-  // Deleting a booking is recorded, with what went back to the customer.
-  expect((await ask('DELETE', `/bookings/${booking.id}`, 'ar')).status).toBe(200);
+  // Cancelling a booking is recorded, with what went back to the customer.
+  expect((await ask('POST', `/bookings/${booking.id}/cancel`, 'ar', { refundAmount: 900 })).status).toBe(200);
   const details = async (language: string) => (await ask('GET', '/activity?page=1&pageSize=5', language)).json.items[0];
-  await vi.waitFor(async () => expect((await details('ar')).action).toBe('حذف حجز'));
-  expect((await details('fr')).details).toBe(`Réservation ${booking.reference} (Amine) supprimée, remboursé\u00a0: 900 DA`);
-  expect((await details('ar')).details).toBe(`تم حذف الحجز ${booking.reference} (Amine)، المسترجع: 900 د.ج`);
+  await vi.waitFor(async () => expect((await details('ar')).action).toBe('إلغاء حجز'));
+  expect((await details('fr')).details).toBe(`Réservation ${booking.reference} annulée (Amine), remboursé\u00a0: 900 DA`);
+  expect((await details('ar')).details).toBe(`تم إلغاء الحجز ${booking.reference} (Amine)، المسترجع: 900 د.ج`);
   expect(await details('fr')).not.toHaveProperty('detailsFr');
 
   // Entries from before French existed stay as they were written.

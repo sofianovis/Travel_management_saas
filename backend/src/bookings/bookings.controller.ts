@@ -44,7 +44,7 @@ export class BookingsController {
   /** Staff may only edit records of their own branch (404 otherwise). */
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateBookingDto, @CurrentUser() user: AuthUser) {
-    return this.service.update(id, dto, readScope(user));
+    return this.service.update(id, dto, readScope(user), user);
   }
 
   /** A payment received, or a refund given, now. Answers with the updated booking. */
@@ -61,6 +61,7 @@ export class BookingsController {
     return this.service.cancel(id, dto, readScope(user), user);
   }
 
+  /** Only a booking that never had money on it; the others are cancelled. */
   @AdminOnly()
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {

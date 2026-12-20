@@ -1,7 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
-import { Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
+import { Ban, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
 import { Button } from "@/components/ui/button";
@@ -25,6 +25,7 @@ export interface BookingRowActions {
   onPay: (booking: Booking) => void;
   onPrint: (booking: Booking) => void;
   onStatus: (booking: Booking, status: BookingStatus) => void;
+  onCancel: (booking: Booking) => void;
   /** Left out for users who may not delete (the API allows agency admins only). */
   onDelete?: (booking: Booking) => void;
 }
@@ -117,6 +118,7 @@ function BookingRow({
   onPay,
   onPrint,
   onStatus,
+  onCancel,
   onDelete,
 }: { booking: Booking; loading: boolean; selected: boolean; onToggle: () => void } & BookingRowActions) {
   const t = useTranslations("bookings.row");
@@ -244,7 +246,8 @@ function BookingRow({
               <Paperclip aria-hidden />
             </Button>
           )}
-          {onDelete && (
+          {/* A booking money was recorded on stays in the history: it is cancelled, not deleted. */}
+          {onDelete && !b.everPaid ? (
             <Button
               variant="ghost"
               size="icon-sm"
@@ -255,6 +258,19 @@ function BookingRow({
             >
               <Trash2 aria-hidden />
             </Button>
+          ) : (
+            !cancelled && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => onCancel(b)}
+                aria-label={t("cancel", reference)}
+                title={t("cancelTitle")}
+                className="hover:bg-red-50 hover:text-red-600"
+              >
+                <Ban aria-hidden />
+              </Button>
+            )
           )}
         </div>
       </CardCell>

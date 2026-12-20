@@ -17,7 +17,7 @@ import { useApiAction } from "@/lib/api/queries";
 import type { UmrahPackage } from "@/lib/api/types";
 import { UMRAH_KEYS } from "./umrah-utils";
 
-/** Confirms deleting a package. The API refuses while it has pilgrims or money kept on it, and says why. */
+/** Confirms deleting a package nobody is on and no money was ever recorded on; the API refuses the others. */
 export function PackageDeleteDialog({ pkg, onClose }: { pkg: Pick<UmrahPackage, "id" | "name"> | null; onClose: () => void }) {
   const t = useTranslations("umrah.delete");
   const common = useTranslations("common");

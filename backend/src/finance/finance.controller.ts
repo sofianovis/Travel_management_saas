@@ -80,7 +80,7 @@ export class FinanceController {
   /** Staff may only edit records of their own branch (404 otherwise). */
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.update(id, dto, readScope(user));
+    return this.service.update(id, dto, readScope(user), user.userId);
   }
 
   /** A pending cheque or transfer cleared, or bounced. */

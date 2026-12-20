@@ -62,6 +62,8 @@ export default {
     remindTitle: "Rappel sur WhatsApp",
     openFile: "Ouvrir la pièce jointe : {name}",
     openFileTitle: "Ouvrir la pièce jointe",
+    cancel: "Annuler la réservation {reference}",
+    cancelTitle: "Annuler la réservation",
     delete: "Supprimer la réservation {reference}",
   },
   bulk: {
@@ -73,6 +75,7 @@ export default {
     paid: "Ces réservations ont déjà des paiements. Annulez-les une par une pour décider du montant : {list}",
     alreadyCancelled: "Les réservations sélectionnées sont déjà annulées",
     cancelled: "{count, plural, one {# réservation annulée} other {# réservations annulées}}",
+    notDeletable: "Des paiements ont été enregistrés sur ces réservations. Elles peuvent être annulées, pas supprimées : {list}",
     deleted: "{count, plural, one {# réservation supprimée} other {# réservations supprimées}}",
     failed: "Échec pour {failed, number} sur {total, number} : {reason}",
   },
@@ -89,8 +92,6 @@ export default {
     one: "Supprimer la réservation {reference} ?",
     many: "Supprimer les réservations sélectionnées ({count, number}) ?",
     body: "La suppression est définitive et comprend les pièces jointes.",
-    refund:
-      "Un remboursement de {amount} au client sera enregistré dans les finances. Pour garder la réservation ou une partie du montant, annulez-la au lieu de la supprimer.",
   },
   cancel: {
     title: "Annuler la réservation {reference} ?",

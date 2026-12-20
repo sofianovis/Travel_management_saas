@@ -19,6 +19,7 @@ export default {
     closed: "Les inscriptions ne sont pas ouvertes",
     full: "Programme complet",
   },
+  closed: "Inscriptions fermées pour {name}. Pour les rouvrir, changez l’état dans « Modifier ».",
   occupancy: "{booked, number} sur {capacity, number}",
   makkah: "La Mecque",
   madinah: "Médine",
@@ -37,11 +38,13 @@ export default {
     open: "Ouvrir",
     openLabel: "Ouvrir le programme {name}",
     edit: "Modifier {name}",
+    close: "Fermer les inscriptions de {name}",
+    closeTitle: "Fermer les inscriptions",
     delete: "Supprimer {name}",
   },
   delete: {
     title: "Supprimer le programme {name} ?",
-    body: "La suppression est définitive. Un programme qui a encore des pèlerins ou des frais d’annulation conservés ne peut pas être supprimé.",
+    body: "La suppression est définitive et comprend les réservations annulées de ce programme.",
     done: "Programme supprimé",
   },
   form: {

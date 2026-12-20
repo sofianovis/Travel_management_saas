@@ -22,7 +22,6 @@ import { api, errorMessage } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
-import { useMoney } from "@/lib/i18n/use-money";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { BOOKING_KEYS, exportBookingsCsv } from "./booking-utils";
 import { BookingCancelDialog } from "./BookingCancelDialog";
@@ -73,14 +72,10 @@ function useListParams(): [BookingListParams, (next: Partial<BookingListParams>)
 
 const NO_FILTERS: Partial<BookingListParams> = { search: "", type: "", status: "", paymentStatus: "", period: "", dateField: "travel", page: 1 };
 
-/** A deletion waiting for confirmation: one row, or the ticked ones. */
-type Deletion = Booking[];
-
 /** The bookings page: numbers, filters, the paged table and the booking dialogs. */
 export function BookingsView() {
   const t = useTranslations("bookings");
   const common = useTranslations("common");
-  const money = useMoney();
   const admin = isAgencyAdmin(useSessionUser());
   const run = useApiAction();
   const invalidate = useInvalidate();
@@ -94,7 +89,8 @@ export function BookingsView() {
   const [formTarget, setFormTarget] = useState<BookingFormTarget | null>(null);
   const [paying, setPaying] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
-  const [deleting, setDeleting] = useState<Deletion | null>(null);
+  // Waiting for confirmation: one row, or the ticked ones.
+  const [deleting, setDeleting] = useState<Booking[] | null>(null);
   const [printing, setPrinting] = useState<Booking | null>(null);
   const [exporting, setExporting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -159,6 +155,15 @@ export function BookingsView() {
     await forEach(open, (b) => api.post(`/bookings/${b.id}/cancel`, { refundAmount: 0 }), t("bulk.cancelled", { count: open.length }));
   };
 
+  const deleteSelected = () => {
+    const paid = selection.filter((b) => b.everPaid);
+    if (paid.length > 0) {
+      const list = paid.map((b) => b.reference).join(common("comma"));
+      return void toast.warning(t("bulk.notDeletable", { list }));
+    }
+    setDeleting(selection);
+  };
+
   const confirmDelete = async () => {
     if (!deleting) return;
     await forEach(
@@ -168,7 +173,6 @@ export function BookingsView() {
     );
     setDeleting(null);
   };
-  const refundOnDelete = (deleting ?? []).reduce((sum, b) => sum + b.paidAmount, 0);
 
   const exportCsv = async () => {
     setExporting(true);
@@ -225,7 +229,7 @@ export function BookingsView() {
                 {t("bulk.cancel")}
               </Button>
               {admin && (
-                <Button variant="destructive" size="sm" disabled={busy} onClick={() => setDeleting(selection)}>
+                <Button variant="destructive" size="sm" disabled={busy} onClick={deleteSelected}>
                   {common("delete")}
                 </Button>
               )}
@@ -244,6 +248,7 @@ export function BookingsView() {
           onPay={setPaying}
           onPrint={setPrinting}
           onStatus={(booking, status) => void changeStatus(booking, status)}
+          onCancel={setCancelling}
           onDelete={admin ? (booking) => setDeleting([booking]) : undefined}
         />
 
@@ -261,10 +266,7 @@ export function BookingsView() {
             <AlertDialogTitle>
               {deleting?.length === 1 ? t("delete.one", { reference: deleting[0].reference }) : t("delete.many", { count: deleting?.length ?? 0 })}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("delete.body")}
-              {refundOnDelete > 0 && ` ${t("delete.refund", { amount: money(refundOnDelete) })}`}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{t("delete.body")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{common("back")}</AlertDialogCancel>

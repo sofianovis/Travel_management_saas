@@ -72,6 +72,14 @@ Prisma ignores these database objects, so they live only in migration SQL.
   constraint, and update the DTO in the same commit.
 - **`TillShift_one_open_per_user`**, a partial unique index that allows at most
   one open till shift per user.
+- **`FinanceTransaction_permanent`**, a trigger that keeps the money journal as
+  it was written: no entry can be deleted, its amount, cost, type, method, date,
+  number and booking never change, and its status only moves forward. Created in
+  `20261224000000_permanent_ledger`; tested in `test/e2e/permanent-ledger.e2e-spec.ts`.
+  A later migration that must convert these columns has to disable it and enable
+  it again in the same file (`ALTER TABLE "FinanceTransaction" DISABLE TRIGGER
+  "FinanceTransaction_permanent"`). `TRUNCATE` does not fire it: only the test
+  setup uses that.
 
 ## Value conventions
 

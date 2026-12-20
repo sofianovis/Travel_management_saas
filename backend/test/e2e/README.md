@@ -10,10 +10,11 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `tenant-isolation.e2e-spec.ts` | One agency can never read, change, delete or reference another agency's records |
 | `branch-isolation.e2e-spec.ts` | Staff see only their branch, deletes are admin-only, staff without a branch see nothing |
 | `ledger.e2e-spec.ts` | Booking and Umrah money always matches the finance entries (append-only corrections, refunds, till link) |
+| `permanent-ledger.e2e-spec.ts` | The database refuses to delete or rewrite the journal; old and new values in the activity log |
 | `money-and-dates.e2e-spec.ts` | Exact centimes, `YYYY-MM-DD` dates, database CHECK guards |
 | `records.e2e-spec.ts` | Create/update/delete contracts of customers, bookings, finance entries and settings |
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |
-| `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package delete rule |
+| `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |
 | `files.e2e-spec.ts` | Upload checks, who may read a file, attachment lifecycle, disk cleanup |
 | `platform-admin.e2e-spec.ts` | Activity feed, lookups, agency plan/subscription/status/delete |
 

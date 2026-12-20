@@ -19,6 +19,8 @@ import { initialStatus, REFUND_CATEGORY, type LedgerSource, type TransactionCate
  * refund (an expense); past entries are never rewritten. Closed till shifts
  * therefore never change, and the history shows every correction. Those
  * entries cannot be edited from the finance page (FinanceService refuses).
+ * The database refuses deleting or rewriting any entry, manual ones included
+ * (prisma/MIGRATIONS.md).
  *
  * A cheque received counts as paid on its booking at once, but its entry stays
  * 'pending' until staff say it cleared or bounced (FinanceService.settle).

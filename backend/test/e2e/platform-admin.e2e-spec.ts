@@ -78,7 +78,7 @@ describe('agency management', () => {
   it('refuses to delete an agency with invoices, without deleting anything', async () => {
     expect((await api.del(`/system-admin/agencies/${a.user.agencyId}`, platform.token)).status).toBe(400);
     await api.post('/customers', b.token, { name: 'عميل' });
-    await api.post('/bookings', b.token, { customerName: 'عميل', type: 'flight', amount: 100, paidAmount: 100 });
+    await api.post('/bookings', b.token, { customerName: 'عميل', type: 'flight', amount: 100 });
     const invoice = `e2e-${uniqueTag()}`;
     await api.db.query(
       `INSERT INTO "SubscriptionInvoice" (id, "agencyId", amount, "planName", status, "dueDate", "createdAt", "updatedAt")
@@ -90,18 +90,29 @@ describe('agency management', () => {
     await api.db.query('DELETE FROM "SubscriptionInvoice" WHERE id = $1', [invoice]);
   });
 
-  it('deletes an agency with all its data, Umrah bookings included', async () => {
+  it('an agency that recorded money can be suspended, not deleted', async () => {
+    const c = await api.registerAgency('admin-c');
+    await api.post('/finance', c.token, { type: 'income', category: 'other_income', amount: 10, date: '2026-12-13' });
+    const agencies = (await api.get('/system-admin/agencies', platform.token)).json as Array<{ id: string; _count: object }>;
+    expect(agencies.find((agency) => agency.id === c.user.agencyId)!._count).toMatchObject({ financeTransactions: 1 });
+    const refused = await api.del(`/system-admin/agencies/${c.user.agencyId}`, platform.token);
+    expect(refused.status).toBe(409);
+    expect(refused.json.message).toContain('أوقفها');
+    expect((await api.patch(`/system-admin/agencies/${c.user.agencyId}/status`, platform.token, { isActive: false })).json.isActive).toBe(false);
+  });
+
+  it('deletes one that never did with all its data, Umrah bookings included', async () => {
     // Customers on a booking cannot be deleted one by one, but must not block this (deferred keys).
     const x = (await api.post('/customers', b.token, { name: 'معتمر' })).json.id;
     const pkg = (await api.post('/umrah', b.token, { name: 'عمرة', status: 'open', priceQuad: 10 })).json.id;
-    const booked = await api.post(`/umrah/${pkg}/bookings`, b.token, { customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }], paidAmount: 5 });
+    const booked = await api.post(`/umrah/${pkg}/bookings`, b.token, { customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }] });
     expect(booked.status).toBe(201);
     expect((await api.del(`/system-admin/agencies/${B()}`, platform.token)).status).toBe(200);
     const left = (await api.db.query(
-      `SELECT (SELECT count(*) FROM "Agency" WHERE id = $1)::int a, (SELECT count(*) FROM "FinanceTransaction" WHERE "agencyId" = $1)::int f`,
+      `SELECT (SELECT count(*) FROM "Agency" WHERE id = $1)::int a, (SELECT count(*) FROM "UmrahBooking" WHERE "agencyId" = $1)::int u`,
       [B()],
     )).rows[0];
-    expect(left).toEqual({ a: 0, f: 0 });
+    expect(left).toEqual({ a: 0, u: 0 });
     expect((await api.del(`/system-admin/agencies/${B()}`, platform.token)).status).toBe(404);
   });
 });
