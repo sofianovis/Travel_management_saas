@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { AgencySettings, Branch, StaffUser } from "@/lib/api/types";
-import { AGENCY_ASSIGNABLE_ROLES } from "@/lib/api/values";
+import { AGENCY_ASSIGNABLE_ROLES, RIGHTS } from "@/lib/api/values";
+import { roleRights } from "@/lib/rights";
 import { tr } from "@/lib/i18n/browser";
 import { amountText, currentPassword, email, newPassword, optionalEmail, optionalPhone, optionalText, requiredText } from "./fields";
 import { PASSWORD_MIN_LENGTH, RIB_PATTERN } from "./rules";
@@ -86,6 +87,8 @@ export const staffSchema = (editing: boolean) =>
         : newPassword,
       role: z.enum([...AGENCY_ASSIGNABLE_ROLES, "superadmin"]),
       branchId: z.string(),
+      rights: z.array(z.enum(RIGHTS)),
+      refundLimit: amountText(() => tr("settings.staff.refundLimit"), { optional: true }),
     })
     // The API shows nothing to staff without a branch; admins see them all.
     .refine((v) => v.branchId !== "" || v.role === "admin" || v.role === "superadmin", {
@@ -101,7 +104,16 @@ export const toStaffValues = (user: StaffUser | null, branchId: string): StaffFo
   password: "",
   role: user?.role ?? "employee",
   branchId: user ? (user.branchId ?? "") : branchId,
+  rights: [...(user?.rights ?? roleRights("employee"))],
+  refundLimit: user?.refundLimit == null ? "" : String(user.refundLimit),
 });
+
+/**
+ * The rights part of a staff account request: nothing for admins, who have
+ * every right; otherwise the ticked rights and the limit ("" = no limit).
+ */
+export const toStaffRights = ({ role, rights, refundLimit }: Pick<StaffFormValues, "role" | "rights" | "refundLimit">) =>
+  role === "admin" || role === "superadmin" ? {} : { rights, refundLimit: refundLimit.trim() === "" ? null : refundLimit.trim() };
 
 /** The user's own password (POST /auth/password). */
 export const passwordSchema = z

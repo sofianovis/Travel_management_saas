@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { StreamableFile } from '@nestjs/common';
-import { serializeForResponse } from './response-serializer.js';
+import { hiddenFieldsFor, serializeForResponse } from './response-serializer.js';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -45,5 +45,25 @@ describe('serializeForResponse', () => {
     });
     expect(serializeForResponse('ok')).toBe('ok');
     expect(serializeForResponse(undefined)).toBeUndefined();
+  });
+});
+
+describe('fields hidden without a right (phase 1, piece 3)', () => {
+  const booking = { amount: new Prisma.Decimal(1500), cost: new Prisma.Decimal(1200), ledgerEntries: [{ amount: 100, cost: 80 }] };
+  const pkg = { name: 'عمرة', priceQuad: 1000, costFlight: 400, costHotel: 300, costVisa: 50 };
+
+  it('drops costs everywhere in the body for those who may not see them', () => {
+    const hidden = hiddenFieldsFor({ rights: [] });
+    expect(serializeForResponse(booking, undefined, hidden)).toEqual({ amount: 1500, ledgerEntries: [{ amount: 100 }] });
+    expect(serializeForResponse([pkg], undefined, hidden)).toEqual([{ name: 'عمرة', priceQuad: 1000 }]);
+  });
+
+  it('keeps each one for those with its right', () => {
+    expect(serializeForResponse(booking, undefined, hiddenFieldsFor({ rights: ['booking.cost'] }))).toMatchObject({ cost: 1200 });
+    expect(serializeForResponse(pkg, undefined, hiddenFieldsFor({ rights: ['profit.view'] }))).toEqual(pkg);
+  });
+
+  it('hides nothing before sign-in (public routes send no costs)', () => {
+    expect(hiddenFieldsFor(undefined).size).toBe(0);
   });
 });

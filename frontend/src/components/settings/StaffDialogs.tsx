@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
-import { useForm } from "react-hook-form";
+import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { z } from "zod";
@@ -10,15 +10,17 @@ import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBranches } from "@/lib/api/queries";
 import type { StaffUser } from "@/lib/api/types";
-import { AGENCY_ASSIGNABLE_ROLES } from "@/lib/api/values";
+import { AGENCY_ASSIGNABLE_ROLES, RIGHTS } from "@/lib/api/values";
 import { PASSWORD_MAX_LENGTH } from "@/lib/forms/rules";
-import { staffSchema, toStaffValues, type StaffFormValues } from "@/lib/forms/settings";
+import { staffSchema, toStaffRights, toStaffValues, type StaffFormValues } from "@/lib/forms/settings";
 import { tr } from "@/lib/i18n/browser";
 import { useOptions } from "@/lib/i18n/use-options";
+import { RIGHT_MESSAGE_KEYS, roleRights } from "@/lib/rights";
 import { updateSessionUser } from "@/lib/session";
 import { TEAM_KEYS } from "./settings-utils";
 
@@ -49,13 +51,27 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
   const self = user?.id === me.id;
   // Nobody changes their own role, and a platform admin's role is not an agency's to give.
   const roleFixed = self || user?.role === "superadmin";
-  const { control, handleSubmit, formState } = useForm<StaffFormValues>({
+  const { control, handleSubmit, formState, setValue } = useForm<StaffFormValues>({
     resolver: zodResolver(staffSchema(user !== null)),
     defaultValues: toStaffValues(user, branches.length === 1 ? branches[0].id : ""),
   });
 
-  const onSubmit = handleSubmit(async ({ role, password, ...values }) => {
-    const body = { ...values, ...(roleFixed ? {} : { role }), ...(self ? {} : { password }) };
+  // A new role brings its own rights; the admin can then tick or untick any of them.
+  const role = useWatch({ control, name: "role" });
+  const shownRole = useRef(role);
+  useEffect(() => {
+    if (role === shownRole.current) return;
+    shownRole.current = role;
+    setValue("rights", [...roleRights(role)]);
+  }, [role, setValue]);
+
+  const onSubmit = handleSubmit(async ({ role, password, rights, refundLimit, ...values }) => {
+    const body = {
+      ...values,
+      ...(roleFixed ? {} : { role }),
+      ...(self ? {} : { password }),
+      ...toStaffRights({ role, rights, refundLimit }),
+    };
     const save = () => (user ? api.patch<StaffUser>(`/settings/users/${user.id}`, body) : api.post<StaffUser>("/settings/users", body));
     const result = await run(save, { success: user ? t("saved") : t("added"), invalidate: TEAM_KEYS });
     if (!result.ok) return;
@@ -95,6 +111,11 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
           options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
         />
       </div>
+      {role === "admin" || role === "superadmin" ? (
+        <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{t("adminRights")}</p>
+      ) : (
+        <RightsFields control={control} onRoleDefaults={() => setValue("rights", [...roleRights(role)], { shouldDirty: true })} />
+      )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {common("back")}
@@ -104,6 +125,53 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
         </Button>
       </DialogFooter>
     </form>
+  );
+}
+
+/** The rights of a staff member (not an admin), and their daily refund limit when they may give money back. */
+function RightsFields({ control, onRoleDefaults }: { control: Control<StaffFormValues>; onRoleDefaults: () => void }) {
+  const t = useTranslations("settings.staff");
+  const rights = useWatch({ control, name: "rights" });
+  return (
+    <fieldset className="space-y-3 rounded-md border p-3">
+      <legend className="px-1 text-sm font-medium">{t("rightsTitle")}</legend>
+      <p className="text-xs text-muted-foreground">{t("rightsHelp")}</p>
+      <Controller
+        control={control}
+        name="rights"
+        render={({ field }) => (
+          <div className="grid gap-2.5">
+            {RIGHTS.map((right) => (
+              <label key={right} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={field.value.includes(right)}
+                  onCheckedChange={(on) =>
+                    // Kept in the order of RIGHTS, so an unchanged list compares equal.
+                    field.onChange(RIGHTS.filter((r) => (r === right ? on === true : field.value.includes(r))))
+                  }
+                />
+                <span>{t(`rightNames.${RIGHT_MESSAGE_KEYS[right]}`)}</span>
+              </label>
+            ))}
+          </div>
+        )}
+      />
+      <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={onRoleDefaults}>
+        {t("roleDefaults")}
+      </Button>
+      {rights.includes("money.refund") && (
+        <TextField
+          control={control}
+          name="refundLimit"
+          label={t("refundLimit")}
+          inputMode="decimal"
+          dir="ltr"
+          autoComplete="off"
+          description={t("refundLimitHelp")}
+        />
+      )}
+    </fieldset>
   );
 }
 

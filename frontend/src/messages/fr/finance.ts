@@ -4,6 +4,7 @@ import type { Translation } from "../types";
 export default {
   title: "Finances",
   subtitle: "Encaissements, décaissements, chèques et caisse du jour.",
+  ownOnly: "Seules les opérations que vous avez saisies apparaissent ici, avec leurs totaux. Voir tout le journal de la succursale est un droit accordé par l’administrateur de l’agence.",
   buttons: {
     debts: "Impayés",
     shift: "Caisse du jour",
@@ -90,6 +91,7 @@ export default {
     type: "Type d’opération",
     income: "Recette (argent reçu)",
     expense: "Dépense (argent payé)",
+    noExpenseRight: "Enregistrer des dépenses est un droit accordé par l’administrateur de l’agence.",
     customer: "Client (facultatif)",
     customerHint: "Choisissez le client dans la liste pour voir ses réservations impayées.",
     customerLinked: "L’opération est liée à la fiche de ce client.",

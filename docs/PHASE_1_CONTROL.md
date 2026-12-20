@@ -13,7 +13,7 @@ Seven pieces, each built, tested, shown and committed before the next one.
 |---|---|---|---|
 | 1 | Protected history (**done**) | small | yes |
 | 2 | No duplicate customers (**done**) | small | yes |
-| 3 | Rights per employee | large | yes |
+| 3 | Rights per employee (**done**) | large | yes |
 | 4 | Profit report | medium | no |
 | 5 | Complete documents | medium | yes |
 | 6 | Password reset by email | medium | yes |
@@ -133,6 +133,32 @@ a list can still copy it by hand.
 
 **Screens:** Settings > Staff, a "Rights" part in the employee's form, and a
 "Custom rights" mark in the list.
+
+**Done (2026-12-21)**
+- The table above is the default of each role. A person never customised follows
+  their role, so a right added later reaches them; a list equal to the role's is
+  stored as "the role's defaults". Admins always have every right and no limit.
+- The server reads the rights from the database on every request: a change
+  applies at the next click, and the app refreshes them when its tab is shown.
+- Refunds: every refund passes through the money journal, which checks the right
+  and the daily limit (bookings, cancellations, Umrah withdrawals and manual
+  "refunds" expenses alike). The limit counts every refund written by the person
+  since midnight (Algiers), voided ones excepted; two refunds at the same moment
+  wait for each other, so they cannot both fit under it.
+- Without "see the whole journal", the finance page, its totals, the dashboard's
+  money and the report show only the person's own entries; a cheque is cleared by
+  someone who sees its entry. Debts to collect stay visible to everyone.
+- Costs are removed from every answer of the server for those who may not see
+  them (booking cost; Umrah costs without "see profits"), and writing one is
+  refused. The finance report follows "see profits", so branch managers have it.
+- Discount: a booking sold below its cost, or a price lowered once money was paid;
+  an Umrah traveller below the programme's price for the room, or lowered once
+  paid.
+- Exports: the page asks the server first; it refuses without the right and logs
+  the list, the number of lines and, for a manifest, the programme.
+- The database refuses an unknown right or a negative limit (migration
+  `20261226000000_staff_rights`, `backend/prisma/MIGRATIONS.md`).
+- Staff with "read the activity log" find it under Settings, for their branch.
 
 ## 4. Profit report
 

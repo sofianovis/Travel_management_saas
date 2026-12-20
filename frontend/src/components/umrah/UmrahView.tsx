@@ -6,12 +6,12 @@ import { Armchair, Moon, PlaneTakeoff, Plus, Search, Users, Wallet } from "lucid
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
 import { StatCard } from "@/components/data/StatCard";
-import { useSessionUser } from "@/components/shell/SessionContext";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { api } from "@/lib/api/client";
-import { isAgencyAdmin, useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
+import { useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -63,7 +63,8 @@ export function UmrahView() {
     { value: "", label: common("all") },
     ...options("packageStatus", PACKAGE_STATUSES),
   ];
-  const admin = isAgencyAdmin(useSessionUser());
+  const can = useCan();
+  const manage = can("umrah.manage");
   const run = useApiAction();
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useUmrahPage(params);
@@ -97,9 +98,11 @@ export function UmrahView() {
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
-        <Button onClick={() => setFormTarget({ kind: "create" })}>
-          <Plus aria-hidden /> {t("new")}
-        </Button>
+        {manage && (
+          <Button onClick={() => setFormTarget({ kind: "create" })}>
+            <Plus aria-hidden /> {t("new")}
+          </Button>
+        )}
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
@@ -137,9 +140,9 @@ export function UmrahView() {
           sort={params}
           onSort={sortBy}
           onBook={setBooking}
-          onEdit={(pkg) => setFormTarget({ kind: "edit", pkg })}
-          onClose={(pkg) => void closePackage(pkg)}
-          onDelete={admin ? setDeleting : undefined}
+          onEdit={manage ? (pkg) => setFormTarget({ kind: "edit", pkg }) : undefined}
+          onClose={manage ? (pkg) => void closePackage(pkg) : undefined}
+          onDelete={can("record.delete") ? setDeleting : undefined}
         />
 
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}

@@ -23,7 +23,7 @@ export function CustomerTable({
   loading: boolean;
   onView: (customer: Customer) => void;
   onEdit: (customer: Customer) => void;
-  /** Left out for users who may not delete (the API allows agency admins only). */
+  /** Left out for users who may not delete (the 'record.delete' right). */
   onDelete?: (customer: Customer) => void;
 }) {
   const t = useTranslations("customers.row");

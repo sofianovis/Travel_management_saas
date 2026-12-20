@@ -20,10 +20,11 @@ const COLUMNS = 6;
 
 export interface PackageRowActions {
   onBook: (pkg: UmrahPackage) => void;
-  onEdit: (pkg: UmrahPackage) => void;
+  /** Editing and closing are left out without the 'umrah.manage' right. */
+  onEdit?: (pkg: UmrahPackage) => void;
   /** Takes no more bookings. */
-  onClose: (pkg: UmrahPackage) => void;
-  /** Left out for users who may not delete (the API allows agency admins only). */
+  onClose?: (pkg: UmrahPackage) => void;
+  /** Left out without the 'record.delete' right. */
   onDelete?: (pkg: UmrahPackage) => void;
 }
 
@@ -162,9 +163,11 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
               <FolderOpen aria-hidden /> {t("open")}
             </Link>
           </Button>
-          <Button variant="ghost" size="icon-sm" onClick={() => onEdit(pkg)} aria-label={t("edit", { name: pkg.name })} title={common("edit")}>
-            <Edit2 aria-hidden />
-          </Button>
+          {onEdit && (
+            <Button variant="ghost" size="icon-sm" onClick={() => onEdit(pkg)} aria-label={t("edit", { name: pkg.name })} title={common("edit")}>
+              <Edit2 aria-hidden />
+            </Button>
+          )}
           {/* A package with pilgrims, or money recorded on it, stays in the history: it is closed, not deleted. */}
           {onDelete && pkg.booked === 0 && !pkg.everPaid ? (
             <Button
@@ -178,6 +181,7 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
               <Trash2 aria-hidden />
             </Button>
           ) : (
+            onClose &&
             pkg.status === "open" && (
               <Button variant="ghost" size="icon-sm" onClick={() => onClose(pkg)} aria-label={t("close", { name: pkg.name })} title={t("closeTitle")}>
                 <Lock aria-hidden />

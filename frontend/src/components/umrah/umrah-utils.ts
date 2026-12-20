@@ -1,7 +1,7 @@
 import { useTranslations } from "use-intl";
 import { MONEY_KEYS, queryKeys } from "@/lib/api/queries";
 import type { PackageStatus, Pilgrim, RoomType, UmrahBooking, UmrahPackage, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
-import { downloadCsv, type CsvColumn } from "@/lib/csv";
+import { downloadCsv, recordExport, type CsvColumn } from "@/lib/csv";
 import { whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -77,7 +77,7 @@ export function groupPhones(pkg: UmrahPackageDetail): string[] {
 }
 
 /** Downloads the manifest as CSV, in the order on screen. */
-export function exportManifestCsv(pkg: UmrahPackageDetail) {
+export async function exportManifestCsv(pkg: UmrahPackageDetail) {
   const references = new Map(pkg.bookings.map((b) => [b.id, b.reference]));
   const columns: CsvColumn<Pilgrim>[] = [
     [tr("umrah.bookings.reference"), (p) => references.get(p.bookingId) ?? null],
@@ -94,6 +94,7 @@ export function exportManifestCsv(pkg: UmrahPackageDetail) {
     [tr("umrah.csv.visaStatus"), (p) => tr(`labels.visaStatus.${p.visaStatus}`)],
     [tr("umrah.csv.visaNumber"), (p) => p.visaNumber],
   ];
+  await recordExport("manifest", pkg.pilgrims.length, pkg.name);
   // Characters Windows refuses in file names are replaced.
   downloadCsv(pkg.pilgrims, columns, `manifest_${pkg.name.replace(/[\s\\/:*?"<>|]+/g, "_")}`);
 }

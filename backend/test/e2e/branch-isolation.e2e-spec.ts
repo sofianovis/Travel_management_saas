@@ -99,10 +99,12 @@ describe('staff without a branch', () => {
 });
 
 describe('activity and shifts', () => {
-  it('the activity log is for admins, who may pick one branch', async () => {
+  it('the activity log: admins pick a branch, branch managers read their own, employees need the right', async () => {
     expect((await api.get('/activity', emp1.token)).status).toBe(403);
-    expect((await api.get('/activity', mgr1.token)).status).toBe(403);
     await new Promise((r) => setTimeout(r, 300)); // activity is written after the response
+    const own = (await api.get(`/activity?branchId=${b2}`, mgr1.token)).json.items as Array<{ branchId: string }>;
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.every((e) => e.branchId === mgr1.user.branchId)).toBe(true);
     const feed = (await api.get(`/activity?branchId=${b2}`, admin.token)).json.items as Array<{ branchId: string }>;
     expect(feed.length).toBeGreaterThan(0);
     expect(feed.every((e) => e.branchId === b2)).toBe(true);

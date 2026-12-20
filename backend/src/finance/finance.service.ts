@@ -11,8 +11,11 @@ import { findOpenShiftId, SHIFT_CLOSED } from '../shifts/till.js';
 import { paymentStatusOf } from '../bookings/booking-rules.js';
 import { feesAfterRefund } from '../umrah/umrah-rules.js';
 import { CreateFinanceDto, ListFinanceQueryDto, SettleFinanceDto, UpdateFinanceDto, VoidFinanceDto } from './dto/finance.dto.js';
-import { categoriesOf, categoryName, initialStatus } from './finance-rules.js';
+import { categoriesOf, categoryName, initialStatus, REFUND_CATEGORY } from './finance-rules.js';
 import type { LedgerActor } from './ledger.service.js';
+import { assertCanRefund } from './refund-limit.js';
+import { assertRight } from '../common/auth/rights.js';
+import type { AuthUser } from '../common/auth/auth-user.js';
 import { describeChanges, textChange } from '../common/changes.js';
 import { later, say } from '../common/i18n/language.js';
 
@@ -38,8 +41,16 @@ export class FinanceService {
     private activityService: ActivityService,
   ) {}
 
+  /**
+   * A manual entry. An expense needs the 'expense.record' right; money given
+   * back to a customer ("refunds") also needs 'money.refund' and counts in
+   * the person's daily refund limit. A purchase cost needs 'booking.cost'.
+   */
   async create(dto: CreateFinanceDto, actor: LedgerActor) {
     const { agencyId, branchId, userId } = actor;
+    if (dto.type === 'expense') assertRight(actor, 'expense.record');
+    // The purchase cost behind an income line is hidden from those who may not see costs.
+    if (dto.cost) assertRight(actor, 'booking.cost');
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await assertOpenBranch(this.prisma, branchId, agencyId);
     this.assertCategoryFits(dto.type, dto.category);
@@ -51,8 +62,9 @@ export class FinanceService {
     const method = dto.method ?? DEFAULT_METHOD;
     const status = initialStatus(dto.type, method, dto.status);
     const date = dateOnly(dto.date);
-    const entry = await this.prisma.$transaction(async (tx) =>
-      tx.financeTransaction.create({
+    const entry = await this.prisma.$transaction(async (tx) => {
+      if (dto.type === 'expense' && dto.category === REFUND_CATEGORY) await assertCanRefund(tx, actor, dto.amount);
+      return tx.financeTransaction.create({
         data: {
           reference: await nextReference(tx, 'F', agencyId),
           type: dto.type,
@@ -74,8 +86,8 @@ export class FinanceService {
           shiftId: await findOpenShiftId(tx, userId, agencyId, branchId),
         },
         include: ENTRY_DETAILS,
-      }),
-    );
+      });
+    });
     this.log(actor, 'إضافة مالية', () =>
       dto.type === 'income'
         ? say(`دخل ${entry.amount} د.ج (${entry.reference})`, `Recette de ${entry.amount} DA (${entry.reference})`)
@@ -111,8 +123,12 @@ export class FinanceService {
    * Corrects what describes a manual entry; its money never changes (see
    * UpdateFinanceDto). The activity log keeps the old description.
    */
-  async update(id: string, dto: UpdateFinanceDto, scope: ReadScope, userId: string) {
+  async update(id: string, dto: UpdateFinanceDto, scope: ReadScope, user: AuthUser) {
+    const { userId } = user;
     const existing = await this.findManual(id, scope);
+    // An expense is described by those who may record one; calling it a refund needs that right too.
+    if (existing.type === 'expense') assertRight(user, 'expense.record');
+    if (dto.category === REFUND_CATEGORY && existing.category !== REFUND_CATEGORY) assertRight(user, 'money.refund');
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
     if (dto.category) this.assertCategoryFits(existing.type, dto.category);
     const entry = await this.prisma.financeTransaction.update({
@@ -289,7 +305,7 @@ export class FinanceService {
     if (!customer) throw new BadRequestException(say('العميل غير موجود', 'Client introuvable'));
   }
 
-  private log(actor: LedgerActor, action: string, details: LogDetails) {
+  private log(actor: { userId: string; agencyId: string; branchId: string | null }, action: string, details: LogDetails) {
     this.activityService
       .logAction(actor.userId, actor.agencyId, actor.branchId, action, details)
       .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));

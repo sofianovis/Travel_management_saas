@@ -115,6 +115,7 @@ export default {
     phonesCopied: "تم نسخ الأرقام ({count, number})",
     phonesHelp: "الصقها في قائمة بث على واتساب.",
     copyFailed: "تعذر النسخ إلى الحافظة",
+    exportFailed: "تعذر تصدير قائمة المعتمرين",
     revenue: "ثمن الحجوزات",
     collected: "المدفوع",
     outstanding: "المتبقي على العملاء",

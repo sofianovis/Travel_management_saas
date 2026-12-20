@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
 import { Building2, History, KeyRound, Settings, Store, Users } from "lucide-react";
-import { useSessionUser } from "@/components/shell/SessionContext";
+import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAgencyAdmin } from "@/lib/api/queries";
 import { oneOf } from "@/lib/list-params";
@@ -18,7 +18,8 @@ const TABS = ["agency", "branches", "staff", "activity", "account"] as const;
 
 /**
  * The settings page. Admins manage the agency, its branches and staff, and
- * read the activity log; everyone else only has their own account.
+ * read the activity log; everyone else has their own account, and the
+ * activity log of their branch when given the right to read it.
  */
 export function SettingsView() {
   const admin = isAgencyAdmin(useSessionUser());
@@ -27,12 +28,15 @@ export function SettingsView() {
 
 function OwnAccount() {
   const t = useTranslations("settings.tabs");
+  const activity = useCan()("activity.read");
   return (
-    <div className="mx-auto max-w-6xl">
-      <h1 className="mb-6 flex items-center gap-2 text-2xl font-bold text-gray-800">
+    <div className="mx-auto max-w-6xl space-y-6">
+      <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
         <KeyRound className="text-primary" aria-hidden /> {t("account")}
       </h1>
       <AccountPanel />
+      {/* Staff cannot list accounts: no filter by person. The API keeps them to their branch. */}
+      {activity && <ActivityPanel people={false} />}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { inBoth, say, type Text } from '../common/i18n/language.js';
 import { nextReference } from '../common/references.js';
 import { findOpenShiftId } from '../shifts/till.js';
 import { initialStatus, REFUND_CATEGORY, type LedgerSource, type TransactionCategory, type TransactionType } from './finance-rules.js';
+import { assertCanRefund, type Refunder } from './refund-limit.js';
 
 /**
  * The finance ledger (roadmap step 9, audit B3/B4/B9).
@@ -28,9 +29,11 @@ import { initialStatus, REFUND_CATEGORY, type LedgerSource, type TransactionCate
 
 export type AutomaticSource = Exclude<LedgerSource, 'manual'>;
 
-/** Who moves the money: the entry goes to their branch and their open till shift. */
-export interface LedgerActor {
-  userId: string;
+/**
+ * Who moves the money: the entry goes to their branch and their open till
+ * shift. Their rights decide whether they may give money back (Refunder).
+ */
+export interface LedgerActor extends Refunder {
   agencyId: string;
   branchId: string | null;
 }
@@ -82,11 +85,14 @@ export function paymentDelta(previous: MoneyInput, current: MoneyInput): { type:
 export class LedgerService {
   /**
    * Writes one automatic entry, dated today, in the actor's branch and open
-   * till shift. A zero amount writes nothing (returns null).
+   * till shift. A zero amount writes nothing (returns null). Every refund of
+   * a booking or an Umrah booking passes here, so this is where the right to
+   * give money back and the daily limit are checked (refund-limit.ts).
    */
   async record(tx: Prisma.TransactionClient, actor: LedgerActor, entry: LedgerEntry): Promise<FinanceTransaction | null> {
     const amount = money(entry.amount);
     if (amount.lte(0)) return null;
+    if (entry.type === 'expense' && entry.category === REFUND_CATEGORY) await assertCanRefund(tx, actor, amount);
     const status = initialStatus(entry.type, entry.method);
     const date = today();
     return tx.financeTransaction.create({

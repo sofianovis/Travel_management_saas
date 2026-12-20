@@ -26,9 +26,10 @@ const isPlatformPath = (path: string) => PLATFORM_PATHS.some((p) => path === p |
  * 1. On page load, restores the session from the httpOnly refresh cookie
  *    (lib/session.ts). Without a valid sign-in, sends the visitor to
  *    /login?next=<this page>.
- * 2. Refreshes the user from GET /auth/me once per visit, so a role or
- *    branch change made since then applies to the menu (the refresh already
- *    returns a fresh user; this covers support sessions and long visits).
+ * 2. Refreshes the user from GET /auth/me once per visit, and when the tab
+ *    is shown again, so a role, branch or rights change made since then
+ *    applies to the screens (the refresh already returns a fresh user; this
+ *    covers support sessions and long visits).
  * 3. Keeps non-platform admins out of /system-admin.
  * 4. After sign-in, shows the page in the language of the account.
  *
@@ -55,20 +56,28 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     else if (forbidden) router.replace("/");
   }, [session.status, forbidden, router]);
 
-  // 2: refresh the user once per visit (not on every page change).
+  // 2: refresh the user once per visit (not on every page change), and back on the tab.
   useEffect(() => {
     if (!signedIn) return;
     let cancelled = false;
-    api
-      .get<SessionUser>("/auth/me")
-      .then((fresh) => {
-        if (!cancelled) updateSessionUser(fresh);
-      })
-      .catch(() => {
-        // Network error: keep the current user; pages show their own errors.
-      });
+    const refresh = () =>
+      api
+        .get<SessionUser>("/auth/me")
+        .then((fresh) => {
+          if (!cancelled) updateSessionUser(fresh);
+        })
+        .catch(() => {
+          // Network error: keep the current user; pages show their own errors.
+        });
+    void refresh();
+    // An admin may have changed this person's rights while the tab was hidden.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [signedIn]);
 

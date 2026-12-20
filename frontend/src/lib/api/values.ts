@@ -11,6 +11,36 @@ export const ROLES = ["superadmin", "admin", "branch_manager", "employee"] as co
 export const AGENCY_ASSIGNABLE_ROLES = ["admin", "branch_manager", "employee"] as const;
 export const PLAN_NAMES = ["basic", "pro", "enterprise"] as const;
 
+/** Rights a staff member may be given (phase 1, piece 3), in the order of the staff form. Admins have them all. */
+export const RIGHTS = [
+  "price.discount",
+  "money.refund",
+  "expense.record",
+  "journal.all",
+  "booking.cost",
+  "profit.view",
+  "umrah.manage",
+  "list.export",
+  "activity.read",
+  "entry.void",
+  "record.delete",
+] as const;
+/** What each role can do until the admin chooses otherwise for the person. */
+export const BRANCH_MANAGER_RIGHTS = [
+  "price.discount",
+  "money.refund",
+  "expense.record",
+  "journal.all",
+  "booking.cost",
+  "profit.view",
+  "umrah.manage",
+  "list.export",
+  "activity.read",
+] as const;
+export const EMPLOYEE_RIGHTS = ["booking.cost"] as const;
+/** Lists whose export is recorded in the activity log (POST /activity/exports). */
+export const EXPORTED_LISTS = ["customers", "bookings", "finance", "manifest"] as const;
+
 export const CUSTOMER_TYPES = ["Regular", "VIP", "Corporate"] as const;
 export const GENDERS = ["male", "female"] as const;
 export const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;

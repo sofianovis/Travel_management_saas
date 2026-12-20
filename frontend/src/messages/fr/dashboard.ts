@@ -3,6 +3,7 @@ import type { Translation } from "../types";
 
 export default {
   subtitle: "Vue d’ensemble de l’activité de votre agence.",
+  ownMoney: "Les encaissements, le graphique et les dernières opérations ne montrent que ce que vous avez saisi.",
   period: "Période",
   periods: {
     all: "Tout",

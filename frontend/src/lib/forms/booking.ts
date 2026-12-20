@@ -78,7 +78,8 @@ export function toBookingFormValues(booking: Booking): BookingFormValues {
     date: booking.date ?? "",
     returnDate: booking.returnDate ?? "",
     pnr: booking.pnr ?? "",
-    cost: String(booking.cost),
+    // Hidden from those who may not see it: never sent back (toBookingPayload).
+    cost: String(booking.cost ?? 0),
     amount: String(booking.amount),
     paidAmount: String(booking.paidAmount),
     paymentMethod: booking.paymentMethod ?? "Cash",
@@ -88,13 +89,17 @@ export function toBookingFormValues(booking: Booking): BookingFormValues {
   };
 }
 
-/** The request body: the API turns "" into null, and an empty status means "unchanged". */
-export function toBookingPayload(values: z.output<typeof bookingSchema>, editing: boolean) {
-  const { paidAmount, paymentMethod, ...rest } = values;
+/**
+ * The request body: the API turns "" into null, and an empty status means
+ * "unchanged". Without `withCost` (the 'booking.cost' right) the cost is
+ * not sent, so the one stored stays as it is.
+ */
+export function toBookingPayload(values: z.output<typeof bookingSchema>, editing: boolean, withCost = true) {
+  const { paidAmount, paymentMethod, cost, ...rest } = values;
   return {
     ...rest,
     returnDate: hasReturnDate(values.type) ? values.returnDate : "",
-    cost: Number(values.cost),
+    ...(withCost ? { cost: Number(cost) } : {}),
     amount: Number(values.amount),
     ...(editing ? {} : { paidAmount: Number(paidAmount), paymentMethod }),
   };

@@ -6,6 +6,7 @@ import { Calendar, Clock, CreditCard, Plane, Plus, Star, TrendingUp, Users } fro
 import { useTranslations } from "use-intl";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { StatCard } from "@/components/data/StatCard";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { useAgencySettings, useCustomerSummary, useDebts, useFinanceOverview, useUmrahBookings, useUmrahSummary } from "@/lib/api/queries";
 import type { FinanceOverview, OverviewPeriod, UmrahPackageSummary } from "@/lib/api/types";
@@ -26,6 +27,8 @@ export function DashboardView() {
   const t = useTranslations();
   const amount = useMoney();
   const [period, setPeriod] = useState<OverviewPeriod>("all");
+  // Without the right, the API adds up only the person's own entries.
+  const ownMoney = !useCan()("journal.all");
   // Money is added up by the API: refunds are taken off, and cheques count once cleared.
   const { data: money, isError: moneyFailed } = useFinanceOverview(period);
   const debts = useDebts();
@@ -55,6 +58,7 @@ export function DashboardView() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t("shell.nav.dashboard")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
+          {ownMoney && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("dashboard.ownMoney")}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <ChoiceButtons

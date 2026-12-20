@@ -1,6 +1,7 @@
 /** The home page. */
 export default {
   subtitle: "نظرة عامة على أداء وكالتك.",
+  ownMoney: "المقبوضات والمخطط وآخر الحركات تعرض ما سجلته أنت فقط.",
   period: "الفترة",
   periods: {
     all: "الكل",

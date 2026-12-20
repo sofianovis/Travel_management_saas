@@ -19,7 +19,7 @@ export interface TransactionActions {
   onSettle: (entry: LedgerEntry) => void;
   onEdit: (entry: LedgerEntry) => void;
   onPrint: (entry: LedgerEntry) => void;
-  /** Left out for users who may not void (the API allows agency admins only). */
+  /** Left out for users who may not void (the 'entry.void' right). */
   onVoid?: (entry: LedgerEntry) => void;
 }
 

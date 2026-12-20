@@ -1,6 +1,8 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { Observable, map } from 'rxjs';
+import type { AuthUser } from '../auth/auth-user.js';
+import { can, type Right } from '../auth/rights.js';
 
 /**
  * Columns stored as a calendar date (`@db.Date`, step 8). The API keeps
@@ -22,6 +24,26 @@ export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
   'passportExpiry',
 ]);
 
+/**
+ * Fields a user without the matching right never receives (phase 1, piece 3),
+ * wherever they appear (lists, details, nested includes). Removing them at the
+ * JSON boundary means no endpoint can leak them by mistake.
+ */
+export const RIGHT_FIELDS: ReadonlyArray<readonly [Right, readonly string[]]> = [
+  // GeneralBooking.cost and FinanceTransaction.cost: what a sale cost the agency.
+  ['booking.cost', ['cost']],
+  // An Umrah programme's costs per pilgrim, from which its profit is worked out.
+  ['profit.view', ['costFlight', 'costHotel', 'costVisa']],
+];
+
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
+
+/** The fields to leave out of a response to this user (none before sign-in: public routes send no costs). */
+export function hiddenFieldsFor(user: Pick<AuthUser, 'rights'> | undefined): ReadonlySet<string> {
+  if (!user) return NOTHING_HIDDEN;
+  return new Set(RIGHT_FIELDS.filter(([right]) => !can(user, right)).flatMap(([, fields]) => fields));
+}
+
 const isPlainObject = (value: object) => {
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
@@ -32,10 +54,11 @@ const isPlainObject = (value: object) => {
  * - Prisma.Decimal (money, numeric(14,2)) -> number. Exact for any amount
  *   the column can hold below ~9e13, i.e. every realistic one.
  * - Date in a DATE_ONLY_FIELDS property -> "YYYY-MM-DD".
+ * - Properties in `hidden` (see hiddenFieldsFor) are left out.
  * Walks plain objects and arrays only; class instances (StreamableFile,
  * Buffers…) are returned untouched.
  */
-export function serializeForResponse(value: unknown, key?: string): unknown {
+export function serializeForResponse(value: unknown, key?: string, hidden: ReadonlySet<string> = NOTHING_HIDDEN): unknown {
   if (value === null || typeof value !== 'object') return value;
   if (Prisma.Decimal.isDecimal(value)) return (value as Prisma.Decimal).toNumber();
   if (value instanceof Date) {
@@ -43,17 +66,18 @@ export function serializeForResponse(value: unknown, key?: string): unknown {
       ? value.toISOString().slice(0, 10)
       : value;
   }
-  if (Array.isArray(value)) return value.map((item) => serializeForResponse(item, key));
+  if (Array.isArray(value)) return value.map((item) => serializeForResponse(item, key, hidden));
   if (!isPlainObject(value)) return value;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value)) out[k] = serializeForResponse(v, k);
+  for (const [k, v] of Object.entries(value)) if (!hidden.has(k)) out[k] = serializeForResponse(v, k, hidden);
   return out;
 }
 
-/** Global interceptor applying serializeForResponse to every handler result. */
+/** Global interceptor applying serializeForResponse to every handler result, for the signed-in user. */
 @Injectable()
 export class ResponseSerializerInterceptor implements NestInterceptor {
-  intercept(_context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    return next.handle().pipe(map((body) => serializeForResponse(body)));
+  intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
+    const hidden = hiddenFieldsFor(context.switchToHttp().getRequest<{ user?: AuthUser }>().user);
+    return next.handle().pipe(map((body) => serializeForResponse(body, undefined, hidden)));
   }
 }

@@ -13,6 +13,7 @@ import type * as V from "./values";
 type ValueOf<T extends readonly string[]> = T[number];
 
 export type Role = ValueOf<typeof V.ROLES>;
+export type Right = ValueOf<typeof V.RIGHTS>;
 export type PlanName = ValueOf<typeof V.PLAN_NAMES>;
 export type CustomerType = ValueOf<typeof V.CUSTOMER_TYPES>;
 export type Gender = ValueOf<typeof V.GENDERS>;
@@ -53,6 +54,13 @@ export interface SessionUser {
   branchId: string | null;
   /** Null until the user chooses one. */
   language: Language | null;
+  /**
+   * What the person may do (every right for admins). Missing in a session
+   * saved before phase 1 piece 3 until GET /auth/me answers: see lib/rights.ts.
+   */
+  rights?: Right[];
+  /** Most they may give back in one day; null: no limit. */
+  refundLimit?: number | null;
   /** True while a platform admin is acting as this agency (GET /auth/me). */
   impersonated?: boolean;
 }
@@ -106,6 +114,12 @@ export interface StaffUser {
   isActive: boolean;
   createdAt: Timestamp;
   branch: Branch | null;
+  /** What the person may do now: their role's defaults, or the admin's choice. */
+  rights: Right[];
+  /** True when the admin chose rights other than the role's. */
+  customRights: boolean;
+  /** Most they may give back in one day; null: no limit. */
+  refundLimit: number | null;
 }
 
 export interface AgencySettings {
@@ -264,7 +278,8 @@ export interface Booking {
   pendingAmount: number;
   /** Money was recorded on it, even if all was refunded since: it can be cancelled, not deleted. */
   everPaid: boolean;
-  cost: number;
+  /** What the sale cost the agency; left out for those without the 'booking.cost' right. */
+  cost?: number;
   notes: string | null;
   /** Method of the last payment or refund. */
   paymentMethod: PaymentMethod | null;
@@ -308,7 +323,8 @@ export interface FinanceTransaction {
   countedOn: DateOnly | null;
   category: TransactionCategory;
   amount: number;
-  cost: number;
+  /** Purchase cost behind an income line; left out without the 'booking.cost' right. */
+  cost?: number;
   method: PaymentMethod;
   status: TransactionStatus;
   statusChangedAt: Timestamp | null;
@@ -418,10 +434,10 @@ export interface UmrahPackage {
   priceQuad: number | null;
   priceTriple: number | null;
   priceDouble: number | null;
-  /** Cost per registered pilgrim. */
-  costFlight: number | null;
-  costHotel: number | null;
-  costVisa: number | null;
+  /** Cost per registered pilgrim; left out without the 'profit.view' right. */
+  costFlight?: number | null;
+  costHotel?: number | null;
+  costVisa?: number | null;
   makkahHotel: string | null;
   madinahHotel: string | null;
   guideName: string | null;

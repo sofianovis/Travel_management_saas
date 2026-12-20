@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { UmrahPackagesService } from './umrah-packages.service.js';
 import { UmrahBookingsService } from './umrah-bookings.service.js';
-import { AdminOnly } from '../common/auth/access.decorators.js';
+import { Needs } from '../common/auth/access.decorators.js';
+import { assertRight } from '../common/auth/rights.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { writeBranch } from '../common/auth/scope.js';
 import type { LedgerActor } from '../finance/ledger.service.js';
@@ -21,7 +22,18 @@ import {
  * Money received or refunded is filed under the caller's branch: staff
  * without a branch cannot move money (writeBranch refuses).
  */
-const actorOf = (user: AuthUser): LedgerActor => ({ userId: user.userId, agencyId: user.agencyId, branchId: writeBranch(user) });
+const actorOf = (user: AuthUser): LedgerActor => ({
+  userId: user.userId,
+  agencyId: user.agencyId,
+  branchId: writeBranch(user),
+  rights: user.rights,
+  refundLimit: user.refundLimit,
+});
+
+/** A programme's costs are set only by those who may see them ('profit.view'). */
+const assertMaySetCosts = (user: AuthUser, dto: UpdatePackageDto) => {
+  if (dto.costFlight !== undefined || dto.costHotel !== undefined || dto.costVisa !== undefined) assertRight(user, 'profit.view');
+};
 
 @Controller('umrah')
 export class UmrahController {
@@ -58,8 +70,10 @@ export class UmrahController {
 
   // --- Packages ---
 
+  @Needs('umrah.manage')
   @Post()
   create(@Body() dto: CreatePackageDto, @CurrentUser() user: AuthUser) {
+    assertMaySetCosts(user, dto);
     return this.packages.create(dto, user.agencyId, user.branchId);
   }
 
@@ -69,12 +83,16 @@ export class UmrahController {
     return this.packages.findOne(id, user.agencyId);
   }
 
+  /** Prices, dates, opening and closing registration. */
+  @Needs('umrah.manage')
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdatePackageDto, @CurrentUser() user: AuthUser) {
+    assertMaySetCosts(user, dto);
     return this.packages.update(id, dto, user);
   }
 
-  @AdminOnly()
+  /** Only a programme without pilgrims or money (409 otherwise). */
+  @Needs('record.delete')
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.packages.remove(id, user);

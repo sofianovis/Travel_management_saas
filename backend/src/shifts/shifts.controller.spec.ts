@@ -4,7 +4,7 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { Role } from '../common/auth/roles.js';
 
 const signedIn = (over: Partial<AuthUser>): AuthUser =>
-  ({ userId: 'u1', email: 'x@example.invalid', role: Role.Employee, isSystemAdmin: false, agencyId: 'a1', branchId: null, ...over });
+  ({ userId: 'u1', email: 'x@example.invalid', role: Role.Employee, isSystemAdmin: false, agencyId: 'a1', branchId: null, rights: [], refundLimit: null, ...over });
 
 describe('ShiftsController.open (which branch the till belongs to)', () => {
   const service = { open: vi.fn() };

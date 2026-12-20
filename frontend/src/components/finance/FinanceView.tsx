@@ -6,10 +6,10 @@ import { useTranslations } from "use-intl";
 import { Download, HandCoins, Landmark, PieChart, Plus, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { Pagination } from "@/components/data/Pagination";
-import { useSessionUser } from "@/components/shell/SessionContext";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/api/client";
-import { isAgencyAdmin, useFinancePage, type FinanceListParams } from "@/lib/api/queries";
+import { useFinancePage, type FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { PAYMENT_METHODS, TRANSACTION_SORTS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
@@ -69,7 +69,7 @@ type OpenDialog = { kind: "create" | "debts" | "shift" | "report" } | { kind: "e
 /** The finance page: totals, filters, the paged ledger and its dialogs. */
 export function FinanceView() {
   const t = useTranslations("finance");
-  const admin = isAgencyAdmin(useSessionUser());
+  const can = useCan();
   const open = useSearchParams().get("open");
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useFinancePage(params);
@@ -107,6 +107,7 @@ export function FinanceView() {
             <Landmark className="text-primary" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          {!can("journal.all") && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("ownOnly")}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => setDialog({ kind: "debts" })}>
@@ -115,14 +116,16 @@ export function FinanceView() {
           <Button variant="outline" onClick={() => setDialog({ kind: "shift" })}>
             <Vault aria-hidden /> {t("buttons.shift")}
           </Button>
-          {admin && (
+          {can("profit.view") && (
             <Button variant="outline" onClick={() => setDialog({ kind: "report" })}>
               <PieChart aria-hidden /> {t("buttons.report")}
             </Button>
           )}
-          <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-            <Download aria-hidden /> {t("buttons.export")}
-          </Button>
+          {can("list.export") && (
+            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+              <Download aria-hidden /> {t("buttons.export")}
+            </Button>
+          )}
           <Button onClick={() => setDialog({ kind: "create" })}>
             <Plus aria-hidden /> {t("buttons.create")}
           </Button>
@@ -147,7 +150,7 @@ export function FinanceView() {
           onSettle={(entry) => setDialog({ kind: "settle", entry })}
           onEdit={(entry) => setDialog({ kind: "edit", entry })}
           onPrint={setPrinting}
-          onVoid={admin ? (entry) => setDialog({ kind: "void", entry }) : undefined}
+          onVoid={can("entry.void") ? (entry) => setDialog({ kind: "void", entry }) : undefined}
         />
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
       </section>

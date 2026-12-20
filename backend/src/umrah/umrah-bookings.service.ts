@@ -10,6 +10,7 @@ import { bookingTotals, feesAfterRefund, packagePrice, refundableAfterWithdrawal
 import { lockPackage } from './umrah-packages.service.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
 import { say } from '../common/i18n/language.js';
+import { assertRight, type Right } from '../common/auth/rights.js';
 
 /** Customer tag that blocks a booking (set on the customers page). */
 const BLACKLIST_TAG = 'محظور (Blacklist)';
@@ -104,6 +105,8 @@ export class UmrahBookingsService {
         ));
         return { packageId, customerId: p.customerId, roomType: p.roomType, price, listed };
       });
+      // Below the programme's price for the room: a discount (phase 1, piece 3).
+      if (pilgrims.some((p) => p.listed && p.price.lt(p.listed))) assertRight(actor, 'price.discount');
       const paidAmount = dto.paidAmount ?? 0;
       this.assertPaidWithinTotal(bookingTotals({ pilgrims, cancellationFees: ZERO, paidAmount }).remaining);
 
@@ -213,11 +216,15 @@ export class UmrahBookingsService {
   }
 
   /** Edits a manifest line: visa, room, bus, or the price agreed. */
-  async updatePilgrim(id: string, dto: UpdatePilgrimDto, user: { userId: string; agencyId: string; branchId: string | null }) {
+  async updatePilgrim(
+    id: string,
+    dto: UpdatePilgrimDto,
+    user: { userId: string; agencyId: string; branchId: string | null; rights: readonly Right[] },
+  ) {
     const found = await this.findPilgrim(this.prisma, id, user.agencyId);
     const { before, pilgrim } = await this.prisma.$transaction(async (tx) => {
       // Two people given the last bed at once must wait for each other.
-      await lockPackage(tx, found.packageId, user.agencyId);
+      const pkg = await lockPackage(tx, found.packageId, user.agencyId);
       const booking = dto.price === undefined ? null : await this.lockBooking(tx, found.bookingId, user.agencyId);
       const existing = await this.findPilgrim(tx, id, user.agencyId);
 
@@ -226,6 +233,10 @@ export class UmrahBookingsService {
       const roomNumber = dto.roomNumber !== undefined ? dto.roomNumber : roomType === existing.roomType ? undefined : null;
       if (roomNumber) await this.assertBedFree(tx, existing.packageId, id, roomType as RoomType, roomNumber);
       if (booking) {
+        // A discount (phase 1, piece 3): lowered below the programme's price for the room, or once money was paid.
+        const price = money(dto.price!);
+        const listed = packagePrice(pkg, roomType);
+        if (price.lt(existing.price) && ((listed && price.lt(listed)) || booking.paidAmount.gt(0))) assertRight(user, 'price.discount');
         const pilgrims = booking.pilgrims.map((p) => (p.id === id ? { price: dto.price! } : p));
         this.assertPaidWithinTotal(bookingTotals({ ...booking, pilgrims }).remaining);
       }

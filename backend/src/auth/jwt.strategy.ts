@@ -4,7 +4,11 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { Role } from '../common/auth/roles.js';
+import { isAgencyAdmin, Role } from '../common/auth/roles.js';
+import { effectiveRights } from '../common/auth/rights.js';
+
+/** Admins have no refund limit, whatever is stored. */
+const isAdminRole = (role: string) => isAgencyAdmin({ role });
 import { later } from '../common/i18n/language.js';
 
 /** Claims signed by AuthService.login and by impersonation. */
@@ -41,9 +45,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   /**
    * Becomes `request.user`. The token only proves who the caller is: role,
    * branch, agency and active flags are read from the database on every
-   * request, so deactivating a user, suspending an agency or moving someone
-   * to another branch or role takes effect immediately instead of when the
-   * 7-day token expires (audit S7). One primary-key query per request.
+   * request, so deactivating a user, suspending an agency, moving someone
+   * to another branch or role, or changing their rights takes effect
+   * immediately instead of when the 7-day token expires (audit S7). One
+   * primary-key query per request.
    */
   async validate(payload: JwtPayload): Promise<AuthUser> {
     const user = await this.prisma.user.findUnique({
@@ -55,6 +60,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         isActive: true,
         agencyId: true,
         branchId: true,
+        rights: true,
+        customRights: true,
+        refundLimit: true,
         agency: { select: { isActive: true } },
       },
     });
@@ -69,6 +77,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       isSystemAdmin: user.role === Role.SuperAdmin,
       agencyId: user.agencyId,
       branchId: user.branchId,
+      // Read on every request too: a change of rights applies at once.
+      rights: effectiveRights(user),
+      refundLimit: isAdminRole(user.role) ? null : user.refundLimit,
       impersonatedBy: payload.impersonatedBy,
     };
   }

@@ -3,7 +3,7 @@ import { LedgerService, paymentDelta } from './ledger.service.js';
 import { REFUND_CATEGORY } from './finance-rules.js';
 import { say } from '../common/i18n/language.js';
 
-const actor = { userId: 'u1', agencyId: 'a1', branchId: 'b1' };
+const actor = { userId: 'u1', agencyId: 'a1', branchId: 'b1', rights: ['money.refund' as const], refundLimit: null };
 
 /** Transaction stand-in: the open-shift lookup and the entry insert. */
 function fakeTx(openShiftId: string | null = 's1') {

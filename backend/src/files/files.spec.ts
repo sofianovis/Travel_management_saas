@@ -94,7 +94,7 @@ class MemoryStorage extends FileStorage {
 
 const user = (over: Partial<AuthUser> = {}): AuthUser => ({
   userId: 'u-emp', email: 'e@example.invalid', role: 'employee' as AuthUser['role'], isSystemAdmin: false,
-  agencyId: AG, branchId: 'b1', ...over,
+  agencyId: AG, branchId: 'b1', rights: [], refundLimit: null, ...over,
 });
 const admin = user({ userId: 'u-admin', role: 'admin' as AuthUser['role'], branchId: null });
 

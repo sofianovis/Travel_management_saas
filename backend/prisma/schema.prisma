@@ -75,6 +75,12 @@ model User {
   name                 String
   isActive             Boolean              @default(true)
   language             String? // ar, fr; null: never chosen
+  /// Rights beyond the daily work (src/common/auth/rights.ts; CHECK lists the keys).
+  /// Read only when customRights is true; otherwise the role's defaults apply.
+  rights               String[]             @default([])
+  customRights         Boolean              @default(false)
+  /// Most money this person may give back in one day (DA); null: no limit. Ignored for admins.
+  refundLimit          Decimal?             @db.Decimal(14, 2)
   createdAt            DateTime             @default(now())
   tillShifts           TillShift[]          @relation("UserToTillShift")
   activityLogs         ActivityLog[]        @relation("UserToActivityLog")

@@ -49,14 +49,14 @@ function useListParams(): [ActivityListParams, (next: Partial<ActivityListParams
   return [params, update];
 }
 
-/** Who did what, newest first. */
-export function ActivityPanel() {
+/** Who did what, newest first. `people`: the filter by person (admins only: it lists the accounts). */
+export function ActivityPanel({ people = true }: { people?: boolean }) {
   const t = useTranslations("settings.activity");
   const labels = useTranslations("labels");
   const stored = useStoredLabels();
   const [params, setParams] = useListParams();
   const { data, isPending, isFetching } = useActivityPage(params);
-  const { data: staff = [] } = useStaff();
+  const { data: staff = [] } = useStaff(people);
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
   const filtered = !!(params.search || params.userId || params.from || params.to);
@@ -75,13 +75,15 @@ export function ActivityPanel() {
             className="ps-9"
           />
         </div>
-        <FilterSelect
-          label={t("person")}
-          allLabel={t("everyone")}
-          value={params.userId}
-          options={staff.map((user) => ({ value: user.id, label: user.isActive ? user.name : t("former", { name: user.name }) }))}
-          onChange={(userId) => setParams({ userId, page: 1 })}
-        />
+        {people && (
+          <FilterSelect
+            label={t("person")}
+            allLabel={t("everyone")}
+            value={params.userId}
+            options={staff.map((user) => ({ value: user.id, label: user.isActive ? user.name : t("former", { name: user.name }) }))}
+            onChange={(userId) => setParams({ userId, page: 1 })}
+          />
+        )}
         <DateFilter label={t("from")} value={params.from} onChange={(from) => setParams({ from, page: 1 })} />
         <DateFilter label={t("to")} value={params.to} onChange={(to) => setParams({ to, page: 1 })} />
         {filtered && (

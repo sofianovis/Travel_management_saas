@@ -5,6 +5,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SelectField } from "@/components/form/SelectField";
+import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -68,8 +69,11 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
   const airportItems = airports.map((a) => ({ name: a.name, detail: a.code }));
   const hotelsIn = (city: RegExp) => hotels.filter((h) => city.test(h.city));
 
+  // Costs are only shown and sent with the right to see profits.
+  const seeCosts = useCan()("profit.view");
+
   const onSubmit = handleSubmit(async (values) => {
-    const payload = toPackagePayload(values);
+    const payload = toPackagePayload(values, seeCosts);
     const result = await run(() => (editing ? api.patch(`/umrah/${editing.id}`, payload) : api.post("/umrah", payload)), {
       success: editing ? t("saved") : t("created"),
       invalidate: [queryKeys.umrah],
@@ -142,14 +146,16 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
             {editing && editing.booked > 0 && <p className="text-xs text-muted-foreground">{t("priceNote")}</p>}
           </FieldSet>
 
-          <FieldSet>
-            <FieldLegend>{t("costs")}</FieldLegend>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {amount("costFlight", t("flight"))}
-              {amount("costHotel", t("hotel"))}
-              {amount("costVisa", t("visa"))}
-            </div>
-          </FieldSet>
+          {seeCosts && (
+            <FieldSet>
+              <FieldLegend>{t("costs")}</FieldLegend>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                {amount("costFlight", t("flight"))}
+                {amount("costHotel", t("hotel"))}
+                {amount("costVisa", t("visa"))}
+              </div>
+            </FieldSet>
+          )}
         </FieldGroup>
       </div>
 

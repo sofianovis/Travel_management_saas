@@ -96,5 +96,6 @@ export default {
     staffDeactivated: "Compte désactivé",
     staffReactivated: "Compte réactivé",
     passwordChanged: "Mot de passe changé",
+    listExported: "Liste exportée",
   },
 } satisfies Translation<typeof ar>;

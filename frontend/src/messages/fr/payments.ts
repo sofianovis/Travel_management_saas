@@ -12,6 +12,7 @@ export default {
   refund: "Rembourser le client",
   amount: "Montant",
   refundTooMuch: "Le remboursement ne peut pas dépasser {amount}",
+  noRefundRight: "Rendre de l’argent au client demande un droit accordé par l’administrateur de l’agence.",
   tooMuch: "Le montant dépasse le reste à payer ({amount})",
   refundSaved: "Remboursement enregistré",
   saved: "Paiement enregistré",

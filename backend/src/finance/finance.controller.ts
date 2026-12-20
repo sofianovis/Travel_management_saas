@@ -2,9 +2,9 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nes
 import { FinanceService } from './finance.service.js';
 import { FinanceReportsService } from './finance-reports.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { AdminOnly } from '../common/auth/access.decorators.js';
+import { Needs } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { readScope, writeBranch } from '../common/auth/scope.js';
+import { journalScope, readScope, writeBranch } from '../common/auth/scope.js';
 import {
   CreateFinanceDto,
   FinanceDebtsQueryDto,
@@ -19,7 +19,9 @@ import {
 
 /**
  * Sign-in and roles are enforced globally (see AppModule); branches by
- * readScope/writeBranch. There is no DELETE: entries are voided (admins).
+ * readScope/writeBranch, the entries one may see by journalScope, and
+ * rights (src/common/auth/rights.ts). There is no
+ * DELETE: entries are voided ('entry.void').
  */
 @Controller('finance')
 export class FinanceController {
@@ -30,13 +32,19 @@ export class FinanceController {
 
   @Post()
   create(@Body() dto: CreateFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.create(dto, { userId: user.userId, agencyId: user.agencyId, branchId: writeBranch(user, dto.branchId) });
+    return this.service.create(dto, {
+      userId: user.userId,
+      agencyId: user.agencyId,
+      branchId: writeBranch(user, dto.branchId),
+      rights: user.rights,
+      refundLimit: user.refundLimit,
+    });
   }
 
   /** One page of the ledger, filtered and sorted by the database. */
   @Get()
   findPage(@Query() query: ListFinanceQueryDto, @CurrentUser() user: AuthUser) {
-    return this.service.findPage(readScope(user, query.branchId), query);
+    return this.service.findPage(journalScope(user, query.branchId), query);
   }
 
   // --- Static routes (declared before ':id', which would otherwise match them) ---
@@ -44,13 +52,13 @@ export class FinanceController {
   /** The numbers on top of the finance page. */
   @Get('stats')
   stats(@Query() query: FinanceStatsQueryDto, @CurrentUser() user: AuthUser) {
-    return this.reports.stats(readScope(user, query.branchId));
+    return this.reports.stats(journalScope(user, query.branchId));
   }
 
   /** The dashboard's money. */
   @Get('overview')
   overview(@Query() query: FinanceOverviewQueryDto, @CurrentUser() user: AuthUser) {
-    return this.reports.overview(readScope(user, query.branchId), query.period ?? 'all');
+    return this.reports.overview(journalScope(user, query.branchId), query.period ?? 'all');
   }
 
   /**
@@ -63,37 +71,37 @@ export class FinanceController {
     return this.reports.debts(readScope(user, query.customerId ? 'all' : query.branchId), query.customerId);
   }
 
-  /** Money in and out between two days (agency admins only, decided 2026-12-16). */
-  @AdminOnly()
+  /** Money in and out between two days, by category: it shows what the agency earns. */
+  @Needs('profit.view')
   @Get('report')
   report(@Query() query: FinanceReportQueryDto, @CurrentUser() user: AuthUser) {
-    return this.reports.report(readScope(user, query.branchId), query);
+    return this.reports.report(journalScope(user, query.branchId), query);
   }
 
   // --- One entry ---
 
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.service.findOne(id, readScope(user));
+    return this.service.findOne(id, journalScope(user));
   }
 
   /** Staff may only edit records of their own branch (404 otherwise). */
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.update(id, dto, readScope(user), user.userId);
+    return this.service.update(id, dto, journalScope(user), user);
   }
 
   /** A pending cheque or transfer cleared, or bounced. */
   @Post(':id/settle')
   @HttpCode(200)
   settle(@Param('id') id: string, @Body() dto: SettleFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.settle(id, dto, readScope(user), user.userId);
+    return this.service.settle(id, dto, journalScope(user), user.userId);
   }
 
-  @AdminOnly()
+  @Needs('entry.void')
   @Post(':id/void')
   @HttpCode(200)
   void(@Param('id') id: string, @Body() dto: VoidFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.void(id, dto, readScope(user), user.userId);
+    return this.service.void(id, dto, journalScope(user), user.userId);
   }
 }

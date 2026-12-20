@@ -10,7 +10,7 @@ const strategyWith = (row: object | null) =>
   new JwtStrategy({ user: { findUnique: vi.fn().mockResolvedValue(row) } } as unknown as PrismaService);
 const dbUser = (over: object = {}) => ({
   id: 'u1', email: 'a@example.invalid', role: 'employee', isActive: true, agencyId: 'ag1', branchId: 'b-new',
-  agency: { isActive: true }, ...over,
+  rights: [], customRights: false, refundLimit: null, agency: { isActive: true }, ...over,
 });
 
 describe('JwtStrategy.validate (checked against the database on every request)', () => {
@@ -18,8 +18,17 @@ describe('JwtStrategy.validate (checked against the database on every request)',
     const user = await strategyWith(dbUser()).validate(token);
     expect(user).toEqual({
       userId: 'u1', email: 'a@example.invalid', role: 'employee', isSystemAdmin: false,
-      agencyId: 'ag1', branchId: 'b-new', impersonatedBy: undefined,
+      agencyId: 'ag1', branchId: 'b-new', impersonatedBy: undefined, rights: ['booking.cost'], refundLimit: null,
     });
+  });
+
+  it('rights and refund limit are read again on every request: a change applies without signing in again', async () => {
+    const custom = await strategyWith(dbUser({ rights: ['money.refund', 'gone.right'], customRights: true, refundLimit: 5000 })).validate(token);
+    expect(custom).toMatchObject({ rights: ['money.refund'], refundLimit: 5000 });
+    // Admins have every right and no limit, whatever is stored.
+    const admin = await strategyWith(dbUser({ role: 'admin', rights: [], customRights: true, refundLimit: 5000 })).validate(token);
+    expect(admin.rights).toContain('record.delete');
+    expect(admin.refundLimit).toBeNull();
   });
 
   it('deleted user, disabled user or suspended agency: the session ends at once', async () => {

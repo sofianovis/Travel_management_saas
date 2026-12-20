@@ -72,7 +72,10 @@ describe('cheques', () => {
     expect(waiting.income).toBe(before.income);
     expect(waiting.pending).toEqual({ amount: before.pending.amount + 7000, count: before.pending.count + 1 });
 
-    // Any staff member may say what the bank did.
+    // Any staff member who sees the entry may say what the bank did: an employee sees only
+    // their own entries until given the whole journal (phase 1, piece 3).
+    expect((await api.post(`/finance/${cheque.id}/settle`, employee.token, { outcome: 'confirmed' })).status).toBe(404);
+    await api.patch(`/settings/users/${employee.user.id}`, a.token, { rights: ['booking.cost', 'journal.all'] });
     const cleared = await api.post(`/finance/${cheque.id}/settle`, employee.token, { outcome: 'confirmed' });
     expect(cleared.json).toMatchObject({ status: 'confirmed', countedOn: today });
     const after = await stats();

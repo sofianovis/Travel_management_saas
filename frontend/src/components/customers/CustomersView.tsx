@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Download, Loader2, Search, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
-import { useSessionUser } from "@/components/shell/SessionContext";
+import { useCan } from "@/components/shell/SessionContext";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { api, errorMessage } from "@/lib/api/client";
-import { isAgencyAdmin, queryKeys, useApiAction, useCustomerPage, type CustomerListParams } from "@/lib/api/queries";
+import { queryKeys, useApiAction, useCustomerPage, type CustomerListParams } from "@/lib/api/queries";
 import type { Customer, CustomerType } from "@/lib/api/types";
 import { CUSTOMER_TYPES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -63,7 +63,7 @@ export function CustomersView() {
   const common = useTranslations("common");
   const options = useOptions();
   const types: Array<{ value: CustomerType | ""; label: string }> = [{ value: "", label: common("all") }, ...options("customerType", CUSTOMER_TYPES)];
-  const user = useSessionUser();
+  const can = useCan();
   const run = useApiAction();
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useCustomerPage(params);
@@ -108,9 +108,11 @@ export function CustomersView() {
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-            {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
-          </Button>
+          {can("list.export") && (
+            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+              {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
+            </Button>
+          )}
           <Button onClick={() => setFormTarget({ kind: "create" })}>
             <UserPlus aria-hidden /> {t("add")}
           </Button>
@@ -140,7 +142,7 @@ export function CustomersView() {
           loading={isPending || isFetching}
           onView={(c) => setViewingId(c.id)}
           onEdit={(c) => setFormTarget({ kind: "edit", customer: c })}
-          onDelete={isAgencyAdmin(user) ? (c) => setDeleting(c) : undefined}
+          onDelete={can("record.delete") ? (c) => setDeleting(c) : undefined}
         />
 
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}

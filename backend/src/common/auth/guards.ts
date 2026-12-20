@@ -1,7 +1,8 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
-import { IS_PUBLIC, ROLES, SYSTEM_ADMIN_ONLY } from './access.decorators.js';
+import { IS_PUBLIC, NEEDS, ROLES, SYSTEM_ADMIN_ONLY } from './access.decorators.js';
+import { can, missingRight, type Right } from './rights.js';
 import type { AuthUser } from './auth-user.js';
 import { say } from '../i18n/language.js';
 
@@ -25,7 +26,7 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 }
 
-/** Global role check, after JwtAuthGuard has put the user on the request. */
+/** Global role and right check, after JwtAuthGuard has put the user on the request. */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
@@ -44,6 +45,8 @@ export class RolesGuard implements CanActivate {
         'Vous n’êtes pas autorisé à effectuer cette action. Elle est réservée à l’administrateur de l’agence.',
       ));
     }
+    const right = read<Right>(this.reflector, NEEDS, context);
+    if (right && (!user || !can(user, right))) throw missingRight(right);
     return true;
   }
 }

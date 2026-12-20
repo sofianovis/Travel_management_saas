@@ -4,7 +4,9 @@ import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { LanguageDto } from './dto/language.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
-import { Role } from '../common/auth/roles.js';
+import { isAgencyAdmin, Role } from '../common/auth/roles.js';
+import { effectiveRights } from '../common/auth/rights.js';
+import type { Prisma } from '@prisma/client';
 import { AGENCY_SUSPENDED, JwtPayload } from './jwt.strategy.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { ActivityService } from '../activity/activity.service.js';
@@ -29,6 +31,9 @@ interface SessionUser {
   agencyId: string;
   branchId: string | null;
   language: string | null;
+  rights: string[];
+  customRights: boolean;
+  refundLimit: Prisma.Decimal | null;
 }
 
 @Injectable()
@@ -202,10 +207,27 @@ export class AuthService implements OnModuleInit {
   }
 }
 
-const SESSION_USER_SELECT = { id: true, name: true, email: true, role: true, agencyId: true, branchId: true, language: true } as const;
+const SESSION_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+  agencyId: true,
+  branchId: true,
+  language: true,
+  rights: true,
+  customRights: true,
+  refundLimit: true,
+} as const;
 
-/** What the frontend may know about the signed-in user (never the password hash). */
+/**
+ * What the frontend may know about the signed-in user (never the password
+ * hash). `rights` are the effective ones (role defaults or the admin's
+ * choice) so the app can hide what the person may not do; the API checks
+ * them again on every request.
+ */
 function publicUser(user: SessionUser) {
+  const admin = isAgencyAdmin(user);
   return {
     id: user.id,
     name: user.name,
@@ -215,5 +237,7 @@ function publicUser(user: SessionUser) {
     agencyId: user.agencyId,
     branchId: user.branchId,
     language: user.language,
+    rights: effectiveRights(user),
+    refundLimit: admin || user.refundLimit === null ? null : user.refundLimit.toNumber(),
   };
 }

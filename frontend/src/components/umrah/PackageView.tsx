@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { ArrowLeft, Download, Edit2, MessageCircle, Printer, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,6 +15,7 @@ import { useUmrahPackage } from "@/lib/api/queries";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
+import { cn } from "cn";
 import { Manifest } from "./Manifest";
 import { PackageBookings } from "./PackageBookings";
 import { PackageFormDialog } from "./PackageFormDialog";
@@ -52,6 +54,15 @@ export function PackageView({ id }: { id: string }) {
   );
 }
 
+/** The list of pilgrims as a file; the API may refuse it (the 'list.export' right). */
+async function exportManifest(pkg: UmrahPackageDetail) {
+  try {
+    await exportManifestCsv(pkg);
+  } catch (error) {
+    toast.error(errorMessage(error, tr("umrah.package.exportFailed")));
+  }
+}
+
 async function copyPhones(pkg: UmrahPackageDetail) {
   const phones = groupPhones(pkg);
   if (phones.length === 0) return void toast.warning(tr("umrah.package.noPhones"));
@@ -74,6 +85,8 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const [printing, setPrinting] = useState<PrintJob | null>(null);
 
   const money = packageFinance(pkg);
+  const can = useCan();
+  const seeProfit = can("profit.view");
   const empty = pkg.pilgrims.length === 0;
   const blocked = pkg.status !== "open" ? umrah("blocked.closed") : freeSeats(pkg) === 0 ? umrah("blocked.full") : null;
 
@@ -106,26 +119,34 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             <Button onClick={() => setBooking(true)} disabled={blocked !== null} title={blocked ?? undefined}>
               <UserPlus aria-hidden /> {t("book")}
             </Button>
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              <Edit2 aria-hidden /> {common("edit")}
-            </Button>
+            {can("umrah.manage") && (
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <Edit2 aria-hidden /> {common("edit")}
+              </Button>
+            )}
             <Button variant="outline" disabled={empty} onClick={() => setPrinting({ kind: "manifest" })}>
               <Printer aria-hidden /> {t("print")}
             </Button>
-            <Button variant="outline" disabled={empty} onClick={() => exportManifestCsv(pkg)}>
-              <Download aria-hidden /> {t("export")}
-            </Button>
+            {can("list.export") && (
+              <Button variant="outline" disabled={empty} onClick={() => void exportManifest(pkg)}>
+                <Download aria-hidden /> {t("export")}
+              </Button>
+            )}
             <Button variant="outline" disabled={empty} onClick={() => void copyPhones(pkg)}>
               <MessageCircle aria-hidden /> {t("copyPhones")}
             </Button>
           </div>
         </div>
-        <dl className="mt-6 grid grid-cols-2 gap-4 border-t pt-4 md:grid-cols-5">
+        <dl className={cn("mt-6 grid grid-cols-2 gap-4 border-t pt-4", seeProfit ? "md:grid-cols-5" : "md:grid-cols-3")}>
           <Figure label={t("revenue")} value={money.revenue} />
           <Figure label={t("collected")} value={money.collected} className="text-green-700" />
           <Figure label={t("outstanding")} value={money.outstanding} className={money.outstanding > 0 ? "text-red-600" : undefined} />
-          <Figure label={t("cost")} value={money.cost} />
-          <Figure label={t("profit")} value={money.profit} className={money.profit < 0 ? "text-red-600" : "text-green-700"} />
+          {seeProfit && (
+            <>
+              <Figure label={t("cost")} value={money.cost} />
+              <Figure label={t("profit")} value={money.profit} className={money.profit < 0 ? "text-red-600" : "text-green-700"} />
+            </>
+          )}
         </dl>
       </section>
 

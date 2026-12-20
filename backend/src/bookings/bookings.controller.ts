@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { BookingsService } from './bookings.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { AdminOnly } from '../common/auth/access.decorators.js';
+import { Needs } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { readScope, writeBranch } from '../common/auth/scope.js';
 import { BookingPaymentDto, CancelBookingDto, CreateBookingDto, ListBookingsQueryDto, UpdateBookingDto } from './dto/booking.dto.js';
@@ -13,7 +13,7 @@ export class BookingsController {
 
   @Post()
   create(@Body() dto: CreateBookingDto, @CurrentUser() user: AuthUser) {
-    return this.service.create(dto, user.agencyId, writeBranch(user, dto.branchId), user.userId);
+    return this.service.create(dto, writeBranch(user, dto.branchId), user);
   }
 
   /** One page of bookings, filtered and sorted by the database. */
@@ -62,7 +62,7 @@ export class BookingsController {
   }
 
   /** Only a booking that never had money on it; the others are cancelled. */
-  @AdminOnly()
+  @Needs('record.delete')
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.remove(id, readScope(user), user);

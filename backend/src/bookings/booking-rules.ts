@@ -52,3 +52,14 @@ export function periodRange(
   const nextMonth = `${addDays(from, 31).slice(0, 7)}-01`;
   return { from, to: addDays(nextMonth, -1) };
 }
+
+/**
+ * Whether a booking's price is a discount that needs the 'price.discount'
+ * right (phase 1, piece 3): sold below its cost, or lowered once money was
+ * paid on it. `before` is the stored booking when it is edited. Pure, for tests.
+ */
+export function isDiscount(price: { amount: MoneyInput; cost: MoneyInput }, before?: { amount: MoneyInput; paidAmount: MoneyInput }): boolean {
+  const amount = money(price.amount);
+  if (amount.lt(price.cost)) return true;
+  return before !== undefined && money(before.paidAmount).gt(0) && amount.lt(before.amount);
+}

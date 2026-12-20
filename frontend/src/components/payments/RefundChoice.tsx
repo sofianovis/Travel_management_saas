@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "use-intl";
 import { SelectField } from "@/components/form/SelectField";
+import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import type { PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
@@ -44,13 +45,16 @@ export function RefundChoice({ refund: { max, choice, setChoice, control } }: { 
   const t = useTranslations("payments");
   const money = useMoney();
   const options = useOptions();
+  // Without the right, only "nothing" is open: the API would refuse the rest.
+  const mayRefund = useCan()("money.refund");
   if (max <= 0) return null;
   return (
     <>
       <fieldset className="space-y-2">
         <legend className="sr-only">{t("choice.label")}</legend>
-        <Option value="all" choice={choice} onChoose={setChoice} title={t("choice.all", { amount: money(max) })} />
-        <Option value="part" choice={choice} onChoose={setChoice} title={t("choice.part")} hint={t("choice.partHint")} />
+        {!mayRefund && <p className="text-xs text-muted-foreground">{t("noRefundRight")}</p>}
+        <Option value="all" choice={choice} onChoose={setChoice} title={t("choice.all", { amount: money(max) })} disabled={!mayRefund} />
+        <Option value="part" choice={choice} onChoose={setChoice} title={t("choice.part")} hint={t("choice.partHint")} disabled={!mayRefund} />
         <Option value="none" choice={choice} onChoose={setChoice} title={t("choice.none")} hint={t("choice.noneHint")} />
       </fieldset>
       {choice === "part" && (
@@ -69,21 +73,32 @@ function Option({
   onChoose,
   title,
   hint,
+  disabled = false,
 }: {
   value: Choice;
   choice: Choice | null;
   onChoose: (value: Choice) => void;
   title: string;
   hint?: string;
+  disabled?: boolean;
 }) {
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
-        choice === value ? "border-primary bg-primary/5" : "hover:bg-muted",
+        "flex items-start gap-3 rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
+        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+        choice === value ? "border-primary bg-primary/5" : !disabled && "hover:bg-muted",
       )}
     >
-      <input type="radio" name="refund" value={value} checked={choice === value} onChange={() => onChoose(value)} className="mt-1 accent-primary" />
+      <input
+        type="radio"
+        name="refund"
+        value={value}
+        checked={choice === value}
+        disabled={disabled}
+        onChange={() => onChoose(value)}
+        className="mt-1 accent-primary"
+      />
       <span>
         <span className="font-bold">{title}</span>
         {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}

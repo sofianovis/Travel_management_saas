@@ -7,6 +7,7 @@ import { CheckCircle, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
+import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -53,10 +54,12 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const cancelled = editing?.status === "cancelled";
   const [uploading, setUploading] = useState(false);
   const run = useApiAction();
+  // Without the right, the cost is neither shown nor sent (a new booking keeps 0).
+  const seeCost = useCan()("booking.cost");
 
   const form = useForm({
     resolver: zodResolver(bookingSchema),
-    defaultValues: editing ? toBookingFormValues(editing) : emptyBooking,
+    defaultValues: editing ? toBookingFormValues(editing) : seeCost ? emptyBooking : { ...emptyBooking, cost: "0" },
     mode: "onTouched",
   });
   const { control, setValue, formState } = form;
@@ -75,7 +78,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   }, [editing, statusTouched, hasPnr, setValue]);
 
   const onSubmit = form.handleSubmit(async (values) => {
-    const payload = toBookingPayload(values, editing !== null);
+    const payload = toBookingPayload(values, editing !== null, seeCost);
     const result = await run(() => (editing ? api.patch(`/bookings/${editing.id}`, payload) : api.post<Booking>("/bookings", payload)), {
       success: editing ? t("bookings.messages.saved") : t("bookings.messages.created"),
       invalidate: BOOKING_KEYS,
@@ -175,7 +178,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
           <FieldSet>
             <FieldLegend>{t("bookings.form.money")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <TextField control={control} name="cost" label={t("bookings.form.cost")} inputMode="decimal" dir="ltr" placeholder="0" />
+              {seeCost && <TextField control={control} name="cost" label={t("bookings.form.cost")} inputMode="decimal" dir="ltr" placeholder="0" />}
               <TextField
                 control={control}
                 name="amount"
@@ -185,7 +188,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 placeholder="0"
                 description={editing && editing.paidAmount > 0 ? t("bookings.form.paidSoFar", { amount: money(editing.paidAmount) }) : undefined}
               />
-              <Profit cost={cost} amount={amount} />
+              {seeCost && <Profit cost={cost} amount={amount} />}
               {!editing && (
                 <>
                   <TextField

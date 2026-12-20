@@ -74,6 +74,10 @@ Prisma ignores these database objects, so they live only in migration SQL.
   numbers are stored clean, capitals and digits only (`DOCUMENT_NUMBER_PATTERN`
   in `src/common/validation/fields.ts`; db-guards.spec.ts compares them). Prisma
   does see the unique indexes that go with them (`@@unique` on Customer).
+- **`User_rights_check`** and **`User_refundLimit_check`**: only known rights
+  (`RIGHTS` in `src/common/auth/rights.ts`) and a refund limit that is not
+  negative. Removing a right later means a migration that also takes it out of
+  every `User.rights` list.
 - **`TillShift_one_open_per_user`**, a partial unique index that allows at most
   one open till shift per user.
 - **`FinanceTransaction_permanent`**, a trigger that keeps the money journal as

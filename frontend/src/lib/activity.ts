@@ -29,4 +29,5 @@ export const ACTION_KEYS = {
   "تعطيل موظف": "staffDeactivated",
   "إعادة تفعيل موظف": "staffReactivated",
   "تغيير كلمة المرور": "passwordChanged",
+  "تصدير قائمة": "listExported",
 } as const;

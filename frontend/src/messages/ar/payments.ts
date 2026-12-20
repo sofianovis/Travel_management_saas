@@ -10,6 +10,7 @@ export default {
   refund: "استرجاع للعميل",
   amount: "المبلغ",
   refundTooMuch: "أقصى مبلغ يمكن استرجاعه هو {amount}",
+  noRefundRight: "إرجاع المال للعميل يحتاج صلاحية يمنحها مدير الوكالة.",
   tooMuch: "المبلغ يتجاوز المتبقي ({amount})",
   refundSaved: "تم تسجيل الاسترجاع",
   saved: "تم تسجيل الدفعة",

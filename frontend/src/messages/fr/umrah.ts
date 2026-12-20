@@ -117,6 +117,7 @@ export default {
     phonesCopied: "{count, plural, one {# numéro copié} other {# numéros copiés}}",
     phonesHelp: "Collez-les dans une liste de diffusion WhatsApp.",
     copyFailed: "La copie a échoué",
+    exportFailed: "L’export de la liste des pèlerins a échoué",
     revenue: "Total des réservations",
     collected: "Payé",
     outstanding: "Reste à payer par les clients",

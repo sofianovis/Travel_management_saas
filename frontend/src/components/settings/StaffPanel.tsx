@@ -119,7 +119,10 @@ function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; l
               {user.branch?.name ?? (isAgencyAdmin(user) ? t("allBranches") : <span className="text-destructive">{t("noBranch")}</span>)}
             </CardCell>
             <CardCell label={t("role")}>
-              <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{labels(`role.${user.role}`)}</Badge>
+              <span className="inline-flex flex-wrap items-center gap-1">
+                <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{labels(`role.${user.role}`)}</Badge>
+                {user.customRights && <Badge variant="outline">{t("customRights")}</Badge>}
+              </span>
             </CardCell>
             <CardCell layout="actions">
               <div className="flex justify-center gap-1">{actions(user)}</div>

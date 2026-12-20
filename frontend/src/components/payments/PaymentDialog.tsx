@@ -8,6 +8,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
@@ -56,7 +57,8 @@ function Payment({ target, invalidate, onDone }: FormProps) {
   const t = useTranslations("payments");
   const money = useMoney();
   const refundable = subtractMoney(target.paid, target.pending);
-  const [direction, setDirection] = useState<Direction>(target.due > 0 ? "payment" : "refund");
+  const mayRefund = useCan()("money.refund");
+  const [direction, setDirection] = useState<Direction>(target.due > 0 || !mayRefund ? "payment" : "refund");
 
   return (
     <>
@@ -82,11 +84,12 @@ function Payment({ target, invalidate, onDone }: FormProps) {
         className="w-full"
         options={[
           { value: "payment", label: t("receive"), disabled: target.due <= 0 },
-          { value: "refund", label: t("refund"), disabled: refundable <= 0 },
+          { value: "refund", label: t("refund"), disabled: refundable <= 0 || !mayRefund },
         ]}
         value={direction}
         onChange={setDirection}
       />
+      {!mayRefund && refundable > 0 && <p className="text-xs text-muted-foreground">{t("noRefundRight")}</p>}
 
       {/* Keyed: each direction starts from its own amount and limit. */}
       <MoneyForm

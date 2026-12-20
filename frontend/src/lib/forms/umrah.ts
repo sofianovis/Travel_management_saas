@@ -77,7 +77,7 @@ export const emptyPackage: PackageFormValues = {
 };
 
 /** 0 and null both mean "not set". */
-const amountInput = (value: number | null) => (value ? String(value) : "");
+const amountInput = (value: number | null | undefined) => (value ? String(value) : "");
 
 export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
   return {
@@ -104,15 +104,14 @@ export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
 }
 
 /** The request body: the API turns "" into null; an emptied price is sent as 0, which clears it. */
-export const toPackagePayload = (values: z.output<typeof packageSchema>) => ({
+/** The request body. Without `withCosts` (the 'profit.view' right) the costs are not sent, so the stored ones stay. */
+export const toPackagePayload = ({ costFlight, costHotel, costVisa, ...values }: z.output<typeof packageSchema>, withCosts = true) => ({
   ...values,
   capacity: Number(values.capacity),
   priceQuad: Number(values.priceQuad),
   priceTriple: Number(values.priceTriple),
   priceDouble: Number(values.priceDouble),
-  costFlight: Number(values.costFlight),
-  costHotel: Number(values.costHotel),
-  costVisa: Number(values.costVisa),
+  ...(withCosts ? { costFlight: Number(costFlight), costHotel: Number(costHotel), costVisa: Number(costVisa) } : {}),
 });
 
 /** The booking form: one payer, the travellers with their room and price, and what is paid now. */

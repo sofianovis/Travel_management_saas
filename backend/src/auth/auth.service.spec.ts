@@ -16,7 +16,8 @@ const PASSWORD = 'longenough';
 const hash = bcrypt.hashSync(PASSWORD, 4);
 const account = (over: object = {}) => ({
   id: 'u1', name: 'مدير', email: 'a@example.invalid', password: hash, role: 'admin', isActive: true,
-  agencyId: 'ag1', branchId: 'b1', language: null, agency: { isActive: true }, ...over,
+  agencyId: 'ag1', branchId: 'b1', language: null, rights: [] as string[], customRights: false, refundLimit: null,
+  agency: { isActive: true }, ...over,
 });
 
 async function serviceWith(user: ReturnType<typeof account> | null) {

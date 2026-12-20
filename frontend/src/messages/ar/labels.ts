@@ -94,5 +94,6 @@ export default {
     staffDeactivated: "تعطيل موظف",
     staffReactivated: "إعادة تفعيل موظف",
     passwordChanged: "تغيير كلمة المرور",
+    listExported: "تصدير قائمة",
   },
 } as const;

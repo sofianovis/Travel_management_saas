@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { CustomersService } from './customers.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
-import { AdminOnly } from '../common/auth/access.decorators.js';
+import { Needs } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { CreateCustomerDto, CustomerMatchQueryDto, ListCustomersQueryDto, UpdateCustomerDto } from './dto/customer.dto.js';
 
@@ -59,7 +59,8 @@ export class CustomersController {
     return this.service.update(id, dto, user.agencyId);
   }
 
-  @AdminOnly()
+  /** Only a customer without history (409 otherwise). */
+  @Needs('record.delete')
   @Delete(':id')
   remove(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.remove(id, user.agencyId);

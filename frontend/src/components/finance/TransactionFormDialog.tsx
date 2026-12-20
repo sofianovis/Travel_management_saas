@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
-import { useSessionUser } from "@/components/shell/SessionContext";
+import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
@@ -50,6 +50,10 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   const payments = useTranslations("payments");
   const options = useOptions();
   const user = useSessionUser();
+  const can = useCan();
+  // Recording an expense, and calling one a refund, are rights of their own (the API checks them too).
+  const mayExpense = can("expense.record");
+  const categories = (kind: TransactionType) => categoriesOf(kind).filter((category) => category !== "refunds" || can("money.refund"));
   const run = useApiAction();
   const { data: branches = [] } = useBranches(isAgencyAdmin(user));
 
@@ -123,11 +127,12 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         className="w-full"
         options={[
           { value: "income", label: t("income") },
-          { value: "expense", label: t("expense") },
+          { value: "expense", label: t("expense"), disabled: !mayExpense },
         ]}
         value={type}
         onChange={changeType}
       />
+      {!mayExpense && <p className="text-xs text-muted-foreground">{t("noExpenseRight")}</p>}
 
       {income ? (
         <>
@@ -149,7 +154,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         <TextField control={control} name="supplierName" label={t("supplier")} placeholder={t("supplierHint")} maxLength={200} />
       )}
 
-      {!debt && <SelectField control={control} name="category" label={t("category")} options={options("transactionCategory", categoriesOf(type))} />}
+      {!debt && <SelectField control={control} name="category" label={t("category")} options={options("transactionCategory", categories(type))} />}
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <TextField

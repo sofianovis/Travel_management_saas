@@ -26,7 +26,7 @@ export interface BookingRowActions {
   onPrint: (booking: Booking) => void;
   onStatus: (booking: Booking, status: BookingStatus) => void;
   onCancel: (booking: Booking) => void;
-  /** Left out for users who may not delete (the API allows agency admins only). */
+  /** Left out for users who may not delete (the 'record.delete' right). */
   onDelete?: (booking: Booking) => void;
 }
 

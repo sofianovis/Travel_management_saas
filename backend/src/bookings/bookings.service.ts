@@ -5,6 +5,7 @@ import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
+import { assertRight } from '../common/auth/rights.js';
 import {
   BookingPaymentDto,
   CancelBookingDto,
@@ -12,7 +13,7 @@ import {
   ListBookingsQueryDto,
   UpdateBookingDto,
 } from './dto/booking.dto.js';
-import { bookingTypeName, paymentStatusOf, periodRange, salesCategory } from './booking-rules.js';
+import { bookingTypeName, paymentStatusOf, periodRange, salesCategory, isDiscount } from './booking-rules.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
 import { describeChanges, moneyChange } from '../common/changes.js';
@@ -73,7 +74,9 @@ export class BookingsService {
     private ledger: LedgerService,
   ) {}
 
-  async create(dto: CreateBookingDto, agencyId: string, branchId: string | null, userId: string) {
+  async create(dto: CreateBookingDto, branchId: string | null, user: AuthUser) {
+    const { agencyId, userId } = user;
+    this.assertMayPrice(user, Boolean(dto.cost), { amount: dto.amount ?? 0, cost: dto.cost ?? 0 });
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
     if (branchId) await assertOpenBranch(this.prisma, branchId, agencyId);
     const amount = dto.amount ?? 0;
@@ -101,7 +104,7 @@ export class BookingsService {
       });
 
       // Dated today (the day the money is received), not the travel date.
-      await this.recordPaymentChange(tx, { userId, agencyId, branchId }, created, ZERO, created.paymentMethod);
+      await this.recordPaymentChange(tx, this.actorFor(user, branchId), created, ZERO, created.paymentMethod);
       return this.readBack(tx, created.id);
     });
 
@@ -184,6 +187,9 @@ export class BookingsService {
       // Read again under a lock: a payment may have arrived meanwhile.
       const existing = await this.lockInScope(tx, id, scope);
       const amount = dto.amount ?? existing.amount;
+      const costChanged = dto.cost !== undefined && !existing.cost.eq(dto.cost);
+      const repriced = costChanged || (dto.amount !== undefined && !existing.amount.eq(dto.amount));
+      this.assertMayPrice(user, costChanged, repriced ? { amount, cost: dto.cost ?? existing.cost } : null, existing);
       this.assertPaidWithinPrice(amount, existing.paidAmount);
       this.assertDatesInOrder(
         dto.date === undefined ? existing.date : dateOnly(dto.date),
@@ -377,7 +383,8 @@ export class BookingsService {
 
   /** The user moving the money; their own branch, or the booking's when they have none (agency admin). */
   private actorFor(user: AuthUser, bookingBranchId: string | null): LedgerActor {
-    return { userId: user.userId, agencyId: user.agencyId, branchId: user.branchId ?? bookingBranchId };
+    const { userId, agencyId, rights, refundLimit } = user;
+    return { userId, agencyId, rights, refundLimit, branchId: user.branchId ?? bookingBranchId };
   }
 
   /** Ledger entry for a change of what the customer has paid on this booking. */
@@ -420,6 +427,21 @@ export class BookingsService {
       'المبلغ المدفوع لا يمكن أن يتجاوز سعر الحجز',
       'Le montant payé ne peut pas dépasser le prix de la réservation',
     ));
+  }
+
+  /**
+   * Rights over a booking's price (phase 1, piece 3): only those who see
+   * costs may set or change one, and a discount (isDiscount) needs
+   * 'price.discount'. `price` is null when neither the price nor the cost changes.
+   */
+  private assertMayPrice(
+    user: AuthUser,
+    costChanged: boolean,
+    price: { amount: MoneyInput; cost: MoneyInput } | null,
+    before?: { amount: MoneyInput; paidAmount: MoneyInput },
+  ) {
+    if (costChanged) assertRight(user, 'booking.cost');
+    if (price && isDiscount(price, before)) assertRight(user, 'price.discount');
   }
 
   private async assertRefundWithinPaid(tx: Prisma.TransactionClient, booking: StoredBooking, refund: MoneyInput) {

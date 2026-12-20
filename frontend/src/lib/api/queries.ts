@@ -279,7 +279,7 @@ export const useFinanceOverview = (period: OverviewPeriod) =>
     placeholderData: keepPreviousData,
   });
 
-/** Money in and out between two days (agency admins only). */
+/** Money in and out between two days (the 'profit.view' right). */
 export const useFinanceReport = (from: string, to: string, enabled: boolean) =>
   useQuery({
     queryKey: [...queryKeys.finance, "report", from, to],

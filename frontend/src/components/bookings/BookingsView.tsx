@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { CalendarCheck, Download, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
-import { useSessionUser } from "@/components/shell/SessionContext";
+import { useCan } from "@/components/shell/SessionContext";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api/client";
-import { isAgencyAdmin, useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
+import { useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
@@ -76,7 +76,8 @@ const NO_FILTERS: Partial<BookingListParams> = { search: "", type: "", status: "
 export function BookingsView() {
   const t = useTranslations("bookings");
   const common = useTranslations("common");
-  const admin = isAgencyAdmin(useSessionUser());
+  const can = useCan();
+  const mayDelete = can("record.delete");
   const run = useApiAction();
   const invalidate = useInvalidate();
   const [params, setParams] = useListParams();
@@ -195,9 +196,11 @@ export function BookingsView() {
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-            {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
-          </Button>
+          {can("list.export") && (
+            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+              {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
+            </Button>
+          )}
           <Button onClick={() => setFormTarget({ kind: "create" })} aria-keyshortcuts="F2">
             <Plus aria-hidden /> {t("new")} (F2)
           </Button>
@@ -228,7 +231,7 @@ export function BookingsView() {
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void cancelSelected()}>
                 {t("bulk.cancel")}
               </Button>
-              {admin && (
+              {mayDelete && (
                 <Button variant="destructive" size="sm" disabled={busy} onClick={deleteSelected}>
                   {common("delete")}
                 </Button>
@@ -249,7 +252,7 @@ export function BookingsView() {
           onPrint={setPrinting}
           onStatus={(booking, status) => void changeStatus(booking, status)}
           onCancel={setCancelling}
-          onDelete={admin ? (booking) => setDeleting([booking]) : undefined}
+          onDelete={mayDelete ? (booking) => setDeleting([booking]) : undefined}
         />
 
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}

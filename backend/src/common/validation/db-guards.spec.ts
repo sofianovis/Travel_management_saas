@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Role } from '../auth/roles.js';
+import { RIGHTS } from '../auth/rights.js';
 import { LANGUAGES } from '../../auth/dto/language.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
@@ -40,12 +41,14 @@ const EXPECTED: Record<string, readonly string[]> = {
   TillShift_status_check: [SHIFT_OPEN, SHIFT_CLOSED],
   StoredFile_purpose_check: FILE_PURPOSES,
   FinanceTransaction_source_check: LEDGER_SOURCES,
+  // Phase 1, piece 3: `rights <@ ARRAY[...]`.
+  User_rights_check: RIGHTS,
 };
 const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
 /** Passport and national numbers, stored clean (phase 1, piece 2). */
 const DOCUMENT_CHECKS = ['Customer_passport_check', 'Customer_nin_check'];
 /** Rules that are not a list of values: e2e covers them. */
-const OTHER_CHECKS = ['Branch_main_open_check'];
+const OTHER_CHECKS = ['Branch_main_open_check', 'User_refundLimit_check'];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */
 function checksInMigrations(): Map<string, string> {
@@ -59,8 +62,9 @@ function checksInMigrations(): Map<string, string> {
   return checks;
 }
 
+/** The values of `IN (...)`, or of `<@ ARRAY[...]` for a list column. */
 const listIn = (expr: string) => {
-  const inner = /IN \(([^)]*)\)/.exec(expr)?.[1] ?? '';
+  const inner = /IN \(([^)]*)\)|ARRAY\[([^\]]*)\]/.exec(expr)?.slice(1).find(Boolean) ?? '';
   return [...inner.matchAll(/'((?:[^']|'')*)'/g)].map((m) => m[1].replace(/''/g, "'"));
 };
 

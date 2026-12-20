@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { isAgencyAdmin } from './roles.js';
+import { can } from './rights.js';
 import type { AuthUser } from './auth-user.js';
 import { later } from '../i18n/language.js';
 
@@ -21,6 +22,8 @@ import { later } from '../i18n/language.js';
 export interface ReadScope {
   agencyId: string;
   branchId?: string;
+  /** Only the rows this user wrote (journal entries, see journalScope). */
+  createdById?: string;
 }
 
 const NO_BRANCH = later(
@@ -54,7 +57,22 @@ export function writeBranch(user: AuthUser, requested?: string | null): string |
   return ownBranch(user);
 }
 
+/**
+ * The part of the money journal a request may see: readScope, narrowed to
+ * the entries the user wrote unless they have the 'journal.all' right
+ * (phase 1, piece 3). Applies to the finance list, its totals, the
+ * dashboard's money and the report alike.
+ */
+export function journalScope(user: AuthUser, requested?: string | null): ReadScope {
+  const scope = readScope(user, requested);
+  return can(user, 'journal.all') ? scope : { ...scope, createdById: user.userId };
+}
+
 /** Prisma `where` fragment for a ReadScope. */
 export function scopeWhere(scope: ReadScope) {
-  return { agencyId: scope.agencyId, ...(scope.branchId ? { branchId: scope.branchId } : {}) };
+  return {
+    agencyId: scope.agencyId,
+    ...(scope.branchId ? { branchId: scope.branchId } : {}),
+    ...(scope.createdById ? { createdById: scope.createdById } : {}),
+  };
 }

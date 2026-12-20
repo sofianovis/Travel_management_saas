@@ -1,4 +1,4 @@
-import { BOOKING_TYPE_NAMES, paymentStatusOf, periodRange } from './booking-rules.js';
+import { BOOKING_TYPE_NAMES, isDiscount, paymentStatusOf, periodRange } from './booking-rules.js';
 import { BOOKING_TYPES } from './dto/booking.dto.js';
 
 describe('paymentStatusOf', () => {
@@ -36,4 +36,17 @@ describe('periodRange', () => {
 
 it('every booking type has an Arabic name for the ledger', () => {
   expect(Object.keys(BOOKING_TYPE_NAMES).sort()).toEqual([...BOOKING_TYPES].sort());
+});
+
+describe('isDiscount (the price.discount right)', () => {
+  it.each([
+    ['a price above its cost', { amount: 1500, cost: 1200 }, undefined, false],
+    ['a price at cost', { amount: 1200, cost: 1200 }, undefined, false],
+    ['a price below cost', { amount: 1199.99, cost: 1200 }, undefined, true],
+    ['a lower price, nothing paid yet', { amount: 1300, cost: 1200 }, { amount: 1500, paidAmount: 0 }, false],
+    ['a lower price once money was paid', { amount: 1400, cost: 1200 }, { amount: 1500, paidAmount: 100 }, true],
+    ['a higher price once money was paid', { amount: 1600, cost: 1200 }, { amount: 1500, paidAmount: 100 }, false],
+  ])('%s', (_label, price, before, expected) => {
+    expect(isDiscount(price, before)).toBe(expected);
+  });
 });
