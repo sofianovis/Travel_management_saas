@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
 import { FinanceReportsService } from './finance-reports.service.js';
+import { ProfitReportService } from './profit-report.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
@@ -12,6 +13,7 @@ import {
   FinanceReportQueryDto,
   FinanceStatsQueryDto,
   ListFinanceQueryDto,
+  ProfitReportQueryDto,
   SettleFinanceDto,
   UpdateFinanceDto,
   VoidFinanceDto,
@@ -28,6 +30,7 @@ export class FinanceController {
   constructor(
     private readonly service: FinanceService,
     private readonly reports: FinanceReportsService,
+    private readonly profitReport: ProfitReportService,
   ) {}
 
   @Post()
@@ -76,6 +79,17 @@ export class FinanceController {
   @Get('report')
   report(@Query() query: FinanceReportQueryDto, @CurrentUser() user: AuthUser) {
     return this.reports.report(journalScope(user, query.branchId), query);
+  }
+
+  /**
+   * Sales, costs and profit of the bookings made in a period, then the
+   * period's result after the agency's expenses (phase 1, piece 4). The whole
+   * branch's numbers (readScope): see ProfitReportService.
+   */
+  @Needs('profit.view')
+  @Get('profits')
+  profits(@Query() query: ProfitReportQueryDto, @CurrentUser() user: AuthUser) {
+    return this.profitReport.report(readScope(user, query.branchId), query);
   }
 
   // --- One entry ---

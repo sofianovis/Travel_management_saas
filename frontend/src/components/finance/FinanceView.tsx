@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
-import { Download, HandCoins, Landmark, PieChart, Plus, Vault } from "lucide-react";
+import { Download, HandCoins, Landmark, PieChart, Plus, TrendingUp, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { Pagination } from "@/components/data/Pagination";
 import { useCan } from "@/components/shell/SessionContext";
@@ -117,9 +118,16 @@ export function FinanceView() {
             <Vault aria-hidden /> {t("buttons.shift")}
           </Button>
           {can("profit.view") && (
-            <Button variant="outline" onClick={() => setDialog({ kind: "report" })}>
-              <PieChart aria-hidden /> {t("buttons.report")}
-            </Button>
+            <>
+              <Button variant="outline" asChild>
+                <Link href="/finance/profits">
+                  <TrendingUp aria-hidden /> {t("buttons.profits")}
+                </Link>
+              </Button>
+              <Button variant="outline" onClick={() => setDialog({ kind: "report" })}>
+                <PieChart aria-hidden /> {t("buttons.report")}
+              </Button>
+            </>
           )}
           {can("list.export") && (
             <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>

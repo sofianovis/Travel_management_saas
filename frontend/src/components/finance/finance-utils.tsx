@@ -9,6 +9,17 @@ import { notesIn } from "@/lib/notes";
 import { cn } from "cn";
 
 /** What money changing on this page touches: the ledger, shifts, the bookings it pays, and customers' payment history. */
+/** Ready-made periods of the reports, from today's date in Algeria. */
+export function reportPeriods(today: string) {
+  const month = `${today.slice(0, 7)}-01`;
+  const lastMonthEnd = new Date(Date.parse(month) - 86_400_000).toISOString().slice(0, 10);
+  return [
+    { key: "thisMonth", from: month, to: today },
+    { key: "lastMonth", from: `${lastMonthEnd.slice(0, 7)}-01`, to: lastMonthEnd },
+    { key: "thisYear", from: `${today.slice(0, 4)}-01-01`, to: today },
+  ] as const;
+}
+
 export const FINANCE_KEYS = [...MONEY_KEYS, queryKeys.bookings, queryKeys.umrah, [...queryKeys.customers, "detail"]];
 
 const STATUS_STYLE: Record<TransactionStatus, string> = {

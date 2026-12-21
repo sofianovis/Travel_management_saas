@@ -48,6 +48,8 @@ import type {
   TransactionType,
   Hotel,
   Page,
+  ProfitGroup,
+  ProfitReport,
   ShiftSummary,
   StaffUser,
   UserTask,
@@ -284,6 +286,15 @@ export const useFinanceReport = (from: string, to: string, enabled: boolean) =>
   useQuery({
     queryKey: [...queryKeys.finance, "report", from, to],
     queryFn: () => api.get<FinanceReport>("/finance/report", { query: { from, to } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+
+/** The profit report of a period (phase 1, piece 4). */
+export const useProfitReport = (from: string, to: string, groupBy: ProfitGroup, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "profits", from, to, groupBy],
+    queryFn: () => api.get<ProfitReport>("/finance/profits", { query: { from, to, groupBy } }),
     enabled,
     placeholderData: keepPreviousData,
   });

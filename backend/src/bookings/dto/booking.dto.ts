@@ -119,6 +119,13 @@ export class CancelBookingDto {
 
   /** How the refund is paid out; the booking's own method when left out. */
   @OptionalChoice(PAYMENT_METHODS) method?: string | null;
+
+  /**
+   * What the supplier kept (phase 1, piece 4). It becomes the cancelled
+   * booking's cost, so the profit report sets it against the fee kept.
+   * Left out, the cost stays as entered. Needs 'booking.cost'.
+   */
+  @OptionalAmount(later('ما احتفظ به المورد', 'Montant retenu par le fournisseur')) supplierKept?: number;
 }
 
 /** `GET /bookings`: one page of the bookings the caller may see. */

@@ -64,6 +64,8 @@ export const TRANSACTION_TYPES = ["income", "expense"] as const;
 export const TRANSACTION_STATUSES = ["confirmed", "pending", "bounced", "voided"] as const;
 export const INCOME_CATEGORIES = ["flight_sales", "hotel_sales", "visa_sales", "transport_sales", "umrah_sales", "other_income"] as const;
 export const EXPENSE_CATEGORIES = ["supplier_payments", "operating_costs", "salaries", "marketing", "refunds", "other_expense"] as const;
+/** How the profit report's table is split (GET /finance/profits). */
+export const PROFIT_GROUPS = ["service", "package", "employee", "branch"] as const;
 /** Sorting of the ledger table, and the dashboard's periods. */
 export const TRANSACTION_SORTS = ["date", "amount"] as const;
 export const OVERVIEW_PERIODS = ["all", "month", "week", "today"] as const;

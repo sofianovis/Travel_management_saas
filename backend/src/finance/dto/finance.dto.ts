@@ -14,6 +14,7 @@ import {
 } from '../../common/validation/fields.js';
 import { OVERVIEW_PERIODS, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES, type OverviewPeriod } from '../finance-rules.js';
 import { later } from '../../common/i18n/language.js';
+import { PROFIT_GROUPS, type ProfitGroup } from '../profit-rules.js';
 
 /** Statuses a new entry may ask for; the others have their own requests. */
 export const NEW_TRANSACTION_STATUSES = ['confirmed', 'pending'] as const;
@@ -136,6 +137,11 @@ export class ListFinanceQueryDto extends PageQueryDto {
 export class FinanceReportQueryDto extends FinanceStatsQueryDto {
   @Trim() @CalendarDate() from: string;
   @Trim() @CalendarDate() to: string;
+}
+
+/** `GET /finance/profits`: bookings made between two days (both included), split by `groupBy`. */
+export class ProfitReportQueryDto extends FinanceReportQueryDto {
+  @OptionalRequiredChoice(PROFIT_GROUPS) groupBy?: ProfitGroup;
 }
 
 /** `GET /finance/overview`: the dashboard's money. */

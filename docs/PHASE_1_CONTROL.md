@@ -1,6 +1,6 @@
 # Phase 1: control
 
-Detailed plan, 2026-12-20. Pieces 1 and 2 are built (2026-12-20); the others are not started.
+Detailed plan, 2026-12-20. Pieces 1 to 4 are built (2026-12-20 and 21); the others are not started.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md).
 
 **Goal:** an owner can give the program to employees without being present:
@@ -188,6 +188,33 @@ the result of the period.
 **Limits for now:** Umrah costs are estimates per pilgrim, and the cost of a pilgrim
 who withdraws is not known. Real costs per trip come in phase 2, supplier accounts
 in phase 3.
+
+**Done (2026-12-21)**
+- Sales count the bookings made in the period (by day, Algiers time), whatever
+  their travel date: confirmed ones at their price, paid or not; cancelled ones at
+  what the agency kept (paid minus refunded). Bookings still pending are not
+  counted; a note gives their number and amount.
+- Umrah: sales are the travellers' prices plus the fees kept on withdrawals; the
+  cost is the programme's flight, hotel and visa costs per pilgrim, times the
+  pilgrims still on the booking. A programme without costs makes its bookings
+  "without cost".
+- Cancelling: those who see costs are asked what the supplier kept, and it becomes
+  the cancelled booking's cost (no change to the database). The form proposes the
+  booking's cost, or 0 if it was still pending. Without an answer (bulk cancel, or
+  staff who do not see costs), a pending booking costs 0 and a confirmed one keeps
+  its cost, so the profit is never overstated. The activity log records the amount.
+- Without cost: confirmed bookings with a cost of 0, counted on each line; the 50
+  largest are named, with a link to complete them.
+- Result = gross profit + income entered outside bookings − the agency's expenses
+  (operating costs, salaries, marketing, other expenses, refunds not tied to a
+  booking). Supplier payments are shown with their total, not deducted. A booking's
+  own payments and refunds are already in its sales.
+- Who sees it: the right "see profits", for their whole branch (not only their own
+  entries). A branch manager sees the Umrah bookings their branch made, not the
+  whole programme, which settles the note in decision 3. An admin picks the branch
+  at the top of the page.
+- Printing in Arabic or French, like the finance report. Server: `GET
+  /finance/profits?from&to&groupBy`.
 
 ## 5. Complete documents
 

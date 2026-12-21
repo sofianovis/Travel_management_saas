@@ -60,6 +60,10 @@ export default {
     byMethod: "حسب طريقة الدفع",
     method: "الطريقة",
   },
+  profits: {
+    title: "تقرير الأرباح",
+    groupedBy: "حسب: {group}",
+  },
   umrah: {
     airline: "الخطوط الجوية",
     guide: "مشرف الرحلة",

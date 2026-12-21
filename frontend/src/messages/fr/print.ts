@@ -63,6 +63,10 @@ export default {
     byMethod: "Par mode de paiement",
     method: "Mode",
   },
+  profits: {
+    title: "Rapport des bénéfices",
+    groupedBy: "Par : {group}",
+  },
   umrah: {
     airline: "Compagnie aérienne",
     guide: "Accompagnateur",

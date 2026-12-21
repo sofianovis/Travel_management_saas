@@ -100,6 +100,8 @@ export default {
     pending: "Dont {amount} à encaisser : pour le rembourser, enregistrez d’abord le résultat du chèque dans les finances.",
     submit: "Confirmer l’annulation",
     done: "Réservation {reference} annulée",
+    supplierKept: "Montant gardé par le fournisseur (DA)",
+    supplierKeptHelp: "Il devient le coût de cette réservation annulée dans le rapport des bénéfices. Mettez 0 si le fournisseur vous a tout rendu.",
   },
   form: {
     create: "Nouvelle réservation",

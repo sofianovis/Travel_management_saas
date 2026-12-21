@@ -12,18 +12,8 @@ import type { FinanceReport, TransactionType } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
+import { reportPeriods } from "./finance-utils";
 import { ReportPrint } from "./ReportPrint";
-
-/** Ready-made periods, from today's date in Algeria. */
-function presets(today: string) {
-  const month = `${today.slice(0, 7)}-01`;
-  const lastMonthEnd = new Date(Date.parse(month) - 86_400_000).toISOString().slice(0, 10);
-  return [
-    { key: "thisMonth", from: month, to: today },
-    { key: "lastMonth", from: `${lastMonthEnd.slice(0, 7)}-01`, to: lastMonthEnd },
-    { key: "thisYear", from: `${today.slice(0, 4)}-01-01`, to: today },
-  ] as const;
-}
 
 /** Cash report for agency admins: money in and out over a period, by category and by payment method. */
 export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -37,7 +27,7 @@ export function ReportDialog({ open, onClose }: { open: boolean; onClose: () => 
 function Report() {
   const t = useTranslations("finance.report");
   const finance = useTranslations("finance");
-  const periods = presets(businessToday());
+  const periods = reportPeriods(businessToday());
   const [{ from, to }, setPeriod] = useState<{ from: string; to: string }>(periods[0]);
   const [printing, setPrinting] = useState(false);
   const valid = from !== "" && to !== "" && from <= to;

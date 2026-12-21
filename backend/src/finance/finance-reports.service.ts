@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
@@ -6,8 +6,7 @@ import { ZERO } from '../common/money.js';
 import { addDays, businessDate, dateOnly } from '../common/dates.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
 import type { FinanceReportQueryDto } from './dto/finance.dto.js';
-import { balancesOf, COUNTED, periodStart, REFUND_CATEGORY, totalsOf, type OverviewPeriod } from './finance-rules.js';
-import { say } from '../common/i18n/language.js';
+import { assertPeriod, balancesOf, COUNTED, periodStart, REFUND_CATEGORY, totalsOf, type OverviewPeriod } from './finance-rules.js';
 
 const TOP_CUSTOMERS = 3;
 const RECENT_ENTRIES = 4;
@@ -45,10 +44,7 @@ export class FinanceReportsService {
 
   /** Money in and out between two days, by category and by payment method. */
   async report(scope: ReadScope, { from, to }: Pick<FinanceReportQueryDto, 'from' | 'to'>) {
-    if (to < from) throw new BadRequestException(say(
-      'تاريخ النهاية لا يمكن أن يسبق تاريخ البداية',
-      'La date de fin ne peut pas précéder la date de début',
-    ));
+    assertPeriod(from, to);
     const where = { ...scopeWhere(scope), ...COUNTED, countedOn: { gte: dateOnly(from), lte: dateOnly(to) } };
     const [categories, methods] = await Promise.all([
       this.prisma.financeTransaction.groupBy({

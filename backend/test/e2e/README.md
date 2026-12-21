@@ -13,6 +13,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `permanent-ledger.e2e-spec.ts` | The database refuses to delete or rewrite the journal; old and new values in the activity log |
 | `money-and-dates.e2e-spec.ts` | Exact centimes, `YYYY-MM-DD` dates, database CHECK guards |
 | `staff-rights.e2e-spec.ts` | Rights per staff member: role defaults and custom lists, live changes, the daily refund limit (split and parallel refunds), hidden costs, discounts, own-entries journal, exports logged, database CHECKs |
+| `profits.e2e-spec.ts` | The profit report: sales and costs of the bookings made in a period by service, programme, employee or branch; cancelled bookings (fee kept against what the supplier kept); bookings without a cost named; other income, expenses and supplier payments; branch scope and the right |
 | `customer-duplicates.e2e-spec.ts` | One customer per passport and national number in an agency, whatever the spelling; the check while typing; the database refuses too |
 | `records.e2e-spec.ts` | Create/update/delete contracts of customers, bookings, finance entries and settings |
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |

@@ -106,3 +106,11 @@ export function periodStart(period: OverviewPeriod, today: string): string | und
   if (period === 'month') return `${today.slice(0, 7)}-01`;
   return addDays(today, -new Date(`${today}T00:00:00Z`).getUTCDay());
 }
+
+/** A report's period, both days included: it may not end before it starts. */
+export function assertPeriod(from: string, to: string) {
+  if (to < from) throw new BadRequestException(say(
+    'تاريخ النهاية لا يمكن أن يسبق تاريخ البداية',
+    'La date de fin ne peut pas précéder la date de début',
+  ));
+}

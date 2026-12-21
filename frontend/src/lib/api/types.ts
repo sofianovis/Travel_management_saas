@@ -29,6 +29,7 @@ export type TransactionType = ValueOf<typeof V.TRANSACTION_TYPES>;
 export type TransactionStatus = ValueOf<typeof V.TRANSACTION_STATUSES>;
 export type TransactionCategory = ValueOf<typeof V.INCOME_CATEGORIES> | ValueOf<typeof V.EXPENSE_CATEGORIES>;
 export type TransactionSort = ValueOf<typeof V.TRANSACTION_SORTS>;
+export type ProfitGroup = ValueOf<typeof V.PROFIT_GROUPS>;
 export type OverviewPeriod = ValueOf<typeof V.OVERVIEW_PERIODS>;
 export type LedgerSource = ValueOf<typeof V.LEDGER_SOURCES>;
 export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
@@ -375,6 +376,41 @@ export interface FinanceReport extends FinanceTotals {
   to: DateOnly;
   categories: Array<{ type: TransactionType; category: TransactionCategory; amount: number; count: number }>;
   methods: Array<{ method: PaymentMethod } & FinanceTotals>;
+}
+
+/** One line of the profit report; `key` is null for "other services", "unknown" or "no branch". */
+export interface ProfitLine {
+  key: string | null;
+  /** Programme, employee or branch name; services are named by the page. */
+  label?: string | null;
+  bookings: number;
+  sales: number;
+  costs: number;
+  profit: number;
+  withoutCost: number;
+}
+
+/** GET /finance/profits: what the bookings made in a period sold and cost, then the period's result. */
+export interface ProfitReport {
+  from: DateOnly;
+  to: DateOnly;
+  groupBy: ProfitGroup;
+  lines: ProfitLine[];
+  total: ProfitLine;
+  /** Bookings without a cost: all counted, the largest named. */
+  withoutCost: {
+    count: number;
+    bookings: Array<{ kind: "booking" | "umrah"; id: string; reference: string; customerName: string; service: BookingType | "umrah"; packageId: string | null; sales: number }>;
+  };
+  /** Bookings not confirmed yet, so not counted. */
+  pending: { count: number; amount: number };
+  /** Income typed on the finance page, outside bookings. */
+  otherIncome: { amount: number; categories: Array<{ category: TransactionCategory; amount: number; count: number }> };
+  /** Expenses taken from the profit. */
+  expenses: { amount: number; categories: Array<{ category: TransactionCategory; amount: number; count: number }> };
+  /** Shown, not taken: their cost is already in the bookings. */
+  supplierPayments: { amount: number; count: number };
+  result: number;
 }
 
 /** GET /finance/debts: a booking with money still due, general or Umrah. */

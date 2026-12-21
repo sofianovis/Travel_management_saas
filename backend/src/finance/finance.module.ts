@@ -4,11 +4,12 @@ import { FinanceService } from './finance.service.js';
 import { FinanceReportsService } from './finance-reports.service.js';
 import { FinanceController } from './finance.controller.js';
 import { LedgerService } from './ledger.service.js';
+import { ProfitReportService } from './profit-report.service.js';
 
 @Module({
   imports: [ActivityModule],
   controllers: [FinanceController],
-  providers: [FinanceService, FinanceReportsService, LedgerService],
+  providers: [FinanceService, FinanceReportsService, ProfitReportService, LedgerService],
   // LedgerService is the only writer of automatic entries (bookings, Umrah).
   exports: [LedgerService],
 })

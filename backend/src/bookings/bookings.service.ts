@@ -254,22 +254,32 @@ export class BookingsService {
    * Cancels a booking. `refundAmount` (0 to all that was paid) goes back to
    * the customer through the ledger; the rest stays paid as a cancellation
    * fee (decided 2026-12-15).
+   *
+   * What the cancellation cost the agency becomes the booking's cost, for the
+   * profit report (piece 4): `supplierKept` when given; otherwise nothing for
+   * a booking still pending, never confirmed with the supplier, while a
+   * confirmed one keeps its cost, so the profit is never overstated.
    */
   async cancel(id: string, dto: CancelBookingDto, scope: ReadScope, user: AuthUser) {
-    const booking = await this.prisma.$transaction(async (tx) => {
+    if (dto.supplierKept !== undefined) assertRight(user, 'booking.cost');
+    const { booking, kept } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, scope);
       if (existing.status === 'cancelled') throw new ConflictException(say('الحجز ملغى من قبل', 'La réservation est déjà annulée'));
       await this.assertRefundWithinPaid(tx, existing, dto.refundAmount);
       const method = dto.method ?? existing.paymentMethod;
-      return this.settle(tx, existing, existing.paidAmount.minus(dto.refundAmount), method, user, { status: 'cancelled' });
+      const kept = dto.supplierKept ?? (existing.status === 'pending' ? 0 : undefined);
+      const changes = kept === undefined ? { status: 'cancelled' } : { status: 'cancelled', cost: kept };
+      return { booking: await this.settle(tx, existing, existing.paidAmount.minus(dto.refundAmount), method, user, changes), kept };
     });
     this.logActivity(
       user.userId, user.agencyId, booking.branchId, 'إلغاء حجز',
-      () =>
-        say(
-          `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج`,
-          `Réservation ${booking.reference} annulée (${booking.customerName}), remboursé : ${dto.refundAmount} DA`,
-        ),
+      () => {
+        const keptText = kept === undefined ? '' : say(`، احتفظ المورد بـ ${kept} د.ج`, `, retenu par le fournisseur : ${kept} DA`);
+        return say(
+          `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج${keptText}`,
+          `Réservation ${booking.reference} annulée (${booking.customerName}), remboursé : ${dto.refundAmount} DA${keptText}`,
+        );
+      },
     );
     return booking;
   }
@@ -335,7 +345,7 @@ export class BookingsService {
     paidAmount: MoneyInput,
     method: string | null,
     user: AuthUser,
-    changes: { status?: string } = {},
+    changes: { status?: string; cost?: MoneyInput } = {},
     note?: string | null,
   ) {
     const updated = await tx.generalBooking.update({
