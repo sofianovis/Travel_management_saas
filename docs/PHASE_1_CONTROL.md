@@ -1,7 +1,7 @@
 # Phase 1: control
 
-Detailed plan, 2026-12-20. Pieces 1 to 5 and 7 are built (2026-12-20 to 22); piece 6
-waits for an email service and a domain name.
+Detailed plan, 2026-12-20. All seven pieces are built (2026-12-20 to 22). Piece 6
+sends real emails once an email service is set up (decision 5).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md).
 
 **Goal:** an owner can give the program to employees without being present:
@@ -17,7 +17,7 @@ Seven pieces, each built, tested, shown and committed before the next one.
 | 3 | Rights per employee (**done**) | large | yes |
 | 4 | Profit report (**done**) | medium | no |
 | 5 | Complete documents (**done**) | medium | yes |
-| 6 | Password reset by email | medium | yes |
+| 6 | Password reset by email (**done**) | medium | yes |
 | 7 | Two-step sign-in (**done**) | medium | yes |
 
 Pieces 6 and 7 come last: they are only needed before going online.
@@ -270,6 +270,36 @@ messages go to a test mailbox and nothing is really sent.
 
 New dependency: `nodemailer`.
 
+**Done (2026-12-22)**
+- "Forgot password?" on the sign-in page opens a page that asks for the
+  address. The answer is the same whether an account uses it or not, and comes
+  at once: the email is prepared after the answer, so the time taken does not
+  tell either. Inactive accounts get nothing.
+- The email, in the account's saved language (else the page's), has a button
+  and the link written out. The link works once, for 30 minutes; a new request
+  replaces the older link, and so does a password changed another way (by the
+  person, or by an admin from Staff).
+- The link opens "New password": the password twice, then back to sign-in.
+  All the person's sign-ins end, the change is written in the activity log,
+  and a second email says the password was changed, with the day and time in
+  Algiers, and whom to contact if it was not them. Two-step sign-in, when on,
+  is still asked at the next sign-in.
+- Protection: 3 requests per hour per email address, plus the general limit
+  per connection (30 requests in 15 minutes). The secret is after "#" in the link, so it never reaches a server
+  log, and the page removes it from the address bar at once; only its
+  fingerprint (SHA-256) is stored. The site address in emails comes from
+  `APP_URL`, never from the request.
+- Email settings (`backend/.env.example`, `infrastructure/.env.example`):
+  - On your computer: Mailpit, the test mailbox added to `docker-compose.yml`
+    and `start.bat`, catches every email at http://localhost:8025. Nothing
+    leaves the computer. Without `SMTP_URL`, emails are written as files in
+    `backend/mail-outbox/` (the tests read them this way).
+  - In production: off until `SMTP_URL`, `MAIL_FROM` and `APP_URL` are set
+    (infrastructure/README.md); until then the page says to ask the agency
+    admin, as before.
+- Code in `backend/src/auth/password-reset/` and `backend/src/mail/`;
+  `nodemailer` 10.6.4. Migration `20261229000000_password_reset`.
+
 ## 7. Two-step sign-in
 
 - After the password, a 6-digit code from a phone app such as Google Authenticator.
@@ -324,6 +354,6 @@ New dependency: a small library that draws the QR code.
 | 2 | Can an employee see the cost of a booking? | Yes: they usually buy the ticket themselves |
 | 3 | Can a branch manager see profits? | Yes; note that a programme's Umrah profit covers all branches |
 | 4 | Support phone number to display | Yours to give; until then 0555-00-00-00 stays (`SUPPORT_PHONE` in `frontend/src/lib/config.ts`) |
-| 5 | Email service and domain name | Not now; needed for piece 6 to send real messages |
+| 5 | Email service and domain name | Not now. Piece 6 is ready: fill `SMTP_URL`, `MAIL_FROM` and `APP_URL` on the server to turn it on |
 | 6 | How are owners pushed to turn on two-step sign-in? | Decided: a note in Settings > My account only |
 | 7 | Who helps an owner who lost phone and recovery codes? | Decided: the platform admin, from the agency's row, logged |

@@ -58,6 +58,18 @@ request bodies are not logged, because they contain customer data.
 **Monitoring.** `/api/health/ready` answers 200 when the database and the files
 folder work, and 503 otherwise. Point an uptime service at it on the VPS.
 
+## Email ("forgot password")
+
+Off until an email service is set up: the sign-in page then says to ask the
+agency admin, as before. To turn it on, fill `SMTP_URL`, `MAIL_FROM` and
+`APP_URL` in `.env` (examples in `.env.example`), then
+`docker compose up -d`. The API refuses to start if one of the three is
+missing once `SMTP_URL` is set.
+
+The provider must have verified the domain of `MAIL_FROM` (its SPF and DKIM
+records, added at your domain registrar), or the emails land in spam. To
+check: "Forgot password?" on the sign-in page, with your own address.
+
 ## Backups
 
 Each backup is a folder `backups/<date>T<time>/` holding the database and the

@@ -60,5 +60,11 @@ export const AuthThrottlerModule = ThrottlerModule.forRoot({
  */
 export const CODE_LIMIT = { account: { ttl: 15 * MINUTE, limit: 5, getTracker: (req: Record<string, any>) => `code|${accountOf(req)}` } };
 
+/**
+ * "Forgot password": 3 links per hour per address, from any IP, so that
+ * nobody can flood someone's mailbox (the per-IP limit applies as well).
+ */
+export const RESET_LIMIT = { account: { ttl: 60 * MINUTE, limit: 3, getTracker: (req: Record<string, any>) => `reset|${accountOf(req)}` } };
+
 /** Registration creates an agency: a few per hour per IP is plenty. */
 export const REGISTER_LIMIT = { ip: { ttl: 60 * MINUTE, limit: 5 } };

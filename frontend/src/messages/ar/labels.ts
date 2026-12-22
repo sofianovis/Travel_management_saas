@@ -95,6 +95,7 @@ export default {
     staffDeactivated: "تعطيل موظف",
     staffReactivated: "إعادة تفعيل موظف",
     passwordChanged: "تغيير كلمة المرور",
+    passwordReset: "إعادة تعيين كلمة المرور",
     listExported: "تصدير قائمة",
     twoFactorOn: "تفعيل التحقق بخطوتين",
     twoFactorOff: "إيقاف التحقق بخطوتين",

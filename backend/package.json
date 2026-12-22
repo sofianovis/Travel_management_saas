@@ -42,6 +42,7 @@
     "dotenv": "^17.4.2",
     "helmet": "^9.0.0",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.4",
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pg": "^8.23.0",

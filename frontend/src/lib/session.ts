@@ -262,7 +262,8 @@ export async function stopImpersonation() {
  */
 export function safeNextPath(next: string | null | undefined): string {
   if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) return "/";
-  if (next.startsWith("/login") || next.startsWith("/register")) return "/";
+  // The pages for signed-out people: back to them after signing in makes no sense.
+  if (["/login", "/register", "/forgot-password", "/reset-password"].some((page) => next.startsWith(page))) return "/";
   return next;
 }
 

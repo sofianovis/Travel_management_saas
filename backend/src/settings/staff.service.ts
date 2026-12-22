@@ -169,7 +169,11 @@ export class StaffService {
       select: PUBLIC_USER_SELECT,
     });
     // A new password signs the account out everywhere (e.g. after a leak).
-    if (dto.password) await revokeUserSessions(this.prisma, id);
+    // It also makes an earlier "forgot password" link useless.
+    if (dto.password) {
+      await revokeUserSessions(this.prisma, id);
+      await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
+    }
 
     const changes = () => [
       updated.name !== target.name && say(`الاسم: ${updated.name}`, `nom : ${updated.name}`),

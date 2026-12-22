@@ -12,7 +12,7 @@
 ## 💻 التطوير محلياً
 
 1. انسخ `.env.example` إلى `.env` في الجذر وفي `backend/`، واملأ القيم.
-2. شغّل قاعدة البيانات: `docker compose up -d`
+2. شغّل قاعدة البيانات وصندوق البريد التجريبي: `docker compose up -d` (الرسائل التي يرسلها الخادم تظهر على http://localhost:8025 ولا تخرج من الجهاز)
 3. الخادم: `cd backend && npm ci && npx prisma generate && npm run db:migrate && npm run start:dev` (المنفذ 4000).
 4. الواجهة: `cd frontend && npm ci && npm run dev` ثم افتح http://localhost:3001
 

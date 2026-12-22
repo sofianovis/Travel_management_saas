@@ -48,7 +48,7 @@ const TICKET_EXPIRED = later(
   'Le délai de connexion est dépassé. Saisissez à nouveau votre mot de passe.',
 );
 
-const BCRYPT_COST = 10;
+export const BCRYPT_COST = 10;
 const INVALID_CREDENTIALS = later('البريد الإلكتروني أو كلمة المرور غير صحيحة', 'Adresse e-mail ou mot de passe incorrect');
 
 /** The user fields needed to issue a session. */
@@ -214,6 +214,8 @@ export class AuthService implements OnModuleInit {
 
     await this.prisma.user.update({ where: { id: caller.userId }, data: { password: await bcrypt.hash(newPassword, BCRYPT_COST) } });
     await this.refreshTokens.revokeOthers(caller.userId, refreshToken);
+    // A "forgot password" link asked for earlier must not set another one.
+    await this.prisma.passwordResetToken.deleteMany({ where: { userId: caller.userId } });
     this.activity.record(caller, 'تغيير كلمة المرور', later('غيّر كلمة مرور حسابه', 'A changé le mot de passe de son compte'));
   }
 

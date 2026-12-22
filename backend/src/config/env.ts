@@ -13,6 +13,16 @@ import { resolve } from 'node:path';
 
 export type NodeEnv = 'development' | 'production' | 'test';
 
+/**
+ * How emails leave (password reset links). `smtp`: a mail server, any
+ * provider (or Mailpit on a developer's computer). `outbox`: each email is
+ * written as a JSON file, never in production (tests; a computer without
+ * Mailpit). `appUrl`: the website's public address, for the links.
+ */
+export type MailSettings =
+  | { transport: 'smtp'; url: string; from: string; appUrl: string }
+  | { transport: 'outbox'; dir: string; from: string; appUrl: string };
+
 export interface Env {
   NODE_ENV: NodeEnv;
   PORT: number;
@@ -46,10 +56,14 @@ export interface Env {
   LOG_FORMAT: 'json' | 'pretty';
   /** Absolute path of the private folder holding uploaded files (never served statically). */
   FILES_DIR: string;
+  /** Sending emails; null in production until SMTP_URL is set: "forgot password" is then off. */
+  MAIL: MailSettings | null;
 }
 
 const MIN_JWT_SECRET_LENGTH = 32;
 const NODE_ENVS: readonly NodeEnv[] = ['development', 'production', 'test'];
+/** An origin such as https://app.example.com: no path, no trailing slash. */
+const ORIGIN_PATTERN = /^https?:\/\/[^/\s]+$/;
 /** Matches values like "900", "15m", "12h", "7d". */
 const DURATION_PATTERN = /^\d+[smhd]?$/;
 
@@ -115,7 +129,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
-  const badOrigins = corsOrigins.filter((origin) => !/^https?:\/\/[^/\s]+$/.test(origin));
+  const badOrigins = corsOrigins.filter((origin) => !ORIGIN_PATTERN.test(origin));
   if (badOrigins.length > 0) {
     problems.push(`CORS_ORIGINS entries must be origins like https://app.example.com (invalid: ${badOrigins.join(', ')})`);
   }
@@ -147,6 +161,29 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
   // Relative paths are resolved from the backend folder (the process cwd).
   const filesDir = resolve(value('FILES_DIR') ?? 'storage');
 
+  // Email. In production nothing is assumed: without SMTP_URL the
+  // "forgot password" feature stays off, and with it, the sender and the
+  // site's address must be given (a link must never point to a guess).
+  const production = nodeEnv === 'production';
+  const smtpUrl = value('SMTP_URL');
+  if (smtpUrl !== undefined && !/^smtps?:\/\/[^\s]+$/.test(smtpUrl)) {
+    problems.push('SMTP_URL must look like smtp://user:password@host:587 or smtps://user:password@host:465');
+  }
+  const mailFrom = value('MAIL_FROM') ?? (production ? undefined : 'Elnouzalaa <no-reply@localhost>');
+  const appUrl = value('APP_URL') ?? (production ? undefined : 'http://localhost:3001');
+  let mail: MailSettings | null = null;
+  if (smtpUrl !== undefined || !production) {
+    if (mailFrom === undefined) problems.push('MAIL_FROM is required with SMTP_URL (e.g. "Elnouzalaa <no-reply@your-domain.dz>")');
+    // "name@host" or "Name <name@host>".
+    else if (!/[^\s<>@]+@[^\s<>@]+>?$/.test(mailFrom)) problems.push(`MAIL_FROM must end with an email address (got "${mailFrom}")`);
+    if (appUrl === undefined) problems.push('APP_URL is required with SMTP_URL: the address of the website, e.g. https://app.your-domain.dz');
+    else if (!ORIGIN_PATTERN.test(appUrl)) problems.push(`APP_URL must be an address like https://app.example.com, without a path (got "${appUrl}")`);
+    mail =
+      smtpUrl !== undefined
+        ? { transport: 'smtp', url: smtpUrl, from: mailFrom!, appUrl: appUrl! }
+        : { transport: 'outbox', dir: resolve(value('MAIL_OUTBOX_DIR') ?? 'mail-outbox'), from: mailFrom!, appUrl: appUrl! };
+  }
+
   if (problems.length > 0) {
     throw new EnvValidationError(problems);
   }
@@ -166,6 +203,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     CORS_ORIGINS: corsOrigins,
     LOG_FORMAT: logFormat as Env['LOG_FORMAT'],
     FILES_DIR: filesDir,
+    MAIL: mail,
   };
 }
 

@@ -97,6 +97,7 @@ export default {
     staffDeactivated: "Compte désactivé",
     staffReactivated: "Compte réactivé",
     passwordChanged: "Mot de passe changé",
+    passwordReset: "Mot de passe réinitialisé",
     listExported: "Liste exportée",
     twoFactorOn: "Validation en deux étapes activée",
     twoFactorOff: "Validation en deux étapes désactivée",

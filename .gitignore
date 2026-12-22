@@ -29,6 +29,7 @@ coverage/
 # ------------------------------------------------------------------
 backend/uploads/
 backend/storage/
+backend/mail-outbox/
 backend/backups/
 *.db
 *.sqlite

@@ -30,9 +30,15 @@ export const later =
   () =>
     say(ar, fr);
 
+/** Runs `fn` with its texts in `language` (e.g. an email, written in the account's language). */
+export const inLanguage = <T>(language: Language, fn: () => T): T => requestLanguage.run(language, fn);
+
+/** The language of the request under way (Arabic outside a request). */
+export const currentLanguage = (): Language => requestLanguage.getStore() ?? 'ar';
+
 export const inBoth = (text: Text): Record<Language, string> => ({
-  ar: requestLanguage.run('ar', text),
-  fr: requestLanguage.run('fr', text),
+  ar: inLanguage('ar', text),
+  fr: inLanguage('fr', text),
 });
 
 /** Express middleware: the rest of the request runs in the caller's language. */

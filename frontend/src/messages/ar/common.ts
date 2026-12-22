@@ -4,7 +4,11 @@ export default {
   defaultTitle: "منصة النزلاء - لوحة تحكم وكالة السفر",
   description: "نظام إدارة وكالات السفر والسياحة - Elnouzalaa SaaS",
   /** Browser tab titles that are not also a menu entry. */
-  titles: { package: "برنامج عمرة", profits: "الأرباح", lookups: "البيانات المرجعية", login: "تسجيل الدخول", register: "تسجيل وكالة جديدة" },
+  titles: { package: "برنامج عمرة", profits: "الأرباح", lookups: "البيانات المرجعية", login: "تسجيل الدخول",
+    register: "تسجيل وكالة جديدة",
+    forgotPassword: "نسيت كلمة المرور",
+    resetPassword: "كلمة مرور جديدة",
+  },
   money: "{amount} دج",
   comma: "، ",
   percent: "{value}%",

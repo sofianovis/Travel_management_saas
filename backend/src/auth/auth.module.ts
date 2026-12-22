@@ -11,11 +11,14 @@ import { RefreshTokensService } from './refresh-tokens.service.js';
 import { env } from '../config/env.js';
 import { AuthThrottlerModule } from './auth-throttle.js';
 import { TwoFactorService } from './two-factor/two-factor.service.js';
+import { MailModule } from '../mail/mail.module.js';
+import { PasswordResetService } from './password-reset/password-reset.service.js';
 
 @Module({
   imports: [
     PassportModule,
     ActivityModule,
+    MailModule,
     AuthThrottlerModule,
     // registerAsync: the secret is read when the module is instantiated,
     // after main.ts has validated the environment, never at import time.
@@ -27,7 +30,7 @@ import { TwoFactorService } from './two-factor/two-factor.service.js';
     }),
   ],
   controllers: [AuthController, SessionController, AccountController],
-  providers: [AuthService, JwtStrategy, RefreshTokensService, TwoFactorService],
+  providers: [AuthService, JwtStrategy, RefreshTokensService, TwoFactorService, PasswordResetService],
   // JwtModule is exported so other modules (e.g. system-admin impersonation)
   // sign tokens with the same, single source of configuration.
   exports: [AuthService, JwtModule],

@@ -26,6 +26,7 @@ describe('parseEnv', () => {
       CORS_ORIGINS: ['http://localhost:3000', 'http://localhost:3001'],
       LOG_FORMAT: 'pretty',
       FILES_DIR: resolve('storage'),
+      MAIL: { transport: 'outbox', dir: resolve('mail-outbox'), from: 'Elnouzalaa <no-reply@localhost>', appUrl: 'http://localhost:3001' },
     });
   });
 
@@ -59,6 +60,27 @@ describe('parseEnv', () => {
 
   it('rejects a short JWT_SECRET', () => {
     expect(() => parseEnv({ ...VALID, JWT_SECRET: 'SUPER_SECRET_KEY_123' })).toThrow(/at least 32/);
+  });
+
+  it('email: files outside production, off in production until SMTP_URL, then fully described', () => {
+    expect(parseEnv({ ...VALID, NODE_ENV: 'test', MAIL_OUTBOX_DIR: 'tmp/mail' }).MAIL).toMatchObject({ transport: 'outbox', dir: resolve('tmp/mail') });
+    expect(parseEnv({ ...VALID, SMTP_URL: 'smtp://localhost:1025' }).MAIL).toEqual({
+      transport: 'smtp',
+      url: 'smtp://localhost:1025',
+      from: 'Elnouzalaa <no-reply@localhost>',
+      appUrl: 'http://localhost:3001',
+    });
+
+    // Production: off without a mail server; with one, nothing is guessed.
+    expect(parseEnv(PRODUCTION).MAIL).toBeNull();
+    const smtp = { ...PRODUCTION, SMTP_URL: 'smtps://login:key@smtp.example.dz:465' };
+    expect(() => parseEnv(smtp)).toThrow(/MAIL_FROM is required with SMTP_URL[\s\S]*APP_URL is required with SMTP_URL/);
+    const complete = { ...smtp, MAIL_FROM: 'Agence <no-reply@example.dz>', APP_URL: 'https://app.example.dz' };
+    expect(parseEnv(complete).MAIL).toEqual({ transport: 'smtp', url: smtp.SMTP_URL, from: complete.MAIL_FROM, appUrl: complete.APP_URL });
+
+    expect(() => parseEnv({ ...complete, SMTP_URL: 'mail.example.dz' })).toThrow(/SMTP_URL must look like/);
+    expect(() => parseEnv({ ...complete, APP_URL: 'https://app.example.dz/login' })).toThrow(/APP_URL must be an address/);
+    expect(() => parseEnv({ ...complete, MAIL_FROM: 'Agence' })).toThrow(/MAIL_FROM must end with an email address/);
   });
 
   it('two-step sign-in key: its own in production, derived elsewhere', () => {

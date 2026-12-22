@@ -162,7 +162,11 @@ function PasswordStep({
             autoComplete="current-password"
             placeholder="••••••••"
             dir="ltr"
-            description={t("login.forgotten")}
+            description={
+              <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+                {t("login.forgotLink")}
+              </Link>
+            }
           />
           <Button type="submit" size="lg" disabled={submitting} className="w-full font-bold">
             {submitting ? <Loader2 className="animate-spin" aria-hidden /> : <LogIn aria-hidden />}

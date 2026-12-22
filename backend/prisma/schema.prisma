@@ -95,6 +95,7 @@ model User {
   activityLogs         ActivityLog[]        @relation("UserToActivityLog")
   refreshTokens        RefreshToken[]
   recoveryCodes        RecoveryCode[]
+  passwordResetTokens  PasswordResetToken[]
   tasks                UserTask[]
   bookings             GeneralBooking[]     @relation("BookingCreator")
   umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
@@ -117,10 +118,6 @@ model UserTask {
   @@index([userId, createdAt])
 }
 
-// Refresh tokens (roadmap step 12). The browser holds the secret in an
-// httpOnly cookie; only its SHA-256 is stored, so a database leak gives no
-// usable token. Each use replaces the token with a new one in the same
-// family; reusing a replaced token (a stolen copy) revokes the family.
 /// One-use codes for signing in without the phone (two-step sign-in).
 /// Only a keyed hash is stored; a used code is deleted.
 model RecoveryCode {
@@ -133,6 +130,26 @@ model RecoveryCode {
   @@unique([userId, codeHash])
 }
 
+/// A "forgot password" link (phase 1, piece 6). The email holds the secret;
+/// only its SHA-256 is stored. Valid 30 minutes, once; a new request
+/// replaces the older link (src/auth/password-reset/).
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  /// Set when the link is used, in the same statement that checks it is unused.
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+// Refresh tokens (roadmap step 12). The browser holds the secret in an
+// httpOnly cookie; only its SHA-256 is stored, so a database leak gives no
+// usable token. Each use replaces the token with a new one in the same
+// family; reusing a replaced token (a stolen copy) revokes the family.
 model RefreshToken {
   id              String    @id @default(uuid())
   userId          String
