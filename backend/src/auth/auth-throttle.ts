@@ -15,11 +15,29 @@ const MINUTE = 60_000;
 const ipOf = (req: Record<string, any>): string => req.ip ?? req.socket?.remoteAddress ?? 'unknown';
 
 /**
+ * The account a sign-in ticket is for (two-step sign-in), read without
+ * checking the signature: only to count attempts, the endpoint checks it.
+ */
+function ticketAccount(ticket: string): string {
+  try {
+    const claims: unknown = JSON.parse(Buffer.from(ticket.split('.')[1] ?? '', 'base64url').toString());
+    return typeof claims === 'object' && claims !== null && 'sub' in claims && typeof claims.sub === 'string' ? claims.sub : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
  * The account being tried: the email, normalised so "A@x.dz " and "a@x.dz"
- * share a counter, or the signed-in user (changing a password).
+ * share a counter, the ticket of a sign-in waiting for its code, or the
+ * signed-in user (changing a password).
  */
 const accountOf = (req: Record<string, any>): string =>
-  typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : (req.user?.userId ?? '');
+  typeof req.body?.email === 'string'
+    ? req.body.email.trim().toLowerCase()
+    : typeof req.body?.ticket === 'string'
+      ? ticketAccount(req.body.ticket)
+      : (req.user?.userId ?? '');
 
 export const AuthThrottlerModule = ThrottlerModule.forRoot({
   errorMessage: later(
@@ -34,6 +52,13 @@ export const AuthThrottlerModule = ThrottlerModule.forRoot({
     { name: 'account', ttl: 15 * MINUTE, limit: 10, getTracker: (req) => `${ipOf(req)}|${accountOf(req)}` },
   ],
 });
+
+/**
+ * Codes of two-step sign-in: 5 tries per 15 minutes per account, from any
+ * address, so that spreading the guesses over many machines does not help
+ * (each try has 3 chances in a million).
+ */
+export const CODE_LIMIT = { account: { ttl: 15 * MINUTE, limit: 5, getTracker: (req: Record<string, any>) => `code|${accountOf(req)}` } };
 
 /** Registration creates an agency: a few per hour per IP is plenty. */
 export const REGISTER_LIMIT = { ip: { ttl: 60 * MINUTE, limit: 5 } };

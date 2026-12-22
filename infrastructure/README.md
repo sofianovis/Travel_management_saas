@@ -18,7 +18,7 @@ Run every command below from the `infrastructure/` folder.
 ## First start (localhost)
 
 ```sh
-sh setup.sh                    # once: creates .env with random secrets (Git Bash on Windows)
+sh setup.sh                    # creates .env with random secrets (Git Bash on Windows)
 docker compose up -d --build   # a few minutes the first time
 ```
 
@@ -29,10 +29,14 @@ Open http://localhost:8080. The database is new and empty:
    ```sh
    docker compose exec backend node dist/cli/make-platform-admin.js you@example.com
    ```
-3. Reload the page, open the platform administration, then the reference data,
-   and add the airlines, hotels and airports.
+3. Sign in again: the platform admin must set up two-step sign-in (a phone
+   app such as Google Authenticator) and keep the recovery codes.
+4. Open the platform administration, then the reference data, and add the
+   airlines, hotels and airports.
 
-Save the two secrets of `.env` somewhere outside this computer.
+Save the three secrets of `.env` somewhere outside this computer. After an
+update, run `sh setup.sh` again: it adds a secret that a new version needs and
+never changes the existing ones.
 
 ## Everyday commands
 
@@ -42,6 +46,7 @@ Save the two secrets of `.env` somewhere outside this computer.
 | Logs of the API | `docker compose logs -f backend` |
 | Update to the current code | `docker compose up -d --build` |
 | Stop, keeping the data | `docker compose down` |
+| Platform admin lost phone and recovery codes | `docker compose exec backend node dist/cli/reset-two-factor.js you@example.com` |
 
 Never run `docker compose down -v`: `-v` deletes the database and the files.
 Before an update, make a backup (below); a migration cannot be undone.

@@ -43,6 +43,11 @@ export default {
     deleteText:
       "Toutes les données de l’agence sont supprimées définitivement : comptes, clients, réservations et fichiers. Cette action est irréversible.",
     deleted: "« {name} » supprimée",
+    twoFactorTitle: "Validation en deux étapes des administrateurs de « {name} »",
+    twoFactorText:
+      "Seulement pour un administrateur qui a perdu à la fois son téléphone et ses codes de secours, après avoir vérifié son identité. Il entre avec son seul mot de passe, puis la configure à nouveau. L’opération est inscrite dans l’activité de l’agence.",
+    twoFactorOff: "Désactiver",
+    twoFactorDone: "Validation en deux étapes désactivée pour {name}",
   },
   lookups: {
     subtitle: "Compagnies aériennes, hôtels et aéroports proposés à toutes les agences.",

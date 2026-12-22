@@ -51,7 +51,7 @@ const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTim
 /** Passport and national numbers, stored clean (phase 1, piece 2). */
 const DOCUMENT_CHECKS = ['Customer_passport_check', 'Customer_nin_check'];
 /** Rules that are not a list of values: e2e covers them. */
-const OTHER_CHECKS = ['Branch_main_open_check', 'User_refundLimit_check'];
+const OTHER_CHECKS = ['Branch_main_open_check', 'User_refundLimit_check', 'User_twoFactor_check'];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */
 function checksInMigrations(): Map<string, string> {

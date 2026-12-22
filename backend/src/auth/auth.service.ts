@@ -12,12 +12,41 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { IssuedRefreshToken, RefreshTokensService, SESSION_ENDED } from './refresh-tokens.service.js';
 import { later, say } from '../common/i18n/language.js';
+import { twoFactorKey } from './two-factor/keys.js';
+import { TwoFactorService, WRONG_CODE } from './two-factor/two-factor.service.js';
 
 /** What sign-in returns: the JSON body, plus a refresh token the controller puts in a cookie. */
 export interface StartedSession {
-  body: ReturnType<AuthService['issueSession']>;
+  body: ReturnType<AuthService['issueSession']> & {
+    /** Signed in with a recovery code: how many are left. */
+    recoveryCodesLeft?: number;
+    /** Two-step sign-in was just set up: the recovery codes, shown once. */
+    recoveryCodes?: string[];
+  };
   refresh?: IssuedRefreshToken;
 }
+
+/**
+ * Sign-in stopped after the right password: a code from the phone app is
+ * needed ("code"), or the platform admin must set up two-step sign-in first
+ * ("setup"). The ticket carries the sign-in to that step: no cookie yet.
+ */
+export interface SignInStep {
+  body: { twoFactor: 'code' | 'setup'; ticket: string };
+  refresh?: undefined;
+}
+
+interface TicketClaims {
+  sub: string;
+  step: SignInStep['body']['twoFactor'];
+}
+
+/** Long enough to open the phone app, short enough to be useless if copied. */
+const TICKET_LIFETIME = '5m';
+const TICKET_EXPIRED = later(
+  'انتهت مهلة تسجيل الدخول. أدخل كلمة المرور من جديد.',
+  'Le délai de connexion est dépassé. Saisissez à nouveau votre mot de passe.',
+);
 
 const BCRYPT_COST = 10;
 const INVALID_CREDENTIALS = later('البريد الإلكتروني أو كلمة المرور غير صحيحة', 'Adresse e-mail ou mot de passe incorrect');
@@ -50,6 +79,7 @@ export class AuthService implements OnModuleInit {
     private prisma: PrismaService,
     private refreshTokens: RefreshTokensService,
     private activity: ActivityService,
+    private twoFactor: TwoFactorService,
   ) {}
 
   async onModuleInit() {
@@ -60,8 +90,10 @@ export class AuthService implements OnModuleInit {
    * Checks credentials and returns the session. Wrong email, wrong password
    * and disabled accounts give the same 401; a suspended agency gets its own
    * message once the password is right (it tells nothing to an attacker).
+   * With two-step sign-in, the session waits for the code (loginWithCode);
+   * the platform admin cannot enter without it (loginSetup, loginEnable).
    */
-  async login(email: string, password: string) {
+  async login(email: string, password: string): Promise<StartedSession | SignInStep> {
     const user = await this.prisma.user.findUnique({
       where: { email },
       include: { agency: { select: { isActive: true } } },
@@ -69,7 +101,66 @@ export class AuthService implements OnModuleInit {
     const passwordOk = await bcrypt.compare(password, user?.password ?? this.dummyHash);
     if (!user || !passwordOk || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS());
     if (!user.agency.isActive) throw new ForbiddenException(AGENCY_SUSPENDED());
+    if (user.twoFactorEnabledAt) return this.signInStep(user.id, 'code');
+    if (user.role === Role.SuperAdmin) return this.signInStep(user.id, 'setup');
     return this.startSession(user);
+  }
+
+  /** Second step: a code from the phone app, or a recovery code. */
+  async loginWithCode(ticket: string, code: string): Promise<StartedSession> {
+    const user = await this.ticketUser(ticket, 'code');
+    const used = await this.twoFactor.check(user.id, code);
+    if (!used) throw new BadRequestException(WRONG_CODE());
+    const session = await this.startSession(user);
+    if (used === 'app') return session;
+
+    // Said to the person, and logged: a recovery code used by someone else would show here.
+    const left = await this.twoFactor.recoveryCodesLeft(user.id);
+    this.activity.record(
+      user,
+      'دخول برمز استرجاع',
+      later(`سجّل الدخول برمز استرجاع، بقي ${left}`, `Connexion avec un code de secours, il en reste ${left}`),
+    );
+    return { ...session, body: { ...session.body, recoveryCodesLeft: left } };
+  }
+
+  /** The platform admin's first sign-in since it became mandatory: the QR code to scan. */
+  async loginSetup(ticket: string) {
+    const user = await this.ticketUser(ticket, 'setup');
+    return this.twoFactor.start(user.id);
+  }
+
+  /** ...then the first code: two-step sign-in is on, and the session starts with the recovery codes. */
+  async loginEnable(ticket: string, code: string): Promise<StartedSession> {
+    const user = await this.ticketUser(ticket, 'setup');
+    const recoveryCodes = await this.twoFactor.enable(user.id, code);
+    this.activity.record(user, 'تفعيل التحقق بخطوتين', later('فعّل التحقق بخطوتين لحسابه', 'A activé la validation en deux étapes de son compte'));
+    const session = await this.startSession(user);
+    return { ...session, body: { ...session.body, recoveryCodes } };
+  }
+
+  /**
+   * The ticket is signed with its own key (two-factor/keys.ts), so it can
+   * never be used as a session token, nor a session token as a ticket.
+   */
+  private signInStep(userId: string, step: TicketClaims['step']): SignInStep {
+    const claims: TicketClaims = { sub: userId, step };
+    return { body: { twoFactor: step, ticket: this.jwtService.sign(claims, { secret: twoFactorKey('ticket'), expiresIn: TICKET_LIFETIME }) } };
+  }
+
+  /** The account a ticket is for, checked again: it may have been disabled in the meantime. */
+  private async ticketUser(ticket: string, step: TicketClaims['step']) {
+    let claims: TicketClaims;
+    try {
+      claims = this.jwtService.verify<TicketClaims>(ticket, { secret: twoFactorKey('ticket') });
+    } catch {
+      throw new UnauthorizedException(TICKET_EXPIRED());
+    }
+    if (claims.step !== step) throw new UnauthorizedException(TICKET_EXPIRED());
+    const user = await this.prisma.user.findUnique({ where: { id: claims.sub }, include: { agency: { select: { isActive: true } } } });
+    if (!user || !user.isActive) throw new UnauthorizedException(INVALID_CREDENTIALS());
+    if (!user.agency.isActive) throw new ForbiddenException(AGENCY_SUSPENDED());
+    return { ...user, userId: user.id };
   }
 
   /** A new sign-in: short access token in the body, refresh token for the cookie. */

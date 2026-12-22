@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { Role } from '../common/auth/roles.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { AuthService } from '../auth/auth.service.js';
+import { resetTwoFactor } from '../auth/two-factor/two-factor.service.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { FilesService } from '../files/files.service.js';
 import { say } from '../common/i18n/language.js';
@@ -32,7 +33,7 @@ export class SystemAdminService {
         settings: true,
         // Only what the page shows. Whole user rows used to be returned,
         // password hashes included.
-        users: { where: { role: Role.Admin }, select: { id: true, name: true, email: true } },
+        users: { where: { role: Role.Admin }, select: { id: true, name: true, email: true, twoFactorEnabledAt: true } },
         _count: { select: { users: true, generalBookings: true, customers: true, umrahPackages: true, financeTransactions: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -101,6 +102,33 @@ export class SystemAdminService {
     this.logger.log(`Impersonation: ${platformAdmin.email} -> agency ${agencyId} as user ${user.id}`);
 
     return this.authService.issueSession(user, { impersonatedBy: platformAdmin.userId, expiresIn: '1h' });
+  }
+
+  /**
+   * Two-step sign-in off for an agency admin who lost both the phone and the
+   * recovery codes, after the platform admin has checked who is calling (an
+   * agency with another admin does it itself, from Staff). Logged in the
+   * agency's activity and in the server log.
+   */
+  async resetAdminTwoFactor(agencyId: string, userId: string, platformAdmin: AuthUser) {
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, agencyId, role: Role.Admin },
+      select: { id: true, name: true, twoFactorEnabledAt: true },
+    });
+    if (!user) throw new NotFoundException(say('مدير الوكالة غير موجود', 'Administrateur de l’agence introuvable'));
+    if (!user.twoFactorEnabledAt) throw new ConflictException(say(
+      'التحقق بخطوتين غير مفعّل لهذا الحساب',
+      'La validation en deux étapes n’est pas activée pour ce compte',
+    ));
+
+    await resetTwoFactor(this.prisma, user.id);
+    await this.activityService.logAction(platformAdmin.userId, agencyId, null, 'إيقاف التحقق بخطوتين', () =>
+      say(
+        `أوقف فريق دعم المنصة (${platformAdmin.email}) التحقق بخطوتين لحساب ${user.name}`,
+        `L’assistance de la plateforme (${platformAdmin.email}) a désactivé la validation en deux étapes du compte de ${user.name}`,
+      ),
+    );
+    this.logger.log(`Two-step sign-in reset: ${platformAdmin.email} -> user ${user.id} of agency ${agencyId}`);
   }
 
   /**

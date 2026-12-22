@@ -7,6 +7,7 @@ import { Public } from '../common/auth/access.decorators.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { sendSession } from './auth.controller.js';
 import { assertCsrfHeader, clearRefreshCookie, readRefreshCookie } from './session-cookie.js';
+import { TwoFactorService } from './two-factor/two-factor.service.js';
 
 /**
  * Session endpoints under /auth. Kept apart from AuthController, whose
@@ -15,12 +16,21 @@ import { assertCsrfHeader, clearRefreshCookie, readRefreshCookie } from './sessi
  */
 @Controller('auth')
 export class SessionController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly twoFactor: TwoFactorService,
+  ) {}
 
   /** The current user, fresh from the database. */
   @Get('me')
   me(@CurrentUser() user: AuthUser) {
     return this.authService.currentUser(user);
+  }
+
+  /** Whether the caller's two-step sign-in is on, and how many recovery codes are left. */
+  @Get('two-factor')
+  twoFactorStatus(@CurrentUser() user: AuthUser) {
+    return this.twoFactor.status(user);
   }
 
   /** Saves the language the caller reads the app in. */

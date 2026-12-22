@@ -71,6 +71,37 @@ export interface SessionUser {
 export interface SessionResponse {
   access_token: string;
   user: SessionUser;
+  /** Signed in with a recovery code (POST /auth/login/code): how many are left. */
+  recoveryCodesLeft?: number;
+  /** Two-step sign-in was just set up (POST /auth/login/enable): shown once. */
+  recoveryCodes?: string[];
+}
+
+/**
+ * POST /auth/login when the password is right but two-step sign-in comes
+ * next: a code ("code"), or setting it up first ("setup", platform admin).
+ */
+export interface SignInStep {
+  twoFactor: "code" | "setup";
+  /** Carries the sign-in to the next step, for 5 minutes. */
+  ticket: string;
+}
+
+/** GET /auth/two-factor. */
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: Timestamp | null;
+  recoveryCodesLeft: number;
+  /** The platform admin cannot sign in without it. */
+  required: boolean;
+}
+
+/** POST /auth/two-factor/setup and /auth/login/setup: what the phone app needs. */
+export interface TwoFactorSetup {
+  /** Base32, to type when the QR code cannot be scanned. */
+  secret: string;
+  /** otpauth:// URI, drawn as the QR code. */
+  uri: string;
 }
 
 // --- Files ----------------------------------------------------------------
@@ -122,6 +153,8 @@ export interface StaffUser {
   customRights: boolean;
   /** Most they may give back in one day; null: no limit. */
   refundLimit: number | null;
+  /** When they turned two-step sign-in on; null: off. */
+  twoFactorEnabledAt: Timestamp | null;
 }
 
 export interface AgencySettings {
@@ -648,7 +681,8 @@ export interface AgencySummary {
   isActive: boolean;
   createdAt: Timestamp;
   settings: Omit<AgencySettings, "logoFile"> | null;
-  users: { id: string; name: string; email: string }[];
+  /** The agency's admins; `twoFactorEnabledAt` null: two-step sign-in off. */
+  users: { id: string; name: string; email: string; twoFactorEnabledAt: Timestamp | null }[];
   /** An agency with `financeTransactions` can be suspended, not deleted. */
   _count: { users: number; generalBookings: number; customers: number; umrahPackages: number; financeTransactions: number };
 }

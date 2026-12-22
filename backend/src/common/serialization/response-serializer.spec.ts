@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { StreamableFile } from '@nestjs/common';
-import { hiddenFieldsFor, serializeForResponse } from './response-serializer.js';
+import { hiddenFieldsFor, NEVER_SENT, serializeForResponse } from './response-serializer.js';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -63,7 +63,17 @@ describe('fields hidden without a right (phase 1, piece 3)', () => {
     expect(serializeForResponse(pkg, undefined, hiddenFieldsFor({ rights: ['profit.view'] }))).toEqual(pkg);
   });
 
-  it('hides nothing before sign-in (public routes send no costs)', () => {
-    expect(hiddenFieldsFor(undefined).size).toBe(0);
+  it('before sign-in, hides only what is never sent (public routes send no costs)', () => {
+    expect([...hiddenFieldsFor(undefined)].sort()).toEqual([...NEVER_SENT].sort());
+  });
+});
+
+describe('never sent (phase 1, piece 7)', () => {
+  it('password hashes, two-step secrets and token hashes are dropped for everyone, nested too', () => {
+    const row = { name: 'سارة', password: '$2b$10$x', twoFactorSecret: 'v1.abc', twoFactorEnabledAt: null, recoveryCodes: [{ codeHash: 'ff', createdAt: 'x' }] };
+    const expected = { name: 'سارة', twoFactorEnabledAt: null, recoveryCodes: [{ createdAt: 'x' }] };
+    expect(serializeForResponse({ user: row })).toEqual({ user: expected });
+    expect(serializeForResponse(row, undefined, hiddenFieldsFor({ rights: ['booking.cost', 'profit.view'] }))).toEqual(expected);
+    expect(serializeForResponse([{ tokenHash: 'h', id: 1 }], undefined, hiddenFieldsFor(undefined))).toEqual([{ id: 1 }]);
   });
 });

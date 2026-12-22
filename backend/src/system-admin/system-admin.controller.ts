@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { SystemAdminService } from './system-admin.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { SystemAdminOnly } from '../common/auth/access.decorators.js';
@@ -40,6 +40,14 @@ export class SystemAdminController {
   @Post('agencies/:id/impersonate')
   impersonate(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.systemAdminService.impersonateAgency(id, user);
+  }
+
+  /** Two-step sign-in off for an agency admin locked out (phone and recovery codes lost). */
+  @SystemAdminOnly()
+  @Post('agencies/:id/admins/:userId/two-factor/reset')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  resetAdminTwoFactor(@Param('id') id: string, @Param('userId') userId: string, @CurrentUser() user: AuthUser) {
+    return this.systemAdminService.resetAdminTwoFactor(id, userId, user);
   }
 
   @SystemAdminOnly()

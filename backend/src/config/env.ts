@@ -19,6 +19,12 @@ export interface Env {
   DATABASE_URL: string;
   /** HMAC secret used to sign access tokens. Min 32 chars. */
   JWT_SECRET: string;
+  /**
+   * Protects two-step sign-in: encrypts the phone app secrets and signs the
+   * short ticket between the password and the code. Required in production
+   * (min 32 chars, not JWT_SECRET); elsewhere derived from JWT_SECRET when unset.
+   */
+  TWO_FACTOR_KEY: string;
   /** Access-token lifetime, in a format accepted by `jsonwebtoken` (e.g. "15m"). Short: the refresh cookie renews it. */
   JWT_EXPIRES_IN: string;
   /** A refresh token unused this many days stops working (idle timeout). */
@@ -87,6 +93,18 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     problems.push(`JWT_SECRET must be at least ${MIN_JWT_SECRET_LENGTH} characters`);
   }
 
+  // Its own key in production: changing JWT_SECRET (to sign everybody out)
+  // must not make every phone app secret unreadable.
+  let twoFactorKey = value('TWO_FACTOR_KEY');
+  if (twoFactorKey === undefined) {
+    if (nodeEnv === 'production') problems.push('TWO_FACTOR_KEY is required in production (run infrastructure/setup.sh, or generate one like JWT_SECRET)');
+    else twoFactorKey = `two-factor:${jwtSecret ?? ''}`;
+  } else if (twoFactorKey.length < MIN_JWT_SECRET_LENGTH) {
+    problems.push(`TWO_FACTOR_KEY must be at least ${MIN_JWT_SECRET_LENGTH} characters`);
+  } else if (twoFactorKey === jwtSecret) {
+    problems.push('TWO_FACTOR_KEY must differ from JWT_SECRET');
+  }
+
   const jwtExpiresIn = value('JWT_EXPIRES_IN') ?? '15m';
   if (!DURATION_PATTERN.test(jwtExpiresIn)) {
     problems.push(`JWT_EXPIRES_IN must look like "900", "15m", "12h" or "7d" (got "${jwtExpiresIn}")`);
@@ -138,6 +156,7 @@ export function parseEnv(raw: Record<string, string | undefined>): Env {
     PORT: port,
     DATABASE_URL: databaseUrl!,
     JWT_SECRET: jwtSecret!,
+    TWO_FACTOR_KEY: twoFactorKey!,
     JWT_EXPIRES_IN: jwtExpiresIn,
     REFRESH_TOKEN_DAYS: refreshTokenDays,
     SESSION_MAX_DAYS: sessionMaxDays,

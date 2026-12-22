@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "use-intl";
-import { Activity, Building2, CheckCircle, Library, LogIn, PauseCircle, PlayCircle, Trash2, XCircle } from "lucide-react";
+import { Activity, Building2, CheckCircle, Library, LogIn, PauseCircle, PlayCircle, ShieldOff, Trash2, XCircle } from "lucide-react";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { StatCard } from "@/components/data/StatCard";
@@ -162,6 +162,18 @@ function AgencyRow({ agency, onConfirm }: { agency: AgencySummary; onConfirm: (c
           ) : (
             <Button variant="ghost" size="icon" aria-label={t("activateName", { name })} title={t("activate")} onClick={() => void activate()}>
               <PlayCircle aria-hidden />
+            </Button>
+          )}
+          {/* An admin locked out of two-step sign-in (phone and recovery codes lost). */}
+          {agency.users.some((user) => user.twoFactorEnabledAt) && (
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={t("confirm.twoFactorTitle", { name })}
+              title={t("confirm.twoFactorTitle", { name })}
+              onClick={() => onConfirm({ kind: "twoFactor", agency })}
+            >
+              <ShieldOff aria-hidden />
             </Button>
           )}
           {/* Money records must stay: such an agency is suspended, not deleted. */}

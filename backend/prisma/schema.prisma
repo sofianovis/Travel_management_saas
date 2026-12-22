@@ -81,10 +81,20 @@ model User {
   customRights         Boolean              @default(false)
   /// Most money this person may give back in one day (DA); null: no limit. Ignored for admins.
   refundLimit          Decimal?             @db.Decimal(14, 2)
+  /// Two-step sign-in (phase 1, piece 7): the secret shared with the phone
+  /// app, encrypted (src/auth/two-factor/keys.ts). Kept while waiting
+  /// for the first code, then for as long as two-step sign-in is on.
+  twoFactorSecret      String?
+  /// When two-step sign-in was turned on; null: off.
+  /// CHECK User_twoFactor_check: on only with a secret.
+  twoFactorEnabledAt   DateTime?
+  /// Last 30-second step whose code was accepted: each code works once.
+  twoFactorLastStep    Int?
   createdAt            DateTime             @default(now())
   tillShifts           TillShift[]          @relation("UserToTillShift")
   activityLogs         ActivityLog[]        @relation("UserToActivityLog")
   refreshTokens        RefreshToken[]
+  recoveryCodes        RecoveryCode[]
   tasks                UserTask[]
   bookings             GeneralBooking[]     @relation("BookingCreator")
   umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
@@ -111,6 +121,18 @@ model UserTask {
 // httpOnly cookie; only its SHA-256 is stored, so a database leak gives no
 // usable token. Each use replaces the token with a new one in the same
 // family; reusing a replaced token (a stolen copy) revokes the family.
+/// One-use codes for signing in without the phone (two-step sign-in).
+/// Only a keyed hash is stored; a used code is deleted.
+model RecoveryCode {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, codeHash])
+}
+
 model RefreshToken {
   id              String    @id @default(uuid())
   userId          String

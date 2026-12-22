@@ -30,4 +30,8 @@ export const ACTION_KEYS = {
   "إعادة تفعيل موظف": "staffReactivated",
   "تغيير كلمة المرور": "passwordChanged",
   "تصدير قائمة": "listExported",
+  "تفعيل التحقق بخطوتين": "twoFactorOn",
+  "إيقاف التحقق بخطوتين": "twoFactorOff",
+  "رموز استرجاع جديدة": "recoveryCodesRenewed",
+  "دخول برمز استرجاع": "recoveryCodeUsed",
 } as const;

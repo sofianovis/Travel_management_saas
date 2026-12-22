@@ -220,6 +220,52 @@ function Deactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
   );
 }
 
+/**
+ * Two-step sign-in off for someone who lost their phone: they sign in with
+ * the password alone and set it up again. Their open sign-ins end.
+ */
+export function ResetTwoFactorDialog({ user, onClose }: UserDialogProps) {
+  return (
+    <Dialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">{user && <ResetTwoFactor key={user.id} user={user} onDone={onClose} />}</DialogContent>
+    </Dialog>
+  );
+}
+
+function ResetTwoFactor({ user, onDone }: { user: StaffUser; onDone: () => void }) {
+  const t = useTranslations("settings.staff");
+  const common = useTranslations("common");
+  const run = useApiAction();
+  const [busy, setBusy] = useState(false);
+
+  const confirm = async () => {
+    setBusy(true);
+    const result = await run(() => api.post(`/settings/users/${user.id}/two-factor/reset`), {
+      success: t("twoFactorReset", { name: user.name }),
+      invalidate: TEAM_KEYS,
+    });
+    setBusy(false);
+    if (result.ok) onDone();
+  };
+
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{t("resetTwoFactorTitle", { name: user.name })}</DialogTitle>
+        <DialogDescription>{t("resetTwoFactorHelp")}</DialogDescription>
+      </DialogHeader>
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={onDone}>
+          {common("back")}
+        </Button>
+        <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>
+          {busy && <Loader2 className="animate-spin" aria-hidden />} {t("resetTwoFactor")}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
 /** Gives a former staff member their access back, in an open branch. */
 export function ReactivateDialog({ user, onClose }: UserDialogProps) {
   return (

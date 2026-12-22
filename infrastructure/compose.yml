@@ -26,6 +26,7 @@ x-database: &database
 x-backend-env: &backend-env
   DATABASE_URL: postgresql://elnouzalaa:${POSTGRES_PASSWORD}@db:5432/elnouzalaa?schema=public
   JWT_SECRET: ${JWT_SECRET:?Run infrastructure/setup.sh first}
+  TWO_FACTOR_KEY: ${TWO_FACTOR_KEY:?Run infrastructure/setup.sh first}
   # Exactly one proxy (Caddy) stands in front, and nothing else can reach the
   # API: the client address it reports is the one the sign-in limits use.
   TRUST_PROXY: "1"

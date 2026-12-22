@@ -98,5 +98,9 @@ export default {
     staffReactivated: "Compte réactivé",
     passwordChanged: "Mot de passe changé",
     listExported: "Liste exportée",
+    twoFactorOn: "Validation en deux étapes activée",
+    twoFactorOff: "Validation en deux étapes désactivée",
+    recoveryCodesRenewed: "Nouveaux codes de secours",
+    recoveryCodeUsed: "Connexion avec un code de secours",
   },
 } satisfies Translation<typeof ar>;

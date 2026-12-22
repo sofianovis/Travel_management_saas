@@ -4,16 +4,16 @@ import { Section } from "@/components/data/Section";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { Edit2, UserCheck, UserPlus, UserX } from "lucide-react";
+import { Edit2, ShieldCheck, ShieldOff, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import { isAgencyAdmin, useBranches, useStaff } from "@/lib/api/queries";
 import type { StaffUser } from "@/lib/api/types";
-import { DeactivateDialog, ReactivateDialog, StaffFormDialog } from "./StaffDialogs";
+import { DeactivateDialog, ReactivateDialog, ResetTwoFactorDialog, StaffFormDialog } from "./StaffDialogs";
 
-type OpenDialog = { kind: "create" } | { kind: "edit" | "deactivate" | "reactivate"; user: StaffUser };
+type OpenDialog = { kind: "create" } | { kind: "edit" | "deactivate" | "reactivate" | "twoFactor"; user: StaffUser };
 
 /** Staff accounts: add, edit, deactivate, and bring former staff back. */
 export function StaffPanel() {
@@ -24,7 +24,7 @@ export function StaffPanel() {
   useBranches(); // loaded by the time a dialog offers them
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const close = () => setDialog(null);
-  const userFor = (kind: "edit" | "deactivate" | "reactivate") => (dialog?.kind === kind ? dialog.user : null);
+  const userFor = (kind: "edit" | "deactivate" | "reactivate" | "twoFactor") => (dialog?.kind === kind ? dialog.user : null);
 
   const active = staff?.filter((user) => user.isActive) ?? [];
   const former = staff?.filter((user) => !user.isActive) ?? [];
@@ -43,6 +43,18 @@ export function StaffPanel() {
         >
           <Edit2 aria-hidden />
         </Button>
+        {/* For a lost phone; one's own is turned off in My account. */}
+        {user.twoFactorEnabledAt && user.id !== me.id && (
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label={t("resetTwoFactorLabel", { name: user.name })}
+            title={t("resetTwoFactor")}
+            onClick={() => setDialog({ kind: "twoFactor", user })}
+          >
+            <ShieldOff aria-hidden />
+          </Button>
+        )}
         {user.id !== me.id && (
           <Button
             variant="ghost"
@@ -87,6 +99,7 @@ export function StaffPanel() {
       <StaffFormDialog open={dialog?.kind === "create" || dialog?.kind === "edit"} user={userFor("edit")} onClose={close} />
       <DeactivateDialog user={userFor("deactivate")} onClose={close} />
       <ReactivateDialog user={userFor("reactivate")} onClose={close} />
+      <ResetTwoFactorDialog user={userFor("twoFactor")} onClose={close} />
     </div>
   );
 }
@@ -122,6 +135,11 @@ function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; l
               <span className="inline-flex flex-wrap items-center gap-1">
                 <Badge variant={isAgencyAdmin(user) ? "default" : "secondary"}>{labels(`role.${user.role}`)}</Badge>
                 {user.customRights && <Badge variant="outline">{t("customRights")}</Badge>}
+                {user.twoFactorEnabledAt && (
+                  <Badge variant="outline" className="text-green-700">
+                    <ShieldCheck aria-hidden /> {t("twoFactor")}
+                  </Badge>
+                )}
               </span>
             </CardCell>
             <CardCell layout="actions">

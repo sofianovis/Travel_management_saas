@@ -38,12 +38,18 @@ export const RIGHT_FIELDS: ReadonlyArray<readonly [Right, readonly string[]]> = 
   ['profit.view', ['costFlight', 'costHotel', 'costVisa']],
 ];
 
-const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
+/**
+ * Never sent to anyone (phase 1, piece 7). Every query already picks user
+ * fields one by one; this stops a later `include: { user: true }` from
+ * leaking a password hash, a two-step sign-in secret or a stored token hash.
+ */
+export const NEVER_SENT: readonly string[] = ['password', 'twoFactorSecret', 'codeHash', 'tokenHash'];
+const ALWAYS_HIDDEN: ReadonlySet<string> = new Set(NEVER_SENT);
 
-/** The fields to leave out of a response to this user (none before sign-in: public routes send no costs). */
+/** The fields to leave out of a response to this user (before sign-in, only NEVER_SENT: public routes send no costs). */
 export function hiddenFieldsFor(user: Pick<AuthUser, 'rights'> | undefined): ReadonlySet<string> {
-  if (!user) return NOTHING_HIDDEN;
-  return new Set(RIGHT_FIELDS.filter(([right]) => !can(user, right)).flatMap(([, fields]) => fields));
+  if (!user) return ALWAYS_HIDDEN;
+  return new Set([...NEVER_SENT, ...RIGHT_FIELDS.filter(([right]) => !can(user, right)).flatMap(([, fields]) => fields)]);
 }
 
 const isPlainObject = (value: object) => {
@@ -56,11 +62,11 @@ const isPlainObject = (value: object) => {
  * - Prisma.Decimal (money, numeric(14,2)) -> number. Exact for any amount
  *   the column can hold below ~9e13, i.e. every realistic one.
  * - Date in a DATE_ONLY_FIELDS property -> "YYYY-MM-DD".
- * - Properties in `hidden` (see hiddenFieldsFor) are left out.
+ * - Properties in `hidden` (see hiddenFieldsFor; NEVER_SENT by default) are left out.
  * Walks plain objects and arrays only; class instances (StreamableFile,
  * Buffers…) are returned untouched.
  */
-export function serializeForResponse(value: unknown, key?: string, hidden: ReadonlySet<string> = NOTHING_HIDDEN): unknown {
+export function serializeForResponse(value: unknown, key?: string, hidden: ReadonlySet<string> = ALWAYS_HIDDEN): unknown {
   if (value === null || typeof value !== 'object') return value;
   if (Prisma.Decimal.isDecimal(value)) return (value as Prisma.Decimal).toNumber();
   if (value instanceof Date) {

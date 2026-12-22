@@ -1,6 +1,6 @@
 # Elnouzalaa: product plan 2027
 
-Draft for discussion, 2026-12-20. Pieces 1 to 5 of phase 1 are built (see
+Draft for discussion, 2026-12-20. Pieces 1 to 5 and 7 of phase 1 are built (see
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md)); the rest is not. It follows the
 section-by-section review of the platform and a study of Manasek
 (https://mskapp.app), an Algerian platform for Umrah and Hajj agencies.

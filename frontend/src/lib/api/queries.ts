@@ -52,6 +52,7 @@ import type {
   ProfitReport,
   ShiftSummary,
   StaffUser,
+  TwoFactorStatus,
   UserTask,
   PackageSort,
   PackageStatus,
@@ -90,6 +91,7 @@ export const queryKeys = {
   airports: ["lookups", "airports"],
   agencies: ["system-admin", "agencies"],
   tasks: ["tasks"],
+  twoFactor: ["auth", "two-factor"],
 } as const satisfies Record<string, QueryKey>;
 
 /**
@@ -151,6 +153,10 @@ export const useAgencySettings = () =>
 
 export const useBranches = (enabled = true) =>
   useQuery({ queryKey: queryKeys.branches, queryFn: list<BranchRow>("/settings/branches"), enabled });
+
+/** The signed-in user's two-step sign-in (Settings > My account). */
+export const useTwoFactorStatus = () =>
+  useQuery({ queryKey: queryKeys.twoFactor, queryFn: () => api.get<TwoFactorStatus>("/auth/two-factor") });
 
 /** Active accounts, then former staff (`isActive: false`). */
 export const useStaff = (enabled = true) =>

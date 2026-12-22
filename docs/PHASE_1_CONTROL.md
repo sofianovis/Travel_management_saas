@@ -1,6 +1,7 @@
 # Phase 1: control
 
-Detailed plan, 2026-12-20. Pieces 1 to 5 are built (2026-12-20 to 22); the others are not started.
+Detailed plan, 2026-12-20. Pieces 1 to 5 and 7 are built (2026-12-20 to 22); piece 6
+waits for an email service and a domain name.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md).
 
 **Goal:** an owner can give the program to employees without being present:
@@ -14,10 +15,10 @@ Seven pieces, each built, tested, shown and committed before the next one.
 | 1 | Protected history (**done**) | small | yes |
 | 2 | No duplicate customers (**done**) | small | yes |
 | 3 | Rights per employee (**done**) | large | yes |
-| 4 | Profit report | medium | no |
-| 5 | Complete documents | medium | yes |
+| 4 | Profit report (**done**) | medium | no |
+| 5 | Complete documents (**done**) | medium | yes |
 | 6 | Password reset by email | medium | yes |
-| 7 | Two-step sign-in | medium | yes |
+| 7 | Two-step sign-in (**done**) | medium | yes |
 
 Pieces 6 and 7 come last: they are only needed before going online.
 
@@ -278,6 +279,34 @@ New dependency: `nodemailer`.
 
 New dependency: a small library that draws the QR code.
 
+**Done (2026-12-22)**
+- Settings > My account has a "Two-step sign-in" section: turn it on (password,
+  then the QR code or the key typed by hand, then a first code), turn it off
+  (password and a code), and ten new recovery codes. The section recommends it
+  to the agency admin and to anyone handling money; there is no other reminder
+  (decision 6). Turning it on signs out the person's other devices.
+- Sign-in: after the right password, the code step asks for the 6-digit code
+  or a recovery code. Each recovery code works once; after one is used, a
+  message says how many are left. The code step lasts 5 minutes.
+- The platform admin cannot sign in with the password alone: the first sign-in
+  sets it up, then shows the recovery codes. The migration ended the platform
+  admin's open sign-ins, so this happens at the next sign-in.
+- A lost phone: an agency admin turns it off for an employee from Staff (a
+  badge shows who has it on); the platform admin turns it off for an agency
+  admin from the agency's row in the platform pages, written in that agency's
+  activity log (decision 7); for the platform admin's own account, the server
+  command `reset-two-factor.js` (infrastructure/README.md). Each reset ends
+  that person's sign-ins.
+- Protection: 5 wrong codes per 15 minutes per account, from any address; a
+  code is accepted once; the key is stored encrypted with its own secret,
+  `TWO_FACTOR_KEY` (re-run `infrastructure/setup.sh` to add it to an existing
+  `.env`); recovery codes are stored only as fingerprints; none of these is
+  ever sent back by the API. Support acting as a user cannot change it.
+- The codes follow the standard (RFC 6238), so any authenticator app works. No
+  library for them: the code and its tests are in
+  `backend/src/auth/two-factor/`. The QR code is drawn by `qrcode.react`
+  (no dependencies). Migration `20261228000000_two_factor_sign_in`.
+
 ---
 
 ## How each piece is delivered
@@ -296,3 +325,5 @@ New dependency: a small library that draws the QR code.
 | 3 | Can a branch manager see profits? | Yes; note that a programme's Umrah profit covers all branches |
 | 4 | Support phone number to display | Yours to give; until then 0555-00-00-00 stays (`SUPPORT_PHONE` in `frontend/src/lib/config.ts`) |
 | 5 | Email service and domain name | Not now; needed for piece 6 to send real messages |
+| 6 | How are owners pushed to turn on two-step sign-in? | Decided: a note in Settings > My account only |
+| 7 | Who helps an owner who lost phone and recovery codes? | Decided: the platform admin, from the agency's row, logged |

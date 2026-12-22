@@ -3,6 +3,7 @@ import type { Prisma, User } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { ActivityService } from '../activity/activity.service.js';
 import { revokeUserSessions } from '../auth/refresh-tokens.service.js';
+import { resetTwoFactor } from '../auth/two-factor/two-factor.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { isAgencyAdmin, Role } from '../common/auth/roles.js';
@@ -39,6 +40,7 @@ const PUBLIC_USER_SELECT = {
   rights: true,
   customRights: true,
   refundLimit: true,
+  twoFactorEnabledAt: true,
 } as const;
 
 type StoredRights = { role: string; rights: string[]; customRights: boolean };
@@ -207,6 +209,28 @@ export class StaffService {
     const updated = await this.prisma.user.update({ where: { id }, data: { isActive: true, branchId }, select: PUBLIC_USER_SELECT });
     this.activity.record(caller, 'إعادة تفعيل موظف', target.name);
     return present(updated);
+  }
+
+  /**
+   * Two-step sign-in off, for a lost phone: the person signs in with the
+   * password alone and sets it up again. Their open sign-ins end.
+   */
+  async resetTwoFactor(caller: AuthUser, id: string) {
+    const target = await this.findOrThrow(caller, id);
+    if (id === caller.userId) throw new ConflictException(say(
+      'أوقف التحقق بخطوتين لحسابك من تبويب «حسابي»',
+      'Désactivez la validation en deux étapes de votre compte dans l’onglet « Mon compte »',
+    ));
+    if (!target.twoFactorEnabledAt) throw new ConflictException(say(
+      'التحقق بخطوتين غير مفعّل لهذا الحساب',
+      'La validation en deux étapes n’est pas activée pour ce compte',
+    ));
+    await resetTwoFactor(this.prisma, id);
+    this.activity.record(caller, 'إيقاف التحقق بخطوتين', () => say(
+      `أوقف التحقق بخطوتين لحساب ${target.name}`,
+      `A désactivé la validation en deux étapes du compte de ${target.name}`,
+    ));
+    return present(await this.prisma.user.findUniqueOrThrow({ where: { id }, select: PUBLIC_USER_SELECT }));
   }
 
   /** 404 for other agencies' accounts; a platform admin's account can only be changed by a platform admin. */

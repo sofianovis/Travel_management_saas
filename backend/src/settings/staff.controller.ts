@@ -32,6 +32,13 @@ export class StaffController {
     return this.service.deactivate(user, id);
   }
 
+  /** Two-step sign-in off for someone who lost their phone. */
+  @Post(':id/two-factor/reset')
+  @HttpCode(HttpStatus.OK)
+  resetTwoFactor(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.service.resetTwoFactor(user, id);
+  }
+
   @Post(':id/reactivate')
   @HttpCode(HttpStatus.OK)
   reactivate(@Param('id') id: string, @Body() dto: ReactivateUserDto, @CurrentUser() user: AuthUser) {

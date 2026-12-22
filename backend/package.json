@@ -22,7 +22,8 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "db:migrate": "prisma migrate deploy",
     "db:status": "prisma migrate status",
-    "admin:promote": "node dist/cli/make-platform-admin.js"
+    "admin:promote": "node dist/cli/make-platform-admin.js",
+    "admin:reset-two-factor": "node dist/cli/reset-two-factor.js"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

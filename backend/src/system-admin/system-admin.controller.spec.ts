@@ -58,7 +58,7 @@ describe('SystemAdminService', () => {
     const db = fakePrisma();
     await serviceWith(db).getAllAgencies();
     const users = db.agency.findMany.mock.calls[0][0].include.users;
-    expect(users.select).toEqual({ id: true, name: true, email: true });
+    expect(users.select).toEqual({ id: true, name: true, email: true, twoFactorEnabledAt: true });
   });
 
   it('404 for an unknown agency', async () => {

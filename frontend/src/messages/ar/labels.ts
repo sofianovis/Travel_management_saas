@@ -96,5 +96,9 @@ export default {
     staffReactivated: "إعادة تفعيل موظف",
     passwordChanged: "تغيير كلمة المرور",
     listExported: "تصدير قائمة",
+    twoFactorOn: "تفعيل التحقق بخطوتين",
+    twoFactorOff: "إيقاف التحقق بخطوتين",
+    recoveryCodesRenewed: "رموز استرجاع جديدة",
+    recoveryCodeUsed: "دخول برمز استرجاع",
   },
 } as const;

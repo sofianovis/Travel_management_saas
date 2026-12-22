@@ -13,26 +13,30 @@ import { queryKeys, useApiAction } from "@/lib/api/queries";
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "@/lib/forms/rules";
 import { passwordSchema } from "@/lib/forms/settings";
 import { isImpersonating } from "@/lib/session";
+import { TwoFactorSection } from "./TwoFactorSection";
 
-/** The signed-in user's own account: who they are, and changing their password. */
+/** The signed-in user's own account: who they are, two-step sign-in, and changing their password. */
 export function AccountPanel() {
   const t = useTranslations("settings.account");
   const labels = useTranslations("labels");
   const user = useSessionUser();
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
-      <Section title={t("details")} description={t("detailsHelp")}>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 p-5 text-sm">
-          <dt className="text-muted-foreground">{t("name")}</dt>
-          <dd className="font-bold">{user.name}</dd>
-          <dt className="text-muted-foreground">{t("email")}</dt>
-          <dd className="min-w-0 font-bold break-words">
-            <bdi dir="ltr">{user.email}</bdi>
-          </dd>
-          <dt className="text-muted-foreground">{t("role")}</dt>
-          <dd className="font-bold">{labels(`role.${user.role}`)}</dd>
-        </dl>
-      </Section>
+      <div className="space-y-5">
+        <Section title={t("details")} description={t("detailsHelp")}>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 p-5 text-sm">
+            <dt className="text-muted-foreground">{t("name")}</dt>
+            <dd className="font-bold">{user.name}</dd>
+            <dt className="text-muted-foreground">{t("email")}</dt>
+            <dd className="min-w-0 font-bold break-words">
+              <bdi dir="ltr">{user.email}</bdi>
+            </dd>
+            <dt className="text-muted-foreground">{t("role")}</dt>
+            <dd className="font-bold">{labels(`role.${user.role}`)}</dd>
+          </dl>
+        </Section>
+        <TwoFactorSection />
+      </div>
       <Section title={t("password")} description={t("passwordHelp")}>
         {/* Support acting as this user must not take over the account (the API refuses too). */}
         {isImpersonating() ? <p className="p-5 text-sm text-muted-foreground">{t("support")}</p> : <PasswordForm email={user.email} />}

@@ -5,6 +5,8 @@ const VALID = {
   DATABASE_URL: 'postgresql://user:pass@localhost:5432/db',
   JWT_SECRET: 'x'.repeat(48),
 };
+/** Production also needs its own two-step sign-in key. */
+const PRODUCTION = { ...VALID, NODE_ENV: 'production', TWO_FACTOR_KEY: 'k'.repeat(48) };
 
 describe('parseEnv', () => {
   it('accepts a minimal valid environment and applies defaults', () => {
@@ -14,6 +16,7 @@ describe('parseEnv', () => {
       PORT: 4000,
       DATABASE_URL: VALID.DATABASE_URL,
       JWT_SECRET: VALID.JWT_SECRET,
+      TWO_FACTOR_KEY: `two-factor:${VALID.JWT_SECRET}`,
       JWT_EXPIRES_IN: '15m',
       REFRESH_TOKEN_DAYS: 7,
       SESSION_MAX_DAYS: 30,
@@ -32,8 +35,7 @@ describe('parseEnv', () => {
 
   it('parses explicit values', () => {
     const env = parseEnv({
-      ...VALID,
-      NODE_ENV: 'production',
+      ...PRODUCTION,
       PORT: '8080',
       JWT_EXPIRES_IN: '15m',
       CORS_ORIGINS: 'https://app.example.dz, https://admin.example.dz',
@@ -45,7 +47,7 @@ describe('parseEnv', () => {
   });
 
   it('in production: JSON logs, and no other origin allowed unless listed', () => {
-    const env = parseEnv({ ...VALID, NODE_ENV: 'production' });
+    const env = parseEnv(PRODUCTION);
     expect(env.LOG_FORMAT).toBe('json');
     expect(env.CORS_ORIGINS).toEqual([]);
     expect(() => parseEnv({ ...VALID, LOG_FORMAT: 'xml' })).toThrow(/LOG_FORMAT/);
@@ -57,6 +59,14 @@ describe('parseEnv', () => {
 
   it('rejects a short JWT_SECRET', () => {
     expect(() => parseEnv({ ...VALID, JWT_SECRET: 'SUPER_SECRET_KEY_123' })).toThrow(/at least 32/);
+  });
+
+  it('two-step sign-in key: its own in production, derived elsewhere', () => {
+    expect(() => parseEnv({ ...VALID, NODE_ENV: 'production' })).toThrow(/TWO_FACTOR_KEY is required in production/);
+    expect(() => parseEnv({ ...PRODUCTION, TWO_FACTOR_KEY: 'short' })).toThrow(/TWO_FACTOR_KEY must be at least 32/);
+    expect(() => parseEnv({ ...PRODUCTION, TWO_FACTOR_KEY: VALID.JWT_SECRET })).toThrow(/must differ from JWT_SECRET/);
+    expect(parseEnv(PRODUCTION).TWO_FACTOR_KEY).toBe('k'.repeat(48));
+    expect(parseEnv({ ...VALID, NODE_ENV: 'test' }).TWO_FACTOR_KEY).toBe(`two-factor:${VALID.JWT_SECRET}`);
   });
 
   it('rejects a missing or non-postgres DATABASE_URL', () => {
