@@ -1,7 +1,8 @@
 # Elnouzalaa: product plan 2027
 
 Draft for discussion, 2026-12-20. Phase 1 is built, all seven pieces (see
-[PHASE_1_CONTROL.md](PHASE_1_CONTROL.md)); the rest is not. It follows the
+[PHASE_1_CONTROL.md](PHASE_1_CONTROL.md)); phase 2 is detailed in
+[PHASE_2_UMRAH.md](PHASE_2_UMRAH.md), not built. It follows the
 section-by-section review of the platform and a study of Manasek
 (https://mskapp.app), an Algerian platform for Umrah and Hajj agencies.
 
@@ -111,6 +112,8 @@ Detailed plan: [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
 ### Phase 2: complete Umrah (moved up from phase 4)
 
+Detailed plan: [PHASE_2_UMRAH.md](PHASE_2_UMRAH.md).
+
 In this order, each piece usable alone:
 
 1. **Passport reader**, one by one and then a ZIP; import of customers from Excel.
@@ -177,7 +180,8 @@ export for the accountant. Needs an accountant's answers first.
 
 1. Pilot agency: which one, and what does it sell most?
 2. Does it use Manasek or Excel today, and what does it dislike about it?
-3. Umrah 1448 rulebook and one blank Umrah contract: can we get them?
+3. Umrah 1448 rulebook and one blank Umrah contract: can we get them? The rulebook
+   is given only to agencies with an account on https://bawabetelomra.dz.
 4. Does it work with sub-agencies?
 5. Accountant for the questions on VAT, stamp duty and the 2027 software rules.
 6. Should employees see costs and profit? Refund limit without approval?

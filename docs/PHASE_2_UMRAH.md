@@ -1,0 +1,284 @@
+# Phase 2: complete Umrah
+
+Detailed plan, 2026-12-22. Piece 1 is started: its reading test works on invented
+passports and waits for real photos. Nothing is in the application yet.
+Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
+[PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
+
+**Goal:** an agency runs an Umrah group from the passport to the return without a
+second program and without Excel.
+
+Eight pieces, each built, tested, shown and committed before the next one.
+
+| # | Piece | Size | Database change | Can start now? |
+|---|---|---|---|---|
+| 1 | Passport reader and imports | large | small | yes, best with real passport photos |
+| 2 | The offer | large | yes | yes |
+| 3 | Flights and guides | medium | yes | yes |
+| 4 | Pilgrim file | medium | yes | yes |
+| 5 | Follow-up and visas | medium | yes | visa part needs a sample visa |
+| 6 | Instalments | medium | yes | yes |
+| 7 | Rooms by city | large | yes | yes |
+| 8 | Print centre | large | no | needs the official models |
+
+The order follows what each piece needs: rooms (7) use the hotels of 2 and the
+mahram of 4; the print centre (8) uses everything before it.
+
+**Calendar:** Ramadan 1448 starts around 8 February 2027. Pieces 1 and 2 are the
+most useful before it, and each works without the others.
+
+---
+
+## 1. Passport reader and imports
+
+**Today:** every customer is typed by hand. A passport scan can be attached, but
+nothing is read from it. There is no import.
+
+**Step A: test first.** We try the reader on 20 to 30 real passport photos before
+building any screen, and I show you how many are read correctly. If the result is
+poor, we decide together whether to go on.
+Why: the free reading models we found publish no result on real phone photos. The
+test also compares sizes, because today the app shrinks a passport photo to 1600
+pixels before sending it, which may be too small to read well.
+
+**Result on invented passports (2026-12-22):**
+
+| Test | Result |
+|---|---|
+| 60 photos used to adjust the reader | 59 entirely right; the other is washed out, nothing read |
+| 50 new photos, never seen before | 50 entirely right |
+| 25 of them at 1000 pixels, the other 25 at 800 | all right |
+| 6 other pictures (letter, ticket, identity card, cut passport...) | none taken for a passport |
+| Wrong value accepted by its check digit | none |
+| 25 photos on the production system (Alpine), network cut off | all right, 1.8 s each, about 190 MB |
+
+The photos were tilted, blurred, dark, turned or partly lit by a flash. They are still
+drawings: no real paper, holograms, fingers or worn pages. **This proves the method,
+not the quality on real passports.** The test on real photos is ready in
+`scratch/passport-trial/`, a folder git ignores (see its README.txt). It shows only
+counts on screen; names and numbers stay in a page on the computer.
+
+What it settled: 1600 pixels are enough here, so the upload does not change for now;
+the model trained on the passport typeface is needed, because the general one
+misread every name.
+
+**Step B: one passport**
+- In the customer form, "Read the passport": take a photo or choose one.
+- It fills: Latin first and last name, passport number, nationality, birth date,
+  sex and expiry date.
+- The passport's own check digits verify the number and the two dates. A field that
+  fails is shown in orange and must be typed. The names have no check digit, so
+  staff always read them.
+- Not in the lines the machine reads, so still typed: Arabic name, place of birth,
+  issue date.
+- Nothing is saved until staff confirm. The photo is attached to the file.
+- A passport already known opens the existing customer (phase 1, piece 2).
+- Photos only at first. A PDF scan can still be attached, as today, but is not read:
+  the reading library does not open PDFs.
+
+**Step C: many at once**
+- **ZIP of passport photos:** each photo becomes a line to check, then all are saved.
+- **Excel list of customers:** the program reads the columns, staff match them to
+  ours, and wrong or duplicate lines are shown before saving.
+- The ZIP and the Excel file are opened in the browser. The server receives
+  ordinary photos and lines, with the same checks as the form.
+
+**Step D: Arabic name suggested** from names your own agency has already entered.
+Always to be confirmed. Never taken from another agency.
+
+**Privacy:** passports are read on our own server and sent to no outside service.
+Real passports are never put in the code or its tests, which use invented ones.
+
+**Right:** a new "Import lists" right, for admins and branch managers. Reading one
+passport is open to everyone who creates customers.
+
+**Technical choice:** `tesseract.js` (Apache-2.0) with a model trained on the
+passport typeface; `mrz` (MIT) for the check digits; `fflate` (MIT) for the ZIP;
+`read-excel-file` (MIT) for Excel. The reading runs apart from the rest of the API,
+one photo at a time, so it does not slow other users. It needs no internet access
+(checked in step A).
+
+## 2. The offer
+
+**Today:** a programme has three room prices, one hotel name per city and one cost
+per pilgrim. A baby counts as a seat and a bed. When someone withdraws, staff type
+the refund by hand.
+
+**New**
+- **Season:** proposed from the departure date (1448), can be corrected. The list
+  shows one season at a time and remembers the choice.
+- **Rooms:** single and five-person rooms are added.
+- **Travellers:** adult, child with a bed, child without a bed, infant. The program
+  proposes the kind from the age on the return date. The agency sets the age limit
+  of a child (12 by default).
+
+| Kind | Seat | Bed | Price |
+|---|---|---|---|
+| Adult | yes | yes | by room type |
+| Child with a bed | yes | yes | own price |
+| Child without a bed | yes | no | own price |
+| Infant (under 2) | no | no | own price |
+
+- **Hotels:** for each city, the hotel, arrival date, nights, distance to the Haram
+  and meals. Three stays or more are possible.
+- **Programme day by day,** and what is included or not.
+- **Payment terms:** deposit, date the balance is due.
+- **Cancellation steps:** for example "less than 15 days before: 50 % kept". On a
+  withdrawal the program proposes the refund; someone with the refund right can
+  change it.
+- **Costs:** the hotel cost is entered by room type, and an infant has its own flight
+  cost. The profit report uses them.
+- **Offer sheet:** one page with prices, hotels and programme, to display in the
+  agency or send on WhatsApp.
+- The contract prints all of this.
+
+**Existing programmes** keep their prices, hotels and bookings. Everyone already
+registered becomes an adult; staff correct the children.
+
+## 3. Flights and guides
+
+**Today:** the airline's name, one departure and one return. No flight number, no
+stop, and one guide name without a phone number.
+
+- Outbound and return, each with up to three stops: airline, flight number, airports,
+  times.
+- Seats on the flight; registration stops when they are sold.
+- Several guides, each with an Algerian and a Saudi number and the city covered.
+- A guide who travels with the group takes a seat and a bed at no price, appears on
+  the airline list, and is not counted as a sale.
+
+**Kept simple:** two different flights are two programmes (decision 4).
+
+## 4. Pilgrim file
+
+**Today:** the mahram is free text, and nobody sees who has an incomplete file.
+
+- **Mahram** linked to a real person on the same trip, with the relationship.
+- **More identity fields:** father, grandfather, profession, commune.
+- **Vaccination:** date, end of validity and the certificate. For the 1447 season
+  Saudi Arabia asked for the ACWY meningitis vaccine from the age of one, at least
+  10 days before arrival. To be checked for 1448.
+- **Passport being renewed:** a mark, with the date expected.
+- **Missing documents:** each pilgrim shows what is missing: passport number and
+  scan, passport valid 6 months, photo, vaccination, signed contract. The agency
+  chooses which ones it asks for.
+- The programme shows "32 complete, 8 incomplete", and one click lists the 8.
+- It warns and never blocks: staff often register someone before the papers arrive.
+
+## 5. Follow-up and visas
+
+**Today:** one visa status, changed pilgrim by pilgrim, with no date and no name.
+
+- Four steps per pilgrim: ONPO, insurance, Nusuk, visa. Each keeps its date, who did
+  it and its number.
+- **Many at once:** tick 30 pilgrims and change their step together.
+- A table shows who is waiting at each step.
+- **Visa files:** drop a ZIP or several PDFs. The program finds the passport number in
+  each, proposes the pilgrim, and staff confirm. Unmatched files are listed.
+- A copy button on each field, for typing on the ONPO and Nusuk sites. Sending to
+  them automatically stays in phase 5.
+
+**Needed:** two or three real visa PDFs. If the visa is a picture and not text,
+matching needs the reader of piece 1.
+
+## 6. Instalments
+
+**Today:** a customer can pay in several times, but no date is planned.
+
+- When booking: deposit, then dates and amounts, proposed from the offer's terms.
+- Payments settle the oldest instalment first. A change of price adjusts the last one.
+- "Due this week" and "Late" on the dashboard and in the debts list.
+- The WhatsApp reminder names the amount and the date. Staff press send; automatic
+  sending stays in phase 5.
+- The schedule is printed on the contract and the receipt.
+
+## 7. Rooms by city
+
+**Today:** one room number for the whole trip, although Makkah and Madinah are two
+hotels. The program checks the type and the number of beds only: nothing warns
+when two strangers, a man and a woman, are put in the same room.
+
+- Rooms are arranged for each hotel stay. One arrangement can be copied to the next.
+- **Automatic proposal:**
+  1. each person gets the type of room they paid for;
+  2. a family or a booking stays together, with its mahram;
+  3. the others: men with men, women with women;
+  4. empty beds are listed.
+- Staff then correct: drag and drop on a computer, "Move to" on a phone.
+- A room mixing a man and a woman who are not on the same booking or linked as
+  mahram is shown in red.
+- Room numbers can come later, when the hotel gives them.
+
+Someone whose sex is not filled in is listed first: they cannot be placed.
+
+## 8. Print centre
+
+**Today:** the traveller list and one contract at a time.
+
+- One page to print for one pilgrim, a selection or the whole group.
+- **Contract and pilgrim card** on the official models, in Arabic or French.
+- **Badge** with photo, hotels and guides' numbers, and a QR code that calls the guide.
+  The code holds nothing about the pilgrim.
+- **Labels** for luggage and Zamzam, on ordinary A4 label sheets.
+- **Lists:** rooms for each hotel, buses, airport, incomplete files.
+- **Airline file:** names, passports, birth dates and expiry dates in Excel.
+
+**Needed:** the official contract and card models, and the Excel file one of your
+airlines asks for. We found no public model from flyadeal.
+
+---
+
+## Left out of this phase
+
+- Paid extras (room with a view, extra luggage). The price can already be changed for
+  one person. The comparison table of the product plan put them in phase 2.
+- Import from ONPO's XML or from an old desktop program: we have no example file.
+- Several flights in one programme (decision 4).
+- Phase 3: sub-agencies, suppliers in riyals. Phase 5: sending to Nusuk and ONPO,
+  visas read from a mailbox, comparing seasons.
+
+## What we know of the official rules
+
+- **The 1448 Umrah rulebook is not public.** ONPO gives it only to agencies with an
+  account on the Umrah portal (https://bawabetelomra.dz). Registration closed on
+  30 July 2026, so it has to come from a licensed agency.
+- ONPO's public page on Umrah asks for a passport valid 6 months, a signed contract,
+  vaccinations and a pilgrim badge. It says nothing on the mahram, rooms, insurance
+  or the content of the contract, and it still refers to season 1447.
+- So pieces 2, 4 and 8 follow the Hajj rulebook where it fits (contract content, five
+  people at most per room). That is our assumption until we read the Umrah one.
+- **Personal data:** passports and health details fall under the Algerian law on
+  personal data (18-07). Ask a lawyer whether the platform and its agencies must
+  declare them before going online.
+
+Sources, read on 2026-12-22: https://onpo.dz/?p=7253,
+https://onpo.dz/?page_id=3061, https://onpo.dz/?page_id=3073. From a search summary
+only, to be read before piece 4:
+https://www.moh.gov.sa/en/HealthAwareness/Pilgrims-Health/Documents/Health-Regulations-Umrah-EN.pdf
+
+## How each piece is delivered
+
+As in phase 1: backup before a change to the database, automatic tests, a check in
+the browser in Arabic and French on computer and phone sizes, a commit on your
+computer, and a push only after your yes.
+
+## Decisions needed
+
+| # | Question | Recommendation | Before piece |
+|---|---|---|---|
+| 1 | Who may import a list? | Admins and branch managers | 1 |
+| 2 | Does an infant take a seat, and a child without a bed a bed? | No and no, as in the table of piece 2 | 2 |
+| 3 | Is the hotel cost known per person, for each room type? | Yes; if your hotels bill per room, tell me and we enter it per room | 2 |
+| 4 | Can one programme have two different flights? | No: make two programmes. Add it when an agency asks | 3 |
+| 5 | A woman or a minor without a mahram: warn or refuse? | Warn. We found no written rule | 4 |
+| 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |
+
+## What we need from you or the pilot agency
+
+| What | Piece | Without it |
+|---|---|---|
+| 20 to 30 passport photos taken with a phone, with their owners' agreement | 1 | Tested on invented passports only: the real quality stays unknown |
+| One blank Umrah contract and the 1448 rulebook | 2, 8 | We follow the Hajj model, and correct later |
+| Two or three visa PDFs | 5 | The matching of visas waits |
+| The Excel file an airline asks for | 8 | A general list, without the airline's own format |
+| One real programme with its prices, costs and payment terms | 2 | Tested on invented figures |
