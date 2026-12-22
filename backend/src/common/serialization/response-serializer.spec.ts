@@ -1,6 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { StreamableFile } from '@nestjs/common';
-import { hiddenFieldsFor, NEVER_SENT, serializeForResponse } from './response-serializer.js';
+import { hiddenFieldsFor, NEVER_SENT, serializeForResponse, UMRAH_COST_FIELDS } from './response-serializer.js';
 
 const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -50,7 +50,12 @@ describe('serializeForResponse', () => {
 
 describe('fields hidden without a right (phase 1, piece 3)', () => {
   const booking = { amount: new Prisma.Decimal(1500), cost: new Prisma.Decimal(1200), ledgerEntries: [{ amount: 100, cost: 80 }] };
-  const pkg = { name: 'عمرة', priceQuad: 1000, costFlight: 400, costHotel: 300, costVisa: 50 };
+  const pkg = { name: 'عمرة', priceQuad: 1000, costFlight: 400, costHotelQuad: 300, costFlightInfant: 40, costVisa: 50 };
+
+  it('knows every cost of a programme the database holds', () => {
+    const columns = Object.keys(Prisma.UmrahPackageScalarFieldEnum).filter((name) => name.startsWith('cost'));
+    expect([...UMRAH_COST_FIELDS].sort()).toEqual(columns.sort());
+  });
 
   it('drops costs everywhere in the body for those who may not see them', () => {
     const hidden = hiddenFieldsFor({ rights: [] });

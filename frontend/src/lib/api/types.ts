@@ -36,6 +36,7 @@ export type LedgerSource = ValueOf<typeof V.LEDGER_SOURCES>;
 export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
 export type PackageSort = ValueOf<typeof V.PACKAGE_SORTS>;
 export type RoomType = ValueOf<typeof V.ROOM_TYPES>;
+export type PilgrimKind = ValueOf<typeof V.PILGRIM_KINDS>;
 export type VisaStatus = ValueOf<typeof V.VISA_STATUSES>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
 
@@ -189,6 +190,8 @@ export interface AgencySettings {
   logoFile: StoredFileSummary | null;
   currency: string;
   monthlyTarget: number;
+  /** Umrah: a traveller younger than this on the return date is proposed as a child. */
+  childAgeLimit: number;
   updatedAt: Timestamp;
 }
 
@@ -255,7 +258,7 @@ export type PhotoReading = { reading: PassportReading | null; turn: number };
 /** GET /customers/summary: light fields for pickers and name lookups on other pages. */
 export type CustomerSummary = Pick<
   Customer,
-  "id" | "name" | "nameLatin" | "phone" | "passport" | "type" | "tags" | "familyId" | "familyRelation" | "joined"
+  "id" | "name" | "nameLatin" | "phone" | "passport" | "dateOfBirth" | "type" | "tags" | "familyId" | "familyRelation" | "joined"
 >;
 
 /** GET /customers/match: who already holds a passport or national number (phase 1, piece 2). */
@@ -278,6 +281,7 @@ export type ImportSource = "passports" | "excel";
 /** An Umrah trip the customer travels on, whoever pays (GET /customers/:id). */
 export interface CustomerTrip {
   id: string;
+  kind: PilgrimKind;
   roomType: RoomType;
   visaStatus: VisaStatus;
   package: { id: string; name: string; departure: DateOnly | null; returnDate: DateOnly | null; status: PackageStatus };
@@ -526,18 +530,29 @@ export interface UmrahPackage {
   returnTime: string | null;
   arrivalPort: string | null;
   capacity: number;
-  /** Places taken. */
+  /** Seats taken; infants travel without one. */
   booked: number;
+  infants: number;
   /** Money was recorded on its bookings, even if all was refunded since: it can be closed, not deleted. */
   everPaid: boolean;
-  /** Price per person; null or 0 when the package has no such room. */
+  /** Price per person: an adult by room type, the others whatever the room. Null or 0 when it is not sold. */
+  priceQuint: number | null;
   priceQuad: number | null;
   priceTriple: number | null;
   priceDouble: number | null;
-  /** Cost per registered pilgrim; left out without the 'profit.view' right. */
+  priceSingle: number | null;
+  priceChildBed: number | null;
+  priceChildNoBed: number | null;
+  priceInfant: number | null;
+  /** Costs per person, the hotel's by room type; left out without the 'profit.view' right. */
   costFlight?: number | null;
-  costHotel?: number | null;
+  costFlightInfant?: number | null;
   costVisa?: number | null;
+  costHotelQuint?: number | null;
+  costHotelQuad?: number | null;
+  costHotelTriple?: number | null;
+  costHotelDouble?: number | null;
+  costHotelSingle?: number | null;
   makkahHotel: string | null;
   madinahHotel: string | null;
   guideName: string | null;
@@ -563,6 +578,8 @@ export interface Pilgrim {
   passportExpiry: DateOnly | null;
   visaStatus: VisaStatus;
   visaNumber: string | null;
+  kind: PilgrimKind;
+  /** No effect for those without a bed. */
   roomType: RoomType;
   roomNumber: string | null;
   busNumber: string | null;

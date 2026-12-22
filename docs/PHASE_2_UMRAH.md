@@ -3,7 +3,8 @@
 Detailed plan, 2026-12-22. Piece 1 is started: one passport can be read from the
 customer form (step B), and a whole group can be imported from photos or Excel
 (step C). The reading is tested on invented passports only; real photos are still to
-be tested. Step D is not started.
+be tested. Its step D is not started. Piece 2 is started: travellers and prices
+(step A) are done.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -201,6 +202,41 @@ the refund by hand.
 **Existing programmes** keep their prices, hotels and bookings. Everyone already
 registered becomes an adult; staff correct the children.
 
+**Built in four steps:**
+
+| Step | Content | State |
+|---|---|---|
+| A | Travellers and prices: rooms, kinds, seats, beds, costs | done 2026-12-23 |
+| B | Season, hotel stays, programme day by day, what is included | to do |
+| C | Payment terms and cancellation steps | to do |
+| D | Offer sheet and contract | to do |
+
+**Step A: travellers and prices (done 2026-12-23)**
+- **The kind is proposed from the age on the return date,** and staff can change it.
+  A child is first proposed with a bed. Without a birth date the person is proposed
+  as an adult; choosing a child or infant shows that the date is missing.
+- **An infant already two years old on the departure date is refused.** One who turns
+  two during the trip is accepted, with a warning that the airline may ask for a seat.
+- **A full programme still accepts infants,** from the programme's own page.
+- **A child's price is the same in every room type.** An adult's follows the room.
+- **Changing the kind or the room of someone already registered keeps the agreed
+  price.** The programme's price is shown, and one click takes it.
+- **A discount is measured from the price for the person's real age.** Registering an
+  adult as an infant to lower the price therefore counts as a discount.
+- **Rooms:** only people with a bed count in a room. A child without a bed or an
+  infant can still be given a room number, to appear with the family.
+- **Costs:** flight and visa per person, and the hotel per person for each room type.
+  A child costs the adult flight; only an infant has its own. A child without a bed
+  and an infant have no hotel cost. When a pilgrim's room type has no hotel cost while
+  others do, the profit report marks the booking as having no cost.
+- **Existing programmes:** the single hotel cost was copied to the four, three and
+  two-person rooms, so their profit did not change.
+- The kind also appears in the pilgrim list, the rooms, the contract, the Excel file
+  and the customer's trips.
+
+Checked on an invented family of six (two adults, two children, two infants): 4 seats
+of 5, price 740 000 DA, cost 770 000 DA, as calculated by hand.
+
 ## 3. Flights and guides
 
 **Today:** the airline's name, one departure and one return. No flight number, no
@@ -333,8 +369,8 @@ computer, and a push only after your yes.
 | # | Question | Recommendation | Before piece |
 |---|---|---|---|
 | 1 | Who may import a list? | Admins and branch managers | 1 |
-| 2 | Does an infant take a seat, and a child without a bed a bed? | No and no, as in the table of piece 2 | 2 |
-| 3 | Is the hotel cost known per person, for each room type? | Yes; if your hotels bill per room, tell me and we enter it per room | 2 |
+| 2 | Does an infant take a seat, and a child without a bed a bed? | **Decided 2026-12-22:** no and no, as in the table of piece 2 | 2 |
+| 3 | Is the hotel cost known per person, for each room type? | **Decided 2026-12-22:** yes, per person | 2 |
 | 4 | Can one programme have two different flights? | No: make two programmes. Add it when an agency asks | 3 |
 | 5 | A woman or a minor without a mahram: warn or refuse? | Warn. We found no written rule | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |
@@ -347,4 +383,4 @@ computer, and a push only after your yes.
 | One blank Umrah contract and the 1448 rulebook | 2, 8 | We follow the Hajj model, and correct later |
 | Two or three visa PDFs | 5 | The matching of visas waits |
 | The Excel file an airline asks for | 8 | A general list, without the airline's own format |
-| One real programme with its prices, costs and payment terms | 2 | Tested on invented figures |
+| One real programme with its prices, costs and payment terms | 2 | Tested on invented figures (accepted 2026-12-22, corrected later) |

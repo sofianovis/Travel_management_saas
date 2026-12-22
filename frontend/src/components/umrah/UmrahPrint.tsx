@@ -6,6 +6,7 @@ import { AgencyTerms, AmountInWords, Letterhead, useLetterhead } from "@/compone
 import { PrintSheet } from "@/components/data/PrintSheet";
 import type { AgencySettings, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 
 /** What to print: the whole manifest, or one pilgrim's contract. */
@@ -57,7 +58,7 @@ function PilgrimName({ pilgrim }: { pilgrim: Pilgrim }) {
 
 function ManifestSheet({ pkg, settings, logo }: SheetProps) {
   const t = useTranslations("print.umrah");
-  const labels = useTranslations("labels");
+  const roomLabel = useRoomLabel();
   const stored = useStoredLabels();
   return (
     <div style={{ color: "#111", background: "white" }}>
@@ -101,7 +102,7 @@ function ManifestSheet({ pkg, settings, logo }: SheetProps) {
               <td style={CENTER}>{stored.nationality(p.nationality) ?? "—"}</td>
               <td style={CENTER}>{p.passport ?? "—"}</td>
               <td style={CENTER}>{p.visaNumber ?? "—"}</td>
-              <td style={CENTER}>{[labels(`roomType.${p.roomType}`), p.roomNumber].filter(Boolean).join(" ")}</td>
+              <td style={CENTER}>{[roomLabel(p), p.roomNumber].filter(Boolean).join(" ")}</td>
               <td style={CENTER}>{p.busNumber ?? "—"}</td>
             </tr>
           ))}
@@ -114,7 +115,7 @@ function ManifestSheet({ pkg, settings, logo }: SheetProps) {
 
 function ContractSheet({ pkg, pilgrim, settings, logo }: SheetProps & { pilgrim: Pilgrim }) {
   const t = useTranslations("print.umrah");
-  const labels = useTranslations("labels");
+  const roomLabel = useRoomLabel();
   const stored = useStoredLabels();
   const money = useMoney();
   const booking = pkg.bookings.find((b) => b.id === pilgrim.bookingId);
@@ -139,7 +140,7 @@ function ContractSheet({ pkg, pilgrim, settings, logo }: SheetProps & { pilgrim:
           [t("contract.program"), pkg.name, t("airline"), pkg.flight ?? "—"],
           [t("departure"), dateTime(pkg.departure, pkg.departureTime), t("return"), dateTime(pkg.returnDate, pkg.returnTime)],
           [t("makkahHotel"), pkg.makkahHotel ?? "—", t("madinahHotel"), pkg.madinahHotel ?? "—"],
-          [t("contract.roomType"), labels(`roomType.${pilgrim.roomType}`), t("contract.price"), money(pilgrim.price)],
+          [t("contract.roomType"), roomLabel(pilgrim), t("contract.price"), money(pilgrim.price)],
         ]}
       />
       <AmountInWords label={t("contract.priceInWords")} amount={pilgrim.price} />

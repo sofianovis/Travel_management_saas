@@ -38,7 +38,10 @@ import { later } from '../../common/i18n/language.js';
  * (prisma/MIGRATIONS.md; db-guards.spec.ts).
  */
 export const PACKAGE_STATUSES = ['draft', 'open', 'closed', 'completed'] as const;
-export const ROOM_TYPES = ['quad', 'triple', 'double'] as const;
+/** Cheapest first: a new traveller starts in the first one the package sells. */
+export const ROOM_TYPES = ['quint', 'quad', 'triple', 'double', 'single'] as const;
+/** Decides the price, and whether they take a seat and a bed (umrah-rules.ts). */
+export const PILGRIM_KINDS = ['adult', 'child_bed', 'child_no_bed', 'infant'] as const;
 /** In the order a visa moves; `rejected` ends it. */
 export const VISA_STATUSES = ['pending', 'passport_received', 'at_embassy', 'ready', 'delivered', 'rejected'] as const;
 
@@ -71,7 +74,7 @@ export class CreatePackageDto {
   @OptionalText(200) madinahHotel?: string | null;
   @OptionalText(200) guideName?: string | null;
 
-  /** Seats; "" or null keep the default (50) / current value. */
+  /** Seats (infants take none); "" or null keep the default (50) / current value. */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value === null ? undefined : typeof value === 'string' ? Number(value) : value))
   @IsInt({ message: later('السعة يجب أن تكون عدداً صحيحاً', 'Le nombre de places doit être un nombre entier') })
@@ -79,15 +82,25 @@ export class CreatePackageDto {
   @Max(MAX_CAPACITY, { message: later('السعة كبيرة جداً', 'Le nombre de places est trop grand') })
   capacity?: number;
 
-  /** Price per person, by room type. Changing it does not touch places already booked. */
+  /** Price per person: an adult by room type, the others whatever the room. Changing it does not touch places already booked. */
+  @OptionalAmount(later('سعر الغرفة الخماسية', 'Prix en chambre quintuple')) priceQuint?: number;
   @OptionalAmount(later('سعر الغرفة الرباعية', 'Prix en chambre quadruple')) priceQuad?: number;
   @OptionalAmount(later('سعر الغرفة الثلاثية', 'Prix en chambre triple')) priceTriple?: number;
   @OptionalAmount(later('سعر الغرفة الثنائية', 'Prix en chambre double')) priceDouble?: number;
+  @OptionalAmount(later('سعر الغرفة الفردية', 'Prix en chambre individuelle')) priceSingle?: number;
+  @OptionalAmount(later('سعر الطفل بسرير', 'Prix d’un enfant avec lit')) priceChildBed?: number;
+  @OptionalAmount(later('سعر الطفل بدون سرير', 'Prix d’un enfant sans lit')) priceChildNoBed?: number;
+  @OptionalAmount(later('سعر الرضيع', 'Prix d’un bébé')) priceInfant?: number;
 
-  /** Cost per registered pilgrim, by item (used for the expected profit). */
+  /** Cost per person, by item (used for the expected profit). The hotel's is for one person in each room type. */
   @OptionalAmount(later('تكلفة الطيران', 'Coût du vol')) costFlight?: number;
-  @OptionalAmount(later('تكلفة الفندق', 'Coût de l’hôtel')) costHotel?: number;
+  @OptionalAmount(later('تكلفة طيران الرضيع', 'Coût du vol d’un bébé')) costFlightInfant?: number;
   @OptionalAmount(later('تكلفة التأشيرة', 'Coût du visa')) costVisa?: number;
+  @OptionalAmount(later('تكلفة الفندق في الخماسية', 'Coût de l’hôtel en quintuple')) costHotelQuint?: number;
+  @OptionalAmount(later('تكلفة الفندق في الرباعية', 'Coût de l’hôtel en quadruple')) costHotelQuad?: number;
+  @OptionalAmount(later('تكلفة الفندق في الثلاثية', 'Coût de l’hôtel en triple')) costHotelTriple?: number;
+  @OptionalAmount(later('تكلفة الفندق في الثنائية', 'Coût de l’hôtel en double')) costHotelDouble?: number;
+  @OptionalAmount(later('تكلفة الفندق في الفردية', 'Coût de l’hôtel en individuelle')) costHotelSingle?: number;
 }
 
 export class UpdatePackageDto extends PartialType(CreatePackageDto) {}
@@ -117,7 +130,10 @@ export class NewPilgrimDto {
   @IsIn(ROOM_TYPES, { message: later('نوع الغرفة غير صالح', 'Type de chambre non valide') })
   roomType: string;
 
-  /** A price agreed for this person (child, discount); the package's price when left out. */
+  /** An adult when left out. The room type of a child without a bed or an infant is kept, but has no effect. */
+  @OptionalRequiredChoice(PILGRIM_KINDS) kind?: string;
+
+  /** A price agreed for this person; the package's price when left out. */
   @OptionalAmount(later('سعر المعتمر', 'Prix du pèlerin')) price?: number;
 }
 
@@ -184,10 +200,12 @@ export class WithdrawPilgrimsDto {
   @OptionalChoice(PAYMENT_METHODS) method?: string | null;
 }
 
-/** `PATCH /umrah/pilgrims/:id`: visa, room, bus or price. Personal details are edited on the customer file. */
+/** `PATCH /umrah/pilgrims/:id`: kind, visa, room, bus or price. Personal details are edited on the customer file. */
 export class UpdatePilgrimDto {
   @OptionalRequiredChoice(VISA_STATUSES) visaStatus?: string;
   @OptionalText(50) visaNumber?: string | null;
+  /** The price agreed stays, unless a new one is sent. */
+  @OptionalRequiredChoice(PILGRIM_KINDS) kind?: string;
   /** Changing the type clears the room number unless a new one is sent. */
   @OptionalRequiredChoice(ROOM_TYPES) roomType?: string;
   @OptionalText(20) roomNumber?: string | null;

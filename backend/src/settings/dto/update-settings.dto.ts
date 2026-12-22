@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { IsEmail, IsInt, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
 import { Centimes, MAX_AMOUNT, OptionalChoice, OptionalDate, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
@@ -8,6 +8,13 @@ import { later, say, type Text } from '../../common/i18n/language.js';
 
 /** Categories of a travel agency licence (Ministry of Tourism). Same list as the DB CHECK and the page. */
 export const LICENCE_CATEGORIES = ['A', 'B'] as const;
+
+/** Bounds of the age under which a traveller is a child. Same as the DB CHECK; an infant is under 2. */
+export const CHILD_AGE_LIMITS = { min: 3, max: 18 } as const;
+const CHILD_AGE_MESSAGE = later(
+  `سن الطفل يجب أن يكون بين ${CHILD_AGE_LIMITS.min} و ${CHILD_AGE_LIMITS.max} سنة`,
+  `Âge limite d’un enfant : entre ${CHILD_AGE_LIMITS.min} et ${CHILD_AGE_LIMITS.max} ans`,
+);
 
 /** Optional web page: a full http(s) address, "" stored as null. */
 const OptionalLink = (label: Text) =>
@@ -116,4 +123,12 @@ export class UpdateSettingsDto {
   @Max(MAX_AMOUNT, { message: later('الهدف الشهري كبير جداً', 'Objectif mensuel : montant trop élevé') })
   @Centimes(later('الهدف الشهري', 'Objectif mensuel'))
   monthlyTarget?: number;
+
+  /** Umrah: a traveller younger than this on the return date is proposed as a child. */
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === null ? undefined : typeof value === 'string' ? Number(value) : value))
+  @IsInt({ message: CHILD_AGE_MESSAGE })
+  @Min(CHILD_AGE_LIMITS.min, { message: CHILD_AGE_MESSAGE })
+  @Max(CHILD_AGE_LIMITS.max, { message: CHILD_AGE_MESSAGE })
+  childAgeLimit?: number;
 }

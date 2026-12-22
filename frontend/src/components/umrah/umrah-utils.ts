@@ -1,17 +1,15 @@
 import { useTranslations } from "use-intl";
 import { MONEY_KEYS, queryKeys } from "@/lib/api/queries";
-import type { PackageStatus, Pilgrim, RoomType, UmrahBooking, UmrahPackage, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
+import type { PackageStatus, Pilgrim, UmrahBooking, UmrahPackage, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
 import { downloadCsv, recordExport, type CsvColumn } from "@/lib/csv";
 import { whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isAlgerian } from "@/lib/nationality";
+import { pilgrimCost, takesBed } from "@/lib/umrah/travellers";
 
 /** What a change to a booking touches: packages, the ledger and shifts, and customers' trips and payments. */
 export const UMRAH_KEYS = [queryKeys.umrah, ...MONEY_KEYS, [...queryKeys.customers, "detail"]];
-
-/** Beds per room type (the API enforces them). */
-export const ROOM_CAPACITY: Record<RoomType, number> = { quad: 4, triple: 3, double: 2 };
 
 export const PACKAGE_STATUS_STYLE: Record<PackageStatus, string> = {
   draft: "border-gray-200 bg-gray-50 text-gray-700",
@@ -31,11 +29,11 @@ export const VISA_STATUS_STYLE: Record<VisaStatus, string> = {
 
 export const freeSeats = (pkg: Pick<UmrahPackage, "capacity" | "booked">) => Math.max(pkg.capacity - pkg.booked, 0);
 
-/** Money of the whole package. Costs count for registered pilgrims only, not for empty seats. */
+/** Money of the whole package. Costs count for registered pilgrims only, by kind and room type, not for empty seats. */
 export function packageFinance(pkg: UmrahPackageDetail) {
   const sum = (read: (booking: UmrahBooking) => number) => pkg.bookings.reduce((total, b) => total + read(b), 0);
   const revenue = sum((b) => b.total);
-  const cost = pkg.booked * ((pkg.costFlight ?? 0) + (pkg.costHotel ?? 0) + (pkg.costVisa ?? 0));
+  const cost = pkg.pilgrims.reduce((total, p) => total + pilgrimCost(pkg, p), 0);
   return { revenue, collected: sum((b) => b.paidAmount), outstanding: sum((b) => b.remaining), cost, profit: revenue - cost };
 }
 
@@ -88,7 +86,8 @@ export async function exportManifestCsv(pkg: UmrahPackageDetail) {
     [tr("umrah.csv.passport"), (p) => p.passport],
     [tr("umrah.csv.passportExpiry"), (p) => p.passportExpiry],
     [tr("umrah.csv.phone"), (p) => p.phone],
-    [tr("umrah.csv.roomType"), (p) => tr(`labels.roomType.${p.roomType}`)],
+    [tr("umrah.csv.kind"), (p) => tr(`labels.pilgrimKind.${p.kind}`)],
+    [tr("umrah.csv.roomType"), (p) => (takesBed(p.kind) ? tr(`labels.roomType.${p.roomType}`) : null)],
     [tr("umrah.csv.roomNumber"), (p) => p.roomNumber],
     [tr("umrah.manifest.bus"), (p) => p.busNumber],
     [tr("umrah.csv.visaStatus"), (p) => tr(`labels.visaStatus.${p.visaStatus}`)],

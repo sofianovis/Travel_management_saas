@@ -188,17 +188,18 @@ describe('expenses, discounts and costs', () => {
 });
 
 describe('Umrah programmes', () => {
-  const programme = { name: 'عمرة الحقوق', status: 'open', departure: '2027-03-01', capacity: 10, priceQuad: 100000, costFlight: 40000, costHotel: 20000 };
+  const programme = { name: 'عمرة الحقوق', status: 'open', departure: '2027-03-01', capacity: 10, priceQuad: 100000, costFlight: 40000, costHotelQuad: 20000 };
 
   it('creating and changing a programme needs its right; its costs need the right to see profits', async () => {
     const person = await employeeWith([]);
     expect((await api.post('/umrah', person.token, programme)).status).toBe(403);
     await setRights(person, { rights: ['umrah.manage'] });
     expect((await api.post('/umrah', person.token, programme)).status).toBe(403); // the costs
-    const { costFlight: _f, costHotel: _h, ...withoutCosts } = programme;
+    const { costFlight: _f, costHotelQuad: _h, ...withoutCosts } = programme;
     const made = await api.post('/umrah', person.token, withoutCosts);
     expect(made.status).toBe(201);
     expect((await api.patch(`/umrah/${made.json.id}`, person.token, { capacity: 12 })).status).toBe(200);
+    expect((await api.patch(`/umrah/${made.json.id}`, person.token, { costFlightInfant: 1 })).status).toBe(403);
   });
 
   it('hides costs without the right, and refuses a price below the programme’s without the discount right', async () => {
@@ -206,7 +207,7 @@ describe('Umrah programmes', () => {
     const person = await employeeWith([]);
     const seen = (await api.get(`/umrah/${pkg}`, person.token)).json;
     expect(seen.priceQuad).toBe(100000);
-    expect(seen).not.toHaveProperty('costFlight');
+    expect(Object.keys(seen).filter((field) => field.startsWith('cost'))).toEqual([]);
     expect((await api.get(`/umrah/${pkg}`, admin.token)).json.costFlight).toBe(40000);
 
     const customer = (await api.post('/customers', person.token, { name: 'معتمر الحقوق' })).json.id;
@@ -219,6 +220,23 @@ describe('Umrah programmes', () => {
     const pilgrim = pilgrims.find((p) => p.customerId === customer)!.id;
     expect((await api.patch(`/umrah/pilgrims/${pilgrim}`, person.token, { price: 95000 })).status).toBe(403);
     expect((await api.patch(`/umrah/pilgrims/${pilgrim}`, person.token, { price: 105000 })).status).toBe(200);
+  });
+
+  it('an adult sold at a child’s price is a discount; a real child is not', async () => {
+    const pkg = (await api.post('/umrah', admin.token, { ...programme, returnDate: '2027-03-15', priceChildNoBed: 60000 })).json.id;
+    const person = await employeeWith([]);
+    const born = async (dateOfBirth?: string) => (await api.post('/customers', person.token, { name: 'معتمر', dateOfBirth })).json.id;
+    const asChild = (customerId: string) =>
+      api.post(`/umrah/${pkg}/bookings`, person.token, { customerId, pilgrims: [{ customerId, roomType: 'quad', kind: 'child_no_bed' }] });
+    // Twelve on the day of the return: an adult, unless the agency sets another age.
+    const twelve = await born('2015-03-15');
+    expect((await asChild(twelve)).status).toBe(403);
+    expect((await asChild(await born('2015-03-16'))).json.total).toBe(60000);
+    // Without a birth date, staff are believed.
+    expect((await asChild(await born())).json.total).toBe(60000);
+    expect((await api.patch('/settings', admin.token, { childAgeLimit: 13 })).json.childAgeLimit).toBe(13);
+    expect((await asChild(twelve)).status).toBe(201);
+    for (const childAgeLimit of [2, 19, 7.5]) expect((await api.patch('/settings', admin.token, { childAgeLimit })).status).toBe(400);
   });
 });
 

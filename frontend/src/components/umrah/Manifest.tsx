@@ -4,6 +4,7 @@ import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTable
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,21 +13,23 @@ import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
 import { queryKeys, umrahPackageKey, useApiAction } from "@/lib/api/queries";
 import type { Pilgrim, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
-import { ROOM_TYPES, VISA_STATUSES } from "@/lib/api/values";
+import { PILGRIM_KINDS, ROOM_TYPES, VISA_STATUSES } from "@/lib/api/values";
 import { amountText } from "@/lib/forms/fields";
 import { tr } from "@/lib/i18n/browser";
+import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { UMRAH_KEYS, VISA_STATUS_STYLE } from "./umrah-utils";
 
-type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "roomType" | "roomNumber" | "busNumber" | "price">>;
+type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "kind" | "roomType" | "roomNumber" | "busNumber" | "price">>;
 
 /** Checked only while someone is typing, so always in the browser. */
 const priceRule = amountText(() => tr("umrah.rules.price"));
 
 /**
- * The travellers with their visa, room, bus and price, edited in place. Each
+ * The travellers with their kind, visa, room, bus and price, edited in place. Each
  * field is saved when left (or on Enter); a refused value goes back to the
  * stored one, with the API's reason in a toast.
  */
@@ -37,18 +40,31 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
   const stored = useStoredLabels();
   const client = useQueryClient();
   const run = useApiAction();
+  const money = useMoney();
   const [query, setQuery] = useState("");
   const [visa, setVisa] = useState<VisaStatus | null>(null);
 
+  /** Another kind or room keeps the price agreed: staff are told the programme's, and can take it. */
+  const offerPrice = (pilgrim: Pilgrim) => {
+    const listed = packagePrice(pkg, pilgrim);
+    if (listed === pilgrim.price) return;
+    toast.info(t("priceKept", { name: pilgrim.name, price: money(pilgrim.price) }), {
+      description: listed === null ? t("priceNone") : t("priceListed", { price: money(listed) }),
+      duration: 15_000,
+      action: listed === null ? undefined : { label: t("useListed"), onClick: () => void save(pilgrim, { price: listed }) },
+    });
+  };
+
   const save = async (pilgrim: Pilgrim, change: PilgrimChange): Promise<boolean> => {
-    // A price moves the booking's balance and the activity log; the rest only touches this list and customers' trips.
-    const keys = "price" in change ? UMRAH_KEYS : [[...queryKeys.customers, "detail"]];
+    // A price moves the booking's balance and the activity log, a kind the seats taken; the rest only touches this list and customers' trips.
+    const keys = "price" in change || "kind" in change ? UMRAH_KEYS : [[...queryKeys.customers, "detail"]];
     const result = await run(() => api.patch<Pilgrim>(`/umrah/pilgrims/${pilgrim.id}`, change), { invalidate: keys });
     if (result.ok) {
       client.setQueryData<UmrahPackageDetail>(
         umrahPackageKey(pkg.id),
         (old) => old && { ...old, pilgrims: old.pilgrims.map((p) => (p.id === pilgrim.id ? result.data : p)) },
       );
+      if ("kind" in change || "roomType" in change) offerPrice(result.data);
     }
     return result.ok;
   };
@@ -110,6 +126,16 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
               <CardCell layout="title" className="ps-6">
                 <p className="font-bold text-gray-900">{p.name}</p>
                 <p className="text-xs text-gray-500">{[stored.nationality(p.nationality), p.dateOfBirth].filter(Boolean).join(" · ")}</p>
+                <Choice
+                  label={t("kindOf", { name: p.name })}
+                  value={p.kind}
+                  options={options("pilgrimKind", PILGRIM_KINDS)}
+                  onChange={(value) => void save(p, { kind: value as Pilgrim["kind"] })}
+                  className={cn(
+                    "mt-1 w-36 text-xs",
+                    p.kind === "adult" ? "text-muted-foreground" : "border-blue-200 bg-blue-50 font-bold text-blue-800",
+                  )}
+                />
               </CardCell>
               <CardCell label={t("passport")}>
                 <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
@@ -138,13 +164,17 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
               </CardCell>
               <CardCell label={t("room")}>
                 <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
-                  <Choice
-                    label={t("roomTypeOf", { name: p.name })}
-                    value={p.roomType}
-                    options={options("roomType", ROOM_TYPES)}
-                    onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
-                    className="w-24 text-xs"
-                  />
+                  {takesBed(p.kind) ? (
+                    <Choice
+                      label={t("roomTypeOf", { name: p.name })}
+                      value={p.roomType}
+                      options={options("roomType", ROOM_TYPES)}
+                      onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
+                      className="w-24 text-xs"
+                    />
+                  ) : (
+                    <span className="w-24 text-center text-xs text-muted-foreground">{t("noBed")}</span>
+                  )}
                   <Cell
                     label={t("roomNumberOf", { name: p.name })}
                     placeholder={t("number")}

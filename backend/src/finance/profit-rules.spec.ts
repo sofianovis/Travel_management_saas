@@ -1,6 +1,7 @@
 import { money } from '../common/money.js';
 import { assertPeriod } from './finance-rules.js';
-import { linesBy, pilgrimCost, salesOf, totalOf, umrahSold, type Sold } from './profit-rules.js';
+import { linesBy, salesOf, totalOf, umrahSold, type Sold } from './profit-rules.js';
+import type { PackageCosts } from '../umrah/umrah-rules.js';
 
 const sold = (over: Omit<Partial<Sold>, 'sales' | 'costs'> & { sales: number; costs: number }): Sold => ({
   service: 'flight',
@@ -24,30 +25,40 @@ describe('salesOf', () => {
   });
 });
 
-describe('pilgrimCost', () => {
-  it('adds up the estimates, missing ones as zero', () => {
-    expect(pilgrimCost({ costFlight: 90000, costHotel: '45000.50', costVisa: null }).toNumber()).toBe(135000.5);
-    expect(pilgrimCost({ costFlight: null, costHotel: null, costVisa: null }).isZero()).toBe(true);
-  });
-});
-
 describe('umrahSold', () => {
-  const booking = { packageId: 'p1', branchId: 'b1', createdById: 'u1', cancellationFees: 10000, pilgrims: [{ price: 250000 }, { price: 230000 }] };
+  const booking = {
+    packageId: 'p1', branchId: 'b1', createdById: 'u1', cancellationFees: 10000,
+    pilgrims: [
+      { price: 250000, kind: 'adult', roomType: 'quad' },
+      { price: 230000, kind: 'child_no_bed', roomType: 'quad' },
+      { price: 30000, kind: 'infant', roomType: 'quad' },
+    ],
+  };
+  const none: PackageCosts = {
+    costFlight: null, costFlightInfant: null, costVisa: null,
+    costHotelQuint: null, costHotelQuad: null, costHotelTriple: null, costHotelDouble: null, costHotelSingle: null,
+  };
+  const costs: PackageCosts = { ...none, costFlight: 100000, costFlightInfant: 10000, costVisa: 30000, costHotelQuad: 50000 };
 
-  it('sells the pilgrims’ prices and the fees kept, against the cost of the pilgrims still on it', () => {
-    const s = umrahSold(booking, money(180000));
-    expect(s.sales.toNumber()).toBe(490000);
-    expect(s.costs.toNumber()).toBe(360000);
+  it('sells the pilgrims’ prices and the fees kept, against what each pilgrim still on it costs', () => {
+    const s = umrahSold(booking, costs);
+    expect(s.sales.toNumber()).toBe(520000);
+    // 180 000 with a bed, 130 000 without, 40 000 for the infant.
+    expect(s.costs.toNumber()).toBe(350000);
     expect(s.withoutCost).toBe(0);
     expect(s.service).toBe('umrah');
   });
 
   it('is without a cost when the programme has none', () => {
-    expect(umrahSold(booking, money(0)).withoutCost).toBe(1);
+    expect(umrahSold(booking, none).withoutCost).toBe(1);
+  });
+
+  it('is without a cost when one pilgrim’s room type has none', () => {
+    expect(umrahSold(booking, { ...costs, costHotelQuad: null, costHotelDouble: 80000 }).withoutCost).toBe(1);
   });
 
   it('only fees left, once everyone withdrew: nothing is missing', () => {
-    const s = umrahSold({ ...booking, pilgrims: [] }, money(0));
+    const s = umrahSold({ ...booking, pilgrims: [] }, none);
     expect(s.sales.toNumber()).toBe(10000);
     expect(s.withoutCost).toBe(0);
   });

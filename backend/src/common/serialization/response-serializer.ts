@@ -27,6 +27,22 @@ export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * An Umrah programme's costs per person, from which its profit is worked out:
+ * shown to, and set by, those with 'profit.view' only. The spec compares this
+ * list with the database's columns, so a new cost cannot be forgotten here.
+ */
+export const UMRAH_COST_FIELDS = [
+  'costFlight',
+  'costFlightInfant',
+  'costVisa',
+  'costHotelQuint',
+  'costHotelQuad',
+  'costHotelTriple',
+  'costHotelDouble',
+  'costHotelSingle',
+] as const;
+
+/**
  * Fields a user without the matching right never receives (phase 1, piece 3),
  * wherever they appear (lists, details, nested includes). Removing them at the
  * JSON boundary means no endpoint can leak them by mistake.
@@ -34,8 +50,7 @@ export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
 export const RIGHT_FIELDS: ReadonlyArray<readonly [Right, readonly string[]]> = [
   // GeneralBooking.cost and FinanceTransaction.cost: what a sale cost the agency.
   ['booking.cost', ['cost']],
-  // An Umrah programme's costs per pilgrim, from which its profit is worked out.
-  ['profit.view', ['costFlight', 'costHotel', 'costVisa']],
+  ['profit.view', UMRAH_COST_FIELDS],
 ];
 
 /**

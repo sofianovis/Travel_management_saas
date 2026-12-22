@@ -192,7 +192,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
           </TabsList>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto p-6">
+        <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
           {/* forceMount keeps every tab's inputs registered, so hidden tabs still validate. */}
           <TabsContent value="profile" forceMount className="data-[state=inactive]:hidden">
             {type !== "Corporate" && (

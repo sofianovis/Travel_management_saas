@@ -1,5 +1,6 @@
 import { money, ZERO, type Money, type MoneyInput } from '../common/money.js';
 import type { TransactionCategory } from './finance-rules.js';
+import { isCostMissing, pilgrimCost, type PackageCosts, type Traveller } from '../umrah/umrah-rules.js';
 
 /**
  * The profit report (phase 1, piece 4): what the bookings made in a period
@@ -64,20 +65,21 @@ const KEY_OF: Record<ProfitGroup, (sold: Sold) => string | null> = {
 export const salesOf = (status: string, amount: MoneyInput, paidAmount: MoneyInput): Money =>
   status === 'cancelled' ? money(paidAmount) : money(amount);
 
-/** What one pilgrim of a programme costs: its estimates added up, zero when none was entered. */
-export const pilgrimCost = (pkg: { costFlight: MoneyInput | null; costHotel: MoneyInput | null; costVisa: MoneyInput | null }): Money =>
-  [pkg.costFlight, pkg.costHotel, pkg.costVisa].reduce<Money>((sum, cost) => sum.plus(cost ?? 0), ZERO);
-
 /**
  * One Umrah booking: its pilgrims' agreed prices plus the fees kept from
- * those who withdrew, against the programme's cost per pilgrim still on it.
- * What a withdrawn pilgrim cost is not known (a limit of phase 1).
+ * those who withdrew, against what each pilgrim still on it costs (by kind
+ * and room type). What a withdrawn pilgrim cost is not known (a limit of phase 1).
  */
 export function umrahSold(
-  booking: { packageId: string; branchId: string | null; createdById: string | null; cancellationFees: MoneyInput; pilgrims: ReadonlyArray<{ price: MoneyInput }> },
-  perPilgrim: Money,
+  booking: {
+    packageId: string;
+    branchId: string | null;
+    createdById: string | null;
+    cancellationFees: MoneyInput;
+    pilgrims: ReadonlyArray<Traveller & { price: MoneyInput }>;
+  },
+  pkg: PackageCosts,
 ): Sold {
-  const pilgrims = booking.pilgrims.length;
   return {
     service: UMRAH_SERVICE,
     packageId: booking.packageId,
@@ -85,8 +87,8 @@ export function umrahSold(
     branchId: booking.branchId,
     bookings: 1,
     sales: booking.pilgrims.reduce<Money>((sum, p) => sum.plus(p.price), money(booking.cancellationFees)),
-    costs: perPilgrim.times(pilgrims),
-    withoutCost: pilgrims > 0 && perPilgrim.isZero() ? 1 : 0,
+    costs: booking.pilgrims.reduce<Money>((sum, p) => sum.plus(pilgrimCost(pkg, p)), ZERO),
+    withoutCost: booking.pilgrims.some((p) => isCostMissing(pkg, p)) ? 1 : 0,
   };
 }
 

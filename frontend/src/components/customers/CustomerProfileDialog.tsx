@@ -31,6 +31,7 @@ import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { formatDateTime, whatsappUrl } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
@@ -70,6 +71,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
   const familyText = useTranslations("customers.family");
   const common = useTranslations("common");
   const labels = useTranslations("labels");
+  const roomLabel = useRoomLabel();
   const money = useMoney();
   const notes = useNotes();
   const stored = useStoredLabels();
@@ -176,7 +178,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                         <p className="mt-0.5 text-xs text-gray-500">
                           {t.rich("trip", {
                             date: trip.package.departure ?? "—",
-                            room: labels(`roomType.${trip.roomType}`),
+                            room: roomLabel(trip),
                             d: (chunks) => <span dir="ltr">{chunks}</span>,
                           })}
                         </p>

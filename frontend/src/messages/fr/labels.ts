@@ -58,7 +58,8 @@ export default {
   },
   packageStatus: { draft: "Brouillon", open: "Ouvert", closed: "Fermé", completed: "Terminé" },
   licenceCategory: { A: "Catégorie A", B: "Catégorie B" },
-  roomType: { quad: "Quadruple", triple: "Triple", double: "Double" },
+  roomType: { quint: "Quintuple", quad: "Quadruple", triple: "Triple", double: "Double", single: "Individuelle" },
+  pilgrimKind: { adult: "Adulte", child_bed: "Enfant avec lit", child_no_bed: "Enfant sans lit", infant: "Bébé" },
   visaStatus: {
     pending: "En traitement",
     passport_received: "Passeport reçu",

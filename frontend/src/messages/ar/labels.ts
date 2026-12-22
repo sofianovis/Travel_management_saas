@@ -56,7 +56,8 @@ export default {
   },
   packageStatus: { draft: "مسودة", open: "مفتوح للتسجيل", closed: "مغلق", completed: "مكتمل" },
   licenceCategory: { A: "صنف أ", B: "صنف ب" },
-  roomType: { quad: "رباعية", triple: "ثلاثية", double: "ثنائية" },
+  roomType: { quint: "خماسية", quad: "رباعية", triple: "ثلاثية", double: "ثنائية", single: "فردية" },
+  pilgrimKind: { adult: "بالغ", child_bed: "طفل بسرير", child_no_bed: "طفل بدون سرير", infant: "رضيع" },
   visaStatus: {
     pending: "قيد المعالجة",
     passport_received: "جواز مستلم",

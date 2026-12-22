@@ -38,6 +38,7 @@ const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
   logoFileId: later('الشعار', 'logo'),
   currency: later('العملة', 'devise'),
   monthlyTarget: later('الهدف الشهري', 'objectif mensuel'),
+  childAgeLimit: later('سن الطفل', 'âge limite d’un enfant'),
 };
 
 /** The agency's own details. */

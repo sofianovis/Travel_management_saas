@@ -81,6 +81,12 @@ Prisma ignores these database objects, so they live only in migration SQL.
 - **`AgencySettings_licenceCategory_check`**: a licence is of category A or B
   (`LICENCE_CATEGORIES` in `src/settings/dto/update-settings.dto.ts`;
   db-guards.spec.ts compares them). Created in `20261227000000_agency_licence`.
+- **`Pilgrim_kind_check`** and **`AgencySettings_childAgeLimit_check`**: the kinds
+  of Umrah traveller (`PILGRIM_KINDS` in `src/umrah/dto/umrah.dto.ts`) and a
+  child's age limit between 3 and 18 (`CHILD_AGE_LIMITS` in
+  `src/settings/dto/update-settings.dto.ts`; db-guards.spec.ts compares them).
+  Created in `20261231000000_umrah_travellers`, which also replaced
+  `Pilgrim_roomType_check` to add single and five-person rooms.
 - **`User_twoFactor_check`**: two-step sign-in is on (`twoFactorEnabledAt`)
   only with a secret to check the codes against. Created in
   `20261228000000_two_factor_sign_in`, which also ended the platform admin's

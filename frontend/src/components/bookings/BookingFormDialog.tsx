@@ -97,7 +97,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
         <DialogDescription className="text-xs">{t("bookings.form.description")}</DialogDescription>
       </DialogHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
         <FieldGroup>
           <FieldSet>
             <FieldLegend>{t("bookings.form.customer")}</FieldLegend>

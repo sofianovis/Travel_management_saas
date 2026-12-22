@@ -27,6 +27,7 @@ const CUSTOMER_SUMMARY = {
   nameLatin: true,
   phone: true,
   passport: true,
+  dateOfBirth: true, // an Umrah booking proposes "child" or "infant" from it
   type: true,
   tags: true,
   familyId: true,
@@ -184,6 +185,7 @@ export class CustomersService {
         pilgrims: {
           select: {
             id: true,
+            kind: true,
             roomType: true,
             visaStatus: true,
             package: { select: { id: true, name: true, departure: true, returnDate: true, status: true } },

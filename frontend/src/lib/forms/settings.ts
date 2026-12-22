@@ -36,6 +36,11 @@ export const agencySchema = z.object({
   // Typed with or without spaces between the groups; the API stores the digits.
   rib: z.string().refine((value) => value.trim() === "" || RIB_PATTERN.test(value.replace(/[\s-]/g, "")), { error: () => tr("settings.rules.rib") }),
   monthlyTarget: amountText(() => tr("settings.rules.target"), { positive: true }),
+  // The API's bounds (backend: CHILD_AGE_LIMITS).
+  childAgeLimit: z
+    .string()
+    .trim()
+    .refine((value) => /^\d+$/.test(value) && Number(value) >= 3 && Number(value) <= 18, { error: () => tr("settings.rules.childAge") }),
   whatsapp: optionalPhone,
   workingHours: optionalText(200),
   facebookUrl: optionalLink,
@@ -65,6 +70,7 @@ export const toAgencyValues = (s: AgencySettings): AgencyFormValues => ({
   bankName: s.bankName ?? "",
   rib: s.rib ?? "",
   monthlyTarget: String(s.monthlyTarget),
+  childAgeLimit: String(s.childAgeLimit),
   whatsapp: s.whatsapp ?? "",
   workingHours: s.workingHours ?? "",
   facebookUrl: s.facebookUrl ?? "",

@@ -245,6 +245,103 @@ describe('the manifest', () => {
   });
 });
 
+describe('children and infants', () => {
+  let pkg: string;
+  let family: Record<'father' | 'mother' | 'son' | 'girl' | 'baby', string>;
+  const lineOf = async (id: string) => (await api.get(`/umrah/${pkg}`, a.token)).json.pilgrims.find((p: { customerId: string }) => p.customerId === id);
+  const edit = async (id: string, body: object) => api.patch(`/umrah/pilgrims/${(await lineOf(id)).id}`, a.token, body);
+  const seats = async () => {
+    const { booked, infants } = (await api.get(`/umrah/${pkg}`, a.token)).json;
+    return { booked, infants };
+  };
+
+  beforeAll(async () => {
+    pkg = await newPackage({
+      capacity: 4, priceDouble: 150000, priceChildBed: 90000, priceChildNoBed: 70000, priceInfant: 20000,
+      costFlight: 50000, costFlightInfant: 5000, costVisa: 10000, costHotelDouble: 40000,
+    });
+    family = {
+      father: await newCustomer('أب'), mother: await newCustomer('أم'),
+      son: await newCustomer('ابن', { dateOfBirth: '2018-06-01' }), girl: await newCustomer('بنت', { dateOfBirth: '2022-06-01' }),
+      baby: await newCustomer('رضيع', { dateOfBirth: '2025-02-21' }),
+    };
+  });
+
+  it('each has their own price; an infant takes no seat', async () => {
+    const res = await api.post(`/umrah/${pkg}/bookings`, a.token, {
+      customerId: family.father,
+      pilgrims: [
+        { customerId: family.father, roomType: 'double' },
+        { customerId: family.mother, roomType: 'double', kind: 'adult' },
+        { customerId: family.son, roomType: 'double', kind: 'child_bed' },
+        { customerId: family.girl, roomType: 'double', kind: 'child_no_bed' },
+        { customerId: family.baby, roomType: 'double', kind: 'infant' },
+      ],
+    });
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    expect(res.json).toMatchObject({ total: 480000, places: 5 });
+    expect(await seats()).toEqual({ booked: 4, infants: 1 });
+    const summary = (await api.get('/umrah/summary', a.token)).json.find((p: { id: string }) => p.id === pkg);
+    expect(summary).toMatchObject({ booked: 4, capacity: 4 });
+    expect(summary).not.toHaveProperty('pilgrims');
+    const listed = (await api.get('/umrah?pageSize=100', a.token)).json.items.find((p: { id: string }) => p.id === pkg);
+    expect(listed).toMatchObject({ booked: 4, infants: 1 });
+    expect(listed).not.toHaveProperty('pilgrims');
+  });
+
+  it('a full programme still takes an infant, nobody else', async () => {
+    const [late, newborn] = await newCustomers('متأخر', 'مولود');
+    const add = (customerId: string, kind: string) =>
+      api.post(`/umrah/${pkg}/bookings`, a.token, { customerId, pilgrims: [{ customerId, roomType: 'quad', kind }] });
+    expect((await add(late, 'child_no_bed')).status).toBe(409);
+    expect((await add(newborn, 'infant')).json.total).toBe(20000);
+    expect(await seats()).toEqual({ booked: 4, infants: 2 });
+    // Turned into a child, they need a seat that is not there.
+    expect((await edit(newborn, { kind: 'child_no_bed' })).status).toBe(409);
+    expect((await api.patch(`/umrah/${pkg}`, a.token, { capacity: 3 })).status).toBe(400);
+    expect((await api.patch(`/umrah/${pkg}`, a.token, { capacity: 5 })).status).toBe(200);
+    expect((await edit(newborn, { kind: 'child_no_bed' })).json).toMatchObject({ kind: 'child_no_bed', price: 20000 });
+    expect(await seats()).toEqual({ booked: 5, infants: 1 });
+  });
+
+  it('refuses as an infant someone who is two when leaving', async () => {
+    const other = await newPackage({ priceInfant: 20000 });
+    const two = await newCustomer('ابن سنتين', { dateOfBirth: '2025-02-20' });
+    const res = await api.post(`/umrah/${other}/bookings`, a.token, { customerId: two, pilgrims: [{ customerId: two, roomType: 'quad', kind: 'infant' }] });
+    expect(res.status).toBe(400);
+    expect(res.json.message).toContain('ابن سنتين');
+    expect((await edit(family.girl, { kind: 'infant' })).status).toBe(400);
+  });
+
+  it('those without a bed fit in a full room', async () => {
+    for (const who of [family.father, family.mother]) expect((await edit(who, { roomNumber: '7' })).status).toBe(200);
+    expect((await edit(family.son, { roomNumber: '7' })).status).toBe(409);
+    expect((await edit(family.girl, { roomNumber: '7' })).status).toBe(200);
+    expect((await edit(family.baby, { roomNumber: '7' })).status).toBe(200);
+    // A bed is needed from now on: the place in the full room is given up.
+    expect((await edit(family.girl, { kind: 'child_bed' })).json).toMatchObject({ kind: 'child_bed', roomNumber: null });
+    // Giving up a bed keeps the room.
+    expect((await edit(family.mother, { kind: 'child_no_bed' })).json).toMatchObject({ kind: 'child_no_bed', roomNumber: '7' });
+    expect((await edit(family.son, { roomNumber: '7' })).status).toBe(200);
+  });
+
+  it('a programme with only an infant left is not deleted', async () => {
+    const only = await newPackage({ priceInfant: 1 });
+    const x = await newCustomer('وحيد');
+    await api.post(`/umrah/${only}/bookings`, a.token, { customerId: x, pilgrims: [{ customerId: x, roomType: 'quad', kind: 'infant' }] });
+    expect((await api.del(`/umrah/${only}`, a.token)).status).toBe(409);
+  });
+
+  it('sells single and five-person rooms', async () => {
+    const rooms = await newPackage({ priceQuint: 80000, priceSingle: 200000 });
+    const [x, y] = await newCustomers('خماسية', 'فردية');
+    const res = await api.post(`/umrah/${rooms}/bookings`, a.token, {
+      customerId: x, pilgrims: [{ customerId: x, roomType: 'quint' }, { customerId: y, roomType: 'single' }],
+    });
+    expect(res.json.total).toBe(280000);
+  });
+});
+
 describe('lists', () => {
   let lists: Session;
 

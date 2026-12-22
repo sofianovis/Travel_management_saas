@@ -5,12 +5,12 @@ import { RIGHTS } from '../auth/rights.js';
 import { LANGUAGES } from '../../auth/dto/language.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
-import { PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import { PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
 import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
-import { LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
+import { CHILD_AGE_LIMITS, LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
 import { DOCUMENT_NUMBER_PATTERN, RIB_PATTERN, TIME_OF_DAY_PATTERN } from './fields.js';
 
 /**
@@ -29,6 +29,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   UmrahPackage_status_check: PACKAGE_STATUSES,
   Pilgrim_visaStatus_check: VISA_STATUSES,
   Pilgrim_roomType_check: ROOM_TYPES,
+  Pilgrim_kind_check: PILGRIM_KINDS,
   FinanceTransaction_type_check: TRANSACTION_TYPES,
   FinanceTransaction_category_check: TRANSACTION_CATEGORIES,
   FinanceTransaction_method_check: PAYMENT_METHODS,
@@ -91,7 +92,11 @@ describe('database value guards match the DTOs', () => {
     expect(checks.get('AgencySettings_rib_check')).toContain(`'${RIB_PATTERN.source}'`);
   });
 
+  it('the child age limit check uses the DTO bounds', () => {
+    expect(checks.get('AgencySettings_childAgeLimit_check')).toBe(`"childAgeLimit" BETWEEN ${CHILD_AGE_LIMITS.min} AND ${CHILD_AGE_LIMITS.max}`);
+  });
+
   it('every CHECK in the migrations is covered by this test', () => {
-    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS, ...DOCUMENT_CHECKS, 'AgencySettings_rib_check', ...OTHER_CHECKS].sort());
+    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS, ...DOCUMENT_CHECKS, 'AgencySettings_rib_check', 'AgencySettings_childAgeLimit_check', ...OTHER_CHECKS].sort());
   });
 });

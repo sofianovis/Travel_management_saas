@@ -8,7 +8,7 @@ import { PROFIT_GROUPS } from '../../finance/profit-rules.js';
 import { LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
-import { PACKAGE_SORTS, PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import { PACKAGE_SORTS, PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
 import { TRANSACTION_SORTS } from '../../finance/dto/finance.dto.js';
 import {
   EXPENSE_CATEGORIES,
@@ -77,6 +77,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   PACKAGE_STATUSES,
   PACKAGE_SORTS,
   ROOM_TYPES,
+  PILGRIM_KINDS,
   VISA_STATUSES,
   FILE_PURPOSES,
 };

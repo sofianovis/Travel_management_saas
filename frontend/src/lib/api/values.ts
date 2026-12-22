@@ -79,7 +79,10 @@ export const LEDGER_SOURCES = ["manual", "booking", "umrah"] as const;
 export const PACKAGE_STATUSES = ["draft", "open", "closed", "completed"] as const;
 /** Sorting of the packages table. */
 export const PACKAGE_SORTS = ["departure", "name"] as const;
-export const ROOM_TYPES = ["quad", "triple", "double"] as const;
+/** Cheapest first: a new traveller starts in the first one the package sells. */
+export const ROOM_TYPES = ["quint", "quad", "triple", "double", "single"] as const;
+/** Decides the price, and whether they take a seat and a bed (lib/umrah/travellers.ts). */
+export const PILGRIM_KINDS = ["adult", "child_bed", "child_no_bed", "infant"] as const;
 /** In the order a visa moves; "rejected" ends it. */
 export const VISA_STATUSES = ["pending", "passport_received", "at_embassy", "ready", "delivered", "rejected"] as const;
 

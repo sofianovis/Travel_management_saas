@@ -209,6 +209,8 @@ model AgencySettings {
   logoFile           StoredFile? @relation("AgencyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
   currency           String      @default("DZD")
   monthlyTarget      Decimal     @default(5000000) @db.Decimal(14, 2)
+  // Umrah: a traveller younger than this on the return date is proposed as a child.
+  childAgeLimit      Int         @default(12)
   updatedAt          DateTime    @updatedAt
 }
 
@@ -316,15 +318,26 @@ model UmrahPackage {
 
   capacity Int @default(50)
 
-  // Prices
-  priceQuad   Decimal? @db.Decimal(14, 2)
-  priceTriple Decimal? @db.Decimal(14, 2)
-  priceDouble Decimal? @db.Decimal(14, 2)
+  // Price per person: an adult by room type, the others whatever the room
+  // (phase 2, piece 2). Null or 0: not sold.
+  priceSingle     Decimal? @db.Decimal(14, 2)
+  priceDouble     Decimal? @db.Decimal(14, 2)
+  priceTriple     Decimal? @db.Decimal(14, 2)
+  priceQuad       Decimal? @db.Decimal(14, 2)
+  priceQuint      Decimal? @db.Decimal(14, 2)
+  priceChildBed   Decimal? @db.Decimal(14, 2)
+  priceChildNoBed Decimal? @db.Decimal(14, 2)
+  priceInfant     Decimal? @db.Decimal(14, 2)
 
-  // Costs
-  costFlight Decimal? @db.Decimal(14, 2)
-  costHotel  Decimal? @db.Decimal(14, 2)
-  costVisa   Decimal? @db.Decimal(14, 2)
+  // Cost per person. The hotel's depends on the room type, for those who take a bed.
+  costFlight       Decimal? @db.Decimal(14, 2)
+  costFlightInfant Decimal? @db.Decimal(14, 2)
+  costVisa         Decimal? @db.Decimal(14, 2)
+  costHotelSingle  Decimal? @db.Decimal(14, 2)
+  costHotelDouble  Decimal? @db.Decimal(14, 2)
+  costHotelTriple  Decimal? @db.Decimal(14, 2)
+  costHotelQuad    Decimal? @db.Decimal(14, 2)
+  costHotelQuint   Decimal? @db.Decimal(14, 2)
 
   // Hotels & Team
   makkahHotel  String?
@@ -395,10 +408,14 @@ model Pilgrim {
   customerId String
   customer   Customer @relation(fields: [customerId], references: [id], onDelete: NoAction)
 
+  /// adult, child_bed, child_no_bed or infant: decides the price, and whether
+  /// they take a seat and a bed (src/umrah/umrah-rules.ts).
+  kind String @default("adult")
+
   visaStatus String  @default("pending") // pending, passport_received, at_embassy, ready, delivered, rejected
   visaNumber String?
 
-  roomType   String  @default("quad")
+  roomType   String  @default("quad") // single, double, triple, quad, quint
   roomNumber String?
   busNumber  String?
 

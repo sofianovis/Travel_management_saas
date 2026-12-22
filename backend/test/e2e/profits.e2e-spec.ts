@@ -45,7 +45,7 @@ beforeAll(async () => {
   // Umrah: a programme with its costs (180 000 a pilgrim), one without.
   const customer = async (name: string) => (await api.post('/customers', admin.token, { name })).json.id as string;
   const [father, son, alone] = [await customer('الأب'), await customer('الابن'), await customer('وحده')];
-  const rajab = (await api.post('/umrah', admin.token, { name: 'عمرة رجب', status: 'open', priceQuad: 250000, costFlight: 100000, costHotel: 50000, costVisa: 30000 })).json.id;
+  const rajab = (await api.post('/umrah', admin.token, { name: 'عمرة رجب', status: 'open', priceQuad: 250000, costFlight: 100000, costHotelQuad: 50000, costVisa: 30000 })).json.id;
   const free = (await api.post('/umrah', admin.token, { name: 'عمرة بلا تكاليف', status: 'open', priceQuad: 100000 })).json.id;
   const family = (await api.post(`/umrah/${rajab}/bookings`, admin.token, {
     customerId: father,

@@ -11,8 +11,8 @@ import { TableHead } from "@/components/ui/table";
 import type { PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
-import { packagePrice } from "@/lib/forms/umrah";
 import { useMoney } from "@/lib/i18n/use-money";
+import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { PACKAGE_STATUS_STYLE, freeSeats } from "./umrah-utils";
 
@@ -39,8 +39,8 @@ export function PackageStatusBadge({ status }: { status: PackageStatus }) {
   );
 }
 
-/** Seats taken out of the capacity, as text and a bar. */
-export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacity"> }) {
+/** Seats taken out of the capacity, as text and a bar; infants, who take none, are counted under it. */
+export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacity" | "infants"> }) {
   const t = useTranslations();
   const percent = Math.min(100, Math.round((pkg.booked / pkg.capacity) * 100));
   return (
@@ -55,6 +55,7 @@ export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacit
           style={{ width: `${percent}%` }}
         />
       </div>
+      {pkg.infants > 0 && <p className="mt-1 text-xs text-gray-500">{t("umrah.infants", { count: pkg.infants })}</p>}
     </div>
   );
 }
@@ -104,7 +105,10 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
   const common = useTranslations("common");
   const labels = useTranslations("labels");
   const money = useMoney();
-  const prices = ROOM_TYPES.map((room) => [room, packagePrice(pkg, room)] as const).filter(([, price]) => price !== null);
+  // Adults only: the children's prices are on the programme's own page.
+  const prices = ROOM_TYPES.map((roomType) => [roomType, packagePrice(pkg, { kind: "adult", roomType })] as const).filter(
+    ([, price]) => price !== null,
+  );
   const blocked = pkg.status !== "open" ? umrah("blocked.closed") : freeSeats(pkg) === 0 ? umrah("blocked.full") : null;
 
   return (
@@ -169,7 +173,7 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
             </Button>
           )}
           {/* A package with pilgrims, or money recorded on it, stays in the history: it is closed, not deleted. */}
-          {onDelete && pkg.booked === 0 && !pkg.everPaid ? (
+          {onDelete && pkg.booked + pkg.infants === 0 && !pkg.everPaid ? (
             <Button
               variant="ghost"
               size="icon-sm"

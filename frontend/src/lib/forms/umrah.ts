@@ -1,16 +1,24 @@
 import { z } from "zod";
-import type { RoomType, UmrahPackage } from "@/lib/api/types";
-import { PACKAGE_STATUSES, PAYMENT_METHODS, ROOM_TYPES } from "@/lib/api/values";
+import type { UmrahPackage } from "@/lib/api/types";
+import { PACKAGE_STATUSES, PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
+import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
 import { amountText, optionalDate, optionalPhone, optionalText, requiredText, type FieldLabel } from "./fields";
 
 /** The API's limits (backend: umrah.dto.ts). */
 const MAX_CAPACITY = 10_000;
 const MAX_GROUP_SIZE = 50;
 
-/** The package's price per person for a room type; null when it sells no such room (0 counts as none). */
-export const packagePrice = (pkg: Pick<UmrahPackage, "priceQuad" | "priceTriple" | "priceDouble">, room: RoomType): number | null =>
-  ({ quad: pkg.priceQuad, triple: pkg.priceTriple, double: pkg.priceDouble })[room] || null;
+const ROOM_PRICES = Object.values(ROOM_PRICE);
+const PRICE_FIELDS = [...ROOM_PRICES, ...Object.values(KIND_PRICE)];
+/** Sent only by those who may see them (the 'profit.view' right). */
+const COST_FIELDS = ["costFlight", "costFlightInfant", "costVisa", ...Object.values(HOTEL_COST)] as const;
+const MONEY_FIELDS = [...PRICE_FIELDS, ...COST_FIELDS];
+export type PackageMoneyField = (typeof MONEY_FIELDS)[number];
+
+/** One entry per field, typed: Object.fromEntries forgets the names. */
+const each = <K extends string, V>(fields: readonly K[], valueOf: (field: K) => V) =>
+  Object.fromEntries(fields.map((field) => [field, valueOf(field)])) as Record<K, V>;
 
 const price = (label: FieldLabel) => amountText(label, { optional: true });
 
@@ -35,19 +43,14 @@ export const packageSchema = z
       .regex(/^\d+$/, { error: () => tr("umrah.rules.capacityWhole") })
       .refine((v) => Number(v) >= 1, { error: () => tr("umrah.rules.capacityMin") })
       .refine((v) => Number(v) <= MAX_CAPACITY, { error: () => tr("umrah.rules.capacityMax") }),
-    priceQuad: price(() => tr("umrah.rules.priceQuad")),
-    priceTriple: price(() => tr("umrah.rules.priceTriple")),
-    priceDouble: price(() => tr("umrah.rules.priceDouble")),
-    costFlight: price(() => tr("umrah.rules.costFlight")),
-    costHotel: price(() => tr("umrah.rules.costHotel")),
-    costVisa: price(() => tr("umrah.rules.costVisa")),
+    ...each(MONEY_FIELDS, (field) => price(() => tr(`umrah.rules.${field}`))),
   })
   .refine((v) => !v.departure || !v.returnDate || v.returnDate >= v.departure, {
     path: ["returnDate"],
     error: () => tr("umrah.rules.returnBefore"),
   })
   .refine((v) => v.status !== "open" || v.departure !== "", { path: ["departure"], error: () => tr("umrah.rules.openDeparture") })
-  .refine((v) => v.status !== "open" || [v.priceQuad, v.priceTriple, v.priceDouble].some((p) => Number(p) > 0), {
+  .refine((v) => v.status !== "open" || ROOM_PRICES.some((field) => Number(v[field]) > 0), {
     path: ["priceQuad"],
     error: () => tr("umrah.rules.openPrice"),
   });
@@ -68,12 +71,7 @@ export const emptyPackage: PackageFormValues = {
   makkahHotel: "",
   madinahHotel: "",
   capacity: "50",
-  priceQuad: "",
-  priceTriple: "",
-  priceDouble: "",
-  costFlight: "",
-  costHotel: "",
-  costVisa: "",
+  ...each(MONEY_FIELDS, () => ""),
 };
 
 /** 0 and null both mean "not set". */
@@ -94,24 +92,20 @@ export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
     makkahHotel: pkg.makkahHotel ?? "",
     madinahHotel: pkg.madinahHotel ?? "",
     capacity: String(pkg.capacity),
-    priceQuad: amountInput(pkg.priceQuad),
-    priceTriple: amountInput(pkg.priceTriple),
-    priceDouble: amountInput(pkg.priceDouble),
-    costFlight: amountInput(pkg.costFlight),
-    costHotel: amountInput(pkg.costHotel),
-    costVisa: amountInput(pkg.costVisa),
+    ...each(MONEY_FIELDS, (field) => amountInput(pkg[field])),
   };
 }
 
-/** The request body: the API turns "" into null; an emptied price is sent as 0, which clears it. */
-/** The request body. Without `withCosts` (the 'profit.view' right) the costs are not sent, so the stored ones stay. */
-export const toPackagePayload = ({ costFlight, costHotel, costVisa, ...values }: z.output<typeof packageSchema>, withCosts = true) => ({
+/**
+ * The request body: the API turns "" into null; an emptied price is sent as 0,
+ * which clears it. Without `withCosts` (the 'profit.view' right) the costs are
+ * not sent (JSON leaves undefined out), so the stored ones stay.
+ */
+export const toPackagePayload = (values: z.output<typeof packageSchema>, withCosts = true) => ({
   ...values,
   capacity: Number(values.capacity),
-  priceQuad: Number(values.priceQuad),
-  priceTriple: Number(values.priceTriple),
-  priceDouble: Number(values.priceDouble),
-  ...(withCosts ? { costFlight: Number(costFlight), costHotel: Number(costHotel), costVisa: Number(costVisa) } : {}),
+  ...each(PRICE_FIELDS, (field) => Number(values[field])),
+  ...each(COST_FIELDS, (field) => (withCosts ? Number(values[field]) : undefined)),
 });
 
 /** The booking form: one payer, the travellers with their room and price, and what is paid now. */
@@ -120,7 +114,18 @@ export const umrahBookingSchema = z
     customerId: z.string().min(1, { error: () => tr("umrah.rules.payer") }),
     customerName: z.string(),
     pilgrims: z
-      .array(z.object({ customerId: z.string(), name: z.string(), roomType: z.enum(ROOM_TYPES), price: amountText(() => tr("umrah.rules.price")) }))
+      .array(
+        z.object({
+          customerId: z.string(),
+          name: z.string(),
+          /** Full years on the return date; null without a birth date. Shown, not sent. */
+          age: z.number().nullable(),
+          kind: z.enum(PILGRIM_KINDS),
+          /** Kept, but without effect, for those who take no bed. */
+          roomType: z.enum(ROOM_TYPES),
+          price: amountText(() => tr("umrah.rules.price")),
+        }),
+      )
       .min(1, { error: () => tr("umrah.rules.onePilgrim") })
       .max(MAX_GROUP_SIZE, { error: () => tr("umrah.rules.tooMany", { max: String(MAX_GROUP_SIZE) }) }),
     paidAmount: amountText(() => tr("umrah.rules.paid"), { optional: true }),
@@ -141,7 +146,7 @@ export const sumPrices = (pilgrims: ReadonlyArray<{ price: string }>) =>
 export const toUmrahBookingPayload = ({ customerId, pilgrims, paidAmount, paymentMethod, notes }: z.output<typeof umrahBookingSchema>) => ({
   customerId,
   // The price shown is always sent: it is what the customer was told, even if the package changed meanwhile.
-  pilgrims: pilgrims.map((p) => ({ customerId: p.customerId, roomType: p.roomType, price: Number(p.price) })),
+  pilgrims: pilgrims.map((p) => ({ customerId: p.customerId, kind: p.kind, roomType: p.roomType, price: Number(p.price) })),
   paidAmount: Number(paidAmount),
   paymentMethod,
   notes,

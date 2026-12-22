@@ -15,15 +15,29 @@ import { FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
-import { useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
-import type { Customer, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { PAYMENT_METHODS, ROOM_TYPES } from "@/lib/api/values";
+import { useAgencySettings, useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
+import type { Customer, PilgrimKind, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import { PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { familyMembersOf } from "@/lib/family";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
-import { packagePrice, sumPrices, toUmrahBookingPayload, umrahBookingSchema, type UmrahBookingFormValues } from "@/lib/forms/umrah";
+import { sumPrices, toUmrahBookingPayload, umrahBookingSchema, type UmrahBookingFormValues } from "@/lib/forms/umrah";
+import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
+import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import {
+  ageDay,
+  ageOn,
+  DEFAULT_CHILD_AGE_LIMIT,
+  INFANT_AGE_LIMIT,
+  packagePrice,
+  proposedKind,
+  takesBed,
+  takesSeat,
+  type Traveller,
+} from "@/lib/umrah/travellers";
+import { cn } from "cn";
 import { QuickCustomer } from "./QuickCustomer";
 import { UMRAH_KEYS, freeSeats } from "./umrah-utils";
 
@@ -46,11 +60,12 @@ export function UmrahBookingDialog({ packageId, onClose }: { packageId: string |
   );
 }
 
-/** The package with its pilgrims: the form needs to know who is already on the trip. */
+/** The package with its pilgrims (the form needs to know who is already on the trip) and the agency's age limit of a child. */
 function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }) {
   const t = useTranslations("umrah.booking");
   const { data: pkg } = useUmrahPackage(packageId);
-  if (pkg) return <BookingForm pkg={pkg} onDone={onDone} />;
+  const { data: settings, isPending } = useAgencySettings();
+  if (pkg && !isPending) return <BookingForm pkg={pkg} childAgeLimit={settings?.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT} onDone={onDone} />;
   return (
     <div className="space-y-4 p-6">
       <DialogTitle>{t("new")}</DialogTitle>
@@ -60,9 +75,9 @@ function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }
   );
 }
 
-type Person = Pick<Customer, "id" | "name" | "tags">;
+type Person = Pick<Customer, "id" | "name" | "tags" | "dateOfBirth">;
 
-function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => void }) {
+function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; childAgeLimit: number; onDone: () => void }) {
   const t = useTranslations("umrah.booking");
   const common = useTranslations("common");
   const payments = useTranslations("payments");
@@ -74,8 +89,8 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
   const seats = freeSeats(pkg);
   const onTrip = new Set(pkg.pilgrims.map((p) => p.customerId));
   // New travellers start in the first room type the package sells.
-  const defaultRoom: RoomType = ROOM_TYPES.find((room) => packagePrice(pkg, room) !== null) ?? "quad";
-  const priceText = (room: RoomType) => String(packagePrice(pkg, room) ?? "");
+  const defaultRoom: RoomType = ROOM_TYPES.find((roomType) => packagePrice(pkg, { kind: "adult", roomType }) !== null) ?? "quad";
+  const priceText = (traveller: Traveller) => String(packagePrice(pkg, traveller) ?? "");
 
   const { control, handleSubmit, setValue, formState } = useForm<UmrahBookingFormValues>({
     resolver: zodResolver(umrahBookingSchema),
@@ -85,6 +100,7 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
   const { fields, append, remove } = useFieldArray({ control, name: "pilgrims" });
   const [customerId, customerName, pilgrims, paidAmount] = useWatch({ control, name: ["customerId", "customerName", "pilgrims", "paidAmount"] });
   const total = sumPrices(pilgrims);
+  const tooMany = pilgrims.filter((p) => takesSeat(p.kind)).length > seats;
 
   const [travellerName, setTravellerName] = useState("");
   /** The quick file being typed: for the payer, or for a traveller. */
@@ -105,7 +121,22 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
   const addTraveller = (person: Person) => {
     const reason = refusal(person, true);
     if (reason) return void toast.warning(reason);
-    append({ customerId: person.id, name: person.name, roomType: defaultRoom, price: priceText(defaultRoom) }, { shouldFocus: false });
+    const age = ageOn(person.dateOfBirth, ageDay(pkg, businessToday()));
+    const traveller = { kind: proposedKind(age, childAgeLimit, pkg), roomType: defaultRoom };
+    append({ customerId: person.id, name: person.name, age, ...traveller, price: priceText(traveller) }, { shouldFocus: false });
+  };
+
+  /** Another kind or room comes with its own price; staff can then agree another one. */
+  const change = (index: number, next: Partial<Traveller>) => {
+    const { kind, roomType, price } = pilgrims[index];
+    const traveller = { kind, roomType, ...next };
+    if (next.kind) setValue(`pilgrims.${index}.kind`, next.kind, { shouldDirty: true });
+    if (next.roomType) setValue(`pilgrims.${index}.roomType`, next.roomType, { shouldDirty: true });
+    // A child pays the same in every room: a price agreed for them stays.
+    const sameList = packagePrice(pkg, traveller) === packagePrice(pkg, { kind, roomType }) && traveller.kind === kind;
+    if (!sameList || price === "") {
+      setValue(`pilgrims.${index}.price`, priceText(traveller), { shouldDirty: true, shouldValidate: formState.isSubmitted });
+    }
   };
 
   const choosePayer = (person: Person) => {
@@ -134,8 +165,9 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
         <DialogDescription className="text-xs">{t("description", { seats })}</DialogDescription>
       </DialogHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
         <FieldGroup>
+          {seats === 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("infantsOnly")}</p>}
           <FieldSet>
             <FieldLegend>{t("payer")}</FieldLegend>
             {creating === "payer" ? (
@@ -178,35 +210,48 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
             <FieldLegend>{t("pilgrims", { count: fields.length })}</FieldLegend>
             {fields.length > 0 && (
               <ul className="divide-y rounded-xl border">
-                {fields.map((field, i) => (
-                  <li key={field.id} className="flex flex-wrap items-start gap-3 p-3">
-                    <p className="min-w-40 flex-1 self-center font-bold">{field.name}</p>
-                    <RoomSelect
-                      value={pilgrims[i]?.roomType ?? field.roomType}
-                      label={t("roomOf", { name: field.name })}
-                      onChange={(room) => {
-                        setValue(`pilgrims.${i}.roomType`, room, { shouldDirty: true });
-                        // The room's own price; staff can then agree another one.
-                        setValue(`pilgrims.${i}.price`, priceText(room), { shouldDirty: true, shouldValidate: formState.isSubmitted });
-                      }}
-                    />
-                    <PriceField control={control} index={i} name={field.name} listed={packagePrice(pkg, pilgrims[i]?.roomType ?? field.roomType)} />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="mt-1"
-                      onClick={() => remove(i)}
-                      aria-label={t("remove", { name: field.name })}
-                    >
-                      <X aria-hidden />
-                    </Button>
-                  </li>
-                ))}
+                {fields.map((field, i) => {
+                  const { kind, roomType } = pilgrims[i] ?? field;
+                  return (
+                    <li key={field.id} className="flex flex-wrap items-start gap-3 p-3">
+                      <div className="min-w-40 flex-1 self-center">
+                        <p className="font-bold">{field.name}</p>
+                        <AgeNote age={field.age} kind={kind} />
+                      </div>
+                      <Choice
+                        value={kind}
+                        label={t("kindOf", { name: field.name })}
+                        options={options("pilgrimKind", PILGRIM_KINDS)}
+                        onChange={(next) => change(i, { kind: next })}
+                        className="w-40"
+                      />
+                      {takesBed(kind) && (
+                        <Choice
+                          value={roomType}
+                          label={t("roomOf", { name: field.name })}
+                          options={options("roomType", ROOM_TYPES)}
+                          onChange={(next) => change(i, { roomType: next })}
+                          className="w-32"
+                        />
+                      )}
+                      <PriceField control={control} index={i} name={field.name} listed={packagePrice(pkg, { kind, roomType })} />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="mt-1"
+                        onClick={() => remove(i)}
+                        aria-label={t("remove", { name: field.name })}
+                      >
+                        <X aria-hidden />
+                      </Button>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             <FieldError errors={[formState.errors.pilgrims?.root ?? (formState.errors.pilgrims as { message?: string } | undefined)]} />
-            {fields.length > seats && (
+            {tooMany && (
               <p role="alert" className="text-sm text-destructive">
                 {t("tooMany", { seats })}
               </p>
@@ -302,7 +347,7 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
         <Button type="button" variant="outline" onClick={onDone}>
           {common("cancel")}
         </Button>
-        <Button type="submit" disabled={formState.isSubmitting || creating !== null || fields.length > seats}>
+        <Button type="submit" disabled={formState.isSubmitting || creating !== null || tooMany}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {t("submit")}
         </Button>
@@ -311,15 +356,35 @@ function BookingForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => v
   );
 }
 
-function RoomSelect({ value, label, onChange }: { value: RoomType; label: string; onChange: (room: RoomType) => void }) {
-  const options = useOptions();
+/** The age the proposal comes from; orange when it does not go with what was chosen. */
+function AgeNote({ age, kind }: { age: number | null; kind: PilgrimKind }) {
+  const t = useTranslations("umrah.booking");
+  if (age === null) return kind === "adult" ? null : <p className="text-xs text-orange-700">{t("noBirth")}</p>;
+  // Two by the return: airlines may ask for a seat on the way back, or for the whole trip.
+  if (kind === "infant" && age >= INFANT_AGE_LIMIT) return <p className="text-xs text-orange-700">{t("infantTooOld", { age })}</p>;
+  return <p className="text-xs text-muted-foreground">{t("age", { age })}</p>;
+}
+
+function Choice<T extends PilgrimKind | RoomType>({
+  value,
+  label,
+  options,
+  onChange,
+  className,
+}: {
+  value: T;
+  label: string;
+  options: ReadonlyArray<{ value: T; label: string }>;
+  onChange: (value: T) => void;
+  className: string;
+}) {
   return (
-    <Select value={value} onValueChange={(room) => onChange(room as RoomType)}>
-      <SelectTrigger aria-label={label} className="w-32 bg-card data-[size=default]:h-10">
+    <Select value={value} onValueChange={(next) => onChange(next as T)}>
+      <SelectTrigger aria-label={label} className={cn("bg-card data-[size=default]:h-10", className)}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {options("roomType", ROOM_TYPES).map((option) => (
+        {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}
           </SelectItem>
@@ -342,9 +407,12 @@ function PriceField({
   listed: number | null;
 }) {
   const t = useTranslations("umrah.booking");
-  const labels = useTranslations("labels");
   const money = useMoney();
-  const [price, room] = useWatch({ control, name: [`pilgrims.${index}.price`, `pilgrims.${index}.roomType`] });
+  const roomLabel = useRoomLabel();
+  const [price, kind, roomType] = useWatch({
+    control,
+    name: [`pilgrims.${index}.price`, `pilgrims.${index}.kind`, `pilgrims.${index}.roomType`],
+  });
   const special = listed !== null && price !== "" && Number(price) !== listed;
   return (
     <div className="w-40">
@@ -358,7 +426,7 @@ function PriceField({
         placeholder={t("price")}
         autoComplete="off"
         description={
-          listed === null ? t("noPrice", { room: labels(`roomType.${room}`) }) : special ? t("listed", { amount: money(listed) }) : undefined
+          listed === null ? t("noPrice", { room: roomLabel({ kind, roomType }) }) : special ? t("listed", { amount: money(listed) }) : undefined
         }
       />
     </div>

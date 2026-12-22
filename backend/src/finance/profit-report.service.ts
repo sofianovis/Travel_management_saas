@@ -8,7 +8,6 @@ import { assertPeriod, COUNTED } from './finance-rules.js';
 import {
   linesBy,
   OPERATING_CATEGORIES,
-  pilgrimCost,
   salesOf,
   SUPPLIER_CATEGORY,
   totalOf,
@@ -17,6 +16,7 @@ import {
   type ProfitGroup,
   type Sold,
 } from './profit-rules.js';
+import { PACKAGE_COSTS } from '../umrah/umrah-rules.js';
 
 /** How many bookings without a cost the report names; the count covers them all. */
 const WITHOUT_COST_LISTED = 50;
@@ -80,8 +80,8 @@ export class ProfitReportService {
           createdById: true,
           cancellationFees: true,
           customer: { select: { name: true } },
-          pilgrims: { select: { price: true } },
-          package: { select: { name: true, costFlight: true, costHotel: true, costVisa: true } },
+          pilgrims: { select: { price: true, kind: true, roomType: true } },
+          package: { select: { name: true, ...PACKAGE_COSTS } },
         },
       }),
       // Entries typed on the finance page: the bookings' own payments and refunds are already in their sales.
@@ -104,7 +104,7 @@ export class ProfitReportService {
     const groupOf = (b: { type: string; branchId: string | null; createdById: string | null }) => `${b.type}|${b.branchId}|${b.createdById}`;
     const missingPer = new Map<string, number>();
     for (const b of missing) missingPer.set(groupOf(b), (missingPer.get(groupOf(b)) ?? 0) + 1);
-    const umrahSales = umrah.map((booking) => ({ booking, sold: umrahSold(booking, pilgrimCost(booking.package)) }));
+    const umrahSales = umrah.map((booking) => ({ booking, sold: umrahSold(booking, booking.package) }));
 
     const sold: Sold[] = [
       ...general.map((g) => ({

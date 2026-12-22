@@ -1,5 +1,20 @@
 import { money } from '../common/money.js';
-import { bookingTotals, feesAfterRefund, packagePrice, refundableAfterWithdrawal, settleWithdrawal } from './umrah-rules.js';
+import {
+  ageOn,
+  bookingTotals,
+  feesAfterRefund,
+  isCostMissing,
+  kindForAge,
+  packagePrice,
+  pilgrimCost,
+  refundableAfterWithdrawal,
+  ROOM_CAPACITY,
+  settleWithdrawal,
+  takesBed,
+  takesSeat,
+  type PackageCosts,
+} from './umrah-rules.js';
+import { PILGRIM_KINDS, ROOM_TYPES } from './dto/umrah.dto.js';
 
 const balance = (prices: number[], paidAmount: number, cancellationFees = 0) => ({
   pilgrims: prices.map((price) => ({ price })),
@@ -53,10 +68,77 @@ describe('feesAfterRefund', () => {
 });
 
 describe('packagePrice', () => {
-  const pkg = { priceQuad: money(1), priceTriple: money(2), priceDouble: null };
-  it('reads the price of the room type, or null', () => {
-    expect(packagePrice(pkg, 'triple')?.toNumber()).toBe(2);
-    expect(packagePrice(pkg, 'double')).toBeNull();
-    expect(packagePrice({ ...pkg, priceQuad: money(0) }, 'quad')).toBeNull();
+  const pkg = {
+    priceQuint: null, priceQuad: money(1), priceTriple: money(2), priceDouble: null, priceSingle: money(5),
+    priceChildBed: money(0.9), priceChildNoBed: money(0.6), priceInfant: null,
+  };
+  const priceOf = (kind: string, roomType: string) => packagePrice(pkg, { kind, roomType })?.toNumber() ?? null;
+
+  it('reads the price of an adult’s room type, or null', () => {
+    expect(ROOM_TYPES.map((room) => priceOf('adult', room))).toEqual([null, 1, 2, null, 5]);
+    expect(packagePrice({ ...pkg, priceQuad: money(0) }, { kind: 'adult', roomType: 'quad' })).toBeNull();
+  });
+
+  it('is the same in every room for a child or an infant', () => {
+    for (const room of ROOM_TYPES) expect([priceOf('child_bed', room), priceOf('child_no_bed', room), priceOf('infant', room)]).toEqual([0.9, 0.6, null]);
+  });
+});
+
+describe('seats and beds', () => {
+  it('follow the table of the plan', () => {
+    expect(PILGRIM_KINDS.map((kind) => [kind, takesSeat(kind), takesBed(kind)])).toEqual([
+      ['adult', true, true],
+      ['child_bed', true, true],
+      ['child_no_bed', true, false],
+      ['infant', false, false],
+    ]);
+    expect(ROOM_TYPES.map((room) => ROOM_CAPACITY[room])).toEqual([5, 4, 3, 2, 1]);
+  });
+});
+
+describe('ages', () => {
+  const day = (text: string) => new Date(`${text}T00:00:00.000Z`);
+  it.each([
+    ['2025-03-06', '2027-03-05', 1],
+    ['2025-03-06', '2027-03-06', 2],
+    ['2025-03-06', '2027-04-01', 2],
+    ['2024-02-29', '2027-02-28', 2],
+    ['2024-02-29', '2027-03-01', 3],
+    ['2027-01-01', '2026-12-31', -1],
+  ])('born %s, on %s: %i', (birth, on, age) => expect(ageOn(day(birth), day(on))).toBe(age));
+
+  it.each([
+    ['child_bed', null, 'child_bed'],
+    ['child_bed', 12, 'adult'],
+    ['child_bed', 11, 'child_bed'],
+    ['infant', 30, 'adult'],
+    ['infant', 2, 'child_no_bed'],
+    ['infant', 1, 'infant'],
+    ['adult', 5, 'adult'],
+  ])('%s aged %s is priced as %s', (kind, age, priced) => expect(kindForAge(kind, age, 12)).toBe(priced));
+});
+
+describe('what a pilgrim costs', () => {
+  const none: PackageCosts = {
+    costFlight: null, costFlightInfant: null, costVisa: null,
+    costHotelQuint: null, costHotelQuad: null, costHotelTriple: null, costHotelDouble: null, costHotelSingle: null,
+  };
+  const pkg: PackageCosts = { ...none, costFlight: 90000, costFlightInfant: 9000, costVisa: '30000.50', costHotelQuad: 45000, costHotelDouble: 80000 };
+  const cost = (kind: string, roomType = 'quad') => pilgrimCost(pkg, { kind, roomType }).toNumber();
+
+  it('counts the hotel by room type, only for those with a bed', () => {
+    expect([cost('adult'), cost('adult', 'double'), cost('child_bed'), cost('child_no_bed')]).toEqual([165000.5, 200000.5, 165000.5, 120000.5]);
+  });
+
+  it('gives an infant their own flight cost', () => expect(cost('infant')).toBe(39000.5));
+
+  it('is missing without any cost, or without the hotel of their room when others have one', () => {
+    expect(isCostMissing(none, { kind: 'adult', roomType: 'quad' })).toBe(true);
+    expect(isCostMissing(none, { kind: 'infant', roomType: 'quad' })).toBe(false);
+    expect(isCostMissing(pkg, { kind: 'adult', roomType: 'quad' })).toBe(false);
+    expect(isCostMissing(pkg, { kind: 'adult', roomType: 'triple' })).toBe(true);
+    expect(isCostMissing(pkg, { kind: 'child_no_bed', roomType: 'triple' })).toBe(false);
+    // No hotel cost at all: the flight and the visa may be all there is.
+    expect(isCostMissing({ ...none, costFlight: 90000 }, { kind: 'adult', roomType: 'quad' })).toBe(false);
   });
 });

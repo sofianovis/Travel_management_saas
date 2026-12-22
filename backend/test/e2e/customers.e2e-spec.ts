@@ -73,7 +73,7 @@ describe('GET /customers/summary and /customers/stats', () => {
     expect(res.status).toBe(200);
     expect(res.json).toHaveLength(33);
     expect(Object.keys(res.json[0]).sort()).toEqual(
-      ['familyId', 'familyRelation', 'id', 'joined', 'name', 'nameLatin', 'passport', 'phone', 'tags', 'type'].sort(),
+      ['dateOfBirth', 'familyId', 'familyRelation', 'id', 'joined', 'name', 'nameLatin', 'passport', 'phone', 'tags', 'type'].sort(),
     );
     expect(res.json.map((c: { name: string }) => c.name)).not.toContain('Karim of another agency');
   });

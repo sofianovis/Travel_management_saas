@@ -4,6 +4,7 @@ import { UmrahBookingsService } from './umrah-bookings.service.js';
 import { Needs } from '../common/auth/access.decorators.js';
 import { assertRight } from '../common/auth/rights.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { UMRAH_COST_FIELDS } from '../common/serialization/response-serializer.js';
 import { writeBranch } from '../common/auth/scope.js';
 import type { LedgerActor } from '../finance/ledger.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -32,7 +33,7 @@ const actorOf = (user: AuthUser): LedgerActor => ({
 
 /** A programme's costs are set only by those who may see them ('profit.view'). */
 const assertMaySetCosts = (user: AuthUser, dto: UpdatePackageDto) => {
-  if (dto.costFlight !== undefined || dto.costHotel !== undefined || dto.costVisa !== undefined) assertRight(user, 'profit.view');
+  if (UMRAH_COST_FIELDS.some((field) => dto[field] !== undefined)) assertRight(user, 'profit.view');
 };
 
 @Controller('umrah')
@@ -117,7 +118,7 @@ export class UmrahController {
     return this.bookings.withdraw(bookingId, dto, actorOf(user));
   }
 
-  /** Visa, room, bus or price of one pilgrim. */
+  /** Kind (adult, child, infant), visa, room, bus or price of one pilgrim. */
   @Patch('pilgrims/:pilgrimId')
   updatePilgrim(@Param('pilgrimId') pilgrimId: string, @Body() dto: UpdatePilgrimDto, @CurrentUser() user: AuthUser) {
     return this.bookings.updatePilgrim(pilgrimId, dto, user);

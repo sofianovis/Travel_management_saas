@@ -102,6 +102,15 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
         <div className="space-y-4 p-5">
           <TextAreaField control={control} name="bookingTerms" label={t("bookingTerms")} maxLength={3000} className="min-h-28" />
           <TextAreaField control={control} name="cancellationPolicy" label={t("cancellation")} maxLength={3000} className="min-h-28" />
+          <TextField
+            control={control}
+            name="childAgeLimit"
+            label={t("childAge")}
+            dir="ltr"
+            inputMode="numeric"
+            description={t("childAgeHelp")}
+            className="md:max-w-xs"
+          />
         </div>
       </Section>
 

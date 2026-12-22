@@ -13,8 +13,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/api/client";
 import { useUmrahPackage } from "@/lib/api/queries";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import { PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
+import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { Manifest } from "./Manifest";
 import { PackageBookings } from "./PackageBookings";
@@ -24,7 +26,7 @@ import { RoomList } from "./RoomList";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { UmrahPrint, type PrintJob } from "./UmrahPrint";
 import { WithdrawDialog } from "./WithdrawDialog";
-import { UMRAH_KEYS, exportManifestCsv, freeSeats, groupPhones, packageFinance } from "./umrah-utils";
+import { UMRAH_KEYS, exportManifestCsv, groupPhones, packageFinance } from "./umrah-utils";
 
 /** One package: its money, bookings, manifest and rooms. */
 export function PackageView({ id }: { id: string }) {
@@ -88,7 +90,8 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const can = useCan();
   const seeProfit = can("profit.view");
   const empty = pkg.pilgrims.length === 0;
-  const blocked = pkg.status !== "open" ? umrah("blocked.closed") : freeSeats(pkg) === 0 ? umrah("blocked.full") : null;
+  // A full programme still takes infants: the booking window says so.
+  const blocked = pkg.status !== "open" ? umrah("blocked.closed") : null;
 
   return (
     <>
@@ -111,6 +114,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
                 .filter(Boolean)
                 .join(" · ")}
             </p>
+            <PriceList pkg={pkg} />
             <div className="max-w-56">
               <Occupancy pkg={pkg} />
             </div>
@@ -193,6 +197,31 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
       <WithdrawDialog booking={withdrawing} pilgrims={pkg.pilgrims} onClose={() => setWithdrawing(null)} />
       {printing && <UmrahPrint job={printing} pkg={pkg} onDone={() => setPrinting(null)} />}
     </>
+  );
+}
+
+/** What the programme sells, per person: the rooms, then children and infants. */
+function PriceList({ pkg }: { pkg: UmrahPackageDetail }) {
+  const labels = useTranslations("labels");
+  const t = useTranslations("umrah.package");
+  const money = useMoney();
+  const prices = [
+    ...ROOM_TYPES.map((roomType) => [labels(`roomType.${roomType}`), packagePrice(pkg, { kind: "adult", roomType })] as const),
+    // The room does not change the price of the others.
+    ...PILGRIM_KINDS.filter((kind) => kind !== "adult").map(
+      (kind) => [labels(`pilgrimKind.${kind}`), packagePrice(pkg, { kind, roomType: "quad" })] as const,
+    ),
+  ].filter((entry): entry is readonly [string, number] => entry[1] !== null);
+  if (prices.length === 0) return null;
+  return (
+    <dl aria-label={t("prices")} className="flex flex-wrap gap-2 text-xs">
+      {prices.map(([label, price]) => (
+        <div key={label} className="flex gap-1.5 rounded-lg border bg-muted/50 px-2 py-1">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="font-bold whitespace-nowrap">{money(price)}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

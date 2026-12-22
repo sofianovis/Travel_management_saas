@@ -81,13 +81,13 @@ describe('money on a booking', () => {
 
 describe('UpdatePilgrimDto', () => {
   it('accepts each manifest field on its own', async () => {
-    for (const [field, value] of [['visaNumber', 'V123'], ['visaStatus', 'at_embassy'], ['roomNumber', '412'], ['busNumber', '2'], ['price', 5]]) {
+    for (const [field, value] of [['visaNumber', 'V123'], ['visaStatus', 'at_embassy'], ['roomNumber', '412'], ['busNumber', '2'], ['price', 5], ['kind', 'infant'], ['roomType', 'quint']]) {
       await expect(validate(UpdatePilgrimDto, { [field]: value })).resolves.toEqual({ [field]: value });
     }
   });
 
   it('refuses an unknown visa status and never moves a pilgrim', async () => {
-    expect(await fieldsOf(UpdatePilgrimDto, { visaStatus: 'ok' })).toEqual(['visaStatus']);
+    expect(await fieldsOf(UpdatePilgrimDto, { visaStatus: 'ok', kind: 'baby' })).toEqual(['kind', 'visaStatus']);
     expect(await validate(UpdatePilgrimDto, { packageId: A, customerId: B, bookingId: A })).toEqual({});
   });
 });

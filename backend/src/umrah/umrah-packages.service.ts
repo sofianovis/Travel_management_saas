@@ -9,34 +9,59 @@ import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { CreatePackageDto, ListPackagesQueryDto, UpdatePackageDto } from './dto/umrah.dto.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
+import { takesSeat } from './umrah-rules.js';
 import { later, say, type Text } from '../common/i18n/language.js';
 
 /** Bookings money was recorded on, even if all of it was refunded since. */
 const EVER_PAID = { OR: [{ ledgerEntries: { some: {} } }, { paidAmount: { gt: 0 } }] } as const satisfies Prisma.UmrahBookingWhereInput;
 
-const WITH_SEATS = { _count: { select: { pilgrims: true } } } as const satisfies Prisma.UmrahPackageInclude;
+/** The database's side of `takesSeat`: an infant has a line in the manifest, not a seat. */
+const INFANTS = { kind: 'infant' } as const satisfies Prisma.PilgrimWhereInput;
+const SEATED = { where: { NOT: INFANTS } } as const;
+
+const WITH_SEATS = {
+  _count: { select: { pilgrims: SEATED } },
+  pilgrims: { where: INFANTS, select: { id: true } },
+} as const satisfies Prisma.UmrahPackageInclude;
 const PACKAGE_COUNTS = {
-  _count: { select: { pilgrims: true, bookings: { where: EVER_PAID } } },
+  _count: { select: { pilgrims: SEATED, bookings: { where: EVER_PAID } } },
+  pilgrims: { where: INFANTS, select: { id: true } },
 } as const satisfies Prisma.UmrahPackageInclude;
 
-/**
- * A package as the API returns it, with `booked`, its places taken, and
- * `everPaid`: money was recorded on it, so it is closed, never deleted.
- */
-const packageView = <T extends { _count: { pilgrims: number; bookings: number } }>({ _count, ...pkg }: T) => ({
+/** `booked`: seats taken; `infants`: those who travel without one. */
+const withSeats = <T extends { _count: { pilgrims: number }; pilgrims: unknown[] }>({ _count, pilgrims, ...pkg }: T) => ({
   ...pkg,
   booked: _count.pilgrims,
-  everPaid: _count.bookings > 0,
+  infants: pilgrims.length,
+});
+
+/**
+ * A package as the API returns it, with its seats and `everPaid`: money was
+ * recorded on it, so it is closed, never deleted.
+ */
+const packageView = <T extends { _count: { pilgrims: number; bookings: number }; pilgrims: unknown[] }>(pkg: T) => ({
+  ...withSeats(pkg),
+  everPaid: pkg._count.bookings > 0,
 });
 
 /** Prices and costs: a change of one is recorded in the activity log, with the old value. */
 const LOGGED_MONEY = {
+  priceQuint: later('سعر الخماسية', 'prix en quintuple'),
   priceQuad: later('سعر الرباعية', 'prix en quadruple'),
   priceTriple: later('سعر الثلاثية', 'prix en triple'),
   priceDouble: later('سعر الثنائية', 'prix en double'),
+  priceSingle: later('سعر الفردية', 'prix en individuelle'),
+  priceChildBed: later('سعر الطفل بسرير', 'prix enfant avec lit'),
+  priceChildNoBed: later('سعر الطفل بدون سرير', 'prix enfant sans lit'),
+  priceInfant: later('سعر الرضيع', 'prix bébé'),
   costFlight: later('تكلفة الطيران', 'coût du vol'),
-  costHotel: later('تكلفة الفندق', 'coût de l’hôtel'),
+  costFlightInfant: later('تكلفة طيران الرضيع', 'coût du vol bébé'),
   costVisa: later('تكلفة التأشيرة', 'coût du visa'),
+  costHotelQuint: later('تكلفة الفندق في الخماسية', 'coût de l’hôtel en quintuple'),
+  costHotelQuad: later('تكلفة الفندق في الرباعية', 'coût de l’hôtel en quadruple'),
+  costHotelTriple: later('تكلفة الفندق في الثلاثية', 'coût de l’hôtel en triple'),
+  costHotelDouble: later('تكلفة الفندق في الثنائية', 'coût de l’hôtel en double'),
+  costHotelSingle: later('تكلفة الفندق في الفردية', 'coût de l’hôtel en individuelle'),
 } as const satisfies Partial<Record<keyof Prisma.UmrahPackageUncheckedUpdateInput, Text>>;
 const MONEY_FIELDS = Object.keys(LOGGED_MONEY) as Array<keyof typeof LOGGED_MONEY>;
 
@@ -93,10 +118,10 @@ export class UmrahPackagesService {
       select: { id: true, name: true, status: true, departure: true, capacity: true, ...WITH_SEATS },
       orderBy: [{ departure: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }],
     });
-    return packages.map(({ _count, ...pkg }) => ({ ...pkg, booked: _count.pilgrims }));
+    return packages.map(withSeats);
   }
 
-  /** The numbers on top of the page. Free seats count open packages only. */
+  /** The numbers on top of the page: everyone registered, infants included. Free seats count open packages only. */
   async stats(agencyId: string) {
     const [open, pilgrims, balance] = await this.prisma.$transaction([
       this.prisma.umrahPackage.findMany({ where: { agencyId, status: 'open' }, select: { capacity: true, ...WITH_SEATS } }),
@@ -122,8 +147,9 @@ export class UmrahPackagesService {
       },
     });
     if (!pkg) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));
-    const { bookings, pilgrims, ...rest } = pkg;
-    return { ...packageView(rest), bookings: bookings.map(bookingView), pilgrims: pilgrims.map(pilgrimView) };
+    const { bookings, ...rest } = pkg;
+    const infants = pkg.pilgrims.filter((p) => !takesSeat(p.kind));
+    return { ...packageView({ ...rest, pilgrims: infants }), bookings: bookings.map(bookingView), pilgrims: pkg.pilgrims.map(pilgrimView) };
   }
 
   /** Edits the package. New prices and costs are recorded in the activity log with the old ones. */
@@ -136,10 +162,10 @@ export class UmrahPackagesService {
         dto.departure !== undefined ? dateOnly(dto.departure) : existing.departure,
         dto.returnDate !== undefined ? dateOnly(dto.returnDate) : existing.returnDate,
       );
-      if (dto.capacity !== undefined && dto.capacity < existing._count.pilgrims) {
+      if (dto.capacity !== undefined && dto.capacity < existing.booked) {
         throw new BadRequestException(say(
-          `السعة لا يمكن أن تكون أقل من عدد المعتمرين المسجلين (${existing._count.pilgrims})`,
-          `Le nombre de places ne peut pas être inférieur au nombre de pèlerins inscrits (${existing._count.pilgrims})`,
+          `السعة لا يمكن أن تكون أقل من عدد المقاعد المحجوزة (${existing.booked})`,
+          `Le nombre de places ne peut pas être inférieur au nombre de places prises (${existing.booked})`,
         ));
       }
       const updated = await tx.umrahPackage.update({ where: { id }, data: { ...this.toData(dto), name: dto.name }, include: PACKAGE_COUNTS });
@@ -157,11 +183,12 @@ export class UmrahPackagesService {
    */
   async remove(id: string, user: AuthUser) {
     const pkg = await this.prisma.$transaction(async (tx) => {
-      const { name, _count } = await lockPackage(tx, id, user.agencyId);
-      if (_count.pilgrims > 0) {
+      const { name, booked, infants } = await lockPackage(tx, id, user.agencyId);
+      const registered = booked + infants;
+      if (registered > 0) {
         throw new ConflictException(say(
-          `لا يمكن حذف برنامج فيه معتمرون (${_count.pilgrims}): ألغِ حجوزاتهم أولاً`,
-          `Un programme qui a des pèlerins (${_count.pilgrims}) ne peut pas être supprimé : annulez d’abord leurs réservations`,
+          `لا يمكن حذف برنامج فيه معتمرون (${registered}): ألغِ حجوزاتهم أولاً`,
+          `Un programme qui a des pèlerins (${registered}) ne peut pas être supprimé : annulez d’abord leurs réservations`,
         ));
       }
       const paid = await tx.umrahBooking.count({ where: { packageId: id, ...EVER_PAID } });
@@ -199,24 +226,34 @@ export class UmrahPackagesService {
       madinahHotel: dto.madinahHotel,
       guideName: dto.guideName,
       capacity: dto.capacity,
+      priceQuint: dto.priceQuint,
       priceQuad: dto.priceQuad,
       priceTriple: dto.priceTriple,
       priceDouble: dto.priceDouble,
+      priceSingle: dto.priceSingle,
+      priceChildBed: dto.priceChildBed,
+      priceChildNoBed: dto.priceChildNoBed,
+      priceInfant: dto.priceInfant,
       costFlight: dto.costFlight,
-      costHotel: dto.costHotel,
+      costFlightInfant: dto.costFlightInfant,
       costVisa: dto.costVisa,
+      costHotelQuint: dto.costHotelQuint,
+      costHotelQuad: dto.costHotelQuad,
+      costHotelTriple: dto.costHotelTriple,
+      costHotelDouble: dto.costHotelDouble,
+      costHotelSingle: dto.costHotelSingle,
     } satisfies Prisma.UmrahPackageUncheckedUpdateInput;
   }
 }
 
 /**
  * Locks the package row for the rest of the transaction, so two bookings
- * cannot both take the last seats or beds, and returns it with its pilgrim
- * count. 404 for a missing package and for another agency's alike.
+ * cannot both take the last seats or beds, and returns it with its seats
+ * taken. 404 for a missing package and for another agency's alike.
  */
 export async function lockPackage(tx: Prisma.TransactionClient, id: string, agencyId: string) {
   const locked = await tx.$queryRaw<unknown[]>`
     SELECT "id" FROM "UmrahPackage" WHERE "id" = ${id} AND "agencyId" = ${agencyId} FOR UPDATE`;
   if (locked.length === 0) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));
-  return tx.umrahPackage.findUniqueOrThrow({ where: { id }, include: WITH_SEATS });
+  return withSeats(await tx.umrahPackage.findUniqueOrThrow({ where: { id }, include: WITH_SEATS }));
 }

@@ -13,9 +13,10 @@ import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAirlines, useAirports, useApiAction, useHotels } from "@/lib/api/queries";
 import type { UmrahPackage } from "@/lib/api/types";
-import { PACKAGE_STATUSES } from "@/lib/api/values";
-import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload } from "@/lib/forms/umrah";
+import { PACKAGE_STATUSES, ROOM_TYPES } from "@/lib/api/values";
+import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload, type PackageMoneyField } from "@/lib/forms/umrah";
 import { useOptions } from "@/lib/i18n/use-options";
+import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
 
 export type PackageFormTarget = { kind: "create" } | { kind: "edit"; pkg: UmrahPackage };
 
@@ -88,8 +89,11 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
     label: string,
     items: Parameters<typeof nameOptions>[0],
   ) => <SelectField control={control} name={name} label={label} options={nameOptions(items, editing?.[name] ?? "")} emptyLabel={t("unset")} />;
-  const amount = (name: "priceQuad" | "priceTriple" | "priceDouble" | "costFlight" | "costHotel" | "costVisa", label: string) => (
-    <TextField control={control} name={name} label={label} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
+  const amount = (name: PackageMoneyField, label: string) => (
+    <TextField key={name} control={control} name={name} label={label} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
+  );
+  const byRoom = (fields: typeof ROOM_PRICE | typeof HOTEL_COST) => (
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-5">{ROOM_TYPES.map((room) => amount(fields[room], labels(`roomType.${room}`)))}</div>
   );
 
   return (
@@ -99,7 +103,7 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
         <DialogDescription className="text-xs">{t("description")}</DialogDescription>
       </DialogHeader>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
+      <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
         <FieldGroup>
           <FieldSet>
             <FieldLegend>{t("basics")}</FieldLegend>
@@ -138,12 +142,13 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
 
           <FieldSet>
             <FieldLegend>{t("prices")}</FieldLegend>
+            {byRoom(ROOM_PRICE)}
+            <p className="text-sm font-medium">{t("childPrices")}</p>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {amount("priceQuad", labels("roomType.quad"))}
-              {amount("priceTriple", labels("roomType.triple"))}
-              {amount("priceDouble", labels("roomType.double"))}
+              {(["child_bed", "child_no_bed", "infant"] as const).map((kind) => amount(KIND_PRICE[kind], labels(`pilgrimKind.${kind}`)))}
             </div>
-            {editing && editing.booked > 0 && <p className="text-xs text-muted-foreground">{t("priceNote")}</p>}
+            <p className="text-xs text-muted-foreground">{t("childNote")}</p>
+            {editing && editing.booked + editing.infants > 0 && <p className="text-xs text-muted-foreground">{t("priceNote")}</p>}
           </FieldSet>
 
           {seeCosts && (
@@ -151,9 +156,11 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
               <FieldLegend>{t("costs")}</FieldLegend>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                 {amount("costFlight", t("flight"))}
-                {amount("costHotel", t("hotel"))}
+                {amount("costFlightInfant", t("flightInfant"))}
                 {amount("costVisa", t("visa"))}
               </div>
+              <p className="text-sm font-medium">{t("hotelCosts")}</p>
+              {byRoom(HOTEL_COST)}
             </FieldSet>
           )}
         </FieldGroup>
