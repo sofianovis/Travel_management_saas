@@ -78,6 +78,9 @@ Prisma ignores these database objects, so they live only in migration SQL.
   (`RIGHTS` in `src/common/auth/rights.ts`) and a refund limit that is not
   negative. Removing a right later means a migration that also takes it out of
   every `User.rights` list.
+- **`AgencySettings_licenceCategory_check`**: a licence is of category A or B
+  (`LICENCE_CATEGORIES` in `src/settings/dto/update-settings.dto.ts`;
+  db-guards.spec.ts compares them). Created in `20261227000000_agency_licence`.
 - **`TillShift_one_open_per_user`**, a partial unique index that allows at most
   one open till shift per user.
 - **`FinanceTransaction_permanent`**, a trigger that keeps the money journal as

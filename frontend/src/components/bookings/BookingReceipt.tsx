@@ -2,9 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { AgencyLines, AgencyTerms } from "@/components/data/AgencyPrint";
+import { AgencyTerms, AmountInWords, Letterhead, useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
-import { useAgencySettings } from "@/lib/api/queries";
 import type { AgencySettings, Booking } from "@/lib/api/types";
 import { businessToday, formatRib } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -12,15 +11,15 @@ import { remainingOf } from "./booking-utils";
 
 /** Prints a booking's receipt, then calls `onDone`. */
 export function BookingReceipt({ booking, onDone }: { booking: Booking; onDone: () => void }) {
-  const { data: settings, isPending } = useAgencySettings();
+  const { settings, logo, ready } = useLetterhead();
   return (
-    <PrintSheet title={booking.reference} ready={!isPending} onDone={onDone}>
-      <Receipt booking={booking} settings={settings} />
+    <PrintSheet title={booking.reference} ready={ready} onDone={onDone}>
+      <Receipt booking={booking} settings={settings} logo={logo} />
     </PrintSheet>
   );
 }
 
-function Receipt({ booking, settings }: { booking: Booking; settings?: AgencySettings }) {
+function Receipt({ booking, settings, logo }: { booking: Booking; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("print.receipt");
   const labels = useTranslations("labels");
   const common = useTranslations("common");
@@ -29,18 +28,12 @@ function Receipt({ booking, settings }: { booking: Booking; settings?: AgencySet
   return (
     <div style={{ padding: 40, color: "#1F2937", background: "white" }}>
       <div style={{ border: "2px dashed #DC2626", padding: 30, borderRadius: 15 }}>
-        <div style={{ ...ROW, borderBottom: "2px solid #f3f4f6", paddingBottom: 20 }}>
-          <div>
-            <h1 style={{ color: "#DC2626", margin: 0, fontSize: 24 }}>{t("title")}</h1>
-            <p style={{ margin: "5px 0 0", fontSize: 16, fontWeight: "bold" }}>{settings?.agencyName}</p>
-            <AgencyLines settings={settings} />
-          </div>
-          <div style={{ textAlign: "end" }}>
-            <p style={{ margin: 0, fontWeight: "bold" }}>{t("reference", { value: booking.reference })}</p>
-            <p style={{ margin: "5px 0 0", fontSize: 13, color: "#6b7280" }}>{t("issued", { value: businessToday() })}</p>
-            <p style={{ margin: "5px 0 0", fontSize: 13 }}>{t("status", { value: labels(`bookingStatus.${booking.status}`) })}</p>
-          </div>
-        </div>
+        <Letterhead settings={settings} logo={logo}>
+          <h2 style={{ color: "#DC2626", margin: 0, fontSize: 20 }}>{t("title")}</h2>
+          <p style={{ margin: "5px 0 0", fontWeight: "bold" }}>{t("reference", { value: booking.reference })}</p>
+          <p style={{ margin: "5px 0 0", fontSize: 13, color: "#6b7280" }}>{t("issued", { value: businessToday() })}</p>
+          <p style={{ margin: "5px 0 0", fontSize: 13 }}>{t("status", { value: labels(`bookingStatus.${booking.status}`) })}</p>
+        </Letterhead>
 
         <div style={ROW}>
           <Item label={t("customer")}>{booking.customerName}</Item>
@@ -70,6 +63,7 @@ function Receipt({ booking, settings }: { booking: Booking; settings?: AgencySet
             </Item>
           )}
         </div>
+        <AmountInWords label={t("paidInWords")} amount={booking.paidAmount} />
 
         {due > 0 && settings?.rib && (
           <p style={{ margin: "0 0 20px", fontSize: 13 }}>

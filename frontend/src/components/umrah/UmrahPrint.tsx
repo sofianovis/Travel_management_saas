@@ -2,9 +2,8 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { AgencyLines, AgencyTerms } from "@/components/data/AgencyPrint";
+import { AgencyTerms, AmountInWords, Letterhead, useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
-import { useAgencySettings } from "@/lib/api/queries";
 import type { AgencySettings, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
@@ -14,17 +13,17 @@ export type PrintJob = { kind: "manifest" } | { kind: "contract"; pilgrim: Pilgr
 
 /** Prints a package's manifest or a pilgrim's contract, then calls `onDone`. Styles are inline (see PrintSheet). */
 export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPackageDetail; onDone: () => void }) {
-  const { data: settings, isPending } = useAgencySettings();
+  const { settings, logo, ready } = useLetterhead();
   return (
     <PrintSheet
       title={job.kind === "manifest" ? pkg.name : (t) => t("print.umrah.contract.fileName", { name: job.pilgrim.name })}
-      ready={!isPending}
+      ready={ready}
       onDone={onDone}
     >
       {job.kind === "manifest" ? (
-        <ManifestSheet pkg={pkg} settings={settings} />
+        <ManifestSheet pkg={pkg} settings={settings} logo={logo} />
       ) : (
-        <ContractSheet pkg={pkg} pilgrim={job.pilgrim} settings={settings} />
+        <ContractSheet pkg={pkg} pilgrim={job.pilgrim} settings={settings} logo={logo} />
       )}
     </PrintSheet>
   );
@@ -33,7 +32,7 @@ export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPack
 /** The contract's standing clauses, in the order printed. */
 const CLAUSES = ["accepted", "airline", "withdrawal", "laws", "binding"] as const;
 
-type SheetProps = { pkg: UmrahPackageDetail; settings?: AgencySettings };
+type SheetProps = { pkg: UmrahPackageDetail; settings?: AgencySettings; logo: string | null };
 
 const TABLE: CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: 12, marginBottom: 20 };
 const CELL: CSSProperties = { border: "1px solid #111", padding: 6 };
@@ -41,15 +40,6 @@ const HEAD: CSSProperties = { ...CELL, background: "#eee", fontWeight: "bold", t
 const CENTER: CSSProperties = { ...CELL, textAlign: "center" };
 
 const dateTime = (date: string | null, time: string | null) => (date ? <bdi dir="ltr">{[date, time].filter(Boolean).join(" ")}</bdi> : "—");
-
-function AgencyHeader({ settings }: { settings?: AgencySettings }) {
-  return (
-    <>
-      <h1 style={{ margin: 0, fontSize: 22 }}>{settings?.agencyName}</h1>
-      <AgencyLines settings={settings} />
-    </>
-  );
-}
 
 /** The name on file, with the one in the passport under it. */
 function PilgrimName({ pilgrim }: { pilgrim: Pilgrim }) {
@@ -65,16 +55,14 @@ function PilgrimName({ pilgrim }: { pilgrim: Pilgrim }) {
   );
 }
 
-function ManifestSheet({ pkg, settings }: SheetProps) {
+function ManifestSheet({ pkg, settings, logo }: SheetProps) {
   const t = useTranslations("print.umrah");
   const labels = useTranslations("labels");
   const stored = useStoredLabels();
   return (
     <div style={{ color: "#111", background: "white" }}>
-      <div style={{ textAlign: "center", borderBottom: "3px solid #111", paddingBottom: 10, marginBottom: 15 }}>
-        <AgencyHeader settings={settings} />
-        <h2 style={{ margin: "12px 0 0", fontSize: 18 }}>{t("manifest.title", { name: pkg.name })}</h2>
-      </div>
+      <Letterhead settings={settings} logo={logo} />
+      <h2 style={{ margin: "0 0 15px", fontSize: 18, textAlign: "center" }}>{t("manifest.title", { name: pkg.name })}</h2>
       <PairTable
         rows={[
           [t("airline"), pkg.flight ?? "—", t("guide"), pkg.guideName ?? "—"],
@@ -124,7 +112,7 @@ function ManifestSheet({ pkg, settings }: SheetProps) {
   );
 }
 
-function ContractSheet({ pkg, pilgrim, settings }: SheetProps & { pilgrim: Pilgrim }) {
+function ContractSheet({ pkg, pilgrim, settings, logo }: SheetProps & { pilgrim: Pilgrim }) {
   const t = useTranslations("print.umrah");
   const labels = useTranslations("labels");
   const stored = useStoredLabels();
@@ -132,9 +120,9 @@ function ContractSheet({ pkg, pilgrim, settings }: SheetProps & { pilgrim: Pilgr
   const booking = pkg.bookings.find((b) => b.id === pilgrim.bookingId);
   return (
     <div style={{ color: "#111", background: "white", border: "5px double #111", padding: 18 }}>
-      <div style={{ textAlign: "center", borderBottom: "2px solid #111", paddingBottom: 10, marginBottom: 15 }}>
-        <AgencyHeader settings={settings} />
-        <h2 style={{ margin: "12px 0 0", fontSize: 18 }}>{t("contract.title")}</h2>
+      <Letterhead settings={settings} logo={logo} />
+      <div style={{ textAlign: "center", marginBottom: 15 }}>
+        <h2 style={{ margin: 0, fontSize: 18 }}>{t("contract.title")}</h2>
         {booking && <p style={{ margin: "4px 0 0", fontSize: 12 }}>{t("contract.reference", { value: booking.reference })}</p>}
       </div>
       <p style={{ fontWeight: "bold" }}>{t("contract.agency", { name: settings?.agencyName ?? "" })}</p>
@@ -154,6 +142,7 @@ function ContractSheet({ pkg, pilgrim, settings }: SheetProps & { pilgrim: Pilgr
           [t("contract.roomType"), labels(`roomType.${pilgrim.roomType}`), t("contract.price"), money(pilgrim.price)],
         ]}
       />
+      <AmountInWords label={t("contract.priceInWords")} amount={pilgrim.price} />
       <p style={{ fontWeight: "bold", marginBottom: 4 }}>{t("contract.terms")}</p>
       <ol style={{ margin: 0, paddingInlineStart: 20, fontSize: 12, lineHeight: 1.8 }}>
         {CLAUSES.map((clause) => (

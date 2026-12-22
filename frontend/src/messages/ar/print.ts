@@ -1,6 +1,7 @@
 /** Printed documents: receipts, vouchers, reports, Umrah lists and contracts. */
 export default {
   number: "{label}: {value}",
+  licence: "رخصة رقم {number}",
   terms: { booking: "شروط الحجز", cancellation: "سياسة الإلغاء والاسترجاع" },
   receipt: {
     title: "إيصال حجز خدمات سياحية",
@@ -19,6 +20,7 @@ export default {
     remaining: "المتبقي",
     due: "المتبقي: {amount}",
     nothingDue: "لا شيء متبقٍ",
+    paidInWords: "المبلغ المدفوع بالحروف:",
     transfer: "للدفع بتحويل بنكي: {bank}رقم الحساب <rib>{number}</rib>، مع ذكر رقم الحجز {reference}.",
     footer: "إيصال إلكتروني لا يحتاج إلى توقيع.",
   },
@@ -38,6 +40,7 @@ export default {
     receiverSign: "توقيع المستلم",
     agencySign: "ختم وتوقيع الوكالة",
     printed: "طُبع بتاريخ {date}",
+    inWords: "المبلغ بالحروف:",
   },
   shift: {
     title: "كشف الوردية",
@@ -89,6 +92,7 @@ export default {
       program: "البرنامج",
       roomType: "نوع الغرفة",
       price: "الثمن المتفق عليه",
+      priceInWords: "الثمن بالحروف:",
       terms: "الشروط والأحكام:",
       clauses: {
         accepted: "يقر الطرف الثاني (المعتمر) باطلاعه وموافقته على تفاصيل البرنامج وتواريخ السفر وفنادق الإقامة المذكورة أعلاه.",

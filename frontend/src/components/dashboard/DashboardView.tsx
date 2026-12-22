@@ -6,14 +6,24 @@ import { Calendar, Clock, CreditCard, Plane, Plus, Star, TrendingUp, Users } fro
 import { useTranslations } from "use-intl";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { StatCard } from "@/components/data/StatCard";
-import { useCan } from "@/components/shell/SessionContext";
+import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { useAgencySettings, useCustomerSummary, useDebts, useFinanceOverview, useUmrahBookings, useUmrahSummary } from "@/lib/api/queries";
+import {
+  isAgencyAdmin,
+  useAgencySettings,
+  useCustomerSummary,
+  useDebts,
+  useFinanceOverview,
+  useUmrahBookings,
+  useUmrahSummary,
+} from "@/lib/api/queries";
 import type { FinanceOverview, OverviewPeriod, UmrahPackageSummary } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { expiryNotices } from "@/lib/licence";
 import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
+import { ExpiryNotices } from "./ExpiryNotices";
 import { debtsByCustomer, Panel, PanelStatus, PERIODS, periodFilter, type CustomerDebt } from "./dashboard-utils";
 import { MonthlyTarget } from "./MonthlyTarget";
 import { QuickTasks } from "./QuickTasks";
@@ -37,6 +47,7 @@ export function DashboardView() {
   const { data: umrahBookings } = useUmrahBookings();
   const packages = useUmrahSummary();
   const { data: settings } = useAgencySettings();
+  const admin = isAgencyAdmin(useSessionUser());
 
   const inPeriod = periodFilter(period);
   const periodName = { period: t(`dashboard.periods.${period}`) };
@@ -51,6 +62,8 @@ export function DashboardView() {
     ?.filter((p) => p.departure !== null && p.departure >= today && p.status !== "draft")
     .sort((a, b) => (a.departure ?? "").localeCompare(b.departure ?? ""))
     .slice(0, 3);
+  // Only admins renew them and change the dates.
+  const notices = admin ? expiryNotices(settings, today) : [];
 
   return (
     <div>
@@ -79,6 +92,8 @@ export function DashboardView() {
           </Button>
         </div>
       </div>
+
+      <ExpiryNotices notices={notices} />
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

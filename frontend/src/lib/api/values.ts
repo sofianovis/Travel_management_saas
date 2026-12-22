@@ -66,6 +66,8 @@ export const INCOME_CATEGORIES = ["flight_sales", "hotel_sales", "visa_sales", "
 export const EXPENSE_CATEGORIES = ["supplier_payments", "operating_costs", "salaries", "marketing", "refunds", "other_expense"] as const;
 /** How the profit report's table is split (GET /finance/profits). */
 export const PROFIT_GROUPS = ["service", "package", "employee", "branch"] as const;
+/** Categories of a travel agency licence (Ministry of Tourism). */
+export const LICENCE_CATEGORIES = ["A", "B"] as const;
 /** Sorting of the ledger table, and the dashboard's periods. */
 export const TRANSACTION_SORTS = ["date", "amount"] as const;
 export const OVERVIEW_PERIODS = ["all", "month", "week", "today"] as const;

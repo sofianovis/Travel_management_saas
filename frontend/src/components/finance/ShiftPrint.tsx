@@ -3,7 +3,7 @@
 import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useSessionUser } from "@/components/shell/SessionContext";
-import { useAgencySettings } from "@/lib/api/queries";
+import { useLetterhead } from "@/components/data/AgencyPrint";
 import type { AgencySettings, CurrentShift } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -11,15 +11,15 @@ import { CELL, FinanceSheet } from "./VoucherPrint";
 
 /** The open shift on paper, to be signed when the drawer is handed over. */
 export function ShiftPrint({ shift, onDone }: { shift: CurrentShift; onDone: () => void }) {
-  const { data: settings, isPending } = useAgencySettings();
+  const { settings, logo, ready } = useLetterhead();
   return (
-    <PrintSheet title="shift" ready={!isPending} onDone={onDone}>
-      <ShiftSheet shift={shift} settings={settings} />
+    <PrintSheet title="shift" ready={ready} onDone={onDone}>
+      <ShiftSheet shift={shift} settings={settings} logo={logo} />
     </PrintSheet>
   );
 }
 
-function ShiftSheet({ shift, settings }: { shift: CurrentShift; settings?: AgencySettings }) {
+function ShiftSheet({ shift, settings, logo }: { shift: CurrentShift; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("print.shift");
   const labels = useTranslations("labels");
   const money = useMoney();
@@ -36,7 +36,7 @@ function ShiftSheet({ shift, settings }: { shift: CurrentShift; settings?: Agenc
   const entries = shift.financeTransactions.filter((t) => t.status === "confirmed" || t.status === "pending");
 
   return (
-    <FinanceSheet title={t("title")} subtitle={t("opened", { date: formatDateTime(shift.openedAt) })} settings={settings}>
+    <FinanceSheet title={t("title")} subtitle={t("opened", { date: formatDateTime(shift.openedAt) })} settings={settings} logo={logo}>
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14, marginBottom: 24 }}>
         <tbody>
           {summary.map(([label, value]) => (

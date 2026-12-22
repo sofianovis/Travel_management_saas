@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
+import { SelectField } from "@/components/form/SelectField";
 import { TextAreaField } from "@/components/form/TextAreaField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -12,7 +13,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { AgencySettings } from "@/lib/api/types";
+import { LICENCE_CATEGORIES } from "@/lib/api/values";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
+import { EXPIRY_NOTICE_DAYS } from "@/lib/licence";
 import { LogoField } from "./LogoField";
 
 /** The agency's details, printed on receipts and contracts. */
@@ -23,9 +26,12 @@ export function AgencyPanel() {
 }
 
 const GRID = "grid grid-cols-1 items-start gap-4 p-5 md:grid-cols-2";
+/** Licence on one row, insurance on the next. */
+const GRID3 = "grid grid-cols-1 items-start gap-4 p-5 md:grid-cols-3";
 
 function AgencyForm({ settings }: { settings: AgencySettings }) {
   const t = useTranslations("settings.agency");
+  const labels = useTranslations("labels");
   const run = useApiAction();
   const { control, handleSubmit, formState, reset } = useForm<AgencyFormValues>({
     resolver: zodResolver(agencySchema),
@@ -64,6 +70,23 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
           <TextField control={control} name="nif" label={t("nif")} dir="ltr" maxLength={50} />
           <TextField control={control} name="nis" label={t("nis")} dir="ltr" maxLength={50} />
           <TextField control={control} name="nai" label={t("nai")} dir="ltr" maxLength={50} />
+        </div>
+      </Section>
+
+      <Section title={t("licence")} description={t("licenceHelp", { days: String(EXPIRY_NOTICE_DAYS) })}>
+        <div className={GRID3}>
+          <TextField control={control} name="licenceNumber" label={t("licenceNumber")} dir="ltr" maxLength={50} />
+          <SelectField
+            control={control}
+            name="licenceCategory"
+            label={t("licenceCategory")}
+            emptyLabel={t("notSet")}
+            options={LICENCE_CATEGORIES.map((value) => ({ value, label: labels(`licenceCategory.${value}`) }))}
+          />
+          <TextField control={control} name="licenceExpiry" label={t("licenceExpiry")} type="date" />
+          <TextField control={control} name="insuranceCompany" label={t("insuranceCompany")} maxLength={120} />
+          <TextField control={control} name="insurancePolicy" label={t("insurancePolicy")} dir="ltr" maxLength={50} />
+          <TextField control={control} name="insuranceExpiry" label={t("insuranceExpiry")} type="date" />
         </div>
       </Section>
 

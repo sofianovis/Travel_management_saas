@@ -30,15 +30,34 @@ export async function uploadFile(file: Blob, purpose: FilePurpose, name: string)
   return api.post<StoredFileSummary>("/files", body, { fallback: tr("common.files.uploadFailed") });
 }
 
-/** A `blob:` URL for a private file. The caller must URL.revokeObjectURL it when done. */
-export async function fetchFileUrl(id: string): Promise<string> {
+/** The content of a private file. */
+async function fetchFile(id: string): Promise<Blob> {
   // A binary reply, so the low-level fetch rather than the JSON client.
   const res = await apiFetch(`${API_URL}/files/${encodeURIComponent(id)}`);
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     throw new ApiError(res.status, typeof body?.message === "string" ? body.message : tr("common.files.openFailed"), body);
   }
-  return URL.createObjectURL(await res.blob());
+  return res.blob();
+}
+
+/** A `blob:` URL for a private file. The caller must URL.revokeObjectURL it when done. */
+export async function fetchFileUrl(id: string): Promise<string> {
+  return URL.createObjectURL(await fetchFile(id));
+}
+
+/**
+ * A private image as a `data:` URL, for printed documents: the print window
+ * receives only the page's HTML, and a `data:` URL travels inside it.
+ */
+export async function fetchFileDataUrl(id: string): Promise<string> {
+  const file = await fetchFile(id);
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error(tr("common.files.openFailed")));
+    reader.readAsDataURL(file);
+  });
 }
 
 /**

@@ -5,6 +5,7 @@ import { Role, AGENCY_ASSIGNABLE_ROLES } from '../auth/roles.js';
 import { RIGHTS, ROLE_RIGHTS } from '../auth/rights.js';
 import { EXPORTED_LISTS } from '../../activity/dto/activity.dto.js';
 import { PROFIT_GROUPS } from '../../finance/profit-rules.js';
+import { LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_SORTS, PACKAGE_STATUSES, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
@@ -53,6 +54,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   EMPLOYEE_RIGHTS: ROLE_RIGHTS[Role.Employee],
   EXPORTED_LISTS,
   PROFIT_GROUPS,
+  LICENCE_CATEGORIES,
   CUSTOMER_TYPES,
   GENDERS,
   BLOOD_TYPES,

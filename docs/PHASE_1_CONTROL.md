@@ -1,6 +1,6 @@
 # Phase 1: control
 
-Detailed plan, 2026-12-20. Pieces 1 to 4 are built (2026-12-20 and 21); the others are not started.
+Detailed plan, 2026-12-20. Pieces 1 to 5 are built (2026-12-20 to 22); the others are not started.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md).
 
 **Goal:** an owner can give the program to employees without being present:
@@ -233,6 +233,28 @@ licence or the insurance.
 The contract's clauses do not change here. The new contract comes in phase 2, when
 we have the official Umrah model.
 
+**Done (2026-12-22)**
+- Settings > Agency has a "Licence and insurance" section: licence number,
+  category (A or B) and end date; insurance company, policy number and end date.
+  The database accepts only category A or B (migration
+  `20261227000000_agency_licence`).
+- Every printed document (booking receipt, voucher, finance report, till
+  shift, profit report, Umrah list and contract) starts with the same header:
+  the logo, the agency's name, contacts, registration numbers and
+  "Licence no. … · Category …". The logo is sent inside the printed page, so it
+  prints without a network call.
+- Amounts in words, in the document's language: the amount paid on a booking
+  receipt, the amount of a voucher, the price on an Umrah contract. Dinars and
+  centimes; Arabic agrees with the number (ديناران، ثلاثة دنانير، أحد عشر
+  دينارًا، مائتا ألف دينار), French in the traditional spelling. No new library:
+  the rules and their tests are in `frontend/src/lib/i18n/` (`npm test`, now
+  also run by CI).
+- Dashboard: the admins see a reminder from 60 days before the licence or the
+  insurance ends, red once a date has passed, until the new date is entered.
+  Other staff do not see it.
+- Support phone: still 0555-00-00-00 (decision 4), now in one place,
+  `SUPPORT_PHONE` in `frontend/src/lib/config.ts`, and a tap-to-call link.
+
 ## 6. Password reset by email
 
 **Today:** an admin can give an employee a new password, but nobody can help an
@@ -272,5 +294,5 @@ New dependency: a small library that draws the QR code.
 | 1 | Is the table of rights in piece 3 right for your agencies? | Yes, then adjust with the pilot agency |
 | 2 | Can an employee see the cost of a booking? | Yes: they usually buy the ticket themselves |
 | 3 | Can a branch manager see profits? | Yes; note that a programme's Umrah profit covers all branches |
-| 4 | Support phone number to display | Yours to give |
+| 4 | Support phone number to display | Yours to give; until then 0555-00-00-00 stays (`SUPPORT_PHONE` in `frontend/src/lib/config.ts`) |
 | 5 | Email service and domain name | Not now; needed for piece 6 to send real messages |

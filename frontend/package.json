@@ -9,6 +9,7 @@
     "lint": "eslint",
     "lint:ratchet": "eslint --max-warnings 0 src",
     "typecheck": "next typegen && tsc --noEmit",
+    "test": "node --disable-warning=ExperimentalWarning --experimental-strip-types --test \"src/**/*.test.mjs\"",
     "check:messages": "node --disable-warning=ExperimentalWarning --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --experimental-strip-types scripts/check-messages.mjs"
   },
   "dependencies": {

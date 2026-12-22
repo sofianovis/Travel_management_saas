@@ -30,6 +30,7 @@ export type TransactionStatus = ValueOf<typeof V.TRANSACTION_STATUSES>;
 export type TransactionCategory = ValueOf<typeof V.INCOME_CATEGORIES> | ValueOf<typeof V.EXPENSE_CATEGORIES>;
 export type TransactionSort = ValueOf<typeof V.TRANSACTION_SORTS>;
 export type ProfitGroup = ValueOf<typeof V.PROFIT_GROUPS>;
+export type LicenceCategory = ValueOf<typeof V.LICENCE_CATEGORIES>;
 export type OverviewPeriod = ValueOf<typeof V.OVERVIEW_PERIODS>;
 export type LedgerSource = ValueOf<typeof V.LEDGER_SOURCES>;
 export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
@@ -143,6 +144,14 @@ export interface AgencySettings {
   rib: string | null;
   bookingTerms: string | null;
   cancellationPolicy: string | null;
+  /** Ministry of Tourism licence, printed in the header of every document. */
+  licenceNumber: string | null;
+  licenceCategory: LicenceCategory | null;
+  licenceExpiry: DateOnly | null;
+  /** Professional insurance; both expiry dates are reminded on the dashboard. */
+  insuranceCompany: string | null;
+  insurancePolicy: string | null;
+  insuranceExpiry: DateOnly | null;
   logoFileId: string | null;
   logoFile: StoredFileSummary | null;
   currency: string;

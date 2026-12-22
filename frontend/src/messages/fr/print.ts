@@ -4,6 +4,7 @@ import type { Translation } from "../types";
 // The contract's clauses commit the agency: have any change read by someone who knows Algerian travel contracts.
 export default {
   number: "{label} : {value}",
+  licence: "Licence n° {number}",
   terms: { booking: "Conditions de réservation", cancellation: "Conditions d’annulation et de remboursement" },
   receipt: {
     title: "Reçu de réservation",
@@ -22,6 +23,7 @@ export default {
     remaining: "Reste à payer",
     due: "Reste à payer : {amount}",
     nothingDue: "Rien à payer",
+    paidInWords: "Montant payé en lettres :",
     transfer: "Pour payer par virement bancaire : {bank}compte n° <rib>{number}</rib>, en indiquant le n° de réservation {reference}.",
     footer: "Reçu électronique, valable sans signature.",
   },
@@ -41,6 +43,7 @@ export default {
     receiverSign: "Signature du bénéficiaire",
     agencySign: "Cachet et signature de l’agence",
     printed: "Imprimé le {date}",
+    inWords: "Montant en lettres :",
   },
   shift: {
     title: "État de caisse",
@@ -92,6 +95,7 @@ export default {
       program: "Programme",
       roomType: "Type de chambre",
       price: "Prix convenu",
+      priceInWords: "Prix en lettres :",
       terms: "Conditions générales :",
       clauses: {
         accepted:

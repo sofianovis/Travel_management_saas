@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Building2, CalendarCheck, LayoutDashboard, Plane, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { SUPPORT_PHONE } from "@/lib/config";
 import type { Messages } from "@/lib/i18n/messages";
 import type { SessionUser } from "@/lib/session";
 import { cn } from "cn";
@@ -92,9 +93,10 @@ export function Sidebar({ user, className, action, children }: SidebarProps) {
       <div className="border-t border-gray-700 p-4">
         <div className="rounded-xl bg-gray-800 p-4 text-center">
           <p className="mb-2 text-xs text-gray-300">{t("shell.support")}</p>
-          <p className="text-sm font-bold text-white" dir="ltr">
-            0555-00-00-00
-          </p>
+          {/* On a phone, a tap starts the call. */}
+          <a href={`tel:${SUPPORT_PHONE.replace(/[^\d+]/g, "")}`} className="text-sm font-bold text-white hover:underline" dir="ltr">
+            {SUPPORT_PHONE}
+          </a>
         </div>
       </div>
     </div>

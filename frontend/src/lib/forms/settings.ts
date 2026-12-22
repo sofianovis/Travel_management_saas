@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { AgencySettings, Branch, StaffUser } from "@/lib/api/types";
-import { AGENCY_ASSIGNABLE_ROLES, RIGHTS } from "@/lib/api/values";
+import { AGENCY_ASSIGNABLE_ROLES, LICENCE_CATEGORIES, RIGHTS } from "@/lib/api/values";
 import { roleRights } from "@/lib/rights";
 import { tr } from "@/lib/i18n/browser";
-import { amountText, currentPassword, email, newPassword, optionalEmail, optionalPhone, optionalText, requiredText } from "./fields";
+import { amountText, currentPassword, email, newPassword, optionalDate, optionalEmail, optionalPhone, optionalText, requiredText } from "./fields";
 import { PASSWORD_MIN_LENGTH, RIB_PATTERN } from "./rules";
 
 /** A full web address, as the API wants it; "" when there is none. */
@@ -26,6 +26,12 @@ export const agencySchema = z.object({
   nif: optionalText(50),
   nis: optionalText(50),
   nai: optionalText(50),
+  licenceNumber: optionalText(50),
+  licenceCategory: z.union([z.enum(LICENCE_CATEGORIES), z.literal("")]),
+  licenceExpiry: optionalDate,
+  insuranceCompany: optionalText(120),
+  insurancePolicy: optionalText(50),
+  insuranceExpiry: optionalDate,
   bankName: optionalText(120),
   // Typed with or without spaces between the groups; the API stores the digits.
   rib: z.string().refine((value) => value.trim() === "" || RIB_PATTERN.test(value.replace(/[\s-]/g, "")), { error: () => tr("settings.rules.rib") }),
@@ -50,6 +56,12 @@ export const toAgencyValues = (s: AgencySettings): AgencyFormValues => ({
   nif: s.nif ?? "",
   nis: s.nis ?? "",
   nai: s.nai ?? "",
+  licenceNumber: s.licenceNumber ?? "",
+  licenceCategory: s.licenceCategory ?? "",
+  licenceExpiry: s.licenceExpiry ?? "",
+  insuranceCompany: s.insuranceCompany ?? "",
+  insurancePolicy: s.insurancePolicy ?? "",
+  insuranceExpiry: s.insuranceExpiry ?? "",
   bankName: s.bankName ?? "",
   rib: s.rib ?? "",
   monthlyTarget: String(s.monthlyTarget),

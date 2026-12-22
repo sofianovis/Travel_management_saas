@@ -5,6 +5,7 @@ import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
 import { later, say, type Text } from '../common/i18n/language.js';
+import { dateOnly } from '../common/dates.js';
 
 /** Logo metadata returned with the settings; the image comes from GET /files/:id. */
 const SETTINGS_FILES = { logoFile: { select: FILE_SUMMARY } } as const;
@@ -28,6 +29,12 @@ const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
   nif: later('الرقم الجبائي', 'identification fiscale'),
   nis: later('رقم التعريف الإحصائي', 'identification statistique'),
   nai: later('رقم المادة', 'article d’imposition'),
+  licenceNumber: later('رقم الرخصة', 'numéro de licence'),
+  licenceCategory: later('صنف الرخصة', 'catégorie de licence'),
+  licenceExpiry: later('تاريخ انتهاء الرخصة', 'fin de validité de la licence'),
+  insuranceCompany: later('شركة التأمين', 'compagnie d’assurance'),
+  insurancePolicy: later('رقم وثيقة التأمين', 'numéro de police d’assurance'),
+  insuranceExpiry: later('تاريخ انتهاء التأمين', 'fin de validité de l’assurance'),
   logoFileId: later('الشعار', 'logo'),
   currency: later('العملة', 'devise'),
   monthlyTarget: later('الهدف الشهري', 'objectif mensuel'),
@@ -56,7 +63,8 @@ export class SettingsService {
   /** Upsert: agencies created before settings existed have no row yet. */
   async updateSettings(user: AuthUser, dto: UpdateSettingsDto) {
     const { agencyId } = user;
-    const { logoFileId, ...fields } = dto;
+    const { logoFileId, licenceExpiry, insuranceExpiry, ...rest } = dto;
+    const fields = { ...rest, licenceExpiry: dateOnly(licenceExpiry), insuranceExpiry: dateOnly(insuranceExpiry) };
     const current = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
     const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current?.logoFileId ?? null);
     const settings = await this.prisma.agencySettings.upsert({

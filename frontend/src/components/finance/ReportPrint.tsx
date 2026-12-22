@@ -3,7 +3,7 @@
 import { Fragment } from "react";
 import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
-import { useAgencySettings } from "@/lib/api/queries";
+import { useLetterhead } from "@/components/data/AgencyPrint";
 import type { AgencySettings, FinanceReport } from "@/lib/api/types";
 import { useMoney } from "@/lib/i18n/use-money";
 import { CELL, FinanceSheet } from "./VoucherPrint";
@@ -14,20 +14,20 @@ const SECTIONS = ["income", "expense"] as const;
 
 /** Prints the cash report of a period, then calls `onDone`. */
 export function ReportPrint({ report, onDone }: { report: FinanceReport; onDone: () => void }) {
-  const { data: settings, isPending } = useAgencySettings();
+  const { settings, logo, ready } = useLetterhead();
   return (
-    <PrintSheet title={`report_${report.from}_${report.to}`} ready={!isPending} onDone={onDone}>
-      <ReportSheet report={report} settings={settings} />
+    <PrintSheet title={`report_${report.from}_${report.to}`} ready={ready} onDone={onDone}>
+      <ReportSheet report={report} settings={settings} logo={logo} />
     </PrintSheet>
   );
 }
 
-function ReportSheet({ report, settings }: { report: FinanceReport; settings?: AgencySettings }) {
+function ReportSheet({ report, settings, logo }: { report: FinanceReport; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("print.report");
   const labels = useTranslations("labels");
   const money = useMoney();
   return (
-    <FinanceSheet title={t("title")} subtitle={t("period", { from: report.from, to: report.to })} settings={settings}>
+    <FinanceSheet title={t("title")} subtitle={t("period", { from: report.from, to: report.to })} settings={settings} logo={logo}>
       <table style={TABLE}>
         <tbody>
           {SECTIONS.map((type) => (

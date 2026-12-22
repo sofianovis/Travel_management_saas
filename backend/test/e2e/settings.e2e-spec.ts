@@ -45,6 +45,26 @@ describe('agency details', () => {
     await expect(api.db.query(`UPDATE "AgencySettings" SET rib = '12' WHERE "agencyId" = $1`, [admin.user.agencyId])).rejects.toThrow(/rib_check/);
   });
 
+  it('licence and insurance (phase 1, piece 5): stored, days as YYYY-MM-DD, logged, guarded', async () => {
+    const licence = {
+      licenceNumber: '123/2019', licenceCategory: 'A', licenceExpiry: '2027-02-15',
+      insuranceCompany: 'CAAR', insurancePolicy: 'RC-2026-889', insuranceExpiry: '2027-06-30',
+    };
+    expect((await api.patch('/settings', admin.token, licence)).json).toMatchObject(licence);
+    expect((await api.get('/settings', admin.token)).json).toMatchObject(licence);
+    await vi.waitFor(async () => expect((await activity()).items[0].details).toContain('رقم الرخصة'));
+
+    for (const bad of [{ licenceCategory: 'C' }, { licenceExpiry: '2027-02-30' }, { insuranceExpiry: '15/02/2027' }, { licenceNumber: 'x'.repeat(51) }]) {
+      expect((await api.patch('/settings', admin.token, bad)).status, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await api.patch('/settings', admin.token, { licenceCategory: '', insuranceExpiry: '' })).json).toMatchObject({
+      licenceCategory: null, insuranceExpiry: null, licenceNumber: licence.licenceNumber,
+    });
+    await expect(api.db.query(`UPDATE "AgencySettings" SET "licenceCategory" = 'C' WHERE "agencyId" = $1`, [admin.user.agencyId])).rejects.toThrow(
+      /licenceCategory_check/,
+    );
+  });
+
   it('logs which details changed, not unchanged ones', async () => {
     await api.patch('/settings', admin.token, { rib: RIB, bankName: 'بنك الاختبار', monthlyTarget: 5000000 });
     await vi.waitFor(async () => expect((await activity()).items[0].details).toBe('رقم الحساب البنكي'));

@@ -57,4 +57,18 @@ export default {
     expense: "Dépense",
     more: "Toutes les opérations",
   },
+  expiry: {
+    licence: {
+      soon: "La licence de l’agence prend fin le <day>{date}</day>, dans {days, plural, one {# jour} other {# jours}}.",
+      today: "La licence de l’agence prend fin aujourd’hui (<day>{date}</day>).",
+      ended: "La licence de l’agence a pris fin le <day>{date}</day>.",
+    },
+    insurance: {
+      soon: "L’assurance de l’agence prend fin le <day>{date}</day>, dans {days, plural, one {# jour} other {# jours}}.",
+      today: "L’assurance de l’agence prend fin aujourd’hui (<day>{date}</day>).",
+      ended: "L’assurance de l’agence a pris fin le <day>{date}</day>.",
+    },
+    help: "Après le renouvellement, saisissez la nouvelle date dans les paramètres pour faire disparaître ce message.",
+    action: "Mettre à jour la date",
+  },
 } satisfies Translation<typeof ar>;

@@ -158,6 +158,14 @@ model AgencySettings {
   // Printed under booking receipts and Umrah contracts.
   bookingTerms       String?
   cancellationPolicy String?
+  // Ministry of Tourism licence, printed on every document (phase 1, piece 5).
+  licenceNumber      String?
+  licenceCategory    String? // A or B (CHECK AgencySettings_licenceCategory_check)
+  licenceExpiry      DateTime?   @db.Date
+  // Professional insurance. Both expiry dates are reminded on the dashboard.
+  insuranceCompany   String?
+  insurancePolicy    String?
+  insuranceExpiry    DateTime?   @db.Date
   logoFileId         String?     @unique
   logoFile           StoredFile? @relation("AgencyLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
   currency           String      @default("DZD")

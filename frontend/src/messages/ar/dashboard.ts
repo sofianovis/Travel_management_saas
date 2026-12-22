@@ -55,4 +55,18 @@ export default {
     expense: "تسجيل مصروف",
     more: "كل الحركات المالية",
   },
+  expiry: {
+    licence: {
+      soon: "تنتهي رخصة الوكالة في <day>{date}</day>، بعد {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}.",
+      today: "تنتهي رخصة الوكالة اليوم (<day>{date}</day>).",
+      ended: "انتهت رخصة الوكالة في <day>{date}</day>.",
+    },
+    insurance: {
+      soon: "ينتهي تأمين الوكالة في <day>{date}</day>، بعد {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}.",
+      today: "ينتهي تأمين الوكالة اليوم (<day>{date}</day>).",
+      ended: "انتهى تأمين الوكالة في <day>{date}</day>.",
+    },
+    help: "بعد التجديد، أدخل التاريخ الجديد في الإعدادات لتختفي هذه الرسالة.",
+    action: "تحديث التاريخ",
+  },
 } as const;

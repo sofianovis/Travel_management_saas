@@ -2,7 +2,7 @@
 
 import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
-import { useAgencySettings } from "@/lib/api/queries";
+import { useLetterhead } from "@/components/data/AgencyPrint";
 import type { AgencySettings, ProfitReport } from "@/lib/api/types";
 import { useMoney } from "@/lib/i18n/use-money";
 import { CELL, FinanceSheet } from "./VoucherPrint";
@@ -14,15 +14,15 @@ const HEAD = { ...CELL, color: "#6b7280" } as const;
 
 /** Prints the profit report of a period, then calls `onDone`. */
 export function ProfitPrint({ report, onDone }: { report: ProfitReport; onDone: () => void }) {
-  const { data: settings, isPending } = useAgencySettings();
+  const { settings, logo, ready } = useLetterhead();
   return (
-    <PrintSheet title={`profits_${report.from}_${report.to}`} ready={!isPending} onDone={onDone}>
-      <ProfitSheet report={report} settings={settings} />
+    <PrintSheet title={`profits_${report.from}_${report.to}`} ready={ready} onDone={onDone}>
+      <ProfitSheet report={report} settings={settings} logo={logo} />
     </PrintSheet>
   );
 }
 
-function ProfitSheet({ report, settings }: { report: ProfitReport; settings?: AgencySettings }) {
+function ProfitSheet({ report, settings, logo }: { report: ProfitReport; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("finance.profits");
   const sheet = useTranslations("print.profits");
   const period = useTranslations("print.report");
@@ -46,6 +46,7 @@ function ProfitSheet({ report, settings }: { report: ProfitReport; settings?: Ag
       title={sheet("title")}
       subtitle={`${period("period", { from: report.from, to: report.to })} · ${sheet("groupedBy", { group: t(`groups.${report.groupBy}`) })}`}
       settings={settings}
+      logo={logo}
     >
       <table style={TABLE}>
         <tbody>

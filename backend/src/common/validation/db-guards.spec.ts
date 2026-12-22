@@ -10,6 +10,7 @@ import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_ST
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
+import { LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
 import { DOCUMENT_NUMBER_PATTERN, RIB_PATTERN, TIME_OF_DAY_PATTERN } from './fields.js';
 
 /**
@@ -43,6 +44,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   FinanceTransaction_source_check: LEDGER_SOURCES,
   // Phase 1, piece 3: `rights <@ ARRAY[...]`.
   User_rights_check: RIGHTS,
+  // Phase 1, piece 5.
+  AgencySettings_licenceCategory_check: LICENCE_CATEGORIES,
 };
 const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
 /** Passport and national numbers, stored clean (phase 1, piece 2). */

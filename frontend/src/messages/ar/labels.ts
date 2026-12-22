@@ -55,6 +55,7 @@ export default {
     other_expense: "مصاريف أخرى",
   },
   packageStatus: { draft: "مسودة", open: "مفتوح للتسجيل", closed: "مغلق", completed: "مكتمل" },
+  licenceCategory: { A: "صنف أ", B: "صنف ب" },
   roomType: { quad: "رباعية", triple: "ثلاثية", double: "ثنائية" },
   visaStatus: {
     pending: "قيد المعالجة",

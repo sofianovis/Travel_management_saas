@@ -57,6 +57,7 @@ export default {
     other_expense: "Autres dépenses",
   },
   packageStatus: { draft: "Brouillon", open: "Ouvert", closed: "Fermé", completed: "Terminé" },
+  licenceCategory: { A: "Catégorie A", B: "Catégorie B" },
   roomType: { quad: "Quadruple", triple: "Triple", double: "Double" },
   visaStatus: {
     pending: "En traitement",

@@ -1,6 +1,6 @@
 # Continuous integration: every push and pull request must pass lint,
-# typecheck, unit tests and end-to-end tests (backend), and typecheck and a
-# production build (frontend). Frontend ESLint (lint:ratchet) covers all
+# typecheck, unit tests and end-to-end tests (backend), and typecheck, unit
+# tests and a production build (frontend). Frontend ESLint (lint:ratchet) covers all
 # of src and accepts no warnings. Then the production containers are built and
 # started, and a backup is made and restored.
 name: CI
@@ -83,6 +83,7 @@ jobs:
       - run: npm ci
       - run: npm run lint:ratchet
       - run: npm run check:messages
+      - run: npm test
       - run: npm run typecheck
       - run: npm run build
         env:

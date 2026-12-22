@@ -2,9 +2,12 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
-import { Centimes, MAX_AMOUNT, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
+import { Centimes, MAX_AMOUNT, OptionalChoice, OptionalDate, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
 import { stack } from '../../common/validation/stack.js';
 import { later, say, type Text } from '../../common/i18n/language.js';
+
+/** Categories of a travel agency licence (Ministry of Tourism). Same list as the DB CHECK and the page. */
+export const LICENCE_CATEGORIES = ['A', 'B'] as const;
 
 /** Optional web page: a full http(s) address, "" stored as null. */
 const OptionalLink = (label: Text) =>
@@ -84,6 +87,16 @@ export class UpdateSettingsDto {
   @IsString({ message: MSG.string })
   @MaxLength(50, { message: MSG.tooLong(50) })
   nai?: string | null;
+
+  /** Ministry of Tourism licence: printed in the header of every document (phase 1, piece 5). */
+  @OptionalText(50) licenceNumber?: string | null;
+  @OptionalChoice(LICENCE_CATEGORIES) licenceCategory?: string | null;
+  @OptionalDate() licenceExpiry?: string | null;
+
+  /** Professional insurance. Both expiry dates are reminded on the dashboard. */
+  @OptionalText(120) insuranceCompany?: string | null;
+  @OptionalText(50) insurancePolicy?: string | null;
+  @OptionalDate() insuranceExpiry?: string | null;
 
   /** Uploaded first via POST /files (purpose agency_logo); "" or null removes it. */
   @OptionalId(later('الشعار غير صالح', 'Logo non valide'))
