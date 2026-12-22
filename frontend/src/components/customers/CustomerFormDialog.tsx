@@ -33,6 +33,9 @@ import { cn } from "cn";
 import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
 import { CustomerFilesPanel } from "./CustomerFilesPanel";
 import { DuplicateWarning } from "./DuplicateWarning";
+import { PassportReader } from "./PassportReader";
+import { useCustomerFiles } from "./use-customer-files";
+import { usePassportReader } from "./use-passport-reader";
 
 export type CustomerFormTarget = { kind: "create" } | { kind: "edit"; customer: Customer; tab?: Tab };
 type Tab = "profile" | "files" | "family" | "notes";
@@ -83,17 +86,20 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const stored = useStoredLabels();
   const editing = target.kind === "edit" ? target.customer : null;
   const [tab, setTab] = useState<Tab>(target.kind === "edit" ? (target.tab ?? "profile") : "profile");
-  const [uploading, setUploading] = useState(false);
   const run = useApiAction();
   // Fresh copy for the family panel: links change familyId outside this form.
   const { data: fresh } = useCustomer(editing?.id ?? null);
 
+  const starting = editing ? toCustomerFormValues(editing) : { ...emptyCustomer, nationality: labels("nationality.algerian") };
   const form = useForm({
     resolver: zodResolver(customerSchema),
-    defaultValues: editing ? toCustomerFormValues(editing) : { ...emptyCustomer, nationality: labels("nationality.algerian") },
+    defaultValues: starting,
     mode: "onTouched",
   });
   const { control } = form;
+  const files = useCustomerFiles(form, editing);
+  const reader = usePassportReader(form, files, starting, !editing);
+  const uploading = files.uploading !== null || reader.reading;
   const type = useWatch({ control, name: "type" });
   const gender = useWatch({ control, name: "gender" });
   const tags = useWatch({ control, name: "tags" });
@@ -123,6 +129,17 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
     // On a refusal the dialog stays open with what was typed.
     if (result.ok) onDone();
   }, onInvalid);
+
+  // Beside the passport's result while it is shown, else under the numbers.
+  const duplicateWarning = (
+    <DuplicateWarning
+      passport={passportNumber}
+      nin={nin}
+      except={editing?.id ?? null}
+      actionLabel={t("duplicate.open")}
+      onAction={(holder) => onOpenCustomer(holder.id)}
+    />
+  );
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
@@ -178,6 +195,11 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
         <div className="min-h-0 flex-1 overflow-y-auto p-6">
           {/* forceMount keeps every tab's inputs registered, so hidden tabs still validate. */}
           <TabsContent value="profile" forceMount className="data-[state=inactive]:hidden">
+            {type !== "Corporate" && (
+              <PassportReader control={control} files={files} reader={reader}>
+                {duplicateWarning}
+              </PassportReader>
+            )}
             <FieldGroup>
               <FieldSet>
                 <FieldLegend>{t("form.personal")}</FieldLegend>
@@ -248,13 +270,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                       <TextField control={control} name="passportIssue" label={t("form.passportIssue")} type="date" />
                       <TextField control={control} name="passportExpiry" label={t("form.passportExpiry")} type="date" />
                     </div>
-                    <DuplicateWarning
-                      passport={passportNumber}
-                      nin={nin}
-                      except={editing?.id ?? null}
-                      actionLabel={t("duplicate.open")}
-                      onAction={(holder) => onOpenCustomer(holder.id)}
-                    />
+                    {!reader.result?.reading && duplicateWarning}
                   </FieldSet>
 
                   <FieldSet className="rounded-xl bg-muted p-4">
@@ -294,7 +310,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
           </TabsContent>
 
           <TabsContent value="files" forceMount className="data-[state=inactive]:hidden">
-            <CustomerFilesPanel form={form} initial={editing} onUploadingChange={setUploading} />
+            <CustomerFilesPanel files={files} />
           </TabsContent>
 
           {editing && (

@@ -17,10 +17,11 @@ import { SystemAdminModule } from './system-admin/system-admin.module.js';
 import { LookupsModule } from './lookups/lookups.module.js';
 import { ShiftsModule } from './shifts/shifts.module.js';
 import { TasksModule } from './tasks/tasks.module.js';
+import { PassportsModule } from './passports/passports.module.js';
 
 @Module({
   imports: [PrismaModule, SettingsModule, CustomersModule,
-    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule, TasksModule, FilesModule, HealthModule],
+    ActivityModule, UmrahModule, FinanceModule, BookingsModule, AuthModule, SystemAdminModule, LookupsModule, ShiftsModule, TasksModule, FilesModule, PassportsModule, HealthModule],
   providers: [
     // Order matters: sign-in first (puts the user on the request), then roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },

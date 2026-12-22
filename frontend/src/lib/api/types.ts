@@ -241,6 +241,17 @@ export interface Customer {
   followUps: FollowUp[] | null;
 }
 
+/**
+ * How far a value read on a passport can be trusted. `verified`: its check
+ * digit is right. `compare`: nothing proves it. `doubtful`: to be typed.
+ */
+export type PassportTrust = "verified" | "compare" | "doubtful";
+export type PassportField = "passport" | "passportExpiry" | "dateOfBirth" | "lastNameLatin" | "firstNameLatin" | "gender" | "nationality";
+/** The values of a passport photo, for the customer form. Nationality is a code: "DZA". */
+export type PassportReading = Record<PassportField, { value: string | null; trust: PassportTrust }>;
+/** POST /passports/read. `reading` is null when the photo shows no readable passport; `turn`: degrees clockwise that put the photo upright. */
+export type PhotoReading = { reading: PassportReading | null; turn: number };
+
 /** GET /customers/summary: light fields for pickers and name lookups on other pages. */
 export type CustomerSummary = Pick<
   Customer,

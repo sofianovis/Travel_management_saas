@@ -1,79 +1,21 @@
 "use client";
 
-import { useState, type ChangeEvent, type ReactNode } from "react";
-import type { UseFormReturn } from "react-hook-form";
+import type { ChangeEvent, ReactNode } from "react";
 import { FileText, Paperclip, Upload, User } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SecureImage } from "@/components/SecureImage";
 import { Button } from "@/components/ui/button";
-import type { Customer } from "@/lib/api/types";
-import { asJpegName, isPdf, resizeImage, uploadFile, type StoredFileSummary } from "@/lib/files";
-import type { CustomerFormValues } from "@/lib/forms/customer";
+import { isPdf, type StoredFileSummary } from "@/lib/files";
+import type { CustomerFileKind, CustomerFiles } from "./use-customer-files";
 
-type Kind = "photo" | "passport";
-
-/**
- * Personal photo and passport scan. A chosen file is uploaded at once; the
- * form keeps only its id, saved with the customer. "Remove" clears the id
- * (the API deletes the file on save).
- */
-export function CustomerFilesPanel({
-  form,
-  initial,
-  onUploadingChange,
-}: {
-  form: UseFormReturn<CustomerFormValues>;
-  initial: Customer | null;
-  onUploadingChange: (uploading: boolean) => void;
-}) {
+/** Personal photo and passport scan: the "attachments" tab of the customer form. */
+export function CustomerFilesPanel({ files: { files, uploading, error, upload, remove } }: { files: CustomerFiles }) {
   const t = useTranslations("customers.files");
-  const common = useTranslations("common");
-  const [files, setFiles] = useState<Record<Kind, StoredFileSummary | null>>({
-    photo: initial?.photoFile ?? null,
-    passport: initial?.passportFile ?? null,
-  });
-  const [uploading, setUploading] = useState<Kind | null>(null);
-  const [error, setError] = useState("");
 
-  const field = (kind: Kind): "photoFileId" | "passportFileId" => (kind === "photo" ? "photoFileId" : "passportFileId");
-
-  const setFile = (kind: Kind, file: StoredFileSummary | null) => {
-    setFiles((prev) => ({ ...prev, [kind]: file }));
-    form.setValue(field(kind), file?.id ?? "", { shouldDirty: true });
-  };
-
-  const upload = async (kind: Kind, run: () => Promise<StoredFileSummary>) => {
-    setUploading(kind);
-    onUploadingChange(true);
-    setError("");
-    try {
-      setFile(kind, await run());
-    } catch (err) {
-      setError(err instanceof Error ? err.message : common("files.uploadFailed"));
-    } finally {
-      setUploading(null);
-      onUploadingChange(false);
-    }
-  };
-
-  const onPassport = (e: ChangeEvent<HTMLInputElement>) => {
+  const onChoose = (kind: CustomerFileKind) => (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = ""; // choosing the same file again still fires onChange
-    if (!file) return;
-    // PDFs as they are; images up to 1600 px so the passport text stays readable.
-    void upload("passport", async () =>
-      file.type === "application/pdf"
-        ? uploadFile(file, "customer_passport", file.name)
-        : uploadFile(await resizeImage(file, 1600, 0.85), "customer_passport", asJpegName(file.name)),
-    );
-  };
-
-  const onPhoto = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    // Visa photos: 800 px is plenty and keeps the file small.
-    void upload("photo", async () => uploadFile(await resizeImage(file, 800, 0.85), "customer_photo", asJpegName(file.name)));
+    if (file) void upload(kind, file);
   };
 
   return (
@@ -89,8 +31,8 @@ export function CustomerFilesPanel({
           accept="image/jpeg,image/png,image/webp,application/pdf"
           busy={uploading === "passport"}
           disabled={uploading !== null}
-          onChange={onPassport}
-          onRemove={() => setFile("passport", null)}
+          onChange={onChoose("passport")}
+          onRemove={() => remove("passport")}
           file={files.passport}
           preview={(file) =>
             isPdf(file) ? (
@@ -107,8 +49,8 @@ export function CustomerFilesPanel({
           accept="image/jpeg,image/png,image/webp"
           busy={uploading === "photo"}
           disabled={uploading !== null}
-          onChange={onPhoto}
-          onRemove={() => setFile("photo", null)}
+          onChange={onChoose("photo")}
+          onRemove={() => remove("photo")}
           file={files.photo}
           preview={(file) => (
             <SecureImage fileId={file.id} alt={t("photoAlt")} className="mb-2 size-16 rounded-full border-2 border-green-500 object-cover" />

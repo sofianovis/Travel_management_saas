@@ -26,6 +26,8 @@ ENV NODE_ENV=production \
     DOTENV_CONFIG_QUIET=true
 COPY --from=production-modules /app ./
 COPY --from=build /app/dist ./dist
+# The passport reader's model: read from disk, never downloaded.
+COPY assets ./assets
 # Uploaded files: a volume mounted here starts with this owner.
 RUN mkdir -p /data/files && chown -R node:node /data/files
 USER node

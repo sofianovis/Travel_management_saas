@@ -1,7 +1,8 @@
 # Phase 2: complete Umrah
 
-Detailed plan, 2026-12-22. Piece 1 is started: its reading test works on invented
-passports and waits for real photos. Nothing is in the application yet.
+Detailed plan, 2026-12-22. Piece 1 is started: one passport can be read from the
+customer form (step B). It is tested on invented passports only; real photos are
+still to be tested. Steps C and D are not started.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -31,8 +32,8 @@ most useful before it, and each works without the others.
 
 ## 1. Passport reader and imports
 
-**Today:** every customer is typed by hand. A passport scan can be attached, but
-nothing is read from it. There is no import.
+**Before:** every customer was typed by hand. A passport scan could be attached, but
+nothing was read from it. There is no import.
 
 **Step A: test first.** We try the reader on 20 to 30 real passport photos before
 building any screen, and I show you how many are read correctly. If the result is
@@ -55,26 +56,48 @@ pixels before sending it, which may be too small to read well.
 The photos were tilted, blurred, dark, turned or partly lit by a flash. They are still
 drawings: no real paper, holograms, fingers or worn pages. **This proves the method,
 not the quality on real passports.** The test on real photos is ready in
-`scratch/passport-trial/`, a folder git ignores (see its README.txt). It shows only
-counts on screen; names and numbers stay in a page on the computer.
+`scratch/passport-trial/`, a folder git ignores (see its README.txt). It runs the
+application's own reader and shows only counts on screen; names and numbers stay in
+a page on the computer.
+
+**Decision (2026-12-22):** no real photos for now, so step B was built without them.
+If real passports turn out harder, the reading part (`backend/src/passports/`) is
+reworked; the screen stays.
 
 What it settled: 1600 pixels are enough here, so the upload does not change for now;
 the model trained on the passport typeface is needed, because the general one
 misread every name.
 
-**Step B: one passport**
+**Step B: one passport (done 2026-12-22)**
 - In the customer form, "Read the passport": take a photo or choose one.
 - It fills: Latin first and last name, passport number, nationality, birth date,
   sex and expiry date.
 - The passport's own check digits verify the number and the two dates. A field that
-  fails is shown in orange and must be typed. The names have no check digit, so
-  staff always read them.
+  fails is left empty and marked "to type". The names have no check digit, so they
+  are marked "to compare", beside the photo turned upright.
+- On a saved customer, nothing already filled is overwritten: a different value is
+  shown with a "Replace" button.
 - Not in the lines the machine reads, so still typed: Arabic name, place of birth,
   issue date.
 - Nothing is saved until staff confirm. The photo is attached to the file.
-- A passport already known opens the existing customer (phase 1, piece 2).
+- A passport already known offers to open the existing customer (phase 1, piece 2).
+- An expired passport is announced at once.
 - Photos only at first. A PDF scan can still be attached, as today, but is not read:
   the reading library does not open PDFs.
+
+Result with the application's reader, on the 50 new invented photos:
+
+| Test | Result |
+|---|---|
+| Everything filled and right | 48 |
+| Names left empty, with a warning | 2 |
+| Wrong value filled in | none |
+| Time per photo | 0.6 to 0.7 s on this computer |
+
+What it taught us: a flash on the first line can hide letters of a name, and nothing
+in the passport reveals it. So when that line is not complete, the names are left
+empty instead of guessed. A line that looks complete can still hold a wrong letter:
+**staff must always compare the names with the photo.**
 
 **Step C: many at once**
 - **ZIP of passport photos:** each photo becomes a line to check, then all are saved.
@@ -93,8 +116,8 @@ Real passports are never put in the code or its tests, which use invented ones.
 passport is open to everyone who creates customers.
 
 **Technical choice:** `tesseract.js` (Apache-2.0) with a model trained on the
-passport typeface; `mrz` (MIT) for the check digits; `fflate` (MIT) for the ZIP;
-`read-excel-file` (MIT) for Excel. The reading runs apart from the rest of the API,
+passport typeface; `sharp` (Apache-2.0) to prepare the photo; the check digits are our
+own code, a few lines; `fflate` (MIT) for the ZIP; `read-excel-file` (MIT) for Excel. The reading runs apart from the rest of the API,
 one photo at a time, so it does not slow other users. It needs no internet access
 (checked in step A).
 

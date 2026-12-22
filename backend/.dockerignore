@@ -8,4 +8,5 @@
 !prisma7.config.ts
 !prisma
 !src
+!assets
 **/*.spec.ts
