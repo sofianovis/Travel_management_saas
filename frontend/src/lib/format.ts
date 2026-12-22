@@ -3,6 +3,13 @@
 /** `a - b` counted in centimes, so decimal amounts subtract exactly. */
 export const subtractMoney = (a: number, b: number) => (Math.round(a * 100) - Math.round(b * 100)) / 100;
 
+/**
+ * Keeps a file name, a number or a date in one piece inside a sentence of the
+ * other direction ("photo-02.jpg" would read "jpg.photo-02" in Arabic), with
+ * invisible Unicode marks. For texts and labels; in the page itself, use <bdi>.
+ */
+export const isolated = (text: string) => `\u2068${text}\u2069`;
+
 /** en-CA formats dates as YYYY-MM-DD. */
 const algiersDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit" });
 

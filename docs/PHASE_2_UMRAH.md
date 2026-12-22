@@ -1,8 +1,9 @@
 # Phase 2: complete Umrah
 
 Detailed plan, 2026-12-22. Piece 1 is started: one passport can be read from the
-customer form (step B). It is tested on invented passports only; real photos are
-still to be tested. Steps C and D are not started.
+customer form (step B), and a whole group can be imported from photos or Excel
+(step C). The reading is tested on invented passports only; real photos are still to
+be tested. Step D is not started.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -33,7 +34,7 @@ most useful before it, and each works without the others.
 ## 1. Passport reader and imports
 
 **Before:** every customer was typed by hand. A passport scan could be attached, but
-nothing was read from it. There is no import.
+nothing was read from it. There was no import.
 
 **Step A: test first.** We try the reader on 20 to 30 real passport photos before
 building any screen, and I show you how many are read correctly. If the result is
@@ -99,12 +100,52 @@ in the passport reveals it. So when that line is not complete, the names are lef
 empty instead of guessed. A line that looks complete can still hold a wrong letter:
 **staff must always compare the names with the photo.**
 
-**Step C: many at once**
-- **ZIP of passport photos:** each photo becomes a line to check, then all are saved.
-- **Excel list of customers:** the program reads the columns, staff match them to
-  ours, and wrong or duplicate lines are shown before saving.
-- The ZIP and the Excel file are opened in the browser. The server receives
-  ordinary photos and lines, with the same checks as the form.
+**Step C: many at once (done 2026-12-22)**
+
+A new page, "Import a list", opened from the customers page. The ZIP and the Excel
+file are opened in the browser; the server receives ordinary photos and lines, with
+the same checks as the form.
+
+*Passport photos*
+- A ZIP, or several photos chosen together (useful on a phone). 100 at most.
+- Each photo is read, then shown upright beside its values. **Staff confirm each one
+  after comparing; a photo that nobody compared cannot be saved.** A correction asks
+  for a new comparison.
+- A photo that cannot be read can be typed by hand. Files that are not photos (PDF)
+  are named, not ignored in silence.
+
+*Excel list*
+- `.xlsx`, and `.csv` because our own export is a CSV. An old `.xls` is refused, with
+  what to do. 1000 people at most.
+- The columns are recognised from their titles in Arabic, French or English, also
+  under a title line; staff correct them with an example of each column in view.
+- Dates are read day first, never month first. What is not certain is never guessed:
+  a year alone, a date that does not exist, an unknown word stay on the line with
+  what the file said.
+- **Excel keeps only 15 digits of a number.** An 18-digit NIN typed as a number has
+  lost its end: it is refused, with the reason. A passport that may have lost its
+  first zeros is shown for a decision.
+
+*Both*
+- A passport or NIN already in the agency: the line is set aside, with a link to the
+  file. Someone who looks like a customer (same name, same birth date, often a
+  renewed passport): staff decide.
+- The same person twice in the list: one line is kept.
+- Lines that are ready can be saved while others wait. A refused line stays on the
+  page with the reason.
+- If the connection drops during the save, the page asks the server again and finds
+  who was already saved: nobody is added twice.
+- **No Arabic name?** The Latin name takes its place, so the customer can be booked at
+  once. The page says how many lines are in this case.
+- Leaving the page with unsaved lines asks first. The browser's own "back" button is
+  the exception: it cannot be held.
+
+| Test (invented data) | Result |
+|---|---|
+| ZIP of 10 photos | read in about 11 s |
+| List of 230 people | checked in under 1 s, saved in 4 s |
+| The same list a second time | 230 set aside, none added |
+| Answer lost in the middle of the save | everyone found again, none added twice |
 
 **Step D: Arabic name suggested** from names your own agency has already entered.
 Always to be confirmed. Never taken from another agency.
@@ -112,8 +153,10 @@ Always to be confirmed. Never taken from another agency.
 **Privacy:** passports are read on our own server and sent to no outside service.
 Real passports are never put in the code or its tests, which use invented ones.
 
-**Right:** a new "Import lists" right, for admins and branch managers. Reading one
-passport is open to everyone who creates customers.
+**Right:** a new "Import lists" right, for admins and branch managers. A branch
+manager whose rights were already chosen one by one does not get it by itself: the
+admin ticks it in the staff settings. Reading one passport is open to everyone who
+creates customers.
 
 **Technical choice:** `tesseract.js` (Apache-2.0) with a model trained on the
 passport typeface; `sharp` (Apache-2.0) to prepare the photo; the check digits are our

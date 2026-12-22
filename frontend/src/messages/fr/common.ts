@@ -5,7 +5,7 @@ export default {
   appName: "Elnouzalaa",
   defaultTitle: "Elnouzalaa - Tableau de bord de l’agence de voyages",
   description: "Logiciel de gestion pour agences de voyages et de tourisme - Elnouzalaa SaaS",
-  titles: { package: "Programme Omra", profits: "Bénéfices", lookups: "Données de référence", login: "Connexion",
+  titles: { package: "Programme Omra", imports: "Importer des clients", profits: "Bénéfices", lookups: "Données de référence", login: "Connexion",
     register: "Inscrire une agence",
     forgotPassword: "Mot de passe oublié",
     resetPassword: "Nouveau mot de passe",

@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, Loader2, Search, UserPlus, Users } from "lucide-react";
+import { Download, FileUp, Loader2, Search, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
 import { useCan } from "@/components/shell/SessionContext";
@@ -60,6 +61,7 @@ function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams
 /** The customers page (CRM): counts, filters, the paged table and the customer dialogs. */
 export function CustomersView() {
   const t = useTranslations("customers");
+  const imports = useTranslations("imports");
   const common = useTranslations("common");
   const options = useOptions();
   const types: Array<{ value: CustomerType | ""; label: string }> = [{ value: "", label: common("all") }, ...options("customerType", CUSTOMER_TYPES)];
@@ -111,6 +113,13 @@ export function CustomersView() {
           {can("list.export") && (
             <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
               {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
+            </Button>
+          )}
+          {can("list.import") && (
+            <Button asChild variant="outline">
+              <Link href="/customers/import">
+                <FileUp aria-hidden /> {imports("open")}
+              </Link>
             </Button>
           )}
           <Button onClick={() => setFormTarget({ kind: "create" })}>

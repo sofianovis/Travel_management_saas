@@ -106,15 +106,17 @@ describe('rights on routes (phase 1, piece 3)', () => {
     expect(rolesGuardAllows(FinanceController, 'void', employeeWith('record.delete'))).toBe(false);
   });
 
-  it('Umrah programmes, the finance report and the activity log follow their rights', async () => {
+  it('Umrah programmes, the finance report, the activity log and imports follow their rights', async () => {
     const { FinanceController } = await import('../../finance/finance.controller.js');
     const { UmrahController } = await import('../../umrah/umrah.controller.js');
     const { ActivityController } = await import('../../activity/activity.controller.js');
+    const { CustomerImportController } = await import('../../customers/customer-import.controller.js');
     const { rolesGuardAllows } = await import('./testing.js');
     const routes: [new (...args: never[]) => object, string, Right][] = [
       [UmrahController, 'create', 'umrah.manage'], [UmrahController, 'update', 'umrah.manage'],
       [FinanceController, 'report', 'profit.view'],
       [ActivityController, 'findPage', 'activity.read'], [ActivityController, 'recordExport', 'list.export'],
+      [CustomerImportController, 'check', 'list.import'], [CustomerImportController, 'import', 'list.import'],
     ];
     for (const [controller, method, right] of routes) {
       // Branch managers have them by default, employees do not.

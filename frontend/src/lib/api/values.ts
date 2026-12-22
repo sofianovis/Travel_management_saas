@@ -21,6 +21,7 @@ export const RIGHTS = [
   "profit.view",
   "umrah.manage",
   "list.export",
+  "list.import",
   "activity.read",
   "entry.void",
   "record.delete",
@@ -35,6 +36,7 @@ export const BRANCH_MANAGER_RIGHTS = [
   "profit.view",
   "umrah.manage",
   "list.export",
+  "list.import",
   "activity.read",
 ] as const;
 export const EMPLOYEE_RIGHTS = ["booking.cost"] as const;

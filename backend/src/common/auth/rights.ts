@@ -32,6 +32,8 @@ export const RIGHTS = [
   'umrah.manage',
   /** Export lists to a file; every export is logged. */
   'list.export',
+  /** Create many customers at once, from passport photos or an Excel file; every import is logged. */
+  'list.import',
   /** Read the branch's activity log (admins: the whole agency's). */
   'activity.read',
   /** Void a journal entry. */
@@ -58,6 +60,7 @@ export const RIGHT_NAMES: Record<Right, Text> = {
   'profit.view': later('رؤية الأرباح وتكاليف العمرة', 'voir les bénéfices et les coûts Omra'),
   'umrah.manage': later('إنشاء برامج العمرة وتعديلها', 'créer et modifier les programmes Omra'),
   'list.export': later('تصدير القوائم', 'exporter les listes'),
+  'list.import': later('استيراد القوائم', 'importer des listes'),
   'activity.read': later('قراءة سجل النشاط', 'lire le journal d’activité'),
   'entry.void': later('إلغاء حركة مالية', 'annuler une écriture'),
   'record.delete': later('حذف سجل بلا أموال', 'supprimer un dossier sans argent'),

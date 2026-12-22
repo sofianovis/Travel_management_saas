@@ -2,18 +2,16 @@
 
 import { useRef, type ReactNode } from "react";
 import { useWatch, type Control } from "react-hook-form";
-import { BadgeCheck, Eye, Loader2, PencilLine, ScanLine, TriangleAlert, X } from "lucide-react";
+import { Loader2, ScanLine, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { cn } from "cn";
-import { SecureImage } from "@/components/SecureImage";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { PassportField, PassportReading, PassportTrust } from "@/lib/api/types";
-import { isPdf, openFile, type StoredFileSummary } from "@/lib/files";
+import type { PassportField, PassportReading } from "@/lib/api/types";
+import { isPdf, type StoredFileSummary } from "@/lib/files";
 import { businessToday } from "@/lib/format";
 import type { CustomerFormValues } from "@/lib/forms/customer";
 import { PASSPORT_FIELDS, sameValue, trustedValues } from "@/lib/forms/passport";
 import { isAlgerian } from "@/lib/nationality";
+import { PassportPhoto, TrustBadge } from "./passport-parts";
 import type { CustomerFiles } from "./use-customer-files";
 import type { PassportReaderState } from "./use-passport-reader";
 
@@ -27,20 +25,6 @@ const LABEL = {
   gender: "gender",
   nationality: "nationality",
 } as const satisfies Record<PassportField, string>;
-
-const TRUST = {
-  verified: { icon: BadgeCheck, className: "bg-green-100 text-green-800" },
-  compare: { icon: Eye, className: "bg-blue-100 text-blue-800" },
-  doubtful: { icon: PencilLine, className: "bg-amber-100 text-amber-900" },
-} as const satisfies Record<PassportTrust, unknown>;
-
-/** Degrees clockwise -> classes that turn the photo inside its box. */
-const UPRIGHT: Record<number, string> = {
-  0: "size-full",
-  90: "h-[100cqw] w-[100cqh] rotate-90",
-  180: "size-full rotate-180",
-  270: "h-[100cqw] w-[100cqh] -rotate-90",
-};
 
 /**
  * "Read the passport", at the top of the customer form (phase 2, piece 1): a
@@ -180,20 +164,11 @@ function Result({
         </p>
       )}
       <div className="mt-3 grid gap-4 md:grid-cols-2">
-        <div>
-          {/* Upright, so that the names can be compared. On its side, the picture takes the box's height as its width. */}
-          <div className="flex h-56 items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white [container-type:size] md:h-72">
-            <SecureImage fileId={photo.id} alt={t("photo")} className={cn("shrink-0 object-contain", UPRIGHT[turn] ?? UPRIGHT[0])} />
-          </div>
-          <Button type="button" variant="link" size="xs" className="mt-1" onClick={() => void openFile(photo)}>
-            {t("open")}
-          </Button>
-        </div>
+        <PassportPhoto photo={photo} turn={turn} className="h-56 md:h-72" />
         <dl className="divide-y divide-gray-200 rounded-lg border border-gray-200 bg-white text-sm">
           {PASSPORT_FIELDS.map((field, i) => {
             const { value, trust } = reading[field];
             const trusted = read[field];
-            const { icon: Icon, className } = TRUST[trust];
             // "Algerian" may have been saved in the other language.
             const same =
               trusted !== undefined && (sameValue(trusted, current[i]) || (field === "nationality" && isAlgerian(trusted) && isAlgerian(current[i])));
@@ -224,9 +199,7 @@ function Result({
                     )}
                   </dd>
                 </div>
-                <Badge className={className}>
-                  <Icon aria-hidden /> {t(`trust.${trust}`)}
-                </Badge>
+                <TrustBadge trust={trust} />
               </div>
             );
           })}

@@ -77,7 +77,7 @@ Prisma ignores these database objects, so they live only in migration SQL.
 - **`User_rights_check`** and **`User_refundLimit_check`**: only known rights
   (`RIGHTS` in `src/common/auth/rights.ts`) and a refund limit that is not
   negative. Removing a right later means a migration that also takes it out of
-  every `User.rights` list.
+  every `User.rights` list. Extended in `20261230000000_import_right`.
 - **`AgencySettings_licenceCategory_check`**: a licence is of category A or B
   (`LICENCE_CATEGORIES` in `src/settings/dto/update-settings.dto.ts`;
   db-guards.spec.ts compares them). Created in `20261227000000_agency_licence`.

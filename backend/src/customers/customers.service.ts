@@ -79,10 +79,19 @@ export class CustomersService {
   ) {}
 
   async create(dto: CreateCustomerDto, agencyId: string, branchId: string | null, userId: string) {
+    const customer = await this.save(dto, agencyId, branchId);
+    this.activityService
+      .logAction(userId, agencyId, branchId, 'عميل جديد', () => say(`تمت إضافة العميل ${customer.name}`, `Client ajouté : ${customer.name}`))
+      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
+    return customer;
+  }
+
+  /** Creates a customer without a line in the activity log: an import writes one line for the whole list. */
+  async save(dto: CreateCustomerDto, agencyId: string, branchId: string | null) {
     await this.refuseDuplicates(agencyId, dto, null);
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, null);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, null);
-    const customer = await this.duplicateSafe(agencyId, dto, null, () =>
+    return this.duplicateSafe(agencyId, dto, null, () =>
       this.prisma.customer.create({
         // branchId records the creating user's branch (information only:
         // customers are shared agency-wide).
@@ -90,12 +99,6 @@ export class CustomersService {
         include: CUSTOMER_FILES,
       }),
     );
-
-    this.activityService
-      .logAction(userId, agencyId, branchId, 'عميل جديد', () => say(`تمت إضافة العميل ${customer.name}`, `Client ajouté : ${customer.name}`))
-      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
-
-    return customer;
   }
 
   /** One page of the agency's customers, newest first, filtered by search and type. */

@@ -99,6 +99,7 @@ export default {
     passwordChanged: "Mot de passe changé",
     passwordReset: "Mot de passe réinitialisé",
     listExported: "Liste exportée",
+    customersImported: "Clients importés",
     twoFactorOn: "Validation en deux étapes activée",
     twoFactorOff: "Validation en deux étapes désactivée",
     recoveryCodesRenewed: "Nouveaux codes de secours",

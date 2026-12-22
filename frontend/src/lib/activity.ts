@@ -31,6 +31,7 @@ export const ACTION_KEYS = {
   "تغيير كلمة المرور": "passwordChanged",
   "إعادة تعيين كلمة المرور": "passwordReset",
   "تصدير قائمة": "listExported",
+  "استيراد عملاء": "customersImported",
   "تفعيل التحقق بخطوتين": "twoFactorOn",
   "إيقاف التحقق بخطوتين": "twoFactorOff",
   "رموز استرجاع جديدة": "recoveryCodesRenewed",

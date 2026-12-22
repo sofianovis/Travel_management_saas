@@ -264,6 +264,17 @@ export interface CustomerMatch {
   nin: { id: string; name: string } | null;
 }
 
+/** POST /customers/import/check: what the agency already has about one line of a list. */
+export interface ImportMatch {
+  /** Holds the line's passport or national number: the line cannot be saved. */
+  holder: { field: "passport" | "nin"; id: string; name: string } | null;
+  /** Looks like the same person, often with a renewed passport: staff decide. */
+  similar: { id: string; name: string; passport: string | null; dateOfBirth: string | null } | null;
+}
+/** POST /customers/import: what became of one line, in the order sent. */
+export type ImportResult = { status: "created"; customer: { id: string; name: string } } | { status: "refused"; message: string };
+export type ImportSource = "passports" | "excel";
+
 /** An Umrah trip the customer travels on, whoever pays (GET /customers/:id). */
 export interface CustomerTrip {
   id: string;

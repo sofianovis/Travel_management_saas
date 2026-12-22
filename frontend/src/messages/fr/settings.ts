@@ -164,6 +164,7 @@ export default {
       profitView: "Voir les bénéfices et les coûts Omra",
       umrahManage: "Créer et modifier les programmes Omra",
       listExport: "Exporter les listes dans un fichier",
+      listImport: "Importer plusieurs clients à la fois (photos de passeports ou Excel)",
       activityRead: "Lire le journal d’activité",
       entryVoid: "Annuler une écriture",
       recordDelete: "Supprimer un dossier sans argent",

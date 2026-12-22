@@ -158,6 +158,7 @@ export default {
       profitView: "رؤية الأرباح وتكاليف العمرة",
       umrahManage: "إنشاء برامج العمرة وتعديلها",
       listExport: "تصدير القوائم إلى ملف",
+      listImport: "استيراد عدة عملاء دفعة واحدة (صور جوازات أو Excel)",
       activityRead: "قراءة سجل النشاطات",
       entryVoid: "إلغاء حركة مالية",
       recordDelete: "حذف سجل بلا أموال",

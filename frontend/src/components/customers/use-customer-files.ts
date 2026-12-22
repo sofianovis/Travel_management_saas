@@ -10,7 +10,7 @@ export type CustomerFileKind = "photo" | "passport";
 const FIELD = { photo: "photoFileId", passport: "passportFileId" } as const;
 
 /** PDFs go as they are; images up to 1600 px, so the passport text stays readable (and can be read by the API). */
-const uploadPassport = async (file: File) =>
+export const uploadPassport = async (file: File) =>
   file.type === "application/pdf"
     ? uploadFile(file, "customer_passport", file.name)
     : uploadFile(await resizeImage(file, 1600, 0.85), "customer_passport", asJpegName(file.name));

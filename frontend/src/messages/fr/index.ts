@@ -4,6 +4,7 @@ import common from "./common";
 import customers from "./customers";
 import dashboard from "./dashboard";
 import finance from "./finance";
+import imports from "./imports";
 import labels from "./labels";
 import payments from "./payments";
 import platform from "./platform";
@@ -14,6 +15,6 @@ import umrah from "./umrah";
 import validation from "./validation";
 
 /** Every French text, by area. */
-const messages = { auth, bookings, common, customers, dashboard, finance, labels, payments, platform, print, settings, shell, umrah, validation };
+const messages = { auth, bookings, common, customers, dashboard, finance, imports, labels, payments, platform, print, settings, shell, umrah, validation };
 
 export default messages;

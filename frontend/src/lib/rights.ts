@@ -30,6 +30,7 @@ export const RIGHT_MESSAGE_KEYS = {
   "profit.view": "profitView",
   "umrah.manage": "umrahManage",
   "list.export": "listExport",
+  "list.import": "listImport",
   "activity.read": "activityRead",
   "entry.void": "entryVoid",
   "record.delete": "recordDelete",

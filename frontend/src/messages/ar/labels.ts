@@ -97,6 +97,7 @@ export default {
     passwordChanged: "تغيير كلمة المرور",
     passwordReset: "إعادة تعيين كلمة المرور",
     listExported: "تصدير قائمة",
+    customersImported: "استيراد عملاء",
     twoFactorOn: "تفعيل التحقق بخطوتين",
     twoFactorOff: "إيقاف التحقق بخطوتين",
     recoveryCodesRenewed: "رموز استرجاع جديدة",
