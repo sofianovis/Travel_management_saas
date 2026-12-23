@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { businessToday } from "../format";
 import { tr } from "../i18n/browser";
 import { DATE_ONLY_PATTERN, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from "./rules";
 
@@ -79,6 +80,9 @@ export const optionalEmail = z
 export const optionalDate = z
   .string()
   .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), { error: () => tr("validation.dateInvalid") });
+
+/** The same, for something that already happened: today at the latest. */
+export const optionalPastDate = optionalDate.refine((value) => value <= businessToday(), { error: () => tr("validation.dateFuture") });
 
 /** A whole number between two limits, kept as text until it is sent; "" when `optional`. */
 export const wholeText = ({ min, max }: { min: number; max: number }, error: () => string, { optional = false } = {}) =>

@@ -18,6 +18,7 @@ export type PlanName = ValueOf<typeof V.PLAN_NAMES>;
 export type CustomerType = ValueOf<typeof V.CUSTOMER_TYPES>;
 export type Gender = ValueOf<typeof V.GENDERS>;
 export type BloodType = ValueOf<typeof V.BLOOD_TYPES>;
+export type MeningitisType = ValueOf<typeof V.MENINGITIS_TYPES>;
 export type BookingType = ValueOf<typeof V.BOOKING_TYPES>;
 export type BookingStatus = ValueOf<typeof V.BOOKING_STATUSES>;
 export type BookingPaymentStatus = ValueOf<typeof V.BOOKING_PAYMENT_STATUSES>;
@@ -225,14 +226,23 @@ export interface Customer {
   lastName: string | null;
   firstNameLatin: string | null;
   lastNameLatin: string | null;
+  fatherName: string | null;
+  fatherNameLatin: string | null;
+  grandfatherName: string | null;
+  grandfatherNameLatin: string | null;
+  profession: string | null;
   phone: string | null;
   whatsapp: string | null;
   email: string | null;
+  /** A relative to call about this person during a trip. */
+  contactName: string | null;
+  contactPhone: string | null;
   type: CustomerType;
   tags: string[];
   joined: Timestamp;
   gender: Gender | null;
   address: string | null;
+  commune: string | null;
   wilaya: string | null;
   bloodType: BloodType | null;
   nationality: string | null;
@@ -242,16 +252,25 @@ export interface Customer {
   passport: string | null;
   passportIssue: DateOnly | null;
   passportExpiry: DateOnly | null;
+  /** A new passport was asked for. */
+  passportRenewing: boolean;
+  passportExpected: DateOnly | null;
   mahramName: string | null;
   mahramRelation: string | null;
+  /** Vaccine against meningitis (ACWY). */
+  meningitisDate: DateOnly | null;
+  /** Null when the certificate does not say. */
+  meningitisType: MeningitisType | null;
   healthIssues: string | null;
   notes: string | null;
   familyId: string | null;
   familyRelation: string | null;
   photoFileId: string | null;
   passportFileId: string | null;
+  meningitisFileId: string | null;
   photoFile: StoredFileSummary | null;
   passportFile: StoredFileSummary | null;
+  meningitisFile: StoredFileSummary | null;
   followUps: FollowUp[] | null;
 }
 
@@ -674,8 +693,16 @@ export interface Pilgrim {
   customerId: string;
   name: string;
   nameLatin: string | null;
+  fatherName: string | null;
+  fatherNameLatin: string | null;
+  grandfatherName: string | null;
+  grandfatherNameLatin: string | null;
+  profession: string | null;
   phone: string | null;
   whatsapp: string | null;
+  /** A relative to call about this person during a trip. */
+  contactName: string | null;
+  contactPhone: string | null;
   gender: Gender | null;
   dateOfBirth: DateOnly | null;
   placeOfBirth: string | null;
@@ -683,7 +710,15 @@ export interface Pilgrim {
   passport: string | null;
   passportIssue: DateOnly | null;
   passportExpiry: DateOnly | null;
+  /** A new passport was asked for. */
+  passportRenewing: boolean;
+  passportExpected: DateOnly | null;
+  /** Vaccine against meningitis (ACWY). */
+  meningitisDate: DateOnly | null;
+  /** Null when the certificate does not say. */
+  meningitisType: MeningitisType | null;
   address: string | null;
+  commune: string | null;
   wilaya: string | null;
   visaStatus: VisaStatus;
   visaNumber: string | null;
@@ -710,6 +745,7 @@ export interface UmrahBooking {
     phone: string | null;
     passport: string | null;
     address: string | null;
+    commune: string | null;
     wilaya: string | null;
   };
   /** Pilgrims still on it; 0 when all withdrew. */

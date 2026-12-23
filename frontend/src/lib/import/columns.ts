@@ -10,7 +10,7 @@ export type Mapping = (ImportField | null)[];
 /**
  * Titles seen on agencies' lists, in Arabic, French and English, and those of
  * our own export. `exact`: words too short or too common to be looked for
- * inside a longer title ("Nom du père" is not the customer's name).
+ * inside a longer title ("Nom de la mère" is not the customer's name).
  */
 const TITLES: Record<ImportField, { exact?: string[]; within?: string[] }> = {
   name: {
@@ -94,7 +94,9 @@ const TITLES: Record<ImportField, { exact?: string[]; within?: string[] }> = {
     exact: ["ddn", "dob", "ne le", "nee le", "ne e le", "naissance", "الميلاد", "الازدياد"],
     within: ["date de naissance", "date naissance", "birth date", "date of birth", "birthdate", "تاريخ الميلاد", "تاريخ الازدياد"],
   },
-  placeOfBirth: { within: ["lieu de naissance", "lieu naissance", "place of birth", "birth place", "مكان الميلاد", "مكان الازدياد"] },
+  placeOfBirth: {
+    within: ["lieu de naissance", "commune de naissance", "lieu naissance", "place of birth", "birth place", "مكان الميلاد", "مكان الازدياد"],
+  },
   gender: { exact: ["sexe", "sex", "genre", "gender", "الجنس", "جنس"] },
   nationality: { within: ["nationalite", "nationality", "الجنسية"] },
   nin: {
@@ -113,10 +115,57 @@ const TITLES: Record<ImportField, { exact?: string[]; within?: string[] }> = {
     exact: ["tel", "n tel", "gsm", "phone", "tel 1", "هاتف", "الهاتف", "الجوال", "النقال"],
     within: ["telephone", "mobile", "portable", "رقم الهاتف"],
   },
+  contactName: {
+    within: ["personne a contacter", "personne a prevenir", "proche a contacter", "nom du proche", "الشخص الذي يتصل به", "اسم القريب"],
+  },
+  contactPhone: {
+    within: [
+      "telephone d un proche",
+      "telephone du proche",
+      "tel d un proche",
+      "tel du proche",
+      "telephone d urgence",
+      "tel d urgence",
+      "numero d urgence",
+      "contact d urgence",
+      "emergency contact",
+      "emergency phone",
+      "هاتف القريب",
+      "هاتف احد الاقارب",
+      "هاتف الطوارئ",
+      "رقم الطوارئ",
+    ],
+  },
   whatsapp: { exact: ["tel 2", "telephone 2"], within: ["whatsapp", "autre numero", "واتساب", "واتس اب"] },
   email: { exact: ["mail"], within: ["e mail", "email", "courriel", "البريد الالكتروني", "الايميل"] },
   address: { within: ["adresse", "address", "العنوان"] },
+  commune: { within: ["commune", "البلدية"] },
   wilaya: { exact: ["ville", "city", "المدينة"], within: ["wilaya", "الولاية"] },
+  // A parent's name without an alphabet is Latin until its letters say otherwise (lines.ts).
+  fatherName: { exact: ["الاب"], within: ["اسم الاب", "prenom du pere en arabe", "nom du pere en arabe"] },
+  fatherNameLatin: {
+    exact: ["pere", "father"],
+    within: ["prenom du pere", "nom du pere", "prenom pere", "nom pere", "father name", "father s name", "اسم الاب باللاتينية", "اسم الاب بالفرنسية"],
+  },
+  grandfatherName: { exact: ["الجد"], within: ["اسم الجد", "prenom du grand pere en arabe", "nom du grand pere en arabe"] },
+  grandfatherNameLatin: {
+    exact: ["grandfather"],
+    within: ["grand pere", "prenom du grand pere", "nom du grand pere", "grandfather name", "اسم الجد باللاتينية", "اسم الجد بالفرنسية"],
+  },
+  profession: { exact: ["metier", "emploi", "job"], within: ["profession", "fonction", "occupation", "المهنة", "الوظيفة"] },
+  meningitisDate: {
+    exact: ["vaccin", "vaccination", "اللقاح", "التلقيح"],
+    within: [
+      "date du vaccin",
+      "date vaccin",
+      "date de vaccination",
+      "vaccin meningite",
+      "vaccin contre la meningite",
+      "تاريخ التلقيح",
+      "تاريخ اللقاح",
+      "لقاح السحايا",
+    ],
+  },
   bloodType: { exact: ["groupage"], within: ["groupe sanguin", "blood", "فصيلة الدم", "زمرة الدم", "الزمرة الدموية"] },
   healthIssues: { within: ["maladie", "remarques medicales", "etat de sante", "الحالة الصحية", "الامراض", "ملاحظات طبية", "ملاحظات صحية"] },
   notes: { exact: ["note", "notes", "ملاحظات", "ملاحظة"], within: ["remarque", "observation", "ملاحظات عامة"] },

@@ -99,6 +99,7 @@ function PilgrimParty({ pilgrim }: { pilgrim: Pilgrim }) {
   const stored = useStoredLabels();
   const longDate = useLongDate();
   const { dateOfBirth, passportIssue, passportExpiry } = pilgrim;
+  const relative = [pilgrim.contactName, pilgrim.contactPhone].filter((part) => part !== null);
   const validity =
     passportExpiry &&
     (passportIssue
@@ -118,6 +119,8 @@ function PilgrimParty({ pilgrim }: { pilgrim: Pilgrim }) {
             [t("passportDates"), validity || "—"],
             [common("nationality"), stored.nationality(pilgrim.nationality) ?? "—"],
             [t("phone"), <Typed key="phone">{pilgrim.phone}</Typed>],
+            [t("relative"), relative.length === 0 ? "—" : relative.map(isolated).join(" · ")],
+            ...(pilgrim.profession ? [[t("profession"), <Typed key="profession">{pilgrim.profession}</Typed>] satisfies [string, ReactNode]] : []),
           ]),
           [t("address"), <Typed key="address">{fullAddress(pilgrim)}</Typed>, "", ""],
         ]}

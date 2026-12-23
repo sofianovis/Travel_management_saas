@@ -172,6 +172,8 @@ describe('FilesService.open (who may read a file)', () => {
   it('customer files and the logo are shared by the whole agency', async () => {
     const passport = row({ purpose: 'customer_passport', customerPassport: { id: 'c1' }, createdById: 'someone-else' });
     await expect(setup(passport).service.open(user({ branchId: 'b2' }), FILE_ID)).resolves.toBeTruthy();
+    const vaccine = row({ purpose: 'customer_vaccine', customerMeningitis: { id: 'c1' }, createdById: 'someone-else' });
+    await expect(setup(vaccine).service.open(user({ branchId: 'b2' }), FILE_ID)).resolves.toBeTruthy();
   });
 
   it('a file not yet attached to a record: only its uploader or an admin', async () => {
@@ -183,7 +185,7 @@ describe('FilesService.open (who may read a file)', () => {
 });
 
 describe('FilesService.prepareLink (attaching a file to a record)', () => {
-  const free = { customerPhoto: null, customerPassport: null, bookingAttachment: null, agencyLogo: null };
+  const free = { customerPhoto: null, customerPassport: null, customerMeningitis: null, bookingAttachment: null, agencyLogo: null };
 
   it('not sent or unchanged: nothing to do', async () => {
     const { prisma, service } = setup();
@@ -207,6 +209,8 @@ describe('FilesService.prepareLink (attaching a file to a record)', () => {
     await expect(setup(null).service.prepareLink(AG, 'customer_photo', FILE_ID, null)).rejects.toThrow(BadRequestException);
     const used = { ...free, customerPassport: { id: 'c9' } };
     await expect(setup(used).service.prepareLink(AG, 'customer_passport', FILE_ID, null)).rejects.toThrow(BadRequestException);
+    const certificate = { ...free, customerMeningitis: { id: 'c9' } };
+    await expect(setup(certificate).service.prepareLink(AG, 'customer_vaccine', FILE_ID, null)).rejects.toThrow(BadRequestException);
   });
 });
 

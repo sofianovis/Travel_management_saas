@@ -1,4 +1,5 @@
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
+import { addDays, businessDate } from '../../common/dates.js';
 import { createValidationPipe } from '../../common/validation/validation.pipe.js';
 import { CreateCustomerDto, CustomerMatchQueryDto, UpdateCustomerDto } from './customer.dto.js';
 
@@ -90,6 +91,22 @@ describe('CreateCustomerDto', () => {
     const errors = await errorsOf(CreateCustomerDto, { ...pagePayload, passport: 'N°123', nin: 'رقم123' });
     expect(errors.map((e) => e.field).sort()).toEqual(['nin', 'passport']);
     expect(errors.find((e) => e.field === 'passport')?.message).toContain('رقم الجواز');
+  });
+
+  it('takes a vaccine given today or before, not one planned', async () => {
+    const today = businessDate();
+    await expect(validate(CreateCustomerDto, { ...pagePayload, meningitisDate: today })).resolves.toMatchObject({ meningitisDate: today });
+    for (const wrong of [addDays(today, 1), '2026-02-31']) {
+      const errors = await errorsOf(CreateCustomerDto, { ...pagePayload, meningitisDate: wrong });
+      expect(errors.map((e) => e.field), wrong).toEqual(['meningitisDate']);
+    }
+  });
+
+  it('reads the renewal mark as yes or no only', async () => {
+    expect((await validate(CreateCustomerDto, { ...pagePayload, passportRenewing: true })).passportRenewing).toBe(true);
+    // The column always has a value: null means "leave it".
+    expect((await validate(UpdateCustomerDto, { passportRenewing: null })).passportRenewing).toBeUndefined();
+    expect((await errorsOf(CreateCustomerDto, { ...pagePayload, passportRenewing: 'true' })).map((e) => e.field)).toEqual(['passportRenewing']);
   });
 
   it('validates each follow-up', async () => {

@@ -13,6 +13,7 @@ export default {
   phoneRequired: "Le numéro de téléphone est obligatoire",
   phoneInvalid: "Numéro de téléphone non valide",
   dateInvalid: "Date non valide",
+  dateFuture: "Cette date n’est pas encore passée",
   notNumber: "{label} : saisissez un nombre",
   negative: "{label} : ne peut pas être négatif",
   notPositive: "{label} : doit être supérieur à zéro",

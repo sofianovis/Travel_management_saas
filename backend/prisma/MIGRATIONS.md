@@ -108,6 +108,13 @@ Prisma ignores these database objects, so they live only in migration SQL.
   `20270103000000_umrah_flights`, which also renamed `UmrahPackage.flight` (the
   airline's name) to `airline`. `UmrahPackage_flightId_fkey` is checked at the end
   of the transaction, so an agency can be deleted with its flights and programmes.
+- **`Customer_meningitisType_check`**: `MENINGITIS_TYPES` in
+  `src/customers/dto/customer.dto.ts` (db-guards.spec.ts compares them).
+  **`Customer_passportExpected_check`**: the day a new passport is expected is
+  kept only while `passportRenewing`. Created in `20270104000000_pilgrim_papers`,
+  which also added `customer_vaccine` to `StoredFile_purpose_check`. A new link to
+  `StoredFile` must also be added to `LINKS` and `sweepOrphans` in
+  `src/files/files.service.ts`: files without a link are deleted after a day.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.

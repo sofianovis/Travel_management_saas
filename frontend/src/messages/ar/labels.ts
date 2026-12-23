@@ -28,6 +28,7 @@ export default {
     family: "عائلة",
   },
   gender: { male: "ذكر", female: "أنثى" },
+  meningitisType: { conjugate: "مقترن (Conjugué)", polysaccharide: "متعدد السكريات (Polysaccharidique)" },
   bookingType: { flight: "طيران", hotel: "فندق", visa: "تأشيرة", transport: "نقل" },
   bookingStatus: { confirmed: "مؤكد", pending: "قيد الانتظار", cancelled: "ملغى" },
   bookingPaymentStatus: { unpaid: "غير مدفوع", partial: "مدفوع جزئياً", paid: "مدفوع بالكامل" },

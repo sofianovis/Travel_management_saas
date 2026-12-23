@@ -9,7 +9,7 @@ import { later } from '../common/i18n/language.js';
  */
 
 /** Why a file was uploaded. Decides the accepted types and who may read it. */
-export const FILE_PURPOSES = ['customer_photo', 'customer_passport', 'booking_attachment', 'agency_logo'] as const;
+export const FILE_PURPOSES = ['customer_photo', 'customer_passport', 'customer_vaccine', 'booking_attachment', 'agency_logo'] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 
 /** 5 MB (product decision). Photos are shrunk in the browser well below this. */
@@ -22,6 +22,7 @@ export const ALLOWED_TYPES: Record<FilePurpose, readonly string[]> = {
   customer_photo: IMAGE_TYPES,
   agency_logo: IMAGE_TYPES,
   customer_passport: DOCUMENT_TYPES,
+  customer_vaccine: DOCUMENT_TYPES,
   booking_attachment: DOCUMENT_TYPES,
 };
 

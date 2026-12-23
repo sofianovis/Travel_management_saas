@@ -281,8 +281,16 @@ export default {
     priceOf: "سعر {name}",
     contractOf: "طباعة عقد {name}",
     contractTitle: "طباعة العقد",
-    expiresBefore: "ينتهي قبل الرحلة",
-    expiresSoon: "صلاحية أقل من 6 أشهر",
+    /** What does not suit the dates of the trip (lib/umrah/papers.ts). */
+    papers: {
+      passportExpired: "ينتهي قبل نهاية الرحلة",
+      passportSoon: "صلاحية أقل من 6 أشهر",
+      renewing: "الجواز قيد التجديد",
+      renewingBy: "الجواز الجديد متوقع في <d>{date}</d>",
+      renewingLate: "الجواز الجديد متوقع في <d>{date}</d>، بعد موعد الذهاب",
+      vaccineExpired: "لقاح السحايا: مضت عليه أكثر من {years, number} سنوات عند الوصول",
+      vaccineRecent: "لقاح السحايا: أقل من 10 أيام قبل الوصول",
+    },
   },
   csv: {
     kind: "الفئة",

@@ -4,7 +4,7 @@ import { Role } from '../auth/roles.js';
 import { RIGHTS } from '../auth/rights.js';
 import { LANGUAGES } from '../../auth/dto/language.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
-import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
+import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS, MENINGITIS_TYPES } from '../../customers/dto/customer.dto.js';
 import {
   PACKAGE_STATUSES,
   PILGRIM_KINDS,
@@ -67,6 +67,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   AgencySettings_cancellationClaim_check: CANCELLATION_CLAIMS,
   // Phase 2, piece 3, step A.
   UmrahFlightLeg_direction_check: FLIGHT_DIRECTIONS,
+  // Phase 2, piece 4, step A.
+  Customer_meningitisType_check: MENINGITIS_TYPES,
 };
 const TIME_CHECKS = [
   'UmrahPackage_departureTime_check',
@@ -98,6 +100,7 @@ const OTHER_CHECKS = [
   'UmrahPackage_terms_check',
   'UmrahBooking_terms_check',
   'UmrahBooking_refundDue_check',
+  'Customer_passportExpected_check',
 ];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */

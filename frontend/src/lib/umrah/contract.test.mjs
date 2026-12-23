@@ -22,9 +22,10 @@ test("centimes stay exact", () => {
   assert.equal(contractAmounts({ total: 0.3, paidAmount: 0.3, remaining: 0, cancellationFees: 0.1, refundDue: 0.1 }).price, 0.2);
 });
 
-test("an address with its wilaya, written once", () => {
-  assert.equal(fullAddress({ address: "12 rue Didouche", wilaya: "Alger" }), "12 rue Didouche - Alger");
-  assert.equal(fullAddress({ address: "Bab Ezzouar, Alger", wilaya: "Alger" }), "Bab Ezzouar, Alger");
-  assert.equal(fullAddress({ address: null, wilaya: "Oran" }), "Oran");
-  assert.equal(fullAddress({ address: null, wilaya: null }), "");
+test("an address with its commune and wilaya, each written once", () => {
+  assert.equal(fullAddress({ address: "12 rue Didouche", commune: "Bab Ezzouar", wilaya: "Alger" }), "12 rue Didouche - Bab Ezzouar - Alger");
+  assert.equal(fullAddress({ address: "12 rue Didouche", commune: null, wilaya: "Alger" }), "12 rue Didouche - Alger");
+  assert.equal(fullAddress({ address: "Bab Ezzouar, Alger", commune: "Bab Ezzouar", wilaya: "Alger" }), "Bab Ezzouar, Alger");
+  assert.equal(fullAddress({ address: null, commune: "Oran", wilaya: "Oran" }), "Oran");
+  assert.equal(fullAddress({ address: null, commune: null, wilaya: null }), "");
 });

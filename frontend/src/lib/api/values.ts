@@ -48,6 +48,8 @@ export const EXPORTED_LISTS = ["customers", "bookings", "finance", "manifest"] a
 export const CUSTOMER_TYPES = ["Regular", "VIP", "Corporate"] as const;
 export const GENDERS = ["male", "female"] as const;
 export const BLOOD_TYPES = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"] as const;
+/** Kinds of vaccine against meningitis; how long each is accepted: lib/umrah/papers.ts. */
+export const MENINGITIS_TYPES = ["conjugate", "polysaccharide"] as const;
 
 export const BOOKING_TYPES = ["flight", "hotel", "visa", "transport"] as const;
 export const BOOKING_STATUSES = ["confirmed", "pending", "cancelled"] as const;
@@ -96,4 +98,4 @@ export const SHARE_UNITS = ["percent", "amount"] as const;
 export const CANCELLATION_BASES = ["price", "paid"] as const;
 export const CANCELLATION_CLAIMS = ["staying", "always", "never"] as const;
 
-export const FILE_PURPOSES = ["customer_photo", "customer_passport", "booking_attachment", "agency_logo"] as const;
+export const FILE_PURPOSES = ["customer_photo", "customer_passport", "customer_vaccine", "booking_attachment", "agency_logo"] as const;

@@ -15,6 +15,7 @@ import {
   Phone,
   PlaneTakeoff,
   ShieldAlert,
+  Syringe,
   User,
   Users2,
   X,
@@ -29,11 +30,14 @@ import type { CustomerDetail, TransactionType } from "@/lib/api/types";
 import { familyMembersOf } from "@/lib/family";
 import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
-import { formatDateTime, whatsappUrl } from "@/lib/format";
+import type { StoredFileSummary } from "@/lib/files";
+import { businessToday, formatDateTime, isolated, whatsappUrl } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { useNotes } from "@/lib/notes";
+import { fullAddress } from "@/lib/umrah/contract";
+import { vaccineEnd } from "@/lib/umrah/papers";
 import { cn } from "cn";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
@@ -83,6 +87,8 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
   const income = totalOf("income");
   const refunds = totalOf("expense");
   const whatsapp = whatsappUrl(customer.whatsapp || customer.phone);
+  const { meningitisDate, passportExpected } = customer;
+  const vaccineUntil = meningitisDate && vaccineEnd(meningitisDate, customer.meningitisType);
 
   return (
     <>
@@ -161,7 +167,19 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                   {customer.dateOfBirth}
                 </Item>
                 <Item label={t("nationality")}>{stored.nationality(customer.nationality)}</Item>
+                {(customer.fatherName || customer.fatherNameLatin) && (
+                  <Item label={t("father")}>{bothNames(customer.fatherName, customer.fatherNameLatin)}</Item>
+                )}
+                {(customer.grandfatherName || customer.grandfatherNameLatin) && (
+                  <Item label={t("grandfather")}>{bothNames(customer.grandfatherName, customer.grandfatherNameLatin)}</Item>
+                )}
+                {customer.profession && <Item label={t("profession")}>{customer.profession}</Item>}
               </div>
+              {customer.passportRenewing && (
+                <p className="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
+                  {passportExpected ? t("renewingBy", { date: isolated(passportExpected) }) : t("renewing")}
+                </p>
+              )}
             </Section>
 
             <Section icon={<History className="text-blue-500" />} title={t("trips")}>
@@ -294,7 +312,12 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                     {customer.email}
                   </Item>
                 )}
-                <Item label={t("address")}>{[customer.address, customer.wilaya].filter(Boolean).join(" - ")}</Item>
+                <Item label={t("address")}>{fullAddress(customer)}</Item>
+                {(customer.contactName || customer.contactPhone) && (
+                  <Item label={t("relative")}>
+                    {customer.contactName} <bdi dir="ltr">{customer.contactPhone}</bdi>
+                  </Item>
+                )}
               </div>
             </Section>
 
@@ -307,6 +330,12 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                 {customer.gender === "female" && customer.mahramName && (
                   <Item label={customer.mahramRelation ? t("mahramWith", { relation: stored.relation(customer.mahramRelation) }) : t("mahram")}>
                     {customer.mahramName}
+                  </Item>
+                )}
+                {vaccineUntil && (
+                  <Item label={t("vaccine")} danger={vaccineUntil < businessToday()}>
+                    <bdi dir="ltr">{meningitisDate}</bdi>
+                    <span className="block text-xs font-normal">{t("vaccineEnd", { date: isolated(vaccineUntil) })}</span>
                   </Item>
                 )}
                 {customer.healthIssues && <Item label={t("healthNotes")}>{customer.healthIssues}</Item>}
@@ -340,31 +369,45 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
 
             <Section icon={<FileText className="text-indigo-500" />} title={t("passportScan")}>
               {customer.passportFile ? (
-                <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
-                  {!isPdf(customer.passportFile) && (
-                    <SecureImage
-                      fileId={customer.passportFile.id}
-                      alt={t("passportScan")}
-                      className="h-auto w-full rounded-lg border border-gray-200 object-contain"
-                    />
-                  )}
-                  <div className="flex items-center justify-between gap-2">
-                    <p dir="ltr" className="truncate text-xs text-gray-500">
-                      {customer.passportFile.originalName}
-                    </p>
-                    <Button variant="link" size="xs" onClick={() => openFile(customer.passportFile!)}>
-                      {t("open")}
-                    </Button>
-                  </div>
-                </div>
+                <Scan file={customer.passportFile} label={t("passportScan")} />
               ) : (
                 <p className="py-2 text-center text-xs text-gray-500">{t("noScan")}</p>
               )}
             </Section>
+            {customer.meningitisFile && (
+              <Section icon={<Syringe className="text-indigo-500" />} title={t("vaccineScan")}>
+                <Scan file={customer.meningitisFile} label={t("vaccineScan")} />
+              </Section>
+            )}
           </div>
         </div>
       </div>
     </>
+  );
+}
+
+/** The Arabic and the Latin name, whichever are known. */
+const bothNames = (arabic: string | null, latin: string | null) =>
+  [arabic, latin]
+    .filter(Boolean)
+    .map((name) => isolated(name!))
+    .join(" · ");
+
+/** A private document: its picture, its name and a button to open it. */
+function Scan({ file, label }: { file: StoredFileSummary; label: string }) {
+  const t = useTranslations("customers.profile");
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+      {!isPdf(file) && <SecureImage fileId={file.id} alt={label} className="h-auto w-full rounded-lg border border-gray-200 object-contain" />}
+      <div className="flex items-center justify-between gap-2">
+        <p dir="ltr" className="truncate text-xs text-gray-500">
+          {file.originalName}
+        </p>
+        <Button variant="link" size="xs" onClick={() => openFile(file)}>
+          {t("open")}
+        </Button>
+      </div>
+    </div>
   );
 }
 

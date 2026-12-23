@@ -30,6 +30,7 @@ export default {
     family: "Famille",
   },
   gender: { male: "Homme", female: "Femme" },
+  meningitisType: { conjugate: "Conjugué", polysaccharide: "Polysaccharidique" },
   bookingType: { flight: "Vol", hotel: "Hôtel", visa: "Visa", transport: "Transport" },
   bookingStatus: { confirmed: "Confirmée", pending: "En attente", cancelled: "Annulée" },
   bookingPaymentStatus: { unpaid: "Non payée", partial: "Payée en partie", paid: "Payée" },

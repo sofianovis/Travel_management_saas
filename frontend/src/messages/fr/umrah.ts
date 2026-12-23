@@ -283,8 +283,15 @@ export default {
     priceOf: "Prix de {name}",
     contractOf: "Imprimer le contrat de {name}",
     contractTitle: "Imprimer le contrat",
-    expiresBefore: "Expire avant le voyage",
-    expiresSoon: "Valable moins de 6 mois",
+    papers: {
+      passportExpired: "Expire avant la fin du voyage",
+      passportSoon: "Valable moins de 6 mois",
+      renewing: "Passeport en renouvellement",
+      renewingBy: "Nouveau passeport attendu le <d>{date}</d>",
+      renewingLate: "Nouveau passeport attendu le <d>{date}</d>, après le départ",
+      vaccineExpired: "Vaccin méningite : plus de {years, number} ans à l’arrivée",
+      vaccineRecent: "Vaccin méningite : moins de 10 jours avant l’arrivée",
+    },
   },
   csv: {
     kind: "Catégorie",

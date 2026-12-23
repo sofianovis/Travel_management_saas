@@ -103,6 +103,8 @@ export default {
       validUntil: "Jusqu’au {to}",
       validUntilHead: "Expiration du passeport",
       phone: "Téléphone",
+      relative: "Proche à contacter",
+      profession: "Profession",
       address: "Adresse",
       travellers: "Pèlerins :",
       trip: "Voyage :",

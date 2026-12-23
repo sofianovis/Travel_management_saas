@@ -1,7 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -19,6 +19,7 @@ import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { paperWarnings, vaccineYears } from "@/lib/umrah/papers";
 import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { UMRAH_KEYS, VISA_STATUS_STYLE } from "./umrah-utils";
@@ -141,7 +142,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
                 <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
                   {p.passport ?? "—"}
                 </p>
-                <PassportWarning expiry={p.passportExpiry} travel={pkg.returnDate ?? pkg.departure} />
+                <PaperWarnings pilgrim={p} trip={pkg} />
               </CardCell>
               <CardCell label={t("visa")}>
                 <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
@@ -224,13 +225,24 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
   );
 }
 
-/** Red when the passport is expired by the trip; orange when it has under six months left (the usual visa condition). */
-function PassportWarning({ expiry, travel }: { expiry: string | null; travel: string | null }) {
-  const t = useTranslations("umrah.manifest");
-  if (!expiry || !travel) return null;
-  const days = (Date.parse(expiry) - Date.parse(travel)) / 86_400_000;
-  if (days >= 180) return null;
-  return <p className={cn("text-xs font-bold", days < 0 ? "text-red-600" : "text-orange-700")}>{days < 0 ? t("expiresBefore") : t("expiresSoon")}</p>;
+/** What does not suit the dates of the trip: red when the trip cannot go ahead like this, orange when it is to follow. */
+function PaperWarnings({ pilgrim, trip }: { pilgrim: Pilgrim; trip: UmrahPackageDetail }) {
+  const t = useTranslations("umrah.manifest.papers");
+  const values = {
+    date: pilgrim.passportExpected ?? "",
+    years: vaccineYears(pilgrim.meningitisType),
+    d: (chunks: ReactNode) => (
+      <bdi dir="ltr" className="whitespace-nowrap">
+        {chunks}
+      </bdi>
+    ),
+  };
+  return paperWarnings(pilgrim, trip).map(({ kind, serious }) => (
+    // Narrow, so a long warning does not push the contract button off the screen.
+    <p key={kind} className={cn("max-w-40 text-xs font-bold text-balance whitespace-normal", serious ? "text-red-600" : "text-orange-700")}>
+      {t.rich(kind, values)}
+    </p>
+  ));
 }
 
 function Choice({

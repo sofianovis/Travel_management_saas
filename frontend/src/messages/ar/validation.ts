@@ -10,6 +10,7 @@ export default {
   phoneRequired: "رقم الهاتف مطلوب",
   phoneInvalid: "رقم الهاتف غير صالح",
   dateInvalid: "التاريخ غير صالح",
+  dateFuture: "هذا التاريخ لم يأتِ بعد",
   notNumber: "{label} يجب أن يكون رقماً",
   negative: "{label} لا يمكن أن يكون سالباً",
   notPositive: "{label} يجب أن يكون أكبر من صفر",

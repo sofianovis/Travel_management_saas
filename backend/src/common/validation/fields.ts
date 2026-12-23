@@ -2,6 +2,7 @@ import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsNotEmpty,
@@ -19,7 +20,7 @@ import {
 import { stack } from './stack.js';
 import { TrimToNull } from './transforms.js';
 import { MSG, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from './rules.js';
-import { isCalendarDate } from '../dates.js';
+import { businessDate, isCalendarDate } from '../dates.js';
 import { later, say, type Text } from '../i18n/language.js';
 
 /**
@@ -99,6 +100,28 @@ export const CalendarDate = () =>
 
 /** Optional calendar date; "" stored as null. */
 export const OptionalDate = () => stack(IsOptional(), TrimToNull(), CalendarDate());
+
+/** Optional calendar date of something that already happened: today at the latest, in Algeria. "" stored as null. */
+export const OptionalPastDate = (label: Text) =>
+  stack(
+    OptionalDate(),
+    ValidateBy({
+      name: 'pastDate',
+      validator: {
+        // A text that is not a date is left to CalendarDate, so the user sees one message.
+        validate: (value: unknown) => !isCalendarDate(value) || (value as string) <= businessDate(),
+        defaultMessage: () => say(`${label()} لا يمكن أن يكون في المستقبل`, `${label()} : cette date est dans le futur`),
+      },
+    }),
+  );
+
+/** Optional yes or no for a NON-nullable column: null means "leave unchanged / use the default". */
+export const OptionalFlag = () =>
+  stack(
+    IsOptional(),
+    Transform(({ value }) => (value === null ? undefined : value)),
+    IsBoolean({ message: MSG.invalidChoice }),
+  );
 
 /**
  * Passport and national (NIN) numbers are stored in one clean form, so the same

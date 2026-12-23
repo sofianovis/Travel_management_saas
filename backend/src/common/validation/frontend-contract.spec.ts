@@ -7,7 +7,7 @@ import { EXPORTED_LISTS } from '../../activity/dto/activity.dto.js';
 import { PROFIT_GROUPS } from '../../finance/profit-rules.js';
 import { LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
-import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
+import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS, MENINGITIS_TYPES } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_SORTS, PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS, SHARE_UNITS } from '../../umrah/umrah-terms.js';
 import { TRANSACTION_SORTS } from '../../finance/dto/finance.dto.js';
@@ -59,6 +59,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   CUSTOMER_TYPES,
   GENDERS,
   BLOOD_TYPES,
+  MENINGITIS_TYPES,
   BOOKING_TYPES,
   BOOKING_STATUSES,
   OPEN_BOOKING_STATUSES,

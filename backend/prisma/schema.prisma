@@ -244,10 +244,20 @@ model Customer {
   firstNameLatin String?
   lastNameLatin  String?
 
+  // Family names asked for on Umrah and Hajj files, in both alphabets
+  fatherName           String?
+  fatherNameLatin      String?
+  grandfatherName      String?
+  grandfatherNameLatin String?
+  profession           String?
+
   // Contacts
-  phone    String?
-  whatsapp String?
-  email    String?
+  phone        String?
+  whatsapp     String?
+  email        String?
+  /// A relative to call about this person during a trip.
+  contactName  String?
+  contactPhone String?
 
   // Classification
   type   String   @default("Regular")
@@ -257,6 +267,7 @@ model Customer {
   // Demographics
   gender       String?
   address      String?
+  commune      String?
   wilaya       String?
   bloodType    String?
   nationality  String?
@@ -267,27 +278,37 @@ model Customer {
 
   // Passport
   /// Stored clean (A-Z and 0-9 only, CHECK); one customer per passport in an agency.
-  passport       String?
-  passportIssue  DateTime? @db.Date
-  passportExpiry DateTime? @db.Date
+  passport         String?
+  passportIssue    DateTime? @db.Date
+  passportExpiry   DateTime? @db.Date
+  /// A new passport was asked for: the one above is about to be replaced.
+  passportRenewing Boolean   @default(false)
+  /// When the new one should be there; only while renewing (CHECK).
+  passportExpected DateTime? @db.Date
 
   // Mahram
   mahramName     String?
   mahramRelation String?
 
   // Health
-  healthIssues String?
-  notes        String?
+  /// Vaccine against meningitis (ACWY), which Saudi Arabia requires for the Umrah.
+  meningitisDate DateTime? @db.Date
+  /// conjugate or polysaccharide; null when the certificate does not say. Decides how long it is valid.
+  meningitisType String?
+  healthIssues   String?
+  notes          String?
 
   // Family relationships
   familyId       String?
   familyRelation String?
 
   // Media (private file storage, step 7)
-  photoFileId    String?     @unique
-  photoFile      StoredFile? @relation("CustomerPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
-  passportFileId String?     @unique
-  passportFile   StoredFile? @relation("CustomerPassport", fields: [passportFileId], references: [id], onDelete: SetNull)
+  photoFileId      String?     @unique
+  photoFile        StoredFile? @relation("CustomerPhoto", fields: [photoFileId], references: [id], onDelete: SetNull)
+  passportFileId   String?     @unique
+  passportFile     StoredFile? @relation("CustomerPassport", fields: [passportFileId], references: [id], onDelete: SetNull)
+  meningitisFileId String?     @unique
+  meningitisFile   StoredFile? @relation("CustomerMeningitis", fields: [meningitisFileId], references: [id], onDelete: SetNull)
 
   followUps Json?
 
@@ -744,7 +765,7 @@ model StoredFile {
   id           String   @id @default(uuid())
   agencyId     String
   agency       Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  /// customer_photo | customer_passport | booking_attachment | agency_logo
+  /// customer_photo | customer_passport | customer_vaccine | booking_attachment | agency_logo
   purpose      String
   /// Name of the file on the uploader's computer, shown to users only.
   originalName String
@@ -755,10 +776,11 @@ model StoredFile {
   createdById  String?
   createdAt    DateTime @default(now())
 
-  customerPhoto     Customer?       @relation("CustomerPhoto")
-  customerPassport  Customer?       @relation("CustomerPassport")
-  bookingAttachment GeneralBooking? @relation("BookingAttachment")
-  agencyLogo        AgencySettings? @relation("AgencyLogo")
+  customerPhoto      Customer?       @relation("CustomerPhoto")
+  customerPassport   Customer?       @relation("CustomerPassport")
+  customerMeningitis Customer?       @relation("CustomerMeningitis")
+  bookingAttachment  GeneralBooking? @relation("BookingAttachment")
+  agencyLogo         AgencySettings? @relation("AgencyLogo")
 
   @@index([agencyId, createdAt])
 }

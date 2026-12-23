@@ -24,13 +24,14 @@ export const FILE_SUMMARY = {
 const LINKS = {
   customerPhoto: { select: { id: true } },
   customerPassport: { select: { id: true } },
+  customerMeningitis: { select: { id: true } },
   bookingAttachment: { select: { branchId: true } },
   agencyLogo: { select: { id: true } },
 } as const satisfies Prisma.StoredFileSelect;
 
 type Linked = Prisma.StoredFileGetPayload<{ select: typeof LINKS }>;
 const isLinked = (file: Linked) =>
-  Boolean(file.customerPhoto || file.customerPassport || file.bookingAttachment || file.agencyLogo);
+  Boolean(file.customerPhoto || file.customerPassport || file.customerMeningitis || file.bookingAttachment || file.agencyLogo);
 
 /** Uploads not attached to any record after this long are deleted (abandoned forms). */
 const ORPHAN_AGE_MS = 24 * 60 * 60 * 1000;
@@ -177,6 +178,7 @@ export class FilesService {
           createdAt: { lt: new Date(now.getTime() - ORPHAN_AGE_MS) },
           customerPhoto: { is: null },
           customerPassport: { is: null },
+          customerMeningitis: { is: null },
           bookingAttachment: { is: null },
           agencyLogo: { is: null },
         },

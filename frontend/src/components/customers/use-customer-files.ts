@@ -5,22 +5,30 @@ import type { Customer } from "@/lib/api/types";
 import { asJpegName, resizeImage, uploadFile, type StoredFileSummary } from "@/lib/files";
 import type { CustomerFormValues } from "@/lib/forms/customer";
 
-export type CustomerFileKind = "photo" | "passport";
+export type CustomerFileKind = "photo" | "passport" | "vaccine";
 
-const FIELD = { photo: "photoFileId", passport: "passportFileId" } as const;
+const FIELD = { photo: "photoFileId", passport: "passportFileId", vaccine: "meningitisFileId" } as const;
 
-/** PDFs go as they are; images up to 1600 px, so the passport text stays readable (and can be read by the API). */
-export const uploadPassport = async (file: File) =>
+/** PDFs go as they are; images up to 1600 px, so the text stays readable (a passport is also read by the API). */
+const uploadScan = async (file: File, purpose: "customer_passport" | "customer_vaccine") =>
   file.type === "application/pdf"
-    ? uploadFile(file, "customer_passport", file.name)
-    : uploadFile(await resizeImage(file, 1600, 0.85), "customer_passport", asJpegName(file.name));
+    ? uploadFile(file, purpose, file.name)
+    : uploadFile(await resizeImage(file, 1600, 0.85), purpose, asJpegName(file.name));
+
+export const uploadPassport = (file: File) => uploadScan(file, "customer_passport");
 
 /** Visa photos: 800 px is plenty and keeps the file small. */
 const uploadPhoto = async (file: File) => uploadFile(await resizeImage(file, 800, 0.85), "customer_photo", asJpegName(file.name));
 
+const UPLOAD: Record<CustomerFileKind, (file: File) => Promise<StoredFileSummary>> = {
+  photo: uploadPhoto,
+  passport: uploadPassport,
+  vaccine: (file) => uploadScan(file, "customer_vaccine"),
+};
+
 /**
- * The customer's photo and passport scan, shared by the "attachments" tab and
- * the passport reader. A chosen file is uploaded at once; the form keeps only
+ * The customer's photo, passport scan and vaccination certificate, shared by
+ * the "attachments" tab and the passport reader. A chosen file is uploaded at once; the form keeps only
  * its id, saved with the customer. "Remove" clears the id (the API deletes
  * the file on save).
  */
@@ -29,6 +37,7 @@ export function useCustomerFiles(form: UseFormReturn<CustomerFormValues>, initia
   const [files, setFiles] = useState<Record<CustomerFileKind, StoredFileSummary | null>>({
     photo: initial?.photoFile ?? null,
     passport: initial?.passportFile ?? null,
+    vaccine: initial?.meningitisFile ?? null,
   });
   const [uploading, setUploading] = useState<CustomerFileKind | null>(null);
   const [error, setError] = useState("");
@@ -43,7 +52,7 @@ export function useCustomerFiles(form: UseFormReturn<CustomerFormValues>, initia
     setUploading(kind);
     setError("");
     try {
-      const file = await (kind === "passport" ? uploadPassport(chosen) : uploadPhoto(chosen));
+      const file = await UPLOAD[kind](chosen);
       setFile(kind, file);
       return file;
     } catch (err) {

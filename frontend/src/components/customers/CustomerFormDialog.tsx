@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm, useWatch, type FieldErrors, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Activity, CheckCircle, Loader2, Paperclip, Trash2, User, Users2 } from "lucide-react";
+import { Activity, CheckCircle, IdCard, Loader2, Paperclip, Trash2, User, Users2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
@@ -16,7 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction, useCustomer } from "@/lib/api/queries";
 import type { Customer } from "@/lib/api/types";
-import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
+import { CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
 import {
   BLACKLIST_TAG,
   CUSTOMER_TAGS,
@@ -34,11 +34,13 @@ import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
 import { CustomerFilesPanel } from "./CustomerFilesPanel";
 import { DuplicateWarning } from "./DuplicateWarning";
 import { PassportReader } from "./PassportReader";
+import { PassportRenewal } from "./PassportRenewal";
+import { PILGRIM_FIELDS, PilgrimPanel } from "./PilgrimPanel";
 import { useCustomerFiles } from "./use-customer-files";
 import { usePassportReader } from "./use-passport-reader";
 
 export type CustomerFormTarget = { kind: "create" } | { kind: "edit"; customer: Customer; tab?: Tab };
-type Tab = "profile" | "files" | "family" | "notes";
+type Tab = "profile" | "pilgrim" | "files" | "family" | "notes";
 
 /**
  * Creates or edits a customer. Family links save at once; everything else on "save".
@@ -70,13 +72,12 @@ export function CustomerFormDialog({
   );
 }
 
-/** Written the same in every language. */
-const BLOOD_TYPE_OPTIONS = BLOOD_TYPES.map((value) => ({ value, label: value }));
-
 const UPPER = (value: string) => value.toUpperCase();
 
 /** Fields per tab, to open the tab holding the first error after a refused submit. */
-const FILES_FIELDS = new Set(["photoFileId", "passportFileId"]);
+const FILES_FIELDS = new Set(["photoFileId", "passportFileId", "meningitisFileId"]);
+const tabOf = (field: string): Tab =>
+  field === "followUps" ? "notes" : FILES_FIELDS.has(field) ? "files" : PILGRIM_FIELDS.has(field) ? "pilgrim" : "profile";
 
 function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerFormTarget; onDone: () => void; onOpenCustomer: (id: string) => void }) {
   const t = useTranslations("customers");
@@ -101,7 +102,6 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const reader = usePassportReader(form, files, starting, !editing);
   const uploading = files.uploading !== null || reader.reading;
   const type = useWatch({ control, name: "type" });
-  const gender = useWatch({ control, name: "gender" });
   const tags = useWatch({ control, name: "tags" });
   const passportNumber = useWatch({ control, name: "passport" });
   const nin = useWatch({ control, name: "nin" });
@@ -110,8 +110,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
     form.setValue("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag], { shouldDirty: true });
 
   const onInvalid = (errors: FieldErrors<CustomerFormValues>) => {
-    const first = Object.keys(errors)[0];
-    setTab(first === "followUps" ? "notes" : FILES_FIELDS.has(first) ? "files" : "profile");
+    setTab(tabOf(Object.keys(errors)[0]));
     toast.error(t("form.fixFields"));
   };
 
@@ -178,6 +177,11 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
             <TabsTrigger value="profile">
               <User aria-hidden /> {t("form.tabs.profile")}
             </TabsTrigger>
+            {type !== "Corporate" && (
+              <TabsTrigger value="pilgrim">
+                <IdCard aria-hidden /> {t("form.tabs.pilgrim")}
+              </TabsTrigger>
+            )}
             <TabsTrigger value="files">
               <Paperclip aria-hidden /> {t("form.tabs.files")}
             </TabsTrigger>
@@ -251,62 +255,35 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                     name="address"
                     label={t("form.address")}
                     placeholder={t("form.addressHint")}
-                    className="md:col-span-3"
+                    className="md:col-span-2"
                   />
+                  <TextField control={control} name="commune" label={t("form.commune")} />
                   <TextField control={control} name="wilaya" label={t("form.wilaya")} placeholder={t("form.wilayaHint")} />
                 </div>
               </FieldSet>
 
               {type !== "Corporate" && (
-                <>
-                  <FieldSet>
-                    <FieldLegend>{t("form.travel")}</FieldLegend>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                      <TextField control={control} name="dateOfBirth" label={t("form.birthDate")} type="date" />
-                      <TextField control={control} name="placeOfBirth" label={t("form.birthPlace")} />
-                      <TextField control={control} name="nationality" label={t("form.nationality")} />
-                      <TextField control={control} name="nin" label={t("form.nin")} dir="ltr" />
-                      <TextField control={control} name="passport" label={t("form.passport")} dir="ltr" placeholder="P..." normalize={UPPER} />
-                      <TextField control={control} name="passportIssue" label={t("form.passportIssue")} type="date" />
-                      <TextField control={control} name="passportExpiry" label={t("form.passportExpiry")} type="date" />
-                    </div>
-                    {!reader.result?.reading && duplicateWarning}
-                  </FieldSet>
-
-                  <FieldSet className="rounded-xl bg-muted p-4">
-                    <FieldLegend>{t("form.health")}</FieldLegend>
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                      {gender === "female" && (
-                        <>
-                          <TextField control={control} name="mahramName" label={t("form.mahram")} placeholder={t("form.mahramHint")} />
-                          <TextField
-                            control={control}
-                            name="mahramRelation"
-                            label={t("form.mahramRelation")}
-                            placeholder={t("form.mahramRelationHint")}
-                          />
-                        </>
-                      )}
-                      <SelectField
-                        control={control}
-                        name="bloodType"
-                        label={t("form.blood")}
-                        options={BLOOD_TYPE_OPTIONS}
-                        emptyLabel={t("form.bloodUnknown")}
-                      />
-                      <TextField
-                        control={control}
-                        name="healthIssues"
-                        label={t("form.healthIssues")}
-                        placeholder={t("form.healthIssuesHint")}
-                        className="md:col-span-3"
-                      />
-                    </div>
-                  </FieldSet>
-                </>
+                <FieldSet>
+                  <FieldLegend>{t("form.travel")}</FieldLegend>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+                    <TextField control={control} name="dateOfBirth" label={t("form.birthDate")} type="date" />
+                    <TextField control={control} name="placeOfBirth" label={t("form.birthPlace")} />
+                    <TextField control={control} name="nationality" label={t("form.nationality")} />
+                    <TextField control={control} name="nin" label={t("form.nin")} dir="ltr" />
+                    <TextField control={control} name="passport" label={t("form.passport")} dir="ltr" placeholder="P..." normalize={UPPER} />
+                    <TextField control={control} name="passportIssue" label={t("form.passportIssue")} type="date" />
+                    <TextField control={control} name="passportExpiry" label={t("form.passportExpiry")} type="date" />
+                  </div>
+                  {!reader.result?.reading && duplicateWarning}
+                  <PassportRenewal form={form} saved={editing?.passportRenewing ? (editing.passport ?? null) : null} />
+                </FieldSet>
               )}
               <TextField control={control} name="notes" label={t("form.notes")} placeholder={t("form.notesHint")} />
             </FieldGroup>
+          </TabsContent>
+
+          <TabsContent value="pilgrim" forceMount className="data-[state=inactive]:hidden">
+            <PilgrimPanel control={control} />
           </TabsContent>
 
           <TabsContent value="files" forceMount className="data-[state=inactive]:hidden">

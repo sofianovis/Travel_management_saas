@@ -329,8 +329,8 @@ terms of an agency are still to be tested.**
   contract lasts, duties of the pilgrim and of the agency, personal data, disputes.
   The Hajj model sends disputes to ONPO's committee first; ours only says "amicably,
   then the courts", because we do not know the rule for the Umrah.
-- **Still missing compared with the Hajj model:** a relative's phone number
-  (piece 4), the hotel's class and address, and the travel insurance.
+- **Still missing compared with the Hajj model:** the hotel's class and address, and
+  the travel insurance. (A relative to call came with piece 4.)
 - **Every printed document** now keeps its margins on all its pages.
 
 Checked on invented programmes (short, normal, and 15 days written in full), in Arabic
@@ -357,7 +357,7 @@ stop, and one guide name without a phone number.
 | Step | Content | State |
 |---|---|---|
 | A | Flights: stops, times, shared seats, on screen and on paper | done 2026-12-23 |
-| B | Guides: several, their numbers, their city, a travelling guide's seat and bed | next |
+| B | Guides: several, their numbers, their city, a travelling guide's seat and bed | set aside 2026-12-24, on your word |
 
 **What step A does:**
 
@@ -390,15 +390,53 @@ a real phone, and in Safari (iPhone).
 
 - **Mahram** linked to a real person on the same trip, with the relationship.
 - **More identity fields:** father, grandfather, profession, commune.
-- **Vaccination:** date, end of validity and the certificate. For the 1447 season
-  Saudi Arabia asked for the ACWY meningitis vaccine from the age of one, at least
-  10 days before arrival. To be checked for 1448.
+- **Vaccination** against meningitis (ACWY): date, end of validity and the certificate.
 - **Passport being renewed:** a mark, with the date expected.
 - **Missing documents:** each pilgrim shows what is missing: passport number and
   scan, passport valid 6 months, photo, vaccination, signed contract. The agency
   chooses which ones it asks for.
 - The programme shows "32 complete, 8 incomplete", and one click lists the 8.
 - It warns and never blocks: staff often register someone before the papers arrive.
+
+**Built in three steps:**
+
+| Step | Content | State |
+|---|---|---|
+| A | Papers and identity: family names, a relative to call, vaccine, passport being renewed | done 2026-12-24 |
+| B | Mahram: a person on the same trip, and the agency's rule for the warning | next |
+| C | Missing documents: the agency's list, "32 complete, 8 incomplete" | after B |
+
+**The vaccine rule,** from the Saudi Public Health Authority's document for the 1447
+season, read in full on 2026-12-24 (link at the end). To be checked again for 1448:
+
+- everyone needs it, from every country. The document gives no minimum age; the "age of
+  one" written here before came from a page about the Hajj;
+- a conjugate vaccine is accepted for 5 years, a polysaccharide one for 3. When the
+  certificate does not say which, 3;
+- it is given at least 10 days before arrival;
+- the certificate itself is only asked of 26 countries, and Algeria is not one of them;
+- a proof of COVID-19 vaccination is asked of people over 65, pregnant women and the
+  chronically ill. Not followed for now (decision 5a).
+
+**What step A does:**
+
+- **A "Pilgrim file" tab** on the customer form: father and grandfather in Arabic and in
+  Latin letters, profession, a relative to call during the trip, the vaccine, and what was
+  there before (mahram, blood group, health). Everything in it is optional.
+- **The vaccine's last day is worked out** from its date and kind. The certificate is kept
+  with the photo and the passport scan, as private as they are.
+- **A passport being renewed** is marked, with the day the new one is expected. When another
+  number is typed, the form asks whether the new passport has arrived: correcting a digit
+  must not remove the mark by itself.
+- **On the programme's list of pilgrims,** under the passport: a new passport expected (in
+  red if it comes after the departure), and a vaccine too old or too recent on the day
+  the group lands. A missing date says nothing yet: that is step C.
+- **The contract** prints the relative to call, the profession and the commune.
+- **Excel:** these columns are found in a list being imported and added to both exports.
+  The kind of vaccine and the renewal mark are not read from a list.
+
+Checked with invented people, in Arabic and French, on computer and phone sizes. **Not
+checked:** on paper, on a real phone, and in Safari (iPhone).
 
 ## 5. Follow-up and visas
 
@@ -487,8 +525,8 @@ airlines asks for. We found no public model from flyadeal.
   declare them before going online.
 
 Sources, read on 2026-12-22: https://onpo.dz/?p=7253,
-https://onpo.dz/?page_id=3061, https://onpo.dz/?page_id=3073. From a search summary
-only, to be read before piece 4:
+https://onpo.dz/?page_id=3061, https://onpo.dz/?page_id=3073. Read on 2026-12-24, for the
+vaccines of the 1447 season (no edition for 1448 was found):
 https://www.moh.gov.sa/en/HealthAwareness/Pilgrims-Health/Documents/Health-Regulations-Umrah-EN.pdf
 
 ## How each piece is delivered
@@ -512,7 +550,9 @@ computer, and a push only after your yes.
 | 3f | Which payment terms on the offer sheet? | **Decided 2026-12-23:** the deposit and the balance date | 2 |
 | 4 | Can one programme have two different flights? | **Decided 2026-12-23:** no, make two programmes. Add it when an agency asks | 3 |
 | 4a | Can several programmes travel on the same flight? | **Decided 2026-12-23:** yes, and they share its seats | 3 |
-| 5 | A woman or a minor without a mahram: warn or refuse? | Warn. We found no written rule | 4 |
+| 5 | A woman or a minor without a mahram: warn or refuse? | **Decided 2026-12-24:** never refuse; each agency chooses in its settings whether to be warned for women and minors, for minors only, or never. We found no written rule | 4 |
+| 5a | Follow the proof of COVID-19 vaccination too? | **Decided 2026-12-24:** not for now | 4 |
+| 5b | Father's and grandfather's names in which alphabet? | **Decided 2026-12-24:** Arabic and Latin, both optional | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |
 
 ## What we need from you or the pilot agency

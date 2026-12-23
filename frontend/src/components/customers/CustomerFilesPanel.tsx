@@ -1,14 +1,14 @@
 "use client";
 
 import type { ChangeEvent, ReactNode } from "react";
-import { FileText, Paperclip, Upload, User } from "lucide-react";
+import { FileText, Paperclip, Syringe, Upload, User } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SecureImage } from "@/components/SecureImage";
 import { Button } from "@/components/ui/button";
 import { isPdf, type StoredFileSummary } from "@/lib/files";
 import type { CustomerFileKind, CustomerFiles } from "./use-customer-files";
 
-/** Personal photo and passport scan: the "attachments" tab of the customer form. */
+/** Passport scan, personal photo and vaccination certificate: the "attachments" tab of the customer form. */
 export function CustomerFilesPanel({ files: { files, uploading, error, upload, remove } }: { files: CustomerFiles }) {
   const t = useTranslations("customers.files");
 
@@ -18,13 +18,20 @@ export function CustomerFilesPanel({ files: { files, uploading, error, upload, r
     if (file) void upload(kind, file);
   };
 
+  const preview = (file: StoredFileSummary, alt: string) =>
+    isPdf(file) ? (
+      <FileText className="mb-2 text-red-400" size={32} aria-hidden />
+    ) : (
+      <SecureImage fileId={file.id} alt={alt} className="mb-2 h-16 w-auto rounded border-2 border-green-500 object-contain" />
+    );
+
   return (
     <div className="space-y-6">
       <div className="flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
         <Paperclip className="mt-1 text-blue-500" size={20} aria-hidden />
         <p className="text-xs text-blue-800">{t("intro")}</p>
       </div>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
         <Slot
           label={t("passport")}
           hint={t("passportHint")}
@@ -34,13 +41,7 @@ export function CustomerFilesPanel({ files: { files, uploading, error, upload, r
           onChange={onChoose("passport")}
           onRemove={() => remove("passport")}
           file={files.passport}
-          preview={(file) =>
-            isPdf(file) ? (
-              <FileText className="mb-2 text-red-400" size={32} aria-hidden />
-            ) : (
-              <SecureImage fileId={file.id} alt={t("passportAlt")} className="mb-2 h-16 w-auto rounded border-2 border-green-500 object-contain" />
-            )
-          }
+          preview={(file) => preview(file, t("passportAlt"))}
           emptyIcon={<Upload className="mb-2 text-gray-500" size={32} aria-hidden />}
         />
         <Slot
@@ -56,6 +57,18 @@ export function CustomerFilesPanel({ files: { files, uploading, error, upload, r
             <SecureImage fileId={file.id} alt={t("photoAlt")} className="mb-2 size-16 rounded-full border-2 border-green-500 object-cover" />
           )}
           emptyIcon={<User className="mb-2 text-gray-500" size={32} aria-hidden />}
+        />
+        <Slot
+          label={t("vaccine")}
+          hint={t("passportHint")}
+          accept="image/jpeg,image/png,image/webp,application/pdf"
+          busy={uploading === "vaccine"}
+          disabled={uploading !== null}
+          onChange={onChoose("vaccine")}
+          onRemove={() => remove("vaccine")}
+          file={files.vaccine}
+          preview={(file) => preview(file, t("vaccineAlt"))}
+          emptyIcon={<Syringe className="mb-2 text-gray-500" size={32} aria-hidden />}
         />
       </div>
       {error && (

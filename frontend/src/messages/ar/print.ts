@@ -100,6 +100,8 @@ export default {
       validUntil: "إلى غاية {to}",
       validUntilHead: "انتهاء الجواز",
       phone: "الهاتف",
+      relative: "قريب للاتصال به",
+      profession: "المهنة",
       address: "العنوان",
       travellers: "المعتمرون:",
       trip: "الرحلة:",

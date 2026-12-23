@@ -81,6 +81,7 @@ export function CustomerTable({
                         {t.rich("expires", { value: c.passportExpiry || "—", v: (chunks) => <span dir="ltr">{chunks}</span> })}
                         {passport === "expired" && ` ${t("expired")}`}
                       </p>
+                      {c.passportRenewing && <p className="font-bold text-orange-700">{t("renewing")}</p>}
                     </>
                   )}
                 </CardCell>

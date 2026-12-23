@@ -14,6 +14,7 @@ import { DOCUMENT_NUMBER_PATTERN, normalizeDocumentNumber } from '../common/vali
 const CUSTOMER_FILES = {
   photoFile: { select: FILE_SUMMARY },
   passportFile: { select: FILE_SUMMARY },
+  meningitisFile: { select: FILE_SUMMARY },
 } as const;
 
 /**
@@ -92,11 +93,20 @@ export class CustomersService {
     await this.refuseDuplicates(agencyId, dto, null);
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, null);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, null);
+    const vaccine = await this.filesService.prepareLink(agencyId, 'customer_vaccine', dto.meningitisFileId, null);
     return this.duplicateSafe(agencyId, dto, null, () =>
       this.prisma.customer.create({
         // branchId records the creating user's branch (information only:
         // customers are shared agency-wide).
-        data: { ...this.toData(dto), name: dto.name, agencyId, branchId, photoFileId: photo.value, passportFileId: passport.value },
+        data: {
+          ...this.toData(dto),
+          name: dto.name,
+          agencyId,
+          branchId,
+          photoFileId: photo.value,
+          passportFileId: passport.value,
+          meningitisFileId: vaccine.value,
+        },
         include: CUSTOMER_FILES,
       }),
     );
@@ -217,18 +227,25 @@ export class CustomersService {
   }
 
   async update(id: string, dto: UpdateCustomerDto, agencyId: string) {
-    const existing = await this.findFiles(id, agencyId);
+    const existing = await this.findStored(id, agencyId);
     await this.refuseDuplicates(agencyId, dto, id);
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, existing.photoFileId);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, existing.passportFileId);
+    const vaccine = await this.filesService.prepareLink(agencyId, 'customer_vaccine', dto.meningitisFileId, existing.meningitisFileId);
     const customer = await this.duplicateSafe(agencyId, dto, id, () =>
       this.prisma.customer.update({
         where: { id },
-        data: { ...this.toData(dto), name: dto.name, photoFileId: photo.value, passportFileId: passport.value },
+        data: {
+          ...this.toData(dto, existing.passportRenewing),
+          name: dto.name,
+          photoFileId: photo.value,
+          passportFileId: passport.value,
+          meningitisFileId: vaccine.value,
+        },
         include: CUSTOMER_FILES,
       }),
     );
-    await this.filesService.discard([photo.replaced, passport.replaced]);
+    await this.filesService.discard([photo.replaced, passport.replaced, vaccine.replaced]);
     return customer;
   }
 
@@ -238,7 +255,7 @@ export class CustomersService {
    * their customer (decided in step 14).
    */
   async remove(id: string, agencyId: string) {
-    const existing = await this.findFiles(id, agencyId);
+    const existing = await this.findStored(id, agencyId);
     const history = await this.prisma.customer.findUnique({
       where: { id },
       select: { _count: { select: { generalBookings: true, financeTransactions: true, pilgrims: true, umrahBookings: true } } },
@@ -253,8 +270,8 @@ export class CustomersService {
       );
     }
     const deleted = await this.prisma.customer.delete({ where: { id } });
-    // Passport scans are personal data: they go with the customer.
-    await this.filesService.discard([existing.photoFileId, existing.passportFileId]);
+    // Passport and vaccine scans are personal data: they go with the customer.
+    await this.filesService.discard([existing.photoFileId, existing.passportFileId, existing.meningitisFileId]);
     return deleted;
   }
 
@@ -285,11 +302,11 @@ export class CustomersService {
     }
   }
 
-  /** The customer's file links; 404 if it is not in this agency (also for other agencies' ids). */
-  private async findFiles(id: string, agencyId: string) {
+  /** What a change starts from: file links and the renewal mark. 404 if not in this agency (also for other agencies' ids). */
+  private async findStored(id: string, agencyId: string) {
     const found = await this.prisma.customer.findFirst({
       where: { id, agencyId },
-      select: { photoFileId: true, passportFileId: true },
+      select: { photoFileId: true, passportFileId: true, meningitisFileId: true, passportRenewing: true },
     });
     if (!found) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
     return found;
@@ -299,21 +316,31 @@ export class CustomersService {
    * Maps a validated DTO to Prisma data. Every column is listed explicitly,
    * so a field added to the DTO by mistake can never reach the database.
    * `undefined` values are ignored by Prisma (field left unchanged).
+   * `wasRenewing`: the passport's renewal mark before this change.
    */
-  private toData(dto: UpdateCustomerDto) {
+  private toData(dto: UpdateCustomerDto, wasRenewing = false) {
+    const renewing = dto.passportRenewing ?? wasRenewing;
     return {
       nameLatin: dto.nameLatin,
       firstName: dto.firstName,
       lastName: dto.lastName,
       firstNameLatin: dto.firstNameLatin,
       lastNameLatin: dto.lastNameLatin,
+      fatherName: dto.fatherName,
+      fatherNameLatin: dto.fatherNameLatin,
+      grandfatherName: dto.grandfatherName,
+      grandfatherNameLatin: dto.grandfatherNameLatin,
+      profession: dto.profession,
       phone: dto.phone,
       whatsapp: dto.whatsapp,
       email: dto.email,
+      contactName: dto.contactName,
+      contactPhone: dto.contactPhone,
       type: dto.type,
       tags: dto.tags,
       gender: dto.gender,
       address: dto.address,
+      commune: dto.commune,
       wilaya: dto.wilaya,
       bloodType: dto.bloodType,
       nationality: dto.nationality,
@@ -323,8 +350,13 @@ export class CustomersService {
       passport: dto.passport,
       passportIssue: dateOnly(dto.passportIssue),
       passportExpiry: dateOnly(dto.passportExpiry),
+      passportRenewing: dto.passportRenewing,
+      // The day the new passport is expected goes with the mark.
+      passportExpected: renewing ? dateOnly(dto.passportExpected) : null,
       mahramName: dto.mahramName,
       mahramRelation: dto.mahramRelation,
+      meningitisDate: dateOnly(dto.meningitisDate),
+      meningitisType: dto.meningitisType,
       healthIssues: dto.healthIssues,
       notes: dto.notes,
       familyId: dto.familyId,

@@ -79,10 +79,16 @@ test("titles: French, Arabic and our own export", () => {
   assert.deepEqual(guessMapping(french), [
     "firstName", "lastName", "firstNameLatin", "lastNameLatin", null, "passport", "passportExpiry", "nin", "phone", "email", "dateOfBirth", "nationality", "bloodType", "healthIssues",
   ]);
-  // One column for the whole name; a parent's name is nobody's name.
+  const family = ["Prénom du père en arabe", "Prénom du père en latin", "Prénom du grand-père en arabe", "Prénom du grand-père en latin", "Profession", "Commune", "Vaccin méningite"];
+  assert.deepEqual(guessMapping(family), ["fatherName", "fatherNameLatin", "grandfatherName", "grandfatherNameLatin", "profession", "commune", "meningitisDate"]);
+  assert.deepEqual(guessMapping(["اسم الأب", "اسم الأب باللاتينية", "اسم الجد", "اسم الجد باللاتينية", "المهنة", "البلدية", "لقاح السحايا"]), [
+    "fatherName", "fatherNameLatin", "grandfatherName", "grandfatherNameLatin", "profession", "commune", "meningitisDate",
+  ]);
+  assert.deepEqual(guessMapping(["Tél", "Téléphone d'urgence", "Commune de naissance"]), ["phone", "contactPhone", "placeOfBirth"]);
+  // One column for the whole name; the mother's name is not asked for.
   assert.deepEqual(guessMapping(["Nom", "Passeport"]), ["name", "passport"]);
   assert.deepEqual(guessMapping(["الاسم", "رقم الجواز"]), ["name", "passport"]);
-  assert.deepEqual(guessMapping(["Nom complet", "Nom du père", "Prénom de la mère"]), ["name", null, null]);
+  assert.deepEqual(guessMapping(["Nom complet", "Nom du père", "Prénom de la mère"]), ["name", "fatherNameLatin", null]);
   // The same title twice: only the first is used.
   assert.deepEqual(guessMapping(["Passeport", "Passeport"]), ["passport", null]);
   assert.equal(findTitles([["a", "b"], ["1", "2"]]), -1);
@@ -112,6 +118,17 @@ test("an Excel file with a title line, empty lines, mixed alphabets and damaged 
   assert.equal(isComplete(mohamed), false);
   assert.equal(isComplete(withoutBadValues(mohamed)), true);
   assert.equal(hasName(noName.values), true);
+});
+
+test("the pilgrim's papers: a father's name in either alphabet, a vaccine date, a relative's phone", () => {
+  const [line, other] = readLines(
+    [["Nom", "Nom du père", "Date du vaccin", "Tél. d'urgence"], ["BENALI", "محمد", "01/10/2026", 550112233], ["SAIDI", "MOHAMED", "01/10/2030", "néant"]],
+    0, ["name", "fatherNameLatin", "meningitisDate", "contactPhone"], "DZ", TODAY,
+  );
+  assert.deepEqual([line.values.fatherName, line.values.fatherNameLatin], ["محمد", ""]);
+  assert.deepEqual([line.values.meningitisDate, line.values.contactPhone], ["2026-10-01", "0550112233"]);
+  assert.equal(other.values.fatherNameLatin, "MOHAMED");
+  assert.deepEqual([other.problems.meningitisDate.kind, other.problems.contactPhone.kind], ["dateRange", "phone"]);
 });
 
 test("a corrected value is checked again", () => {

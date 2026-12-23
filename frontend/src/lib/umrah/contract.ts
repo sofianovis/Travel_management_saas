@@ -19,6 +19,8 @@ export const contractAmounts = ({ total, paidAmount, remaining, cancellationFees
   remaining,
 });
 
-/** "12 rue Didouche - Alger": an address with its wilaya, or whichever is known. */
-export const fullAddress = ({ address, wilaya }: { address: string | null; wilaya: string | null }) =>
-  [address, address && wilaya && address.includes(wilaya) ? null : wilaya].filter(Boolean).join(" - ");
+type Address = { address: string | null; commune: string | null; wilaya: string | null };
+
+/** "12 rue Didouche - Bab Ezzouar - Alger": whichever parts are known, each written once. */
+export const fullAddress = ({ address, commune, wilaya }: Address) =>
+  [commune, wilaya].reduce<string>((text, part) => (!part || text.includes(part) ? text : [text, part].filter(Boolean).join(" - ")), address ?? "");

@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BLOOD_TYPES, GENDERS } from "@/lib/api/values";
 import { isolated } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
-import { DATE_FIELDS, type ImportField } from "@/lib/import/fields";
+import { DATE_FIELDS, PHONE_FIELDS, type ImportField } from "@/lib/import/fields";
 import { withoutProblem } from "@/lib/import/lines";
 import { edited, type DraftLine } from "@/lib/import/review";
 
@@ -31,7 +31,16 @@ const FORM_LABEL = {
   whatsapp: "whatsapp",
   email: "email",
   address: "address",
+  commune: "commune",
   wilaya: "wilaya",
+  fatherName: "fatherName",
+  fatherNameLatin: "fatherNameLatin",
+  grandfatherName: "grandfatherName",
+  grandfatherNameLatin: "grandfatherNameLatin",
+  profession: "profession",
+  contactName: "contactName",
+  contactPhone: "contactPhone",
+  meningitisDate: "meningitisDate",
   bloodType: "blood",
   healthIssues: "healthIssues",
   notes: "notes",
@@ -45,7 +54,18 @@ export function useFieldLabel() {
 }
 
 /** Written left to right in both languages. */
-const LTR: readonly ImportField[] = ["nameLatin", "firstNameLatin", "lastNameLatin", "passport", "nin", "phone", "whatsapp", "email"];
+const LTR: readonly ImportField[] = [
+  "nameLatin",
+  "firstNameLatin",
+  "lastNameLatin",
+  "fatherNameLatin",
+  "grandfatherNameLatin",
+  "passport",
+  "nin",
+  "email",
+  ...PHONE_FIELDS,
+];
+const isPhone = (field: ImportField) => (PHONE_FIELDS as readonly ImportField[]).includes(field);
 
 /** Radix selects cannot hold "". */
 const NONE = "none";
@@ -107,7 +127,7 @@ export function LineField<L extends DraftLine>({
           {...described}
           type={DATE_FIELDS.includes(field) ? "date" : "text"}
           dir={DATE_FIELDS.includes(field) ? undefined : LTR.includes(field) ? "ltr" : "auto"}
-          inputMode={field === "phone" || field === "whatsapp" ? "tel" : undefined}
+          inputMode={isPhone(field) ? "tel" : undefined}
           autoComplete="off"
           value={value}
           onChange={(e) => set(e.target.value)}

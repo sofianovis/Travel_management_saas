@@ -1,8 +1,8 @@
 import { z } from "zod";
 import type { Customer } from "@/lib/api/types";
-import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
+import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS, MENINGITIS_TYPES } from "@/lib/api/values";
 import { tr } from "../i18n/browser";
-import { optionalDate, optionalEmail, optionalPhone, optionalText, requiredPhone, requiredText } from "./fields";
+import { optionalDate, optionalEmail, optionalPastDate, optionalPhone, optionalText, requiredPhone, requiredText } from "./fields";
 
 /**
  * Tags the agency uses on customers, stored as they are and shown through
@@ -42,6 +42,7 @@ export const customerSchema = z.object({
   whatsapp: optionalPhone,
   email: optionalEmail,
   address: optionalText(300),
+  commune: optionalText(100),
   wilaya: optionalText(100),
   dateOfBirth: optionalDate,
   placeOfBirth: optionalText(100),
@@ -50,6 +51,17 @@ export const customerSchema = z.object({
   passport: optionalText(30),
   passportIssue: optionalDate,
   passportExpiry: optionalDate,
+  passportRenewing: z.boolean(),
+  passportExpected: optionalDate,
+  fatherName: optionalText(100),
+  fatherNameLatin: optionalText(100),
+  grandfatherName: optionalText(100),
+  grandfatherNameLatin: optionalText(100),
+  profession: optionalText(100),
+  contactName: optionalText(200),
+  contactPhone: optionalPhone,
+  meningitisDate: optionalPastDate,
+  meningitisType: z.union([z.enum(MENINGITIS_TYPES), z.literal("")]),
   mahramName: optionalText(200),
   mahramRelation: optionalText(50),
   bloodType: z.union([z.enum(BLOOD_TYPES), z.literal("")]),
@@ -58,6 +70,7 @@ export const customerSchema = z.object({
   tags: z.array(z.string()),
   photoFileId: z.string(),
   passportFileId: z.string(),
+  meningitisFileId: z.string(),
   followUps: z.array(followUp).max(200),
 });
 
@@ -74,6 +87,7 @@ export const emptyCustomer: CustomerFormValues = {
   whatsapp: "",
   email: "",
   address: "",
+  commune: "",
   wilaya: "",
   dateOfBirth: "",
   placeOfBirth: "",
@@ -83,6 +97,17 @@ export const emptyCustomer: CustomerFormValues = {
   passport: "",
   passportIssue: "",
   passportExpiry: "",
+  passportRenewing: false,
+  passportExpected: "",
+  fatherName: "",
+  fatherNameLatin: "",
+  grandfatherName: "",
+  grandfatherNameLatin: "",
+  profession: "",
+  contactName: "",
+  contactPhone: "",
+  meningitisDate: "",
+  meningitisType: "",
   mahramName: "",
   mahramRelation: "",
   bloodType: "",
@@ -91,6 +116,7 @@ export const emptyCustomer: CustomerFormValues = {
   tags: [],
   photoFileId: "",
   passportFileId: "",
+  meningitisFileId: "",
   followUps: [],
 };
 
@@ -115,6 +141,7 @@ export function toCustomerFormValues(customer: Customer): CustomerFormValues {
     whatsapp: customer.whatsapp ?? "",
     email: customer.email ?? "",
     address: customer.address ?? "",
+    commune: customer.commune ?? "",
     wilaya: customer.wilaya ?? "",
     dateOfBirth: customer.dateOfBirth ?? "",
     placeOfBirth: customer.placeOfBirth ?? "",
@@ -123,6 +150,17 @@ export function toCustomerFormValues(customer: Customer): CustomerFormValues {
     passport: customer.passport ?? "",
     passportIssue: customer.passportIssue ?? "",
     passportExpiry: customer.passportExpiry ?? "",
+    passportRenewing: customer.passportRenewing,
+    passportExpected: customer.passportExpected ?? "",
+    fatherName: customer.fatherName ?? "",
+    fatherNameLatin: customer.fatherNameLatin ?? "",
+    grandfatherName: customer.grandfatherName ?? "",
+    grandfatherNameLatin: customer.grandfatherNameLatin ?? "",
+    profession: customer.profession ?? "",
+    contactName: customer.contactName ?? "",
+    contactPhone: customer.contactPhone ?? "",
+    meningitisDate: customer.meningitisDate ?? "",
+    meningitisType: customer.meningitisType ?? "",
     mahramName: customer.mahramName ?? "",
     mahramRelation: customer.mahramRelation ?? "",
     bloodType: customer.bloodType ?? "",
@@ -131,6 +169,7 @@ export function toCustomerFormValues(customer: Customer): CustomerFormValues {
     tags: customer.tags ?? [],
     photoFileId: customer.photoFileId ?? "",
     passportFileId: customer.passportFileId ?? "",
+    meningitisFileId: customer.meningitisFileId ?? "",
     followUps: customer.followUps ?? [],
   };
 }

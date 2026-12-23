@@ -1,7 +1,7 @@
 import { BLOOD_TYPES } from "../api/values.ts";
 import { businessToday } from "../format.ts";
 import { PHONE_PATTERN } from "../forms/rules.ts";
-import { DATE_FIELDS, MAX_LENGTHS, type CellProblem, type ImportField, type ProblemKind } from "./fields.ts";
+import { DATE_FIELDS, MAX_LENGTHS, PHONE_FIELDS, type CellProblem, type ImportField, type ProblemKind } from "./fields.ts";
 
 /** What a spreadsheet cell holds. Dates come from cells formatted as dates, at 00:00 UTC. */
 export type Cell = string | number | boolean | Date | null | undefined;
@@ -143,7 +143,10 @@ function phoneOf(text: string): string {
   return text;
 }
 
-function readPhone(field: "phone" | "whatsapp", cell: Cell): ReadCell {
+type PhoneField = (typeof PHONE_FIELDS)[number];
+const isPhone = (field: ImportField): field is PhoneField => (PHONE_FIELDS as readonly ImportField[]).includes(field);
+
+function readPhone(field: PhoneField, cell: Cell): ReadCell {
   const raw = plainText(String(cell ?? ""));
   // Two numbers in one cell: "0550 11 22 33 / 0661 00 00 00".
   const [first = "", second = ""] = raw
@@ -183,7 +186,7 @@ const ALGERIAN_WORDS = [
 export function problemOf(field: ImportField, value: string, today = businessToday()): ProblemKind | undefined {
   if (value === "") return undefined;
   if (DATE_FIELDS.includes(field)) return outOfRange(field, value, today) ? "dateRange" : undefined;
-  if (field === "phone" || field === "whatsapp") return PHONE_PATTERN.test(value) ? undefined : "phone";
+  if (isPhone(field)) return PHONE_PATTERN.test(value) ? undefined : "phone";
   if (field === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) return "email";
   // "En cours" in the passport column is not a number: at least one digit.
   if ((field === "passport" || field === "nin") && !/^(?=.*\d)[A-Z0-9]+$/.test(cleanDocument(value))) return "document";
@@ -200,7 +203,7 @@ const withProblem = (field: ImportField, value: string, raw: string): ReadCell =
 export function readCell(field: ImportField, cell: Cell, today = businessToday()): ReadCell {
   if (DATE_FIELDS.includes(field)) return readDate(field, cell, today);
   if (field === "passport" || field === "nin") return readDocument(field, cell);
-  if (field === "phone" || field === "whatsapp") return readPhone(field, cell);
+  if (isPhone(field)) return readPhone(field, cell);
 
   const raw = cell instanceof Date ? cell.toISOString().slice(0, 10) : plainText(String(cell ?? ""));
   if (raw === "") return { value: "" };

@@ -20,6 +20,8 @@ const TWINS = [
   ["name", "nameLatin"],
   ["firstName", "firstNameLatin"],
   ["lastName", "lastNameLatin"],
+  ["fatherName", "fatherNameLatin"],
+  ["grandfatherName", "grandfatherNameLatin"],
 ] as const;
 
 /** A column called "Nom" may hold Arabic names, or both alphabets by turns: each name goes to its own field. */

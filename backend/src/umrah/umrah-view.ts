@@ -10,8 +10,15 @@ export const PILGRIM_INCLUDE = {
     select: {
       name: true,
       nameLatin: true,
+      fatherName: true,
+      fatherNameLatin: true,
+      grandfatherName: true,
+      grandfatherNameLatin: true,
+      profession: true,
       phone: true,
       whatsapp: true,
+      contactName: true,
+      contactPhone: true,
       gender: true,
       dateOfBirth: true,
       placeOfBirth: true,
@@ -19,7 +26,12 @@ export const PILGRIM_INCLUDE = {
       passport: true,
       passportIssue: true,
       passportExpiry: true,
+      passportRenewing: true,
+      passportExpected: true,
+      meningitisDate: true,
+      meningitisType: true,
       address: true,
+      commune: true,
       wilaya: true,
     },
   },
@@ -27,7 +39,7 @@ export const PILGRIM_INCLUDE = {
 
 export const BOOKING_INCLUDE = {
   // The payer signs the contract of a booking.
-  customer: { select: { id: true, name: true, nameLatin: true, phone: true, passport: true, address: true, wilaya: true } },
+  customer: { select: { id: true, name: true, nameLatin: true, phone: true, passport: true, address: true, commune: true, wilaya: true } },
   createdBy: { select: { id: true, name: true } },
   package: { select: { departure: true, terms: true } },
   pilgrims: { select: { id: true, price: true } },

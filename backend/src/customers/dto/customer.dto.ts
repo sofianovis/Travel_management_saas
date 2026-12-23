@@ -20,7 +20,9 @@ import {
   OptionalChoice,
   OptionalDate,
   OptionalDocumentNumber,
+  OptionalFlag,
   OptionalId,
+  OptionalPastDate,
   OptionalPhone,
   OptionalRequiredChoice,
   OptionalText,
@@ -36,6 +38,8 @@ import { later } from '../../common/i18n/language.js';
 export const CUSTOMER_TYPES = ['Regular', 'VIP', 'Corporate'] as const;
 export const GENDERS = ['male', 'female'] as const;
 export const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as const;
+/** Kinds of meningitis vaccine: Saudi Arabia accepts the first for 5 years, the second for 3. */
+export const MENINGITIS_TYPES = ['conjugate', 'polysaccharide'] as const;
 
 const MAX_TAGS = 20;
 
@@ -82,6 +86,13 @@ export class CreateCustomerDto {
   @OptionalText(100) firstNameLatin?: string | null;
   @OptionalText(100) lastNameLatin?: string | null;
 
+  // ---- Family names and work, asked for on Umrah files -------------------
+  @OptionalText(100) fatherName?: string | null;
+  @OptionalText(100) fatherNameLatin?: string | null;
+  @OptionalText(100) grandfatherName?: string | null;
+  @OptionalText(100) grandfatherNameLatin?: string | null;
+  @OptionalText(100) profession?: string | null;
+
   // ---- Contacts ----------------------------------------------------------
   @OptionalPhone() phone?: string | null;
   @OptionalPhone() whatsapp?: string | null;
@@ -91,6 +102,10 @@ export class CreateCustomerDto {
   @IsEmail({}, { message: MSG.email })
   @MaxLength(254, { message: MSG.tooLong(254) })
   email?: string | null;
+
+  /** A relative to call about this person during a trip. */
+  @OptionalText(200) contactName?: string | null;
+  @OptionalPhone() contactPhone?: string | null;
 
   // ---- Classification ----------------------------------------------------
   /** Non-nullable column: blank means "keep the current / default value". */
@@ -107,6 +122,7 @@ export class CreateCustomerDto {
   // ---- Demographics ------------------------------------------------------
   @OptionalChoice(GENDERS) gender?: string | null;
   @OptionalText(300) address?: string | null;
+  @OptionalText(100) commune?: string | null;
   @OptionalText(100) wilaya?: string | null;
   @OptionalChoice(BLOOD_TYPES) bloodType?: string | null;
   @OptionalText(50) nationality?: string | null;
@@ -124,12 +140,20 @@ export class CreateCustomerDto {
   @OptionalDocumentNumber(PASSPORT_LABEL, 30) passport?: string | null;
   @OptionalDate() passportIssue?: string | null;
   @OptionalDate() passportExpiry?: string | null;
+  /** A new passport was asked for. */
+  @OptionalFlag() passportRenewing?: boolean;
+  /** When the new one should be there; kept only while `passportRenewing`. */
+  @OptionalDate() passportExpected?: string | null;
 
   // ---- Mahram (required companion for some Hajj/Umrah pilgrims) -----------
   @OptionalText(200) mahramName?: string | null;
   @OptionalText(50) mahramRelation?: string | null;
 
   // ---- Health & notes ----------------------------------------------------
+  /** Vaccine against meningitis (ACWY). */
+  @OptionalPastDate(later('تاريخ التلقيح', 'Date du vaccin')) meningitisDate?: string | null;
+  /** Null when the certificate does not say. */
+  @OptionalChoice(MENINGITIS_TYPES) meningitisType?: string | null;
   @OptionalText(2000) healthIssues?: string | null;
   @OptionalText(5000) notes?: string | null;
 
@@ -140,6 +164,7 @@ export class CreateCustomerDto {
   // ---- Files (uploaded first via POST /files; "" or null removes) ------
   @OptionalId(later('الصورة الشخصية غير صالحة', 'Photo d’identité non valide')) photoFileId?: string | null;
   @OptionalId(later('صورة الجواز غير صالحة', 'Image du passeport non valide')) passportFileId?: string | null;
+  @OptionalId(later('شهادة التلقيح غير صالحة', 'Certificat de vaccination non valide')) meningitisFileId?: string | null;
 
   // ---- Follow-ups --------------------------------------------------------
   @IsOptional()

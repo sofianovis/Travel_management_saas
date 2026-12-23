@@ -18,7 +18,16 @@ export const IMPORT_FIELDS = [
   "whatsapp",
   "email",
   "address",
+  "commune",
   "wilaya",
+  "fatherName",
+  "fatherNameLatin",
+  "grandfatherName",
+  "grandfatherNameLatin",
+  "profession",
+  "contactName",
+  "contactPhone",
+  "meningitisDate",
   "bloodType",
   "healthIssues",
   "notes",
@@ -30,7 +39,8 @@ export type ImportValues = Record<ImportField, string>;
 
 export const emptyValues = () => Object.fromEntries(IMPORT_FIELDS.map((field) => [field, ""])) as ImportValues;
 
-export const DATE_FIELDS: readonly ImportField[] = ["passportIssue", "passportExpiry", "dateOfBirth"];
+export const DATE_FIELDS: readonly ImportField[] = ["passportIssue", "passportExpiry", "dateOfBirth", "meningitisDate"];
+export const PHONE_FIELDS = ["phone", "whatsapp", "contactPhone"] as const satisfies readonly ImportField[];
 
 /** Longest value the API stores (CreateCustomerDto). */
 export const MAX_LENGTHS: Partial<Record<ImportField, number>> = {
@@ -46,7 +56,14 @@ export const MAX_LENGTHS: Partial<Record<ImportField, number>> = {
   nin: 30,
   email: 254,
   address: 300,
+  commune: 100,
   wilaya: 100,
+  fatherName: 100,
+  fatherNameLatin: 100,
+  grandfatherName: 100,
+  grandfatherNameLatin: 100,
+  profession: 100,
+  contactName: 200,
   healthIssues: 2000,
   notes: 5000,
 };
