@@ -3,9 +3,11 @@
 Detailed plan, 2026-12-22. Piece 1 is started: one passport can be read from the
 customer form (step B), and a whole group can be imported from photos or Excel
 (step C). The reading is tested on invented passports only; real photos are still to
-be tested. Its step D is not started. Piece 2 is started: travellers and prices
-(step A), season, hotels and daily programme (step B), then payment terms and
-cancellation steps (step C) are done.
+be tested. Its step D is not started. Piece 2 is built: travellers and prices
+(step A), season, hotels and daily programme (step B), payment terms and
+cancellation steps (step C), then the offer sheet and the contract (step D). It is
+tested on invented programmes only, and the contract's wording still has to be
+compared with a real Umrah contract.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -210,7 +212,7 @@ registered becomes an adult; staff correct the children.
 | A | Travellers and prices: rooms, kinds, seats, beds, costs | done 2026-12-23 |
 | B | Season, hotel stays, programme day by day, what is included | done 2026-12-23 |
 | C | Payment terms and cancellation steps | done 2026-12-23 |
-| D | Offer sheet and contract | to do |
+| D | Offer sheet and contract | done 2026-12-23 |
 
 **Step A: travellers and prices (done 2026-12-23)**
 - **The kind is proposed from the age on the return date,** and staff can change it.
@@ -298,11 +300,43 @@ computer and phone sizes.
   to be given back any more.
 - **Existing programmes and bookings have no terms.** Withdrawals work as before until
   someone writes them.
-- The contract and the offer sheet print the terms in step D.
 
 Checked on invented terms (deposit 30 %, then 10, 30, 50 and 100 % kept), in Arabic
 and French, on computer and phone sizes, as an admin and as an employee. **The real
 terms of an agency are still to be tested.**
+
+**Step D: offer sheet and contract (done 2026-12-23)**
+- **Offer sheet** (tab "Offer", for every employee): one A4 page with the prices,
+  hotels, daily programme, services, deposit and balance date. A long programme is
+  printed smaller to stay on one page, and takes two pages only when the text would
+  become too small to read. What the agency has not written is left out.
+- **Picture for WhatsApp:** the same content, narrower, so it can be read on a phone.
+  A phone opens its share menu; a computer saves the picture. No outside service is
+  used.
+- **Two contracts, as staff prefer** (decision 3d): one for a pilgrim, from the pilgrim
+  list, with their own price and deposit; or one for the whole booking, from the
+  bookings list, with everyone on it, the total, what was paid and what is left. The
+  payer signs the second one.
+- **The contract now has** the pilgrim's sex, place of birth, passport dates, address and
+  phone; the agency's insurance; each hotel with its distance and meals; the daily
+  programme; what is included or not; the deposit; the balance date; the cancellation
+  steps; and the date of signature.
+- **It prints the terms the booking was made with,** not the programme's of today.
+- **One cancellation rule only** (decision 3e): with cancellation steps, the general text
+  of the settings is not printed. Without them it is. With neither, one standard
+  sentence says that the real costs are deducted.
+- **The standard clauses follow the official Hajj contract,** shortened: how long the
+  contract lasts, duties of the pilgrim and of the agency, personal data, disputes.
+  The Hajj model sends disputes to ONPO's committee first; ours only says "amicably,
+  then the courts", because we do not know the rule for the Umrah.
+- **Still missing compared with the Hajj model:** flight numbers (piece 3), a relative's
+  phone number (piece 4), the hotel's class and address, and the travel insurance.
+- **Every printed document** now keeps its margins on all its pages.
+
+Checked on invented programmes (short, normal, and 15 days written in full), in Arabic
+and French, on computer and phone sizes, as an admin and as an employee, and with a
+booking where someone had withdrawn. **Not checked:** on paper, on a real phone, and in
+Safari (iPhone).
 
 ## 3. Flights and guides
 
@@ -382,7 +416,7 @@ Someone whose sex is not filled in is listed first: they cannot be placed.
 
 ## 8. Print centre
 
-**Today:** the traveller list and one contract at a time.
+**Today:** the traveller list, and one contract at a time (a pilgrim's or a booking's).
 
 - One page to print for one pilgrim, a selection or the whole group.
 - **Contract and pilgrim card** on the official models, in Arabic or French.
@@ -441,6 +475,9 @@ computer, and a push only after your yes.
 | 3a | A cancellation percentage: of the price or of what was paid? | **Decided 2026-12-23:** each agency chooses in its settings | 2 |
 | 3b | One of a family withdraws after paying less than the fee: is the rest claimed? | **Decided 2026-12-23:** each agency chooses in its settings | 2 |
 | 3c | A customer pays less than the deposit? | **Decided 2026-12-23:** only an admin or a branch manager may accept | 2 |
+| 3d | One contract per pilgrim, or one per booking? | **Decided 2026-12-23:** both, staff choose | 2 |
+| 3e | Cancellation steps and a general cancellation text: which one is printed? | **Decided 2026-12-23:** only the steps | 2 |
+| 3f | Which payment terms on the offer sheet? | **Decided 2026-12-23:** the deposit and the balance date | 2 |
 | 4 | Can one programme have two different flights? | No: make two programmes. Add it when an agency asks | 3 |
 | 5 | A woman or a minor without a mahram: warn or refuse? | Warn. We found no written rule | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |

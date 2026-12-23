@@ -633,9 +633,13 @@ export interface Pilgrim {
   whatsapp: string | null;
   gender: Gender | null;
   dateOfBirth: DateOnly | null;
+  placeOfBirth: string | null;
   nationality: string | null;
   passport: string | null;
+  passportIssue: DateOnly | null;
   passportExpiry: DateOnly | null;
+  address: string | null;
+  wilaya: string | null;
   visaStatus: VisaStatus;
   visaNumber: string | null;
   kind: PilgrimKind;
@@ -654,7 +658,15 @@ export interface UmrahBooking {
   reference: string;
   packageId: string;
   customerId: string;
-  customer: { id: string; name: string; phone: string | null };
+  customer: {
+    id: string;
+    name: string;
+    nameLatin: string | null;
+    phone: string | null;
+    passport: string | null;
+    address: string | null;
+    wilaya: string | null;
+  };
   /** Pilgrims still on it; 0 when all withdrew. */
   places: number;
   /** The pilgrims' prices plus the cancellation fees. */

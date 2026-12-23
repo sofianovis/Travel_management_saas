@@ -189,6 +189,10 @@ export default {
     noList: "لم يُحدد بعد.",
     edit: "تعديل البرنامج اليومي والخدمات",
     editHotels: "تعديل الفنادق",
+    print: "طباعة العرض",
+    picture: "صورة للواتساب",
+    printHelp: "صفحة واحدة فيها الأسعار والفنادق والبرنامج والخدمات، لعرضها في الوكالة أو إرسالها للعملاء.",
+    printNoPrice: "أدخل سعراً واحداً على الأقل لطباعة العرض أو إرساله.",
     form: {
       title: "البرنامج اليومي والخدمات",
       description: "ما تقدمه للعميل، إضافة إلى الفنادق والأسعار.",
@@ -233,6 +237,8 @@ export default {
     withdrawLabel: "انسحاب من الحجز {reference}",
     whatsapp: "مراسلة {name} على واتساب",
     whatsappTitle: "واتساب",
+    contractLabel: "طباعة عقد الحجز {reference}",
+    contractTitle: "طباعة عقد واحد لكل الحجز",
   },
   message: {
     hello: "مرحباً بك {name}،",

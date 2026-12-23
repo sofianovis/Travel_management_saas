@@ -1,13 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Building2, Check, Edit2, X } from "lucide-react";
+import { Building2, Check, Edit2, ImageDown, Printer, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgreedTerms, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
 import { packageDays } from "@/lib/forms/umrah-offer";
 import { isolated } from "@/lib/format";
+import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useTermsText } from "@/lib/i18n/use-terms-text";
 import { dateOfDay, stayEnd } from "@/lib/umrah/offer";
@@ -15,23 +16,39 @@ import { balanceDate } from "@/lib/umrah/terms";
 
 /**
  * What the customer is offered: hotels, programme by day, services, payment
- * and cancellation terms. The buttons are left out without the 'umrah.manage' right.
+ * and cancellation terms. Everyone can print it or send it as a picture; the
+ * edit buttons are left out without the 'umrah.manage' right.
  */
 export function PackageOffer({
   pkg,
+  onPrint,
   onEditHotels,
   onEditOffer,
   onEditTerms,
 }: {
   pkg: UmrahPackageDetail;
+  onPrint: (picture: boolean) => void;
   onEditHotels?: () => void;
   onEditOffer?: () => void;
   onEditTerms?: () => void;
 }) {
   const t = useTranslations("umrah.offer");
   const terms = useTranslations("umrahTerms");
+  const { rooms, others } = usePriceList()(pkg);
+  const noPrice = rooms.length + others.length === 0;
   return (
     <div className="space-y-8 p-6">
+      <div>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={noPrice} onClick={() => onPrint(false)}>
+            <Printer aria-hidden /> {t("print")}
+          </Button>
+          <Button variant="outline" disabled={noPrice} onClick={() => onPrint(true)}>
+            <ImageDown aria-hidden /> {t("picture")}
+          </Button>
+        </div>
+        <p className="mt-2 text-xs text-muted-foreground">{t(noPrice ? "printNoPrice" : "printHelp")}</p>
+      </div>
       <Block title={t("hotels")} action={onEditHotels && <EditButton onClick={onEditHotels}>{t("editHotels")}</EditButton>}>
         {pkg.stays.length === 0 ? (
           <Empty>{t("noHotels")}</Empty>

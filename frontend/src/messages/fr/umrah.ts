@@ -191,6 +191,10 @@ export default {
     noList: "Pas encore indiqué.",
     edit: "Modifier le programme et les services",
     editHotels: "Modifier les hôtels",
+    print: "Imprimer l’offre",
+    picture: "Image pour WhatsApp",
+    printHelp: "Une page avec les prix, les hôtels, le programme et les services, à montrer à l’agence ou à envoyer aux clients.",
+    printNoPrice: "Saisissez au moins un prix pour imprimer ou envoyer l’offre.",
     form: {
       title: "Programme jour par jour et services",
       description: "Ce que vous proposez au client, en plus des hôtels et des prix.",
@@ -235,6 +239,8 @@ export default {
     withdrawLabel: "Désistement sur la réservation {reference}",
     whatsapp: "Écrire à {name} sur WhatsApp",
     whatsappTitle: "WhatsApp",
+    contractLabel: "Imprimer le contrat de la réservation {reference}",
+    contractTitle: "Imprimer un seul contrat pour la réservation",
   },
   message: {
     hello: "Bonjour {name},",

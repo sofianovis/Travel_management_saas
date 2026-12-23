@@ -12,13 +12,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/api/client";
 import { useUmrahPackage } from "@/lib/api/queries";
-import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
+import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { tr } from "@/lib/i18n/browser";
 import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
-import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { Manifest } from "./Manifest";
 import { OfferFormDialog } from "./OfferFormDialog";
@@ -29,8 +28,8 @@ import { Occupancy, PackageStatusBadge } from "./PackageTable";
 import { RoomList } from "./RoomList";
 import { TermsFormDialog } from "./TermsFormDialog";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
-import { UmrahPrint, type PrintJob } from "./UmrahPrint";
 import { WithdrawDialog } from "./WithdrawDialog";
+import { UmrahPrint, type PrintJob } from "./print/UmrahPrint";
 import { UMRAH_KEYS, exportManifestCsv, groupPhones, packageFinance } from "./umrah-utils";
 
 /** One package: its money, offer, bookings, manifest and rooms. */
@@ -101,6 +100,11 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const empty = pkg.pilgrims.length === 0;
   // A full programme still takes infants: the booking window says so.
   const blocked = pkg.status !== "open" ? umrah("blocked.closed") : null;
+
+  const printPilgrimContract = (pilgrim: Pilgrim) => {
+    const ofPilgrim = pkg.bookings.find((b) => b.id === pilgrim.bookingId);
+    if (ofPilgrim) setPrinting({ kind: "contract", booking: ofPilgrim, pilgrim });
+  };
 
   return (
     <>
@@ -175,10 +179,15 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             </TabsList>
           </div>
           <TabsContent value="bookings">
-            <PackageBookings pkg={pkg} onPay={setPaying} onWithdraw={setWithdrawing} />
+            <PackageBookings
+              pkg={pkg}
+              onPay={setPaying}
+              onWithdraw={setWithdrawing}
+              onContract={(b) => setPrinting({ kind: "contract", booking: b })}
+            />
           </TabsContent>
           <TabsContent value="manifest">
-            <Manifest pkg={pkg} onContract={(pilgrim) => setPrinting({ kind: "contract", pilgrim })} />
+            <Manifest pkg={pkg} onContract={printPilgrimContract} />
           </TabsContent>
           <TabsContent value="rooms">
             <RoomList pilgrims={pkg.pilgrims} />
@@ -186,6 +195,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
           <TabsContent value="offer">
             <PackageOffer
               pkg={pkg}
+              onPrint={(picture) => setPrinting({ kind: "offer", picture })}
               onEditHotels={manage ? () => setEditing(true) : undefined}
               onEditOffer={manage ? () => setEditingOffer(true) : undefined}
               onEditTerms={manage ? () => setEditingTerms(true) : undefined}
@@ -224,20 +234,14 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
 
 /** What the programme sells, per person: the rooms, then children and infants. */
 function PriceList({ pkg }: { pkg: UmrahPackageDetail }) {
-  const labels = useTranslations("labels");
   const t = useTranslations("umrah.package");
   const money = useMoney();
-  const prices = [
-    ...ROOM_TYPES.map((roomType) => [labels(`roomType.${roomType}`), packagePrice(pkg, { kind: "adult", roomType })] as const),
-    // The room does not change the price of the others.
-    ...PILGRIM_KINDS.filter((kind) => kind !== "adult").map(
-      (kind) => [labels(`pilgrimKind.${kind}`), packagePrice(pkg, { kind, roomType: "quad" })] as const,
-    ),
-  ].filter((entry): entry is readonly [string, number] => entry[1] !== null);
+  const { rooms, others } = usePriceList()(pkg);
+  const prices = [...rooms, ...others];
   if (prices.length === 0) return null;
   return (
     <dl aria-label={t("prices")} className="flex flex-wrap gap-2 text-xs">
-      {prices.map(([label, price]) => (
+      {prices.map(({ label, price }) => (
         <div key={label} className="flex gap-1.5 rounded-lg border bg-muted/50 px-2 py-1">
           <dt className="text-muted-foreground">{label}</dt>
           <dd className="font-bold whitespace-nowrap">{money(price)}</dd>

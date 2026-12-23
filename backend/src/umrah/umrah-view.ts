@@ -4,7 +4,7 @@ import { ZERO } from '../common/money.js';
 import { bookingTotals } from './umrah-rules.js';
 import { balanceDue, bookingTerms, daysLeft, depositFor, withdrawalTerms, type CancellationRules } from './umrah-terms.js';
 
-/** What a manifest line shows; personal details come from the pilgrim's own customer file. */
+/** What a manifest line and a contract show; personal details come from the pilgrim's own customer file. */
 export const PILGRIM_INCLUDE = {
   customer: {
     select: {
@@ -14,15 +14,20 @@ export const PILGRIM_INCLUDE = {
       whatsapp: true,
       gender: true,
       dateOfBirth: true,
+      placeOfBirth: true,
       nationality: true,
       passport: true,
+      passportIssue: true,
       passportExpiry: true,
+      address: true,
+      wilaya: true,
     },
   },
 } as const satisfies Prisma.PilgrimInclude;
 
 export const BOOKING_INCLUDE = {
-  customer: { select: { id: true, name: true, phone: true } },
+  // The payer signs the contract of a booking.
+  customer: { select: { id: true, name: true, nameLatin: true, phone: true, passport: true, address: true, wilaya: true } },
   createdBy: { select: { id: true, name: true } },
   package: { select: { departure: true, terms: true } },
   pilgrims: { select: { id: true, price: true } },

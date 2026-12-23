@@ -117,18 +117,22 @@ export function AmountInWords({ label, amount }: { label: string; amount: number
   );
 }
 
-/** The agency's own terms, under receipts and contracts, as written in Settings (not translated). Nothing when none are written. */
-export function AgencyTerms({ settings }: { settings?: AgencySettings }) {
+/**
+ * The agency's own terms, under receipts and contracts, as written in Settings
+ * (not translated). Nothing when none are written. `cancellation` is false on
+ * a document that carries its own cancellation rules.
+ */
+export function AgencyTerms({ settings, cancellation = true }: { settings?: AgencySettings; cancellation?: boolean }) {
   const t = useTranslations("print.terms");
   const blocks = [
     [t("booking"), settings?.bookingTerms],
-    [t("cancellation"), settings?.cancellationPolicy],
-  ];
+    [t("cancellation"), cancellation && settings?.cancellationPolicy],
+  ] as const;
   return blocks.map(
     ([title, text]) =>
       text && (
         <div key={title} style={{ marginTop: 14, fontSize: 12, lineHeight: 1.8 }}>
-          <p style={{ margin: 0, fontWeight: "bold" }}>{title}</p>
+          <p style={{ margin: 0, fontWeight: "bold", breakAfter: "avoid" }}>{title}</p>
           <p dir="auto" style={{ margin: 0, whiteSpace: "pre-line" }}>
             {text}
           </p>

@@ -233,6 +233,21 @@ describe('the manifest', () => {
     expect((await edit(0, { visaStatus: 'في السفارة' })).status).toBe(400);
   });
 
+  it('gives a contract what it prints about the pilgrim and the payer', async () => {
+    const contract = {
+      name: 'صاحب العقد', nameLatin: 'SAHIB', passport: 'P900', address: '8 حي النصر', wilaya: 'البليدة',
+      gender: 'male', dateOfBirth: '1975-03-12', placeOfBirth: 'البليدة', passportIssue: '2023-05-02', passportExpiry: '2033-05-01',
+    };
+    const trip = await newPackage();
+    const person = await newCustomer(contract.name, contract);
+    await book(trip, person, [person]);
+    const { pilgrims, bookings } = (await api.get(`/umrah/${trip}`, a.token)).json;
+    // Dates without a time, as everywhere.
+    expect(pilgrims[0]).toMatchObject(contract);
+    const { name, nameLatin, passport, address, wilaya } = contract;
+    expect(bookings[0].customer).toMatchObject({ id: person, name, nameLatin, passport, address, wilaya });
+  });
+
   it('a room holds its type and no more people than its beds', async () => {
     expect((await edit(0, { roomNumber: '101' })).status).toBe(200);
     expect((await edit(1, { roomNumber: '101' })).status).toBe(200);

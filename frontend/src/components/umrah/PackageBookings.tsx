@@ -1,7 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
-import { MessageCircle, UserMinus, Wallet } from "lucide-react";
+import { FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Badge } from "@/components/ui/badge";
@@ -19,10 +19,13 @@ export function PackageBookings({
   pkg,
   onPay,
   onWithdraw,
+  onContract,
 }: {
   pkg: UmrahPackageDetail;
   onPay: (booking: UmrahBooking) => void;
   onWithdraw: (booking: UmrahBooking) => void;
+  /** Prints one contract for everyone on the booking. */
+  onContract: (booking: UmrahBooking) => void;
 }) {
   const t = useTranslations("umrah.bookings");
   const terms = useTranslations("umrahTerms.list");
@@ -124,6 +127,16 @@ export function PackageBookings({
                     className="hover:bg-red-50 hover:text-red-600"
                   >
                     <UserMinus aria-hidden /> {t("withdraw")}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => onContract(b)}
+                    disabled={b.places === 0}
+                    aria-label={t("contractLabel", { reference: b.reference })}
+                    title={t("contractTitle")}
+                  >
+                    <FileText aria-hidden />
                   </Button>
                   {whatsapp && (
                     <Button variant="ghost" size="icon-sm" asChild className="hover:bg-green-50 hover:text-green-700">

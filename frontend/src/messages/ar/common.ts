@@ -41,7 +41,10 @@ export default {
     title: "طباعة الوثيقة",
     language: "اختر لغة الوثيقة المطبوعة.",
     popup: "الرجاء السماح بالنوافذ المنبثقة (Pop-ups) لطباعة/تصدير الإيصال",
-    failed: "حدث خطأ أثناء إنشاء ملف PDF",
+    failed: "حدث خطأ أثناء إنشاء الوثيقة",
+    pictureTitle: "إنشاء صورة",
+    pictureLanguage: "اختر لغة الصورة.",
+    pictureSaved: "تم حفظ الصورة في مجلد التنزيلات",
   },
   customerPicker: {
     placeholder: "اكتب الاسم أو الهاتف للبحث...",

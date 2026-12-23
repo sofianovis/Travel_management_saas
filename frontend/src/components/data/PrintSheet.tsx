@@ -7,13 +7,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DIRECTIONS, LANGUAGE_NAMES, LANGUAGES, LOCALES, TIME_ZONE, type Language } from "@/lib/i18n/config";
 import { loadMessages, type Messages } from "@/lib/i18n/messages";
-import { generatePDF } from "@/lib/pdfGenerator";
+import { produceDocument, type PrintOutput } from "@/lib/print-document";
 
 type Translator = ReturnType<typeof createTranslator<Messages>>;
 
 interface PrintSheetProps {
   /** Name offered when saving as PDF; a function when it depends on the document's language. */
   title: string | ((t: Translator) => string);
+  /** Pages by default. */
+  output?: PrintOutput;
   /** False while the document's data is loading. */
   ready: boolean;
   /** Called once printed, or when the user gives up. */
@@ -27,11 +29,11 @@ interface PrintSheetProps {
 
 /**
  * Asks for the document's language (the client's may differ from the
- * user's), then prints the children: renders them off screen in that
- * language and hands them to the print window. Style the children inline,
- * because only the HTML is copied to that window.
+ * user's), then prints the children or makes a picture of them: renders them
+ * off screen in that language and hands them over (lib/print-document.ts).
+ * Style the children inline, because only their HTML is copied.
  */
-export function PrintSheet({ title, ready, onDone, children }: PrintSheetProps) {
+export function PrintSheet({ title, output = "pages", ready, onDone, children }: PrintSheetProps) {
   const t = useTranslations("common.print");
   const locale = useLocale();
   const [asking, setAsking] = useState(true);
@@ -52,8 +54,8 @@ export function PrintSheet({ title, ready, onDone, children }: PrintSheetProps) 
       <Dialog open={asking} onOpenChange={(open) => !open && onDone()}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>{t("language")}</DialogDescription>
+            <DialogTitle>{t(output === "picture" ? "pictureTitle" : "title")}</DialogTitle>
+            <DialogDescription>{t(output === "picture" ? "pictureLanguage" : "language")}</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             {LANGUAGES.map((language) => {
@@ -79,6 +81,7 @@ export function PrintSheet({ title, ready, onDone, children }: PrintSheetProps) 
         <IntlProvider locale={LOCALES[texts.language]} messages={texts.messages} timeZone={TIME_ZONE}>
           <PrintedPage
             language={texts.language}
+            output={output}
             title={typeof title === "string" ? title : title(createTranslator({ locale: LOCALES[texts.language], messages: texts.messages }))}
             onDone={onDone}
           >
@@ -91,11 +94,24 @@ export function PrintSheet({ title, ready, onDone, children }: PrintSheetProps) 
 }
 
 /** Mounted once everything is there, so nothing prints half filled. */
-function PrintedPage({ language, title, onDone, children }: { language: Language; title: string; onDone: () => void; children: ReactNode }) {
+function PrintedPage({
+  language,
+  title,
+  output,
+  onDone,
+  children,
+}: {
+  language: Language;
+  title: string;
+  output: PrintOutput;
+  onDone: () => void;
+  children: ReactNode;
+}) {
   const id = useId();
 
   const print = useEffectEvent(async () => {
-    await generatePDF(id, title);
+    const page = document.getElementById(id);
+    if (page) await produceDocument(page, title, output);
     onDone();
   });
   useEffect(() => {

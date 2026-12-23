@@ -42,7 +42,10 @@ export default {
     title: "Imprimer le document",
     language: "Choisissez la langue du document imprimé.",
     popup: "Autorisez les fenêtres contextuelles (pop-ups) pour imprimer ou exporter le document",
-    failed: "Une erreur est survenue pendant la création du PDF",
+    failed: "Une erreur est survenue pendant la création du document",
+    pictureTitle: "Créer une image",
+    pictureLanguage: "Choisissez la langue de l’image.",
+    pictureSaved: "Image enregistrée dans vos téléchargements",
   },
   customerPicker: {
     placeholder: "Tapez un nom ou un téléphone…",
