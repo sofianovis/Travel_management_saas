@@ -7,6 +7,7 @@ import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { stayEnd } from "@/lib/umrah/offer";
+import { FlightTable } from "./FlightTable";
 import { CELL, CENTER, dateTime, HEAD, pairRows, PairTable, PersonName, Signatures, TABLE, type PairRow, type SheetProps } from "./parts";
 
 /** The hotel stays, two per line of a PairTable: the hotel, with its dates and nights under it. */
@@ -41,13 +42,18 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
     <div style={{ color: "#111", background: "white" }}>
       <Letterhead settings={settings} logo={logo} />
       <h2 style={{ margin: "0 0 15px", fontSize: 18, textAlign: "center" }}>{t("manifest.title", { name: pkg.name })}</h2>
+      {pkg.flight && <FlightTable flight={pkg.flight} writeDate={isolated} />}
       <PairTable
-        rows={[
-          [t("airline"), pkg.flight ?? "—", t("guide"), pkg.guideName ?? "—"],
-          [t("departure"), dateTime(pkg.departure, pkg.departureTime), t("return"), dateTime(pkg.returnDate, pkg.returnTime)],
-          [t("departurePort"), pkg.departurePort ?? "—", t("arrivalPort"), pkg.arrivalPort ?? "—"],
-          ...stayRows(pkg),
-        ]}
+        rows={
+          pkg.flight
+            ? [[t("guide"), pkg.guideName ?? "—", "", ""], ...stayRows(pkg)]
+            : [
+                [t("airline"), pkg.airline ?? "—", t("guide"), pkg.guideName ?? "—"],
+                [t("departure"), dateTime(pkg.departure, pkg.departureTime), t("return"), dateTime(pkg.returnDate, pkg.returnTime)],
+                [t("departurePort"), pkg.departurePort ?? "—", t("arrivalPort"), pkg.arrivalPort ?? "—"],
+                ...stayRows(pkg),
+              ]
+        }
       />
       <table style={TABLE}>
         <thead>

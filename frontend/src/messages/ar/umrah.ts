@@ -16,6 +16,7 @@ export default {
   blocked: {
     closed: "التسجيل غير مفتوح في هذا البرنامج",
     full: "البرنامج ممتلئ",
+    planeFull: "الطائرة ممتلئة",
   },
   closed: "أُغلق التسجيل في {name}. لإعادة فتحه غيّر الحالة من «تعديل».",
   occupancy: "{booked, number} من {capacity, number}",

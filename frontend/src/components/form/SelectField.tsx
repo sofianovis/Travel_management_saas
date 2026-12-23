@@ -18,6 +18,8 @@ export type SelectFieldProps<T extends FieldValues> = {
   placeholder?: string;
   description?: ReactNode;
   className?: string;
+  /** Called once the form holds the new value, for fields that follow this one. */
+  onChange?: (value: string) => void;
 };
 
 /** One labelled select bound to a react-hook-form field, with its validation message. */
@@ -30,6 +32,7 @@ export function SelectField<T extends FieldValues>({
   placeholder,
   description,
   className,
+  onChange,
 }: SelectFieldProps<T>) {
   const id = useId();
 
@@ -43,7 +46,11 @@ export function SelectField<T extends FieldValues>({
           <Select
             name={field.name}
             value={field.value === "" ? (emptyLabel ? NONE : "") : field.value}
-            onValueChange={(value) => field.onChange(value === NONE ? "" : value)}
+            onValueChange={(chosen) => {
+              const value = chosen === NONE ? "" : chosen;
+              field.onChange(value);
+              onChange?.(value);
+            }}
           >
             <SelectTrigger
               id={id}

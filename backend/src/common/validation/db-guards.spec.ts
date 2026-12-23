@@ -16,6 +16,7 @@ import {
   TRIP_DAY,
   VISA_STATUSES,
 } from '../../umrah/dto/umrah.dto.js';
+import { ARRIVAL_DAYS, FLIGHT_DIRECTIONS, FLIGHT_SEATS, MAX_LEGS } from '../../umrah/dto/umrah-flight.dto.js';
 import { SEASONS } from '../../umrah/umrah-season.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
@@ -64,8 +65,15 @@ const EXPECTED: Record<string, readonly string[]> = {
   // Phase 2, piece 2, step C.
   AgencySettings_cancellationBase_check: CANCELLATION_BASES,
   AgencySettings_cancellationClaim_check: CANCELLATION_CLAIMS,
+  // Phase 2, piece 3, step A.
+  UmrahFlightLeg_direction_check: FLIGHT_DIRECTIONS,
 };
-const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
+const TIME_CHECKS = [
+  'UmrahPackage_departureTime_check',
+  'UmrahPackage_returnTime_check',
+  'UmrahFlightLeg_departureTime_check',
+  'UmrahFlightLeg_arrivalTime_check',
+];
 /** Passport and national numbers, stored clean (phase 1, piece 2). */
 const DOCUMENT_CHECKS = ['Customer_passport_check', 'Customer_nin_check'];
 /** Numbers between two limits, by constraint: `Table_column_check`. */
@@ -75,6 +83,10 @@ const RANGES: Record<string, { min: number; max: number }> = {
   UmrahStay_nights_check: STAY_NIGHTS,
   UmrahStay_distance_check: STAY_DISTANCE,
   UmrahDay_day_check: TRIP_DAY,
+  UmrahFlight_seats_check: FLIGHT_SEATS,
+  UmrahFlight_season_check: SEASONS,
+  UmrahFlightLeg_position_check: { min: 0, max: MAX_LEGS - 1 },
+  UmrahFlightLeg_arrivalDays_check: ARRIVAL_DAYS,
 };
 /** Rules that are not a list of values: e2e covers them. */
 const OTHER_CHECKS = [

@@ -77,6 +77,7 @@ export default {
     return: "Retour",
     departurePort: "Aéroport de départ",
     arrivalPort: "Aéroport d’arrivée",
+    flights: { direction: "Sens", plane: "Vol", departs: "Départ", lands: "Arrivée" },
     hotels: "Hôtels",
     hotelIn: "Hôtel ({city})",
     stayDates: "{from} → {to}",

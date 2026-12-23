@@ -86,6 +86,8 @@ export default {
     packagePricesEdited: "Prix de programme modifiés",
     packageTermsEdited: "Conditions de programme modifiées",
     packageDeleted: "Programme supprimé",
+    flightEdited: "Vol modifié",
+    flightDeleted: "Vol supprimé",
     umrahBooked: "Réservation Omra",
     pilgrimWithdrawn: "Désistement",
     pilgrimPriceEdited: "Prix d’un pèlerin modifié",

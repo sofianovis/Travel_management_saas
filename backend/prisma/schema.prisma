@@ -25,6 +25,7 @@ model Agency {
   settings            AgencySettings?
   customers           Customer[]
   umrahPackages       UmrahPackage[]
+  umrahFlights        UmrahFlight[]
   umrahBookings       UmrahBooking[]
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]
@@ -314,9 +315,15 @@ model UmrahPackage {
   branchId String?
   branch   Branch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
-  name          String
-  status        String    @default("draft") // draft, open, closed, completed
-  flight        String?
+  name   String
+  status String @default("draft") // draft, open, closed, completed
+
+  /// The flight it travels on (phase 2, piece 3). The trip below is then copied
+  /// from it on every change; without a flight, staff type it.
+  flightId String?
+  flight   UmrahFlight? @relation(fields: [flightId], references: [id], onDelete: NoAction)
+
+  airline       String?
   departure     DateTime? @db.Date
   departureTime String?
   departurePort String?
@@ -370,6 +377,51 @@ model UmrahPackage {
   @@index([agencyId, branchId])
   @@index([agencyId, departure])
   @@index([agencyId, season])
+  @@index([flightId])
+}
+
+/// A flight there and back, entered once (phase 2, piece 3, step A). Several
+/// programmes can travel on it: their seats are counted together.
+model UmrahFlight {
+  id       String @id @default(uuid())
+  agencyId String
+  agency   Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+
+  seats Int? // bought from the airline; null: not counted
+  notes String?
+
+  // Copied from the legs, to sort and filter: the day the group leaves, the day
+  // it leaves Saudi Arabia, and the season of the departure.
+  departure  DateTime @db.Date
+  returnDate DateTime @db.Date
+  season     Int
+
+  legs     UmrahFlightLeg[]
+  packages UmrahPackage[]
+
+  @@index([agencyId, season])
+  @@index([agencyId, departure])
+}
+
+/// One plane of a flight: a direct flight has one each way, and each stop adds one.
+model UmrahFlightLeg {
+  flightId String
+  flight   UmrahFlight @relation(fields: [flightId], references: [id], onDelete: Cascade)
+
+  direction String // outbound, return
+  position  Int // order in its direction, from 0
+
+  airline       String?
+  number        String? // "AH 5480"
+  origin        String
+  destination   String
+  /// Dates and times are those of each airport.
+  date          DateTime @db.Date
+  departureTime String?
+  arrivalTime   String?
+  arrivalDays   Int      @default(0) // days after `date`: 1 for a night flight
+
+  @@id([flightId, direction, position])
 }
 
 /// One hotel stay of a package, in the order of the trip. Everything but the

@@ -2,13 +2,15 @@ import type { CSSProperties, ReactNode } from "react";
 import { Check, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Letterhead } from "@/components/data/AgencyPrint";
-import type { AgencySettings, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
+import type { AgencySettings, FlightLeg, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
 import { businessToday, isolated } from "@/lib/format";
+import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useLongDate } from "@/lib/i18n/use-long-date";
 import { useMoney } from "@/lib/i18n/use-money";
 import { usePriceList, type ListedPrice } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useTermsText } from "@/lib/i18n/use-terms-text";
+import { FLIGHT_DIRECTIONS } from "@/lib/umrah/flight";
 import { dateOfDay, stayEnd, tripDays } from "@/lib/umrah/offer";
 import { balanceDate } from "@/lib/umrah/terms";
 import type { SheetProps } from "./parts";
@@ -19,13 +21,14 @@ const LINE = "1px solid #d1d5db";
 const GREY: CSSProperties = { color: "#4b5563" };
 
 /**
- * One page for customers: prices, hotels, programme by day, services and how
+ * One page for customers: prices, flight, hotels, programme by day, services and how
  * to pay (phase 2, piece 2, step D). Shown in the agency on paper, or sent as
  * a picture. What the agency has not written yet is left out.
  */
 export function OfferSheet({ pkg, settings, logo }: SheetProps) {
   const t = useTranslations("print.umrah.offer");
   const umrah = useTranslations("umrah");
+  const flights = useTranslations("umrahFlights");
   return (
     <div style={{ color: "#111827", background: "white", fontSize: 13, lineHeight: 1.5 }}>
       <Letterhead settings={settings} logo={logo}>
@@ -34,6 +37,15 @@ export function OfferSheet({ pkg, settings, logo }: SheetProps) {
       </Letterhead>
       <Trip pkg={pkg} />
       <Prices pkg={pkg} settings={settings} />
+      {pkg.flight && (
+        <Block title={flights("programme.title")}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
+            {FLIGHT_DIRECTIONS.map((direction) => (
+              <Planes key={direction} title={flights(`direction.${direction}`)} legs={pkg.flight?.[direction] ?? []} />
+            ))}
+          </div>
+        </Block>
+      )}
       {pkg.stays.length > 0 && (
         <Block title={umrah("offer.hotels")}>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
@@ -73,11 +85,12 @@ function Trip({ pkg }: { pkg: UmrahPackageDetail }) {
     departure && returnDate
       ? offer("dates", { from: longDate(departure), to: longDate(returnDate) })
       : departure && t("departure", { date: longDate(departure) });
-  const ports = [pkg.departurePort, pkg.arrivalPort].filter((port): port is string => Boolean(port));
+  // With a flight, the airports are further down with the times.
+  const ports = pkg.flight ? [] : [pkg.departurePort, pkg.arrivalPort].filter((port): port is string => Boolean(port));
   const lines = [
     [dates, days && t("trip", { days })],
     [
-      pkg.flight && isolated(pkg.flight),
+      pkg.airline && isolated(pkg.airline),
       ports.length === 2 ? t("ports", { from: isolated(ports[0]), to: isolated(ports[1]) }) : ports.map(isolated)[0],
     ],
   ].map((parts) => parts.filter(Boolean).join(" · "));
@@ -117,6 +130,24 @@ function PriceRow({ prices }: { prices: ListedPrice[] }) {
         <div key={label} style={{ flex: 1, padding: "8px 4px", textAlign: "center", background: LIGHT, borderRadius: 8 }}>
           <div style={{ fontSize: 12, ...GREY }}>{label}</div>
           <div style={{ fontSize: 15, fontWeight: "bold", color: GREEN, whiteSpace: "nowrap" }}>{money(price)}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The planes of one direction, in words a customer reads: full airport names, long dates. */
+function Planes({ title, legs }: { title: string; legs: FlightLeg[] }) {
+  const longDate = useLongDate();
+  const { journey, times, plane } = useFlightText();
+  return (
+    <div style={{ flex: "1 1 240px", border: LINE, borderRadius: 8, padding: "8px 12px" }}>
+      <div style={{ fontSize: 12, fontWeight: "bold", color: GREEN }}>{title}</div>
+      {legs.map((leg, index) => (
+        <div key={index} style={{ marginTop: index === 0 ? 0 : 6 }}>
+          <div style={{ fontWeight: "bold" }}>{journey(leg)}</div>
+          <div style={GREY}>{[longDate(leg.date), times(leg)].filter(Boolean).join(" · ")}</div>
+          {plane(leg) && <div style={GREY}>{plane(leg)}</div>}
         </div>
       ))}
     </div>

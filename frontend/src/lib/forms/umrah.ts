@@ -1,7 +1,8 @@
 import { z } from "zod";
-import type { UmrahPackage } from "@/lib/api/types";
+import type { FlightLegs, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_STATUSES, PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
+import { tripOf } from "@/lib/umrah/flight";
 import { stayProblems, type StayDates } from "@/lib/umrah/offer";
 import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
@@ -59,7 +60,9 @@ export const packageSchema = z
     name: requiredText(() => tr("umrah.form.name"), { max: 200 }),
     status: z.enum(PACKAGE_STATUSES),
     guideName: optionalText(200),
-    flight: optionalText(200),
+    /** The flight it travels on; "" when the trip is typed. The trip fields below then hold the flight's (tripFields). */
+    flightId: z.string(),
+    airline: optionalText(200),
     departure: optionalDate,
     departureTime: z.string(),
     departurePort: optionalText(200),
@@ -99,7 +102,8 @@ export const emptyPackage: PackageFormValues = {
   name: "",
   status: "draft",
   guideName: "",
-  flight: "",
+  flightId: "",
+  airline: "",
   departure: "",
   departureTime: "",
   departurePort: "",
@@ -112,6 +116,9 @@ export const emptyPackage: PackageFormValues = {
   ...each(MONEY_FIELDS, () => ""),
 };
 
+/** What choosing a flight writes in the form. */
+export const tripFields = (flight: FlightLegs) => tripOf(flight) satisfies Partial<PackageFormValues>;
+
 /** 0 and null both mean "not set". */
 const amountInput = (value: number | null | undefined) => (value ? String(value) : "");
 
@@ -120,7 +127,8 @@ export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
     name: pkg.name,
     status: pkg.status,
     guideName: pkg.guideName ?? "",
-    flight: pkg.flight ?? "",
+    flightId: pkg.flightId ?? "",
+    airline: pkg.airline ?? "",
     departure: pkg.departure ?? "",
     departureTime: pkg.departureTime ?? "",
     departurePort: pkg.departurePort ?? "",

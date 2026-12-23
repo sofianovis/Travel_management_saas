@@ -15,7 +15,7 @@ export async function serverTranslator() {
   return createTranslator({ locale: LOCALES[language], messages: await loadMessages(language) });
 }
 
-type TitleKey = `shell.nav.${keyof Messages["shell"]["nav"]}` | `common.titles.${keyof Messages["common"]["titles"]}`;
+type TitleKey = `shell.nav.${keyof Messages["shell"]["nav"]}` | `common.titles.${keyof Messages["common"]["titles"]}` | "umrahFlights.title";
 
 /** A page's `generateMetadata`: its browser tab title in the reader's language. */
 export const pageTitle = (key: TitleKey) => async (): Promise<Metadata> => ({ title: (await serverTranslator())(key) });

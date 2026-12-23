@@ -24,6 +24,7 @@ import {
   OptionalAmount,
   OptionalChoice,
   OptionalDate,
+  OptionalId,
   OptionalLines,
   OptionalRequiredChoice,
   OptionalText,
@@ -136,7 +137,10 @@ export class CreatePackageDto {
 
   @OptionalRequiredChoice(PACKAGE_STATUSES) status?: string;
 
-  @OptionalText(200) flight?: string | null;
+  /** The flight it travels on. The trip fields below are then the flight's, and those sent are ignored. */
+  @OptionalId(later('الرحلة الجوية غير صالحة', 'Vol non valide')) flightId?: string | null;
+
+  @OptionalText(200) airline?: string | null;
   @OptionalDate() departure?: string | null;
   @OptionalTime() departureTime?: string | null;
   @OptionalText(200) departurePort?: string | null;
@@ -212,7 +216,7 @@ export class SeasonQueryDto {
 
 /** `GET /umrah`: one page of the agency's packages. */
 export class ListPackagesQueryDto extends PageQueryDto {
-  /** Matches the package, airline, guide, hotels, or a pilgrim or booking on it (case-insensitive). */
+  /** Matches the package, airline, flight number, guide, hotels, or a pilgrim or booking on it (case-insensitive). */
   @IsOptional()
   @TrimToUndefined()
   @IsString({ message: MSG.string })

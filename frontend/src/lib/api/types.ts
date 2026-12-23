@@ -574,13 +574,56 @@ export interface AgreedTerms extends OfferTerms {
   claim: CancellationClaim;
 }
 
+export type FlightDirection = "outbound" | "return";
+
+/** One plane, take-off to landing. Dates and times are those of each airport. */
+export interface FlightLeg {
+  airline: string | null;
+  number: string | null;
+  origin: string;
+  destination: string;
+  date: DateOnly;
+  departureTime: string | null;
+  arrivalTime: string | null;
+  /** Days between the take-off and the landing. */
+  arrivalDays: number;
+}
+/** The planes there and the planes back, each in the order they are taken. */
+export type FlightLegs = Record<FlightDirection, FlightLeg[]>;
+
+/** A flight as a programme on it shows it. */
+export interface ProgrammeFlight extends FlightLegs {
+  id: string;
+  /** Null when the agency does not count them. */
+  seats: number | null;
+  /** By every programme on this flight; infants travel without a seat. */
+  taken: number;
+}
+
+/** A flight as its own page shows it, with the programmes that travel on it. */
+export interface UmrahFlight extends ProgrammeFlight {
+  notes: string | null;
+  departure: DateOnly;
+  returnDate: DateOnly;
+  season: number;
+  programmes: Array<
+    Pick<UmrahPackage, "id" | "name" | "status" | "booked" | "infants"> & {
+      /** The hotel stay that no longer fits the flight's dates, in words. */
+      problem: string | null;
+    }
+  >;
+}
+
 export interface UmrahPackage {
   id: string;
   agencyId: string;
   branchId: string | null;
   name: string;
   status: PackageStatus;
-  flight: string | null;
+  flightId: string | null;
+  /** The airline, dates, times and airports below are then the flight's; without one they are typed. */
+  flight: ProgrammeFlight | null;
+  airline: string | null;
   departure: DateOnly | null;
   departureTime: string | null;
   departurePort: string | null;
@@ -591,6 +634,8 @@ export interface UmrahPackage {
   /** Seats taken; infants travel without one. */
   booked: number;
   infants: number;
+  /** What it can still sell: its own seats, as long as the plane it may share has as many. */
+  freeSeats: number;
   /** Money was recorded on its bookings, even if all was refunded since: it can be closed, not deleted. */
   everPaid: boolean;
   /** Price per person: an adult by room type, the others whatever the room. Null or 0 when it is not sold. */

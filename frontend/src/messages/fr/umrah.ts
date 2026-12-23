@@ -18,6 +18,7 @@ export default {
   blocked: {
     closed: "Les inscriptions ne sont pas ouvertes",
     full: "Programme complet",
+    planeFull: "Avion complet",
   },
   closed: "Inscriptions fermées pour {name}. Pour les rouvrir, changez l’état dans « Modifier ».",
   occupancy: "{booked, number} sur {capacity, number}",

@@ -23,7 +23,7 @@ const B = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 
 /** What the package form sends (empty fields as ""). */
 const packagePayload = {
-  name: 'عمرة رمضان', status: 'open', flight: 'Air Algérie', departure: '2027-02-20', returnDate: '2027-03-06',
+  name: 'عمرة رمضان', status: 'open', airline: 'Air Algérie', departure: '2027-02-20', returnDate: '2027-03-06',
   departurePort: '', arrivalPort: '', departureTime: '', returnTime: '', guideName: '',
   season: 1448, stays: [], capacity: 45, priceQuad: 195000, priceTriple: 220000.5, costFlight: 90000,
 };

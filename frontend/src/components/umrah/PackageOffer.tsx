@@ -1,41 +1,55 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Building2, Check, Edit2, ImageDown, Printer, X } from "lucide-react";
+import Link from "next/link";
+import { Building2, Check, Edit2, ImageDown, PlaneTakeoff, Printer, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { AgreedTerms, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
+import type { AgreedTerms, ProgrammeFlight, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
 import { packageDays } from "@/lib/forms/umrah-offer";
 import { isolated } from "@/lib/format";
 import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useTermsText } from "@/lib/i18n/use-terms-text";
-import { dateOfDay, stayEnd } from "@/lib/umrah/offer";
+import { freeOnFlight } from "@/lib/umrah/flight";
+import { dateOfDay, stayEnd, stayProblems, type StayProblem } from "@/lib/umrah/offer";
+import { proposedSeason } from "@/lib/umrah/season";
 import { balanceDate } from "@/lib/umrah/terms";
+import { FlightSummary } from "./flights/FlightSummary";
+import { flightsHref } from "./umrah-utils";
 
 /**
- * What the customer is offered: hotels, programme by day, services, payment
+ * What the customer is offered: flight, hotels, programme by day, services, payment
  * and cancellation terms. Everyone can print it or send it as a picture; the
  * edit buttons are left out without the 'umrah.manage' right.
  */
 export function PackageOffer({
   pkg,
   onPrint,
-  onEditHotels,
+  onEditTrip,
   onEditOffer,
   onEditTerms,
 }: {
   pkg: UmrahPackageDetail;
   onPrint: (picture: boolean) => void;
-  onEditHotels?: () => void;
+  /** The programme's own window: flight and hotels. */
+  onEditTrip?: () => void;
   onEditOffer?: () => void;
   onEditTerms?: () => void;
 }) {
   const t = useTranslations("umrah.offer");
+  const flights = useTranslations("umrahFlights.programme");
   const terms = useTranslations("umrahTerms");
   const { rooms, others } = usePriceList()(pkg);
   const noPrice = rooms.length + others.length === 0;
+  // The flight can change after the hotels were booked: what no longer fits is said, not refused.
+  const problems = new Map(
+    stayProblems(
+      { departure: pkg.departure ?? "", returnDate: pkg.returnDate ?? "" },
+      pkg.stays.map(({ arrival, nights }) => ({ arrival: arrival ?? "", nights })),
+    ).map(({ index, problem }) => [index, problem]),
+  );
   return (
     <div className="space-y-8 p-6">
       <div>
@@ -49,13 +63,16 @@ export function PackageOffer({
         </div>
         <p className="mt-2 text-xs text-muted-foreground">{t(noPrice ? "printNoPrice" : "printHelp")}</p>
       </div>
-      <Block title={t("hotels")} action={onEditHotels && <EditButton onClick={onEditHotels}>{t("editHotels")}</EditButton>}>
+      <Block title={flights("title")} action={onEditTrip && <EditButton onClick={onEditTrip}>{flights("choose")}</EditButton>}>
+        {pkg.flight ? <Flight pkg={pkg} flight={pkg.flight} /> : <Empty>{flights("none")}</Empty>}
+      </Block>
+      <Block title={t("hotels")} action={onEditTrip && <EditButton onClick={onEditTrip}>{t("editHotels")}</EditButton>}>
         {pkg.stays.length === 0 ? (
           <Empty>{t("noHotels")}</Empty>
         ) : (
           <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {pkg.stays.map((stay) => (
-              <StayCard key={stay.id} stay={stay} />
+            {pkg.stays.map((stay, index) => (
+              <StayCard key={stay.id} stay={stay} problem={problems.get(index)} />
             ))}
           </ol>
         )}
@@ -98,6 +115,26 @@ const EditButton = ({ onClick, children }: { onClick: () => void; children: Reac
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
 
+/** The planes, what is left on them, and whether other programmes sell the same seats. */
+function Flight({ pkg, flight }: { pkg: UmrahPackageDetail; flight: ProgrammeFlight }) {
+  const t = useTranslations("umrahFlights");
+  const left = freeOnFlight(flight);
+  const facts = [left !== null && t("left", { count: left }), flight.taken > pkg.booked && t("programme.shared")].filter(Boolean);
+  return (
+    <div className="rounded-xl border bg-muted/30 p-4">
+      <FlightSummary flight={flight} />
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+        <p className="text-sm text-gray-600">{facts.join(" · ")}</p>
+        <Button variant="link" size="sm" asChild className="px-0">
+          <Link href={flightsHref(proposedSeason(flight.outbound[0].date))}>
+            <PlaneTakeoff aria-hidden /> {t("programme.manage")}
+          </Link>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 function Terms({ terms, departure }: { terms: AgreedTerms; departure: string | null }) {
   const t = useTranslations("umrahTerms");
   const text = useTermsText();
@@ -138,7 +175,7 @@ function Terms({ terms, departure }: { terms: AgreedTerms; departure: string | n
   );
 }
 
-function StayCard({ stay }: { stay: UmrahStay }) {
+function StayCard({ stay, problem }: { stay: UmrahStay; problem?: StayProblem }) {
   const t = useTranslations("umrah");
   const labels = useTranslations("labels");
   const cityOf = useStayCity();
@@ -161,6 +198,11 @@ function StayCard({ stay }: { stay: UmrahStay }) {
           {fact}
         </p>
       ))}
+      {problem && (
+        <p className="mt-2 flex items-center gap-1.5 text-xs font-bold text-amber-800">
+          <TriangleAlert aria-hidden className="size-3.5 shrink-0" /> {t(`rules.${problem}`)}
+        </p>
+      )}
     </li>
   );
 }

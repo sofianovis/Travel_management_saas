@@ -57,6 +57,7 @@ import type {
   PackageSort,
   PackageStatus,
   UmrahBookingSummary,
+  UmrahFlight,
   UmrahPackage,
   UmrahPackageDetail,
   UmrahPackageSummary,
@@ -352,7 +353,14 @@ export const useUmrahStats = (season: number | "") =>
     queryFn: () => api.get<UmrahStats>("/umrah/stats", { query: { season } }),
   });
 
-/** The seasons the agency has packages in, latest first. */
+/** The flights in the order they leave: those of a season, or those still to come on a day (`from`). */
+export const useUmrahFlights = (query: { season?: number | ""; from?: string }) =>
+  useQuery({
+    queryKey: [...queryKeys.umrah, "flights", query],
+    queryFn: () => api.get<UmrahFlight[]>("/umrah/flights", { query }),
+  });
+
+/** The seasons the agency has packages or flights in, latest first. */
 export const useUmrahSeasons = () => useQuery({ queryKey: [...queryKeys.umrah, "seasons"], queryFn: list<number>("/umrah/seasons") });
 
 /** The caller's open till shift, or null. */

@@ -84,6 +84,8 @@ export default {
     packagePricesEdited: "تعديل أسعار برنامج",
     packageTermsEdited: "تعديل شروط برنامج",
     packageDeleted: "حذف برنامج",
+    flightEdited: "تعديل رحلة جوية",
+    flightDeleted: "حذف رحلة جوية",
     umrahBooked: "حجز عمرة",
     pilgrimWithdrawn: "انسحاب معتمر",
     pilgrimPriceEdited: "تعديل سعر معتمر",

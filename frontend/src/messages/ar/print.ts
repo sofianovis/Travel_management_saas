@@ -74,6 +74,7 @@ export default {
     return: "العودة",
     departurePort: "مطار الإقلاع",
     arrivalPort: "مطار الوصول",
+    flights: { direction: "الاتجاه", plane: "الرحلة الجوية", departs: "الإقلاع", lands: "الوصول" },
     hotels: "الفنادق",
     hotelIn: "فندق {city}",
     stayDates: "{from} ← {to}",

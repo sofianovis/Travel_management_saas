@@ -7,9 +7,12 @@ import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isAlgerian } from "@/lib/nationality";
 import { pilgrimCost, takesBed } from "@/lib/umrah/travellers";
+import { seasonParam, type SeasonChoice } from "@/lib/umrah/use-season";
 
 /** What a change to a booking touches: packages, the ledger and shifts, and customers' trips and payments. */
 export const UMRAH_KEYS = [queryKeys.umrah, ...MONEY_KEYS, [...queryKeys.customers, "detail"]];
+
+export const flightsHref = (season: SeasonChoice) => `/hajj-umrah/flights?season=${seasonParam(season)}`;
 
 export const PACKAGE_STATUS_STYLE: Record<PackageStatus, string> = {
   draft: "border-gray-200 bg-gray-50 text-gray-700",
@@ -26,8 +29,6 @@ export const VISA_STATUS_STYLE: Record<VisaStatus, string> = {
   delivered: "border-green-200 bg-green-100 text-green-800",
   rejected: "border-red-200 bg-red-50 text-red-700",
 };
-
-export const freeSeats = (pkg: Pick<UmrahPackage, "capacity" | "booked">) => Math.max(pkg.capacity - pkg.booked, 0);
 
 /** Money of the whole package. Costs count for registered pilgrims only, by kind and room type, not for empty seats. */
 export function packageFinance(pkg: UmrahPackageDetail) {

@@ -24,7 +24,8 @@ import {
   type Traveller,
 } from './umrah-rules.js';
 import { agencyRules } from './umrah-agency.js';
-import { lockPackage } from './umrah-packages.service.js';
+import { freeOnFlight } from './umrah-flights.js';
+import { lockPackage } from './umrah-seats.js';
 import {
   bookingTerms,
   daysLeft,
@@ -60,7 +61,7 @@ type Person = { name: string; dateOfBirth: Date | null };
  * Umrah bookings (decided 2026-12-15): places on a package for one or more
  * people, with one payer and one balance. Every change of what was paid goes
  * through the ledger, in the same transaction and under a lock on the booking.
- * Locks are always taken in the order package, booking.
+ * Locks are always taken in the order flight, package (lockPackage), booking.
  */
 @Injectable()
 export class UmrahBookingsService {
@@ -400,11 +401,17 @@ export class UmrahBookingsService {
     ));
   }
 
+  /** The programme's own seats, then those of its plane, which other programmes may be selling too. */
   private assertSeatsFree(pkg: LockedPackage, needed: number) {
     const free = Math.max(pkg.capacity - pkg.booked, 0);
     if (needed > free) throw new ConflictException(say(
       `لا توجد مقاعد كافية في الرحلة (المقاعد المتبقية: ${free})`,
       `Il n’y a pas assez de places (places restantes : ${free})`,
+    ));
+    const onFlight = freeOnFlight(pkg.flight);
+    if (onFlight !== null && needed > onFlight) throw new ConflictException(say(
+      `لا توجد مقاعد كافية على الطائرة (المقاعد المتبقية لكل برامج هذه الرحلة الجوية: ${onFlight})`,
+      `Il n’y a pas assez de places dans l’avion (places restantes pour tous les programmes de ce vol : ${onFlight})`,
     ));
   }
 

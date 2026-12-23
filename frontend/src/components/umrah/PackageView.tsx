@@ -15,6 +15,7 @@ import { useUmrahPackage } from "@/lib/api/queries";
 import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { tr } from "@/lib/i18n/browser";
 import { isolated } from "@/lib/format";
+import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
@@ -85,6 +86,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const umrah = useTranslations("umrah");
   const common = useTranslations("common");
   const cityOf = useStayCity();
+  const flight = useFlightText();
   const [editing, setEditing] = useState(false);
   const [editingOffer, setEditingOffer] = useState(false);
   const [editingTerms, setEditingTerms] = useState(false);
@@ -120,7 +122,8 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
                 umrah("season.name", { season: String(pkg.season) }),
                 pkg.departure && t("departure", { value: isolated(pkg.departure) }),
                 pkg.returnDate && t("return", { value: isolated(pkg.returnDate) }),
-                pkg.flight,
+                pkg.airline && isolated(pkg.airline),
+                pkg.flight && flight.numbers(pkg.flight),
                 ...pkg.stays.map((stay) => stay.hotel && t("stay", { city: cityOf(stay), value: isolated(stay.hotel) })),
                 pkg.guideName && t("guide", { value: pkg.guideName }),
               ]
@@ -196,7 +199,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             <PackageOffer
               pkg={pkg}
               onPrint={(picture) => setPrinting({ kind: "offer", picture })}
-              onEditHotels={manage ? () => setEditing(true) : undefined}
+              onEditTrip={manage ? () => setEditing(true) : undefined}
               onEditOffer={manage ? () => setEditingOffer(true) : undefined}
               onEditTerms={manage ? () => setEditingTerms(true) : undefined}
             />

@@ -13,11 +13,12 @@ import type { PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage, UmrahStay } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
 import { isolated } from "@/lib/format";
+import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
-import { PACKAGE_STATUS_STYLE, freeSeats } from "./umrah-utils";
+import { PACKAGE_STATUS_STYLE } from "./umrah-utils";
 
 const COLUMNS = 6;
 
@@ -42,14 +43,14 @@ export function PackageStatusBadge({ status }: { status: PackageStatus }) {
   );
 }
 
-/** Seats taken out of the capacity, as text and a bar; infants, who take none, are counted under it. */
-export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacity" | "infants"> }) {
+/** Seats taken out of those there are, as text and a bar. */
+export function SeatsBar({ taken, seats }: { taken: number; seats: number }) {
   const t = useTranslations();
-  const percent = Math.min(100, Math.round((pkg.booked / pkg.capacity) * 100));
+  const percent = Math.min(100, Math.round((taken / seats) * 100));
   return (
     <div className="min-w-28">
       <p className="mb-1 flex justify-between text-xs">
-        <span className="font-bold text-gray-700">{t("umrah.occupancy", { booked: pkg.booked, capacity: pkg.capacity })}</span>
+        <span className="font-bold text-gray-700">{t("umrah.occupancy", { booked: taken, capacity: seats })}</span>
         <span className="text-gray-500">{t("common.percent", { value: String(percent) })}</span>
       </p>
       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-gray-100">
@@ -58,7 +59,20 @@ export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacit
           style={{ width: `${percent}%` }}
         />
       </div>
+    </div>
+  );
+}
+
+/** The seats of a programme. Under them: the infants, who take none, and the plane when it has fewer left than the programme. */
+export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacity" | "infants" | "freeSeats"> }) {
+  const t = useTranslations();
+  return (
+    <div>
+      <SeatsBar taken={pkg.booked} seats={pkg.capacity} />
       {pkg.infants > 0 && <p className="mt-1 text-xs text-gray-500">{t("umrah.infants", { count: pkg.infants })}</p>}
+      {pkg.freeSeats < pkg.capacity - pkg.booked && (
+        <p className="mt-1 text-xs font-bold text-amber-800">{t("umrahFlights.left", { count: pkg.freeSeats })}</p>
+      )}
     </div>
   );
 }
@@ -115,7 +129,11 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
   const prices = ROOM_TYPES.map((roomType) => [roomType, packagePrice(pkg, { kind: "adult", roomType })] as const).filter(
     ([, price]) => price !== null,
   );
-  const blocked = pkg.status !== "open" ? umrah("blocked.closed") : freeSeats(pkg) === 0 ? umrah("blocked.full") : null;
+  const flight = useFlightText();
+  // The first plane only: the others are on the programme's own page.
+  const plane = pkg.flight ? flight.plane(pkg.flight.outbound[0]) : pkg.airline && isolated(pkg.airline);
+  const full = pkg.freeSeats === 0 && umrah(pkg.booked < pkg.capacity ? "blocked.planeFull" : "blocked.full");
+  const blocked = pkg.status !== "open" ? umrah("blocked.closed") : full || null;
 
   return (
     <CardRow className={cn(loading && "opacity-60")}>
@@ -126,9 +144,9 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
             {pkg.name}
           </Link>
         </p>
-        {pkg.flight && (
+        {plane && (
           <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
-            <PlaneTakeoff aria-hidden className="size-3" /> {pkg.flight}
+            <PlaneTakeoff aria-hidden className="size-3" /> {plane}
           </p>
         )}
       </CardCell>

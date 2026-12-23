@@ -12,7 +12,8 @@ import { useTermsText } from "@/lib/i18n/use-terms-text";
 import { contractAmounts, fullAddress } from "@/lib/umrah/contract";
 import { dateOfDay, stayEnd } from "@/lib/umrah/offer";
 import { depositFor } from "@/lib/umrah/terms";
-import { CELL, CENTER, HEAD, pairRows, PairTable, PersonName, Signatures, TABLE, type SheetProps } from "./parts";
+import { FlightTable } from "./FlightTable";
+import { CELL, GridTable, HEAD, pairRows, PairTable, PersonName, Signatures, TABLE, type SheetProps } from "./parts";
 
 const TITLE: CSSProperties = { margin: "0 0 6px", fontSize: 13, fontWeight: "bold", breakAfter: "avoid" };
 
@@ -166,22 +167,28 @@ function PayerParty({ booking, pilgrims }: { booking: UmrahBooking; pilgrims: Pi
 function TripTable({ pkg }: { pkg: UmrahPackageDetail }) {
   const t = useTranslations("print.umrah.contract");
   const common = useTranslations("print.umrah");
-  const when = useDateAndTime();
+  const longDate = useLongDate();
+  const when = (date: string | null, time: string | null) => (date ? [longDate(date), time && isolated(time)].filter(Boolean).join(" · ") : "—");
+  // With a flight, each plane has its own line under the table: times and airports are not repeated.
+  const trip: Array<[string, ReactNode]> = pkg.flight
+    ? [
+        [common("departure"), when(pkg.departure, null)],
+        [common("return"), when(pkg.returnDate, null)],
+        [common("guide"), <Typed key="guide">{pkg.guideName}</Typed>],
+      ]
+    : [
+        [common("airline"), <Typed key="airline">{pkg.airline}</Typed>],
+        [common("guide"), <Typed key="guide">{pkg.guideName}</Typed>],
+        [common("departure"), when(pkg.departure, pkg.departureTime)],
+        [common("return"), when(pkg.returnDate, pkg.returnTime)],
+        [common("departurePort"), <Typed key="from">{pkg.departurePort}</Typed>],
+        [common("arrivalPort"), <Typed key="to">{pkg.arrivalPort}</Typed>],
+      ];
   return (
     <>
       <p style={TITLE}>{t("trip")}</p>
-      <PairTable
-        rows={pairRows([
-          [t("program"), <Typed key="program">{pkg.name}</Typed>],
-          [t("season"), pkg.season],
-          [common("airline"), <Typed key="airline">{pkg.flight}</Typed>],
-          [common("guide"), <Typed key="guide">{pkg.guideName}</Typed>],
-          [common("departure"), when(pkg.departure, pkg.departureTime)],
-          [common("return"), when(pkg.returnDate, pkg.returnTime)],
-          [common("departurePort"), <Typed key="from">{pkg.departurePort}</Typed>],
-          [common("arrivalPort"), <Typed key="to">{pkg.arrivalPort}</Typed>],
-        ])}
-      />
+      <PairTable rows={pairRows([[t("program"), <Typed key="program">{pkg.name}</Typed>], [t("season"), pkg.season], ...trip])} />
+      {pkg.flight && <FlightTable flight={pkg.flight} writeDate={longDate} />}
     </>
   );
 }
@@ -321,36 +328,3 @@ function CancellationSteps({ terms }: { terms: AgreedTerms }) {
 
 /** Typed by staff, in any language; a dash when it is not known. */
 const Typed = ({ children }: { children: string | null }) => <bdi>{children || "—"}</bdi>;
-
-function GridTable({ heads, rows }: { heads: string[]; rows: Array<{ key: string; cells: ReactNode[] }> }) {
-  return (
-    <table style={TABLE}>
-      <thead>
-        <tr>
-          {heads.map((head) => (
-            <th key={head} style={HEAD}>
-              {head}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(({ key, cells }) => (
-          <tr key={key} style={{ breakInside: "avoid" }}>
-            {cells.map((cell, i) => (
-              <td key={i} style={{ ...CENTER, verticalAlign: "top" }}>
-                {cell}
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-/** "4 janvier 2027 · 14:30"; a dash without a date. */
-function useDateAndTime() {
-  const longDate = useLongDate();
-  return (date: string | null, time: string | null) => (date ? [longDate(date), time && isolated(time)].filter(Boolean).join(" · ") : "—");
-}

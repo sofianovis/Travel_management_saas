@@ -41,7 +41,7 @@ import {
 import { balanceDate, depositFor } from "@/lib/umrah/terms";
 import { cn } from "cn";
 import { QuickCustomer } from "./QuickCustomer";
-import { UMRAH_KEYS, freeSeats } from "./umrah-utils";
+import { UMRAH_KEYS } from "./umrah-utils";
 
 /** Books places on a package for a payer and their travellers, with the first payment. */
 export function UmrahBookingDialog({ packageId, onClose }: { packageId: string | null; onClose: () => void }) {
@@ -90,7 +90,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
   const run = useApiAction();
   const can = useCan();
   const { data: everyone = [] } = useCustomerSummary();
-  const seats = freeSeats(pkg);
+  const seats = pkg.freeSeats;
   const onTrip = new Set(pkg.pilgrims.map((p) => p.customerId));
   // New travellers start in the first room type the package sells.
   const defaultRoom: RoomType = ROOM_TYPES.find((roomType) => packagePrice(pkg, { kind: "adult", roomType }) !== null) ?? "quad";

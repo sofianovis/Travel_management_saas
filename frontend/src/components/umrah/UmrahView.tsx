@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Armchair, Moon, PlaneTakeoff, Plus, Search, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -10,22 +11,20 @@ import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
-import { FilterSelect } from "@/components/data/FilterSelect";
 import { api } from "@/lib/api/client";
-import { useApiAction, useUmrahPage, useUmrahSeasons, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
+import { useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
-import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
-import { seasonYears } from "@/lib/umrah/season";
-import { ALL_SEASONS, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
+import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
 import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
 import { PackageTable } from "./PackageTable";
+import { SeasonFilter } from "./SeasonFilter";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
-import { UMRAH_KEYS } from "./umrah-utils";
+import { UMRAH_KEYS, flightsHref } from "./umrah-utils";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. The season is also remembered. */
 function useListParams() {
@@ -47,7 +46,7 @@ function useListParams() {
     const p = { ...params, ...next };
     const qs = new URLSearchParams();
     // Always written, so a shared link shows this season whatever the reader's own.
-    qs.set("season", p.season === "" ? ALL_SEASONS : String(p.season));
+    qs.set("season", seasonParam(p.season));
     // The other defaults are left out, to keep the address short.
     if (p.search) qs.set("q", p.search);
     if (p.status) qs.set("status", p.status);
@@ -67,6 +66,7 @@ function useListParams() {
 /** The Umrah page: numbers, filters and the paged list of packages. Each package has its own page. */
 export function UmrahView() {
   const t = useTranslations("umrah");
+  const flights = useTranslations("umrahFlights");
   const common = useTranslations("common");
   const money = useMoney();
   const options = useOptions();
@@ -80,12 +80,6 @@ export function UmrahView() {
   const { params, setParams, currentSeason, chooseSeason } = useListParams();
   const { data, isFetching, isPending } = useUmrahPage(params);
   const { data: stats } = useUmrahStats(params.season);
-  const { data: used = [] } = useUmrahSeasons();
-  const seasons = [...new Set([...used, currentSeason, ...(params.season === "" ? [] : [params.season])])].sort((a, b) => b - a);
-  const seasonLabel = (season: number) => {
-    const [from, to] = seasonYears(season);
-    return isolated(t("season.years", { season: String(season), from: String(from), to: String(to) }));
-  };
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
@@ -116,18 +110,12 @@ export function UmrahView() {
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span aria-hidden className="text-sm font-bold text-muted-foreground">
-              {t("season.label")}
-            </span>
-            <FilterSelect
-              label={t("season.label")}
-              allLabel={t("season.all")}
-              value={String(params.season)}
-              options={seasons.map((season) => ({ value: String(season), label: seasonLabel(season) }))}
-              onChange={(value) => chooseSeason(value === "" ? "" : Number(value))}
-            />
-          </div>
+          <SeasonFilter season={params.season} current={currentSeason} onChange={chooseSeason} />
+          <Button variant="outline" asChild>
+            <Link href={flightsHref(params.season)}>
+              <PlaneTakeoff aria-hidden /> {flights("title")}
+            </Link>
+          </Button>
           {manage && (
             <Button onClick={() => setFormTarget({ kind: "create" })}>
               <Plus aria-hidden /> {t("new")}

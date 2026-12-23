@@ -30,8 +30,8 @@ type FormProps = {
   trigger: UseFormTrigger<PackageFormValues>;
 };
 
-/** The hotel stays of a programme, in the order of the trip. */
-export function StaysFields({ control, setValue, trigger }: FormProps) {
+/** The hotel stays of a programme, in the order of the trip. `landing`: the day its flight lands, when the first hotel starts; "" when it is not known. */
+export function StaysFields({ control, setValue, trigger, landing }: FormProps & { landing: string }) {
   const t = useTranslations("umrah.form");
   // The stays have an `id` of their own, so the list uses another name for its keys.
   const { fields, append, remove, move } = useFieldArray({ control, name: "stays", keyName: "key" });
@@ -43,6 +43,7 @@ export function StaysFields({ control, setValue, trigger }: FormProps) {
     if (isSubmitted) void trigger("stays");
   }, [isSubmitted, trigger, stays, departure, returnDate]);
 
+  const start = landing || departure;
   const dates = stays.map(stayDates);
   const nights = hotelNights(dates);
   const days = tripDays({ departure, returnDate });
@@ -50,10 +51,10 @@ export function StaysFields({ control, setValue, trigger }: FormProps) {
   const add = () => {
     const missing = (["makkah", "madinah"] as const).find((city) => !stays.some((stay) => stay.city === city));
     const last = dates.at(-1);
-    append({ ...emptyStay, city: missing ?? "makkah", arrival: last ? stayEnd(last) : departure });
+    append({ ...emptyStay, city: missing ?? "makkah", arrival: last ? stayEnd(last) : start });
   };
   const chain = () =>
-    chainedArrivals(departure, dates).forEach((arrival, index) =>
+    chainedArrivals(start, dates).forEach((arrival, index) =>
       setValue(`stays.${index}.arrival`, arrival, { shouldDirty: true, shouldValidate: true }),
     );
 
@@ -77,7 +78,7 @@ export function StaysFields({ control, setValue, trigger }: FormProps) {
             <Plus aria-hidden /> {t("addStay")}
           </Button>
         )}
-        {fields.length > 0 && (departure || dates[0]?.arrival) && (
+        {fields.length > 0 && (start || dates[0]?.arrival) && (
           <Button type="button" variant="outline" size="sm" onClick={chain} title={t("chainHelp")}>
             <CalendarCheck aria-hidden /> {t("chain")}
           </Button>

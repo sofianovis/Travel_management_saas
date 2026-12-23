@@ -6,7 +6,9 @@ import { isSeason, proposedSeason } from "./season";
 export type SeasonChoice = number | "";
 
 /** How "every season" is written in the address and in the browser. */
-export const ALL_SEASONS = "all";
+const ALL_SEASONS = "all";
+
+export const seasonParam = (season: SeasonChoice) => (season === "" ? ALL_SEASONS : String(season));
 
 /** A season as written in the address; null when it is missing or is not one. */
 function read(text: string | null): SeasonChoice | null {
@@ -28,7 +30,7 @@ export function useSeason(inUrl: string | null) {
   const remember = useCallback(
     (season: SeasonChoice) => {
       if (season === current) localStorage.removeItem(UMRAH_SEASON_KEY);
-      else localStorage.setItem(UMRAH_SEASON_KEY, season === "" ? ALL_SEASONS : String(season));
+      else localStorage.setItem(UMRAH_SEASON_KEY, seasonParam(season));
     },
     [current],
   );

@@ -329,8 +329,8 @@ terms of an agency are still to be tested.**
   contract lasts, duties of the pilgrim and of the agency, personal data, disputes.
   The Hajj model sends disputes to ONPO's committee first; ours only says "amicably,
   then the courts", because we do not know the rule for the Umrah.
-- **Still missing compared with the Hajj model:** flight numbers (piece 3), a relative's
-  phone number (piece 4), the hotel's class and address, and the travel insurance.
+- **Still missing compared with the Hajj model:** a relative's phone number
+  (piece 4), the hotel's class and address, and the travel insurance.
 - **Every printed document** now keeps its margins on all its pages.
 
 Checked on invented programmes (short, normal, and 15 days written in full), in Arabic
@@ -351,6 +351,38 @@ stop, and one guide name without a phone number.
   the airline list, and is not counted as a sale.
 
 **Kept simple:** two different flights are two programmes (decision 4).
+
+**Built in two steps:**
+
+| Step | Content | State |
+|---|---|---|
+| A | Flights: stops, times, shared seats, on screen and on paper | done 2026-12-23 |
+| B | Guides: several, their numbers, their city, a travelling guide's seat and bed | next |
+
+**What step A does:**
+
+- **A flight is entered once,** on its own page (Umrah programmes → Flights) or from the
+  programme's form, with up to three stops each way. Airlines and airports are
+  suggested from the platform's list, and others can be typed.
+- **Several programmes can travel on it** (decision 4a). They take its dates, times and
+  airports, and follow it when the airline changes something.
+- **Its seats are counted together.** The last ones cannot be sold twice, even by two
+  people at the same second. An infant takes none. Left empty, seats are not counted.
+- **When a new date no longer suits a hotel,** the change is saved and the programmes to
+  check are named. Refusing it would only hide what the airline decided.
+- **A programme can still do without a flight:** its dates and airline are typed, as
+  before. Existing programmes were not changed.
+- **A flight in use cannot be deleted,** nor have fewer seats than those already sold.
+- **On paper:** the contract, the passenger list and the offer sheet show each plane
+  with its number, airports and times.
+- **In the activity log:** every change to a flight, with what it was before.
+
+Entering and changing flights needs the right to manage Umrah programmes; deleting one
+needs the right to delete. Everyone sees them.
+
+Checked with invented flights (direct, one stop, full, past), in Arabic and French, on
+computer and phone sizes, as an admin and as an employee. **Not checked:** on paper, on
+a real phone, and in Safari (iPhone).
 
 ## 4. Pilgrim file
 
@@ -478,7 +510,8 @@ computer, and a push only after your yes.
 | 3d | One contract per pilgrim, or one per booking? | **Decided 2026-12-23:** both, staff choose | 2 |
 | 3e | Cancellation steps and a general cancellation text: which one is printed? | **Decided 2026-12-23:** only the steps | 2 |
 | 3f | Which payment terms on the offer sheet? | **Decided 2026-12-23:** the deposit and the balance date | 2 |
-| 4 | Can one programme have two different flights? | No: make two programmes. Add it when an agency asks | 3 |
+| 4 | Can one programme have two different flights? | **Decided 2026-12-23:** no, make two programmes. Add it when an agency asks | 3 |
+| 4a | Can several programmes travel on the same flight? | **Decided 2026-12-23:** yes, and they share its seats | 3 |
 | 5 | A woman or a minor without a mahram: warn or refuse? | Warn. We found no written rule | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |
 

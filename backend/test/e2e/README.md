@@ -18,6 +18,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `records.e2e-spec.ts` | Create/update/delete contracts of customers, bookings, finance entries and settings |
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |
 | `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |
+| `umrah-flights.e2e-spec.ts` | Flights with their stops; programmes follow the dates of their flight and share its seats, even when two sell the last ones at once; rights, another agency, deletion |
 | `files.e2e-spec.ts` | Upload checks, who may read a file, attachment lifecycle, disk cleanup |
 | `platform-admin.e2e-spec.ts` | Activity feed, lookups, agency plan/subscription/status/delete |
 

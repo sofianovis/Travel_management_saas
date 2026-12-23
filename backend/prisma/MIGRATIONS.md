@@ -101,6 +101,13 @@ Prisma ignores these database objects, so they live only in migration SQL.
   checks what is in them. Created in `20270102000000_umrah_terms`, which also
   added the `deposit.waive` right to `User_rights_check` and gave it to branch
   managers whose rights had been chosen one by one.
+- **`UmrahFlight_seats_check`**, **`UmrahFlight_season_check`** and the checks of
+  `UmrahFlightLeg` (`direction`, `position`, `arrivalDays`, `departureTime`,
+  `arrivalTime`): the lists and limits of `src/umrah/dto/umrah-flight.dto.ts`.
+  A flight has at most four planes each way. Created in
+  `20270103000000_umrah_flights`, which also renamed `UmrahPackage.flight` (the
+  airline's name) to `airline`. `UmrahPackage_flightId_fkey` is checked at the end
+  of the transaction, so an agency can be deleted with its flights and programmes.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.

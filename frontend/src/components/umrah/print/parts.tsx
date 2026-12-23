@@ -62,6 +62,34 @@ export function PairTable({ rows }: { rows: PairRow[] }) {
   );
 }
 
+/** Rows under column titles. */
+export function GridTable({ heads, rows }: { heads: string[]; rows: Array<{ key: string; cells: ReactNode[] }> }) {
+  return (
+    <table style={TABLE}>
+      <thead>
+        <tr>
+          {heads.map((head) => (
+            <th key={head} style={HEAD}>
+              {head}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ key, cells }) => (
+          <tr key={key} style={{ breakInside: "avoid" }}>
+            {cells.map((cell, i) => (
+              <td key={i} style={{ ...CENTER, verticalAlign: "top" }}>
+                {cell}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function Signatures({ first, second }: { first: string; second: string }) {
   return (
     <div style={{ display: "flex", justifyContent: "space-around", marginTop: 30, fontWeight: "bold", fontSize: 13, breakInside: "avoid" }}>
