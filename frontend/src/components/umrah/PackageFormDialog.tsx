@@ -11,17 +11,27 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
-import { queryKeys, useAirlines, useAirports, useApiAction, useHotels } from "@/lib/api/queries";
+import { queryKeys, useAirlines, useAirports, useApiAction } from "@/lib/api/queries";
 import type { UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_STATUSES, ROOM_TYPES } from "@/lib/api/values";
 import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload, type PackageMoneyField } from "@/lib/forms/umrah";
 import { useOptions } from "@/lib/i18n/use-options";
+import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
+import { StaysFields } from "./StaysFields";
 
 export type PackageFormTarget = { kind: "create" } | { kind: "edit"; pkg: UmrahPackage };
 
-/** Creates or edits an Umrah package. */
-export function PackageFormDialog({ target, onClose }: { target: PackageFormTarget | null; onClose: () => void }) {
+/** Creates or edits an Umrah package: trip, season, hotels, prices and costs. The rest of the offer has its own window (OfferFormDialog). */
+export function PackageFormDialog({
+  target,
+  onClose,
+  onSaved,
+}: {
+  target: PackageFormTarget | null;
+  onClose: () => void;
+  onSaved?: (pkg: UmrahPackage) => void;
+}) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -29,14 +39,11 @@ export function PackageFormDialog({ target, onClose }: { target: PackageFormTarg
         onInteractOutside={(e) => e.preventDefault()}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
-        {target && <PackageForm key={target.kind === "edit" ? target.pkg.id : "new"} target={target} onDone={onClose} />}
+        {target && <PackageForm key={target.kind === "edit" ? target.pkg.id : "new"} target={target} onDone={onClose} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>
   );
 }
-
-/** The platform's hotels carry their city as it was typed, in Arabic or in French. */
-const CITY = { makkah: /مكة|mecque|makkah/i, madinah: /المدينة|m[eé]dine|madinah/i };
 
 /**
  * Names to choose from, each once. The value already stored stays in the
@@ -49,7 +56,7 @@ function nameOptions(items: ReadonlyArray<{ name: string; detail?: string | null
   return [...labels].map(([value, label]) => ({ value, label }));
 }
 
-function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: () => void }) {
+function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; onDone: () => void; onSaved?: (pkg: UmrahPackage) => void }) {
   const editing = target.kind === "edit" ? target.pkg : null;
   const t = useTranslations("umrah.form");
   const common = useTranslations("common");
@@ -58,37 +65,39 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
   const run = useApiAction();
   const { data: airlines = [] } = useAirlines();
   const { data: airports = [] } = useAirports();
-  const { data: hotels = [] } = useHotels();
 
-  const { control, handleSubmit, formState } = useForm({
+  const { control, handleSubmit, formState, setValue, trigger } = useForm({
     resolver: zodResolver(packageSchema),
     defaultValues: editing ? toPackageFormValues(editing) : emptyPackage,
     mode: "onTouched",
   });
-  const departure = useWatch({ control, name: "departure" });
+  const [departure, season] = useWatch({ control, name: ["departure", "season"] });
+  // While a year is being typed ("0002-…") the date has no season: today's is shown.
+  const proposed = [proposedSeason(departure), proposedSeason(null)].find(isSeason) ?? 0;
+  // The neighbours cover a trip on the edge of two seasons; what was chosen stays in the list.
+  const seasons = [...new Set([String(proposed + 1), season, String(proposed - 1)])].filter(Boolean);
 
   const airportItems = airports.map((a) => ({ name: a.name, detail: a.code }));
-  const hotelsIn = (city: RegExp) => hotels.filter((h) => city.test(h.city));
 
   // Costs are only shown and sent with the right to see profits.
   const seeCosts = useCan()("profit.view");
 
   const onSubmit = handleSubmit(async (values) => {
     const payload = toPackagePayload(values, seeCosts);
-    const result = await run(() => (editing ? api.patch(`/umrah/${editing.id}`, payload) : api.post("/umrah", payload)), {
+    const result = await run(() => (editing ? api.patch<UmrahPackage>(`/umrah/${editing.id}`, payload) : api.post<UmrahPackage>("/umrah", payload)), {
       success: editing ? t("saved") : t("created"),
       invalidate: [queryKeys.umrah],
       fallback: t("saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
-    if (result.ok) onDone();
+    if (!result.ok) return;
+    onSaved?.(result.data);
+    onDone();
   });
 
-  const select = (
-    name: "flight" | "departurePort" | "arrivalPort" | "makkahHotel" | "madinahHotel",
-    label: string,
-    items: Parameters<typeof nameOptions>[0],
-  ) => <SelectField control={control} name={name} label={label} options={nameOptions(items, editing?.[name] ?? "")} emptyLabel={t("unset")} />;
+  const select = (name: "flight" | "departurePort" | "arrivalPort", label: string, items: Parameters<typeof nameOptions>[0]) => (
+    <SelectField control={control} name={name} label={label} options={nameOptions(items, editing?.[name] ?? "")} emptyLabel={t("unset")} />
+  );
   const amount = (name: PackageMoneyField, label: string) => (
     <TextField key={name} control={control} name={name} label={label} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
   );
@@ -107,9 +116,16 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
         <FieldGroup>
           <FieldSet>
             <FieldLegend>{t("basics")}</FieldLegend>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
               <TextField control={control} name="name" label={t("name")} placeholder={t("nameHint")} className="md:col-span-2" />
               <SelectField control={control} name="status" label={t("status")} options={options("packageStatus", PACKAGE_STATUSES)} />
+              <SelectField
+                control={control}
+                name="season"
+                label={t("season")}
+                options={seasons.sort().map((value) => ({ value, label: value }))}
+                emptyLabel={t("seasonProposed", { season: String(proposed) })}
+              />
               <TextField control={control} name="capacity" label={t("capacity")} inputMode="numeric" dir="ltr" autoComplete="off" />
             </div>
           </FieldSet>
@@ -132,13 +148,7 @@ function PackageForm({ target, onDone }: { target: PackageFormTarget; onDone: ()
             </div>
           </FieldSet>
 
-          <FieldSet>
-            <FieldLegend>{t("hotels")}</FieldLegend>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              {select("makkahHotel", t("makkahHotel"), hotelsIn(CITY.makkah))}
-              {select("madinahHotel", t("madinahHotel"), hotelsIn(CITY.madinah))}
-            </div>
-          </FieldSet>
+          <StaysFields control={control} setValue={setValue} trigger={trigger} />
 
           <FieldSet>
             <FieldLegend>{t("prices")}</FieldLegend>

@@ -12,6 +12,7 @@ import {
   CreatePackageDto,
   CreateUmrahBookingDto,
   ListPackagesQueryDto,
+  SeasonQueryDto,
   UmrahPaymentDto,
   UpdatePackageDto,
   UpdatePilgrimDto,
@@ -45,7 +46,7 @@ export class UmrahController {
 
   // --- Lists (declared before ':id', which would otherwise match them) ---
 
-  /** One page of packages, with search, status filter and sorting. */
+  /** One page of packages, with search, season and status filters, and sorting. */
   @Get()
   findPage(@Query() query: ListPackagesQueryDto, @CurrentUser() user: AuthUser) {
     return this.packages.findPage(user.agencyId, query);
@@ -57,10 +58,16 @@ export class UmrahController {
     return this.packages.findSummary(user.agencyId);
   }
 
-  /** The numbers on top of the Umrah page. */
+  /** The seasons the agency has packages in, latest first. */
+  @Get('seasons')
+  findSeasons(@CurrentUser() user: AuthUser) {
+    return this.packages.findSeasons(user.agencyId);
+  }
+
+  /** The numbers on top of the Umrah page, for one season or all of them. */
   @Get('stats')
-  stats(@CurrentUser() user: AuthUser) {
-    return this.packages.stats(user.agencyId);
+  stats(@Query() { season }: SeasonQueryDto, @CurrentUser() user: AuthUser) {
+    return this.packages.stats(user.agencyId, season);
   }
 
   /** Every Umrah booking with its balance and travellers' names: debts, dashboard, search. */

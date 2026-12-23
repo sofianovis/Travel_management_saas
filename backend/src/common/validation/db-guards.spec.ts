@@ -5,7 +5,18 @@ import { RIGHTS } from '../auth/rights.js';
 import { LANGUAGES } from '../../auth/dto/language.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS } from '../../customers/dto/customer.dto.js';
-import { PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import {
+  PACKAGE_STATUSES,
+  PILGRIM_KINDS,
+  ROOM_TYPES,
+  STAY_CITIES,
+  STAY_DISTANCE,
+  STAY_MEALS,
+  STAY_NIGHTS,
+  TRIP_DAY,
+  VISA_STATUSES,
+} from '../../umrah/dto/umrah.dto.js';
+import { SEASONS } from '../../umrah/umrah-season.js';
 import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
@@ -30,6 +41,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   Pilgrim_visaStatus_check: VISA_STATUSES,
   Pilgrim_roomType_check: ROOM_TYPES,
   Pilgrim_kind_check: PILGRIM_KINDS,
+  UmrahStay_city_check: STAY_CITIES,
+  UmrahStay_meals_check: STAY_MEALS,
   FinanceTransaction_type_check: TRANSACTION_TYPES,
   FinanceTransaction_category_check: TRANSACTION_CATEGORIES,
   FinanceTransaction_method_check: PAYMENT_METHODS,
@@ -51,8 +64,16 @@ const EXPECTED: Record<string, readonly string[]> = {
 const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
 /** Passport and national numbers, stored clean (phase 1, piece 2). */
 const DOCUMENT_CHECKS = ['Customer_passport_check', 'Customer_nin_check'];
+/** Numbers between two limits, by constraint: `Table_column_check`. */
+const RANGES: Record<string, { min: number; max: number }> = {
+  AgencySettings_childAgeLimit_check: CHILD_AGE_LIMITS,
+  UmrahPackage_season_check: SEASONS,
+  UmrahStay_nights_check: STAY_NIGHTS,
+  UmrahStay_distance_check: STAY_DISTANCE,
+  UmrahDay_day_check: TRIP_DAY,
+};
 /** Rules that are not a list of values: e2e covers them. */
-const OTHER_CHECKS = ['Branch_main_open_check', 'User_refundLimit_check', 'User_twoFactor_check'];
+const OTHER_CHECKS = ['Branch_main_open_check', 'User_refundLimit_check', 'User_twoFactor_check', 'UmrahStay_otherCity_check'];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */
 function checksInMigrations(): Map<string, string> {
@@ -92,11 +113,11 @@ describe('database value guards match the DTOs', () => {
     expect(checks.get('AgencySettings_rib_check')).toContain(`'${RIB_PATTERN.source}'`);
   });
 
-  it('the child age limit check uses the DTO bounds', () => {
-    expect(checks.get('AgencySettings_childAgeLimit_check')).toBe(`"childAgeLimit" BETWEEN ${CHILD_AGE_LIMITS.min} AND ${CHILD_AGE_LIMITS.max}`);
+  it.each(Object.entries(RANGES))('%s uses the DTO bounds', (name, { min, max }) => {
+    expect(checks.get(name)).toBe(`"${name.split('_')[1]}" BETWEEN ${min} AND ${max}`);
   });
 
   it('every CHECK in the migrations is covered by this test', () => {
-    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS, ...DOCUMENT_CHECKS, 'AgencySettings_rib_check', 'AgencySettings_childAgeLimit_check', ...OTHER_CHECKS].sort());
+    expect([...checks.keys()].sort()).toEqual([...Object.keys(EXPECTED), ...TIME_CHECKS, ...DOCUMENT_CHECKS, 'AgencySettings_rib_check', ...Object.keys(RANGES), ...OTHER_CHECKS].sort());
   });
 });

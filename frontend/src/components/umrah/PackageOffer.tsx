@@ -1,0 +1,137 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Building2, Check, Edit2, X } from "lucide-react";
+import { useTranslations } from "use-intl";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import type { UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
+import { packageDays } from "@/lib/forms/umrah-offer";
+import { isolated } from "@/lib/format";
+import { useStayCity } from "@/lib/i18n/use-stay-city";
+import { dateOfDay, stayEnd } from "@/lib/umrah/offer";
+
+/** What the customer is offered: hotels, programme by day, services. The buttons are left out without the 'umrah.manage' right. */
+export function PackageOffer({ pkg, onEditHotels, onEditOffer }: { pkg: UmrahPackageDetail; onEditHotels?: () => void; onEditOffer?: () => void }) {
+  const t = useTranslations("umrah.offer");
+  return (
+    <div className="space-y-8 p-6">
+      <Block title={t("hotels")} action={onEditHotels && <EditButton onClick={onEditHotels}>{t("editHotels")}</EditButton>}>
+        {pkg.stays.length === 0 ? (
+          <Empty>{t("noHotels")}</Empty>
+        ) : (
+          <ol className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {pkg.stays.map((stay) => (
+              <StayCard key={stay.id} stay={stay} />
+            ))}
+          </ol>
+        )}
+      </Block>
+      <Block title={t("days")} action={onEditOffer && <EditButton onClick={onEditOffer}>{t("edit")}</EditButton>}>
+        {pkg.days.length === 0 ? <Empty>{t("noDays")}</Empty> : <DayList pkg={pkg} />}
+      </Block>
+      <div className="grid gap-8 md:grid-cols-2">
+        <Block title={t("included")}>
+          <Services items={pkg.included} icon={<Check aria-hidden className="mt-0.5 size-4 shrink-0 text-green-600" />} />
+        </Block>
+        <Block title={t("excluded")}>
+          <Services items={pkg.excluded} icon={<X aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600" />} />
+        </Block>
+      </div>
+    </div>
+  );
+}
+
+function Block({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+  return (
+    <section aria-label={title}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-bold text-gray-800">{title}</h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+const EditButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+  <Button variant="outline" size="sm" onClick={onClick}>
+    <Edit2 aria-hidden /> {children}
+  </Button>
+);
+
+const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
+
+function StayCard({ stay }: { stay: UmrahStay }) {
+  const t = useTranslations("umrah");
+  const labels = useTranslations("labels");
+  const cityOf = useStayCity();
+  const { arrival, nights, distance, meals } = stay;
+  const end = stayEnd({ arrival: arrival ?? "", nights });
+  const facts = [
+    arrival && (end ? t("offer.dates", { from: isolated(arrival), to: isolated(end) }) : t("offer.arrival", { date: isolated(arrival) })),
+    nights && t("nights", { count: nights }),
+    distance !== null && t("offer.distance", { metres: distance }),
+    meals && labels(`stayMeals.${meals}`),
+  ].filter((fact) => typeof fact === "string" && fact !== "");
+  return (
+    <li className="rounded-xl border bg-muted/30 p-4">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Building2 aria-hidden className="size-3.5 text-amber-500" /> {cityOf(stay)}
+      </p>
+      <p className="mt-1 font-bold text-gray-900">{stay.hotel ? <bdi>{stay.hotel}</bdi> : "—"}</p>
+      {facts.map((fact) => (
+        <p key={String(fact)} className="mt-1 text-sm text-gray-600">
+          {fact}
+        </p>
+      ))}
+    </li>
+  );
+}
+
+function DayList({ pkg }: { pkg: UmrahPackageDetail }) {
+  const t = useTranslations("umrah.offer");
+  const length = packageDays(pkg);
+  return (
+    <ol className="space-y-3">
+      {pkg.days.map(({ day, details }) => {
+        const date = dateOfDay(pkg.departure, day);
+        return (
+          <li key={day} className="flex flex-col gap-1 border-s-2 border-primary/30 ps-4 md:flex-row md:gap-4">
+            <div className="shrink-0 md:w-36">
+              <p className="text-sm font-bold text-gray-800">{t("day", { day })}</p>
+              {date && (
+                <p className="text-xs text-muted-foreground">
+                  <bdi dir="ltr">{date}</bdi>
+                </p>
+              )}
+              {/* The trip was shortened after this was written. */}
+              {length !== null && day > length && (
+                <Badge variant="outline" className="mt-1 border-amber-200 bg-amber-50 text-amber-800">
+                  {t("afterReturn")}
+                </Badge>
+              )}
+            </div>
+            <p className="text-sm whitespace-pre-line text-gray-700" dir="auto">
+              {details}
+            </p>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function Services({ items, icon }: { items: string[]; icon: ReactNode }) {
+  const t = useTranslations("umrah.offer");
+  if (items.length === 0) return <Empty>{t("noList")}</Empty>;
+  return (
+    <ul className="space-y-1.5 text-sm text-gray-700">
+      {items.map((item, index) => (
+        <li key={index} className="flex gap-2">
+          {icon} <bdi>{item}</bdi>
+        </li>
+      ))}
+    </ul>
+  );
+}

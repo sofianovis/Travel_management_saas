@@ -7,9 +7,11 @@ import { describeChanges, moneyChange } from '../common/changes.js';
 import { money, ZERO } from '../common/money.js';
 import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
-import { CreatePackageDto, ListPackagesQueryDto, UpdatePackageDto } from './dto/umrah.dto.js';
+import { CreatePackageDto, ListPackagesQueryDto, UmrahStayDto, UpdatePackageDto } from './dto/umrah.dto.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
+import { dayProblem, hasHaram, stayProblem } from './umrah-offer.js';
 import { takesSeat } from './umrah-rules.js';
+import { isSeason, proposedSeason } from './umrah-season.js';
 import { later, say, type Text } from '../common/i18n/language.js';
 
 /** Bookings money was recorded on, even if all of it was refunded since. */
@@ -23,9 +25,11 @@ const WITH_SEATS = {
   _count: { select: { pilgrims: SEATED } },
   pilgrims: { where: INFANTS, select: { id: true } },
 } as const satisfies Prisma.UmrahPackageInclude;
-const PACKAGE_COUNTS = {
+/** What every view of a package shows: its counts and its hotel stays. */
+const PACKAGE_INCLUDE = {
   _count: { select: { pilgrims: SEATED, bookings: { where: EVER_PAID } } },
   pilgrims: { where: INFANTS, select: { id: true } },
+  stays: { omit: { packageId: true, position: true }, orderBy: { position: 'asc' } },
 } as const satisfies Prisma.UmrahPackageInclude;
 
 /** `booked`: seats taken; `infants`: those who travel without one. */
@@ -75,21 +79,33 @@ export class UmrahPackagesService {
 
   /** `branchId`: the creating user's branch, recorded for information (packages are agency-wide). */
   async create(dto: CreatePackageDto, agencyId: string, branchId: string | null) {
-    this.assertDates(dateOnly(dto.departure), dateOnly(dto.returnDate));
+    const trip = { departure: dateOnly(dto.departure), returnDate: dateOnly(dto.returnDate) };
+    this.assertDates(trip);
+    this.assertFits(stayProblem(trip, (dto.stays ?? []).map(stayData)));
+    this.assertFits(dayProblem(trip, dto.days ?? []));
     const pkg = await this.prisma.umrahPackage.create({
-      data: { ...this.toData(dto), name: dto.name, agencyId, branchId },
-      include: PACKAGE_COUNTS,
+      data: {
+        ...this.toData(dto),
+        name: dto.name,
+        season: dto.season ?? this.seasonFor(dto.departure),
+        stays: { create: (dto.stays ?? []).map(stayData) },
+        days: { create: (dto.days ?? []).map(({ day, details }) => ({ day, details })) },
+        agencyId,
+        branchId,
+      },
+      include: PACKAGE_INCLUDE,
     });
     return packageView(pkg);
   }
 
   /** One page of packages, latest departure first unless another order is asked for. */
   async findPage(agencyId: string, query: ListPackagesQueryDto): Promise<Page<unknown>> {
-    const where: Prisma.UmrahPackageWhereInput = { agencyId, status: query.status };
+    const where: Prisma.UmrahPackageWhereInput = { agencyId, status: query.status, season: query.season };
     if (query.search) {
       const contains = { contains: query.search, mode: 'insensitive' as const };
       where.OR = [
-        ...(['name', 'flight', 'guideName', 'makkahHotel', 'madinahHotel'] as const).map((field) => ({ [field]: contains })),
+        ...(['name', 'flight', 'guideName'] as const).map((field) => ({ [field]: contains })),
+        { stays: { some: { OR: [{ hotel: contains }, { otherCity: contains }] } } },
         { bookings: { some: { OR: [{ reference: contains }, { customer: { name: contains } }] } } },
         { pilgrims: { some: { customer: { OR: [{ name: contains }, { nameLatin: contains }, { passport: contains }] } } } },
       ];
@@ -98,7 +114,8 @@ export class UmrahPackagesService {
     const [items, total] = await this.prisma.$transaction([
       this.prisma.umrahPackage.findMany({
         where,
-        include: PACKAGE_COUNTS,
+        include: PACKAGE_INCLUDE,
+        omit: { included: true, excluded: true }, // on the package's own page
         orderBy: [
           // Packages with no date yet go last either way; id breaks ties, so rows never move between pages.
           query.sort === 'name' ? { name: direction } : { departure: { sort: direction, nulls: 'last' } },
@@ -121,12 +138,26 @@ export class UmrahPackagesService {
     return packages.map(withSeats);
   }
 
-  /** The numbers on top of the page: everyone registered, infants included. Free seats count open packages only. */
-  async stats(agencyId: string) {
+  /** The seasons the agency has packages in, latest first. */
+  async findSeasons(agencyId: string): Promise<number[]> {
+    const packages = await this.prisma.umrahPackage.findMany({
+      where: { agencyId },
+      distinct: ['season'],
+      select: { season: true },
+      orderBy: { season: 'desc' },
+    });
+    return packages.map(({ season }) => season);
+  }
+
+  /**
+   * The numbers on top of the page, for one season or all of them: everyone
+   * registered, infants included. Free seats count open packages only.
+   */
+  async stats(agencyId: string, season?: number) {
     const [open, pilgrims, balance] = await this.prisma.$transaction([
-      this.prisma.umrahPackage.findMany({ where: { agencyId, status: 'open' }, select: { capacity: true, ...WITH_SEATS } }),
-      this.prisma.pilgrim.aggregate({ where: { package: { agencyId } }, _count: true, _sum: { price: true } }),
-      this.prisma.umrahBooking.aggregate({ where: { agencyId }, _sum: { paidAmount: true, cancellationFees: true } }),
+      this.prisma.umrahPackage.findMany({ where: { agencyId, season, status: 'open' }, select: { capacity: true, ...WITH_SEATS } }),
+      this.prisma.pilgrim.aggregate({ where: { package: { agencyId, season } }, _count: true, _sum: { price: true } }),
+      this.prisma.umrahBooking.aggregate({ where: { agencyId, package: { season } }, _sum: { paidAmount: true, cancellationFees: true } }),
     ]);
     return {
       open: open.length,
@@ -136,12 +167,13 @@ export class UmrahPackagesService {
     };
   }
 
-  /** The package with its bookings (balances) and its manifest, both in booking order. */
+  /** The package with its programme, its bookings (balances) and its manifest, both in booking order. */
   async findOne(id: string, agencyId: string) {
     const pkg = await this.prisma.umrahPackage.findFirst({
       where: { id, agencyId },
       include: {
-        ...PACKAGE_COUNTS,
+        ...PACKAGE_INCLUDE,
+        days: { select: { day: true, details: true }, orderBy: { day: 'asc' } },
         bookings: { include: BOOKING_INCLUDE, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         pilgrims: { include: PILGRIM_INCLUDE, orderBy: [{ booking: { createdAt: 'asc' } }, { customer: { name: 'asc' } }, { id: 'asc' }] },
       },
@@ -158,17 +190,35 @@ export class UmrahPackagesService {
     const { before, pkg } = await this.prisma.$transaction(async (tx) => {
       // Locked: a booking made meanwhile could otherwise exceed a lowered capacity.
       const existing = await lockPackage(tx, id, agencyId);
-      this.assertDates(
-        dto.departure !== undefined ? dateOnly(dto.departure) : existing.departure,
-        dto.returnDate !== undefined ? dateOnly(dto.returnDate) : existing.returnDate,
-      );
+      const trip = {
+        departure: dto.departure !== undefined ? dateOnly(dto.departure) : existing.departure,
+        returnDate: dto.returnDate !== undefined ? dateOnly(dto.returnDate) : existing.returnDate,
+      };
+      this.assertDates(trip);
+      const stays = await tx.umrahStay.findMany({ where: { packageId: id }, orderBy: { position: 'asc' } });
+      // The stored stays must also follow new trip dates.
+      if (dto.stays || dto.departure !== undefined || dto.returnDate !== undefined) {
+        this.assertFits(stayProblem(trip, dto.stays?.map(stayData) ?? stays));
+      }
+      // Days are only checked when they are sent: a shorter trip keeps them, and the page points at those after the return.
+      if (dto.days) this.assertFits(dayProblem(trip, dto.days));
       if (dto.capacity !== undefined && dto.capacity < existing.booked) {
         throw new BadRequestException(say(
           `السعة لا يمكن أن تكون أقل من عدد المقاعد المحجوزة (${existing.booked})`,
           `Le nombre de places ne peut pas être inférieur au nombre de places prises (${existing.booked})`,
         ));
       }
-      const updated = await tx.umrahPackage.update({ where: { id }, data: { ...this.toData(dto), name: dto.name }, include: PACKAGE_COUNTS });
+      const updated = await tx.umrahPackage.update({
+        where: { id },
+        data: {
+          ...this.toData(dto),
+          name: dto.name,
+          season: dto.season,
+          stays: dto.stays && stayChanges(dto.stays, stays.map((stay) => stay.id)),
+          days: dto.days && { deleteMany: {}, create: dto.days.map(({ day, details }) => ({ day, details })) },
+        },
+        include: PACKAGE_INCLUDE,
+      });
       return { before: existing, pkg: updated };
     });
     const changes = describeChanges(pkg.name, MONEY_FIELDS.map((field) => moneyChange(LOGGED_MONEY[field], before[field], pkg[field])));
@@ -205,10 +255,22 @@ export class UmrahPackagesService {
 
   // ---------------------------------------------------------------------------
 
-  private assertDates(departure?: Date | null, returnDate?: Date | null) {
+  private assertDates({ departure, returnDate }: { departure?: Date | null; returnDate?: Date | null }) {
     if (endsBeforeStart(departure, returnDate)) {
       throw new BadRequestException(say('تاريخ العودة لا يمكن أن يسبق تاريخ الانطلاق', 'La date de retour ne peut pas précéder la date de départ'));
     }
+  }
+
+  /** Refuses what umrah-offer.ts found wrong, in its words. */
+  private assertFits(problem: string | null) {
+    if (problem) throw new BadRequestException(problem);
+  }
+
+  /** The season proposed for a departure; a date centuries away is a typing error. */
+  private seasonFor(departure?: string | null): number {
+    const season = proposedSeason(departure);
+    if (!isSeason(season)) throw new BadRequestException(say('تحقق من تاريخ الذهاب', 'Vérifiez la date de départ'));
+    return season;
   }
 
   /** Optional columns, listed explicitly. `undefined` leaves a field unchanged. */
@@ -222,9 +284,9 @@ export class UmrahPackagesService {
       returnDate: dateOnly(dto.returnDate),
       returnTime: dto.returnTime,
       arrivalPort: dto.arrivalPort,
-      makkahHotel: dto.makkahHotel,
-      madinahHotel: dto.madinahHotel,
       guideName: dto.guideName,
+      included: dto.included,
+      excluded: dto.excluded,
       capacity: dto.capacity,
       priceQuint: dto.priceQuint,
       priceQuad: dto.priceQuad,
@@ -244,6 +306,33 @@ export class UmrahPackagesService {
       costHotelSingle: dto.costHotelSingle,
     } satisfies Prisma.UmrahPackageUncheckedUpdateInput;
   }
+}
+
+/** A stay's columns, at its place in the trip. What does not apply to its city is dropped. */
+const stayData = (stay: UmrahStayDto, position: number) => ({
+  position,
+  city: stay.city,
+  otherCity: stay.city === 'other' ? stay.otherCity : null,
+  hotel: stay.hotel ?? null,
+  arrival: dateOnly(stay.arrival ?? null),
+  nights: stay.nights ?? null,
+  distance: hasHaram(stay.city) ? (stay.distance ?? null) : null,
+  meals: stay.meals ?? null,
+});
+
+/**
+ * Stays keep their id from one edit to the next: rooms will be arranged for
+ * each of them (piece 7). An id the package does not have (removed meanwhile
+ * by a colleague, or sent twice) makes a new stay.
+ */
+function stayChanges(stays: UmrahStayDto[], storedIds: string[]) {
+  const free = new Set(storedIds);
+  const rows = stays.map((stay, position) => ({ id: stay.id && free.delete(stay.id) ? stay.id : null, data: stayData(stay, position) }));
+  return {
+    deleteMany: { id: { in: [...free] } },
+    update: rows.flatMap(({ id, data }) => (id ? [{ where: { id }, data }] : [])),
+    create: rows.flatMap(({ id, data }) => (id ? [] : [data])),
+  } satisfies Prisma.UmrahStayUncheckedUpdateManyWithoutPackageNestedInput;
 }
 
 /**

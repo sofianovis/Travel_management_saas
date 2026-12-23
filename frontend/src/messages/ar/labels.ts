@@ -57,6 +57,8 @@ export default {
   packageStatus: { draft: "مسودة", open: "مفتوح للتسجيل", closed: "مغلق", completed: "مكتمل" },
   licenceCategory: { A: "صنف أ", B: "صنف ب" },
   roomType: { quint: "خماسية", quad: "رباعية", triple: "ثلاثية", double: "ثنائية", single: "فردية" },
+  stayCity: { makkah: "مكة", madinah: "المدينة", jeddah: "جدة", other: "مدينة أخرى" },
+  stayMeals: { none: "بدون وجبات", breakfast: "إفطار", half_board: "نصف إقامة", full_board: "إقامة كاملة" },
   pilgrimKind: { adult: "بالغ", child_bed: "طفل بسرير", child_no_bed: "طفل بدون سرير", infant: "رضيع" },
   visaStatus: {
     pending: "قيد المعالجة",

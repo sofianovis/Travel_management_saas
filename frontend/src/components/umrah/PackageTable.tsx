@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Building2, CalendarDays, Edit2, FolderOpen, Lock, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
@@ -9,9 +10,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { PackageListParams } from "@/lib/api/queries";
-import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
+import type { PackageSort, PackageStatus, UmrahPackage, UmrahStay } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { PACKAGE_STATUS_STYLE, freeSeats } from "./umrah-utils";
@@ -66,12 +69,15 @@ export function PackageTable({
   loading,
   sort,
   onSort,
+  empty,
   ...actions
 }: {
   packages: UmrahPackage[];
   loading: boolean;
   sort: Pick<PackageListParams, "sort" | "direction">;
   onSort: (sort: PackageSort) => void;
+  /** Shown when nothing matches. */
+  empty: ReactNode;
 } & PackageRowActions) {
   const t = useTranslations("umrah.table");
   const sorts: ReadonlyArray<{ value: PackageSort; label: string }> = [
@@ -90,7 +96,7 @@ export function PackageTable({
       </CardTableHeader>
       <CardTableBody>
         {packages.length === 0 ? (
-          <CardTableStatus loading={loading} columns={COLUMNS} rows={4} empty={t("empty")} />
+          <CardTableStatus loading={loading} columns={COLUMNS} rows={4} empty={empty} />
         ) : (
           packages.map((pkg) => <PackageRow key={pkg.id} pkg={pkg} loading={loading} {...actions} />)
         )}
@@ -135,9 +141,10 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
         )}
       </CardCell>
       <CardCell label={t("hotels")} className="text-xs text-gray-600">
-        {!pkg.makkahHotel && !pkg.madinahHotel && "—"}
-        <Hotel city={umrah("makkah")} name={pkg.makkahHotel} />
-        <Hotel city={umrah("madinah")} name={pkg.madinahHotel} />
+        {pkg.stays.length === 0 && "—"}
+        {pkg.stays.map((stay) => (
+          <Stay key={stay.id} stay={stay} />
+        ))}
       </CardCell>
       <CardCell label={t("price")}>
         {prices.length === 0 ? (
@@ -198,13 +205,17 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
   );
 }
 
-function Hotel({ city, name }: { city: string; name: string | null }) {
-  const t = useTranslations("umrah.table");
-  if (!name) return null;
+/** A hotel stay in one line: city, hotel, nights. */
+function Stay({ stay }: { stay: UmrahStay }) {
+  const t = useTranslations("umrah");
+  const cityOf = useStayCity();
+  const value = [stay.hotel && isolated(stay.hotel), stay.nights && t("nights", { count: stay.nights })].filter(Boolean).join(" · ") || "—";
   return (
     <p className="flex items-center gap-1">
       <Building2 aria-hidden className="size-3 text-amber-500" />
-      <span>{t.rich("labelled", { label: city, value: name, v: (chunks) => <span className="font-medium text-gray-800">{chunks}</span> })}</span>
+      <span>
+        {t.rich("table.labelled", { label: cityOf(stay), value, v: (chunks) => <span className="font-medium text-gray-800">{chunks}</span> })}
+      </span>
     </p>
   );
 }

@@ -87,6 +87,12 @@ Prisma ignores these database objects, so they live only in migration SQL.
   `src/settings/dto/update-settings.dto.ts`; db-guards.spec.ts compares them).
   Created in `20261231000000_umrah_travellers`, which also replaced
   `Pilgrim_roomType_check` to add single and five-person rooms.
+- **`UmrahStay_city_check`**, **`UmrahStay_meals_check`** and the limits of
+  `UmrahPackage.season`, `UmrahStay.nights`, `UmrahStay.distance` and
+  `UmrahDay.day`: the lists and limits of `src/umrah/dto/umrah.dto.ts` and
+  `src/umrah/umrah-season.ts` (db-guards.spec.ts compares them).
+  **`UmrahStay_otherCity_check`**: a city's name is stored for "other", and only
+  then. Created in `20270101000000_umrah_offer`.
 - **`User_twoFactor_check`**: two-step sign-in is on (`twoFactorEnabledAt`)
   only with a secret to check the codes against. Created in
   `20261228000000_two_factor_sign_in`, which also ended the platform admin's

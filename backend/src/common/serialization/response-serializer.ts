@@ -19,6 +19,7 @@ export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
   'countedOn',
   'returnDate',
   'departure',
+  'arrival',
   'dateOfBirth',
   'passportIssue',
   'passportExpiry',

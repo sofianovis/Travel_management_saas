@@ -5,9 +5,12 @@ import { useTranslations } from "use-intl";
 import { AgencyTerms, AmountInWords, Letterhead, useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import type { AgencySettings, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
+import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { stayEnd } from "@/lib/umrah/offer";
 
 /** What to print: the whole manifest, or one pilgrim's contract. */
 export type PrintJob = { kind: "manifest" } | { kind: "contract"; pilgrim: Pilgrim };
@@ -56,10 +59,35 @@ function PilgrimName({ pilgrim }: { pilgrim: Pilgrim }) {
   );
 }
 
+/** The hotel stays, two per line of a PairTable: the hotel, with its dates and nights under it. */
+function useStayRows(): (pkg: UmrahPackageDetail) => PairRow[] {
+  const t = useTranslations("print.umrah");
+  const umrah = useTranslations("umrah");
+  const cityOf = useStayCity();
+  return ({ stays }) => {
+    const pairs = stays.map((stay): [string, ReactNode] => {
+      const end = stayEnd({ arrival: stay.arrival ?? "", nights: stay.nights });
+      const dates = stay.arrival && (end ? t("stayDates", { from: isolated(stay.arrival), to: isolated(end) }) : isolated(stay.arrival));
+      const details = [dates, stay.nights && umrah("nights", { count: stay.nights })].filter(Boolean).join(" · ");
+      return [
+        t("hotelIn", { city: cityOf(stay) }),
+        <div key={stay.id}>
+          <bdi>{stay.hotel ?? "—"}</bdi>
+          {details && <div>{details}</div>}
+        </div>,
+      ];
+    });
+    if (pairs.length === 0) pairs.push([t("hotels"), "—"]);
+    if (pairs.length % 2 === 1) pairs.push(["", ""]);
+    return Array.from({ length: pairs.length / 2 }, (_, i): PairRow => [...pairs[2 * i], ...pairs[2 * i + 1]]);
+  };
+}
+
 function ManifestSheet({ pkg, settings, logo }: SheetProps) {
   const t = useTranslations("print.umrah");
   const roomLabel = useRoomLabel();
   const stored = useStoredLabels();
+  const stayRows = useStayRows();
   return (
     <div style={{ color: "#111", background: "white" }}>
       <Letterhead settings={settings} logo={logo} />
@@ -69,7 +97,7 @@ function ManifestSheet({ pkg, settings, logo }: SheetProps) {
           [t("airline"), pkg.flight ?? "—", t("guide"), pkg.guideName ?? "—"],
           [t("departure"), dateTime(pkg.departure, pkg.departureTime), t("return"), dateTime(pkg.returnDate, pkg.returnTime)],
           [t("departurePort"), pkg.departurePort ?? "—", t("arrivalPort"), pkg.arrivalPort ?? "—"],
-          [t("makkahHotel"), pkg.makkahHotel ?? "—", t("madinahHotel"), pkg.madinahHotel ?? "—"],
+          ...stayRows(pkg),
         ]}
       />
       <table style={TABLE}>
@@ -118,6 +146,7 @@ function ContractSheet({ pkg, pilgrim, settings, logo }: SheetProps & { pilgrim:
   const roomLabel = useRoomLabel();
   const stored = useStoredLabels();
   const money = useMoney();
+  const stayRows = useStayRows();
   const booking = pkg.bookings.find((b) => b.id === pilgrim.bookingId);
   return (
     <div style={{ color: "#111", background: "white", border: "5px double #111", padding: 18 }}>
@@ -139,7 +168,7 @@ function ContractSheet({ pkg, pilgrim, settings, logo }: SheetProps & { pilgrim:
         rows={[
           [t("contract.program"), pkg.name, t("airline"), pkg.flight ?? "—"],
           [t("departure"), dateTime(pkg.departure, pkg.departureTime), t("return"), dateTime(pkg.returnDate, pkg.returnTime)],
-          [t("makkahHotel"), pkg.makkahHotel ?? "—", t("madinahHotel"), pkg.madinahHotel ?? "—"],
+          ...stayRows(pkg),
           [t("contract.roomType"), roomLabel(pilgrim), t("contract.price"), money(pilgrim.price)],
         ]}
       />
@@ -156,17 +185,25 @@ function ContractSheet({ pkg, pilgrim, settings, logo }: SheetProps & { pilgrim:
   );
 }
 
-/** Two label/value pairs per row. */
-function PairTable({ rows }: { rows: Array<[string, ReactNode, string, ReactNode]> }) {
+type PairRow = [string, ReactNode, string, ReactNode];
+
+/** Two label/value pairs per row; a pair without a label leaves its place to the first one. */
+function PairTable({ rows }: { rows: PairRow[] }) {
   return (
     <table style={TABLE}>
       <tbody>
-        {rows.map(([label1, value1, label2, value2]) => (
-          <tr key={label1}>
+        {rows.map(([label1, value1, label2, value2], i) => (
+          <tr key={i}>
             <td style={{ ...HEAD, width: "18%" }}>{label1}</td>
-            <td style={{ ...CELL, width: "32%" }}>{value1}</td>
-            <td style={{ ...HEAD, width: "18%" }}>{label2}</td>
-            <td style={{ ...CELL, width: "32%" }}>{value2}</td>
+            <td style={{ ...CELL, width: "32%" }} colSpan={label2 ? 1 : 3}>
+              {value1}
+            </td>
+            {label2 && (
+              <>
+                <td style={{ ...HEAD, width: "18%" }}>{label2}</td>
+                <td style={{ ...CELL, width: "32%" }}>{value2}</td>
+              </>
+            )}
           </tr>
         ))}
       </tbody>

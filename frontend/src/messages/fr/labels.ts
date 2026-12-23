@@ -59,6 +59,8 @@ export default {
   packageStatus: { draft: "Brouillon", open: "Ouvert", closed: "Fermé", completed: "Terminé" },
   licenceCategory: { A: "Catégorie A", B: "Catégorie B" },
   roomType: { quint: "Quintuple", quad: "Quadruple", triple: "Triple", double: "Double", single: "Individuelle" },
+  stayCity: { makkah: "La Mecque", madinah: "Médine", jeddah: "Djeddah", other: "Autre ville" },
+  stayMeals: { none: "Sans repas", breakfast: "Petit déjeuner", half_board: "Demi-pension", full_board: "Pension complète" },
   pilgrimKind: { adult: "Adulte", child_bed: "Enfant avec lit", child_no_bed: "Enfant sans lit", infant: "Bébé" },
   visaStatus: {
     pending: "En traitement",

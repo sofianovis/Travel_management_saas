@@ -342,13 +342,156 @@ describe('children and infants', () => {
   });
 });
 
+describe('the offer: season, stays, days and services', () => {
+  let agency: Session;
+  let pkg: string;
+  const stays = [
+    { city: 'madinah', hotel: 'فندق المدينة', arrival: '2027-02-21', nights: 5, distance: 300, meals: 'breakfast' },
+    { city: 'makkah', hotel: 'فندق مكة', arrival: '2027-02-26', nights: 6, distance: 650, meals: 'half_board' },
+    { city: 'other', otherCity: 'الطائف', hotel: 'فندق الطائف', arrival: '2027-03-04', nights: 2, distance: 90, meals: '' },
+  ];
+  const detail = async () => (await api.get(`/umrah/${pkg}`, agency.token)).json;
+  const change = (body: object, token = agency.token) => api.patch(`/umrah/${pkg}`, token, body);
+
+  beforeAll(async () => {
+    agency = await api.registerAgency('umrah-offer');
+  });
+
+  it('stores the whole offer and proposes the season of the departure', async () => {
+    const res = await api.post('/umrah', agency.token, pkgPayload({
+      stays,
+      days: [{ day: 3, details: 'زيارة مسجد قباء' }, { day: 1, details: 'السفر من الجزائر' }],
+      included: ['التأشيرة', ' النقل ', ''], excluded: ['الوجبات'],
+    }));
+    expect(res.status).toBe(201);
+    pkg = res.json.id;
+    const saved = await detail();
+    expect(saved).toMatchObject({
+      season: 1448,
+      stays: [
+        stays[0],
+        stays[1],
+        { ...stays[2], distance: null, meals: null }, // no Haram there
+      ],
+      days: [{ day: 1, details: 'السفر من الجزائر' }, { day: 3, details: 'زيارة مسجد قباء' }],
+      included: ['التأشيرة', 'النقل'],
+      excluded: ['الوجبات'],
+    });
+    expect(Object.keys(saved.stays[0]).sort()).toEqual(['arrival', 'city', 'distance', 'hotel', 'id', 'meals', 'nights', 'otherCity']);
+  });
+
+  it('the list shows the stays, and leaves the rest to the page of the programme', async () => {
+    const [row] = (await api.get('/umrah', agency.token)).json.items;
+    expect(row.stays.map((s: { city: string }) => s.city)).toEqual(['madinah', 'makkah', 'other']);
+    for (const field of ['days', 'included', 'excluded']) expect(row).not.toHaveProperty(field);
+  });
+
+  it('keeps the stays that remain, in their new order', async () => {
+    const [first, second] = (await detail()).stays;
+    const res = await change({
+      stays: [
+        { id: second.id, city: 'makkah', hotel: 'فندق آخر', arrival: '2027-02-20', nights: 7 },
+        { city: 'jeddah', distance: 100 },
+        { id: first.id, city: 'madinah', arrival: '2027-02-28', nights: 6 },
+        { id: first.id, city: 'madinah' }, // the same one twice: the second is new
+      ],
+    });
+    expect(res.status).toBe(200);
+    const after = (await detail()).stays as Array<{ id: string; city: string; hotel: string | null; distance: number | null }>;
+    expect(after.map((s) => s.city)).toEqual(['makkah', 'jeddah', 'madinah', 'madinah']);
+    expect([after[0].id, after[2].id]).toEqual([second.id, first.id]);
+    expect(new Set(after.map((s) => s.id)).size).toBe(4);
+    // A stay is sent whole: what is left out is cleared.
+    expect(after[0]).toMatchObject({ hotel: 'فندق آخر', distance: null, meals: null });
+    expect(after[1].distance).toBeNull();
+  });
+
+  it('refuses stays outside the trip or over each other, and changes nothing', async () => {
+    const before = await detail();
+    for (const wrong of [
+      [{ city: 'makkah', arrival: '2027-02-19', nights: 2 }],
+      [{ city: 'makkah', arrival: '2027-03-01', nights: 6 }],
+      [{ city: 'makkah', arrival: '2027-02-20', nights: 5 }, { city: 'madinah', arrival: '2027-02-24', nights: 2 }],
+    ]) {
+      expect((await change({ name: 'لا', stays: wrong })).status).toBe(400);
+    }
+    // New dates for the trip must suit the stays already there.
+    const moved = await change({ departure: '2027-02-22' });
+    expect(moved).toMatchObject({ status: 400, json: { message: expect.stringContaining('الفندق 1') } });
+    expect(await detail()).toEqual(before);
+    expect((await change({ departure: '2027-02-22', stays: [{ city: 'makkah', arrival: '2027-02-22', nights: 7 }] })).status).toBe(200);
+  });
+
+  it('replaces the days, and refuses one after the return', async () => {
+    expect((await change({ days: [{ day: 14, details: 'خارج الرحلة' }] })).status).toBe(400); // 22/02 to 06/03: 13 days
+    expect((await change({ days: [{ day: 13, details: 'العودة' }] })).status).toBe(200);
+    expect((await detail()).days).toEqual([{ day: 13, details: 'العودة' }]);
+    // A shorter trip keeps what was written; the page points at it.
+    expect((await change({ returnDate: '2027-03-04' })).status).toBe(200);
+    expect((await detail()).days).toHaveLength(1);
+  });
+
+  it('other edits leave the offer alone', async () => {
+    const before = await detail();
+    expect((await change({ status: 'closed' })).status).toBe(200);
+    expect(await detail()).toEqual({ ...before, status: 'closed' });
+  });
+
+  it('another agency cannot touch the stays', async () => {
+    const [{ id }] = (await detail()).stays;
+    expect((await change({ stays: [] }, a.token)).status).toBe(404);
+    // Its id sent on another package makes a new stay there, and moves nothing.
+    const other = await newPackage();
+    expect((await api.patch(`/umrah/${other}`, a.token, { stays: [{ id, city: 'jeddah' }] })).status).toBe(200);
+    expect((await api.get(`/umrah/${other}`, a.token)).json.stays[0].id).not.toBe(id);
+    expect((await detail()).stays).toMatchObject([{ id, city: 'makkah' }]);
+  });
+
+  it('works in one season at a time', async () => {
+    const create = async (over: object) => (await api.post('/umrah', agency.token, pkgPayload(over))).json;
+    expect(await create({ name: 'عمرة المولد', departure: '2027-08-10', returnDate: '2027-08-20', stays: [] })).toMatchObject({ season: 1449 });
+    const early = await create({ name: 'عمرة ذي الحجة', departure: '2026-06-02', returnDate: '2026-06-12', season: 1447 });
+    expect(early.season).toBe(1447); // corrected by hand
+    expect((await api.get('/umrah/seasons', agency.token)).json).toEqual([1449, 1448, 1447]);
+    expect((await api.get('/umrah?season=1449', agency.token)).json).toMatchObject({ total: 1, items: [{ name: 'عمرة المولد' }] });
+    expect((await api.get('/umrah', agency.token)).json.total).toBe(3);
+    expect((await api.get('/umrah?season=x', agency.token)).status).toBe(400);
+
+    const x = (await api.post('/customers', agency.token, { name: 'سعاد' })).json.id;
+    await api.post(`/umrah/${early.id}/bookings`, agency.token, { customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }] });
+    const stats = async (query: string) => (await api.get(`/umrah/stats${query}`, agency.token)).json;
+    expect(await stats('?season=1447')).toEqual({ open: 1, pilgrims: 1, freeSeats: 9, outstanding: 100000 });
+    expect(await stats('?season=1449')).toEqual({ open: 1, pilgrims: 0, freeSeats: 10, outstanding: 0 });
+    expect(await stats('')).toEqual({ open: 2, pilgrims: 1, freeSeats: 19, outstanding: 100000 });
+
+    expect((await api.patch(`/umrah/${early.id}`, agency.token, { season: '1448' })).json.season).toBe(1448);
+    expect((await api.patch(`/umrah/${early.id}`, agency.token, { season: '' })).json.season).toBe(1448);
+  });
+
+  it('refuses a departure centuries away instead of inventing a season', async () => {
+    expect((await api.post('/umrah', agency.token, pkgPayload({ departure: '0202-02-20', returnDate: '' }))).status).toBe(400);
+  });
+
+  it('the database refuses an unnamed city, and drops the offer with its programme', async () => {
+    const insert = (city: string, other: string | null) =>
+      api.db.query('INSERT INTO "UmrahStay" ("id", "packageId", "position", "city", "otherCity") VALUES (gen_random_uuid()::text, $1, 9, $2, $3)', [pkg, city, other]);
+    await expect(insert('other', null)).rejects.toThrow(/UmrahStay_otherCity_check/);
+    await expect(insert('makkah', 'مكة')).rejects.toThrow(/UmrahStay_otherCity_check/);
+    expect((await api.del(`/umrah/${pkg}`, agency.token)).status).toBe(200);
+    const { rows } = await api.db.query<{ n: number }>(
+      'SELECT (SELECT count(*) FROM "UmrahStay" WHERE "packageId" = $1)::int + (SELECT count(*) FROM "UmrahDay" WHERE "packageId" = $1)::int AS n', [pkg],
+    );
+    expect(rows[0].n).toBe(0);
+  });
+});
+
 describe('lists', () => {
   let lists: Session;
 
   beforeAll(async () => {
     lists = await api.registerAgency('umrah-lists');
     const create = (body: object) => api.post('/umrah', lists.token, { priceQuad: 1000, ...body });
-    const ramadan = (await create({ name: 'عمرة رمضان', status: 'open', departure: '2027-02-20', capacity: 5, makkahHotel: 'Swissotel' })).json.id;
+    const ramadan = (await create({ name: 'عمرة رمضان', status: 'open', departure: '2027-02-20', capacity: 5, stays: [{ city: 'makkah', hotel: 'Swissotel' }] })).json.id;
     await create({ name: 'عمرة شعبان', status: 'closed', departure: '2027-01-20', capacity: 5 });
     await create({ name: 'بلا تاريخ', status: 'open', capacity: 5 });
     const x = (await api.post('/customers', lists.token, { name: 'خديجة', passport: 'PX9', phone: '0661000000' })).json.id;
@@ -360,6 +503,8 @@ describe('lists', () => {
     expect(await names('')).toEqual(['عمرة رمضان', 'عمرة شعبان', 'بلا تاريخ']);
     expect(await names('direction=asc')).toEqual(['عمرة شعبان', 'عمرة رمضان', 'بلا تاريخ']);
     expect(await names('status=closed')).toEqual(['عمرة شعبان']);
+    expect(await names('season=1448&status=open&search=رمضان')).toEqual(['عمرة رمضان']);
+    expect(await names('season=1440')).toEqual([]);
     const page2 = (await api.get('/umrah?pageSize=2&page=2', lists.token)).json;
     expect(page2).toMatchObject({ total: 3, page: 2, pageSize: 2 });
     expect(page2.items).toHaveLength(1);

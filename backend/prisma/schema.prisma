@@ -316,6 +316,10 @@ model UmrahPackage {
   returnTime    String?
   arrivalPort   String?
 
+  /// Hijri year of the Umrah season (1448), proposed from the departure and
+  /// corrected by staff (src/umrah/umrah-season.ts).
+  season Int
+
   capacity Int @default(50)
 
   // Price per person: an adult by room type, the others whatever the room
@@ -339,16 +343,52 @@ model UmrahPackage {
   costHotelQuad    Decimal? @db.Decimal(14, 2)
   costHotelQuint   Decimal? @db.Decimal(14, 2)
 
-  // Hotels & Team
-  makkahHotel  String?
-  madinahHotel String?
-  guideName    String?
+  guideName String?
 
+  // The offer (phase 2, piece 2, step B): what the price covers and what it
+  // does not, one line each, as the agency wrote it.
+  included String[] @default([])
+  excluded String[] @default([])
+
+  stays    UmrahStay[]
+  days     UmrahDay[]
   bookings UmrahBooking[]
   pilgrims Pilgrim[]
 
   @@index([agencyId, branchId])
   @@index([agencyId, departure])
+  @@index([agencyId, season])
+}
+
+/// One hotel stay of a package, in the order of the trip. Everything but the
+/// city may be missing while the offer is being prepared.
+model UmrahStay {
+  id        String       @id @default(uuid())
+  packageId String
+  package   UmrahPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  position  Int // order in the trip, from 0
+  city      String // makkah, madinah, jeddah, other
+  otherCity String? // its name, when city is "other"
+  hotel     String?
+  arrival   DateTime? @db.Date
+  nights    Int?
+  distance  Int? // metres to the Haram, in Makkah and Madinah
+  meals     String? // none, breakfast, half_board, full_board
+
+  @@index([packageId, position])
+}
+
+/// What happens on one day of the trip. Day 1 is the day of departure, so the
+/// programme follows when the dates move.
+model UmrahDay {
+  packageId String
+  package   UmrahPackage @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  day     Int
+  details String
+
+  @@id([packageId, day])
 }
 
 /// Places sold together on a package: one payer, one balance (step 14).

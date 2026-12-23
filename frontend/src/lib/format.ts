@@ -30,6 +30,9 @@ export const formatRib = (rib: string) => rib.replace(/^(\d{3})(\d{5})(\d{10})(\
 /** Whole days from today to a "YYYY-MM-DD" date; negative when it has passed. */
 export const daysUntil = (date: string, today = businessToday()) => Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
 
+/** The day `days` after a "YYYY-MM-DD" date (before it when negative). */
+export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+
 /** wa.me link for an Algerian number (0XXXXXXXXX becomes +213XXXXXXXXX), with an optional message. */
 export function whatsappUrl(phone: string | null, text?: string): string | null {
   const digits = phone?.replace(/[^\d+]/g, "");

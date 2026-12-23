@@ -1,5 +1,21 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsNotEmpty, IsNumber, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, MinLength, ValidateBy } from 'class-validator';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  MinLength,
+  ValidateBy,
+} from 'class-validator';
 import { stack } from './stack.js';
 import { TrimToNull } from './transforms.js';
 import { MSG, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from './rules.js';
@@ -31,6 +47,41 @@ export const Centimes = (label: Text) =>
 /** Optional nullable text column: trimmed, "" stored as null, bounded length. */
 export const OptionalText = (max: number) =>
   stack(IsOptional(), TrimToNull(), IsString({ message: MSG.string }), MaxLength(max, { message: MSG.tooLong(max) }));
+
+/**
+ * Optional list of short texts, one per line in the form: trimmed, blank lines
+ * dropped. null empties the list.
+ */
+export const OptionalLines = ({ lines, length }: { lines: number; length: number }) =>
+  stack(
+    IsOptional(),
+    Transform(({ value }) => {
+      if (value === null) return [];
+      if (!Array.isArray(value)) return value;
+      return value.map((line) => (typeof line === 'string' ? line.trim() : line)).filter((line) => line !== '');
+    }),
+    IsArray({ message: later('القائمة غير صالحة', 'Liste non valide') }),
+    ArrayMaxSize(lines, { message: later(`لا يمكن إدخال أكثر من ${lines} سطراً`, `Pas plus de ${lines} lignes`) }),
+    IsString({ each: true, message: MSG.string }),
+    MaxLength(length, { each: true, message: later(`السطر طويل جداً (الحد الأقصى ${length} حرف)`, `Ligne trop longue (${length} caractères au maximum)`) }),
+  );
+
+/**
+ * Optional whole number between two limits. Accepts numeric strings (form
+ * inputs). "" clears a nullable column; with `required` (a column that always
+ * has a value) "" and null mean "leave unchanged / use the default".
+ */
+export const OptionalWhole = ({ min, max }: { min: number; max: number }, message: Text, { required = false } = {}) =>
+  stack(
+    IsOptional(),
+    Transform(({ value }) => {
+      if (value === null || (typeof value === 'string' && value.trim() === '')) return required ? undefined : null;
+      return typeof value === 'string' ? Number(value) : value;
+    }),
+    IsInt({ message }),
+    Min(min, { message }),
+    Max(max, { message }),
+  );
 
 /** Time of day as sent by `<input type="time">` (HH:MM, 24 h). Same pattern as the DB CHECK. */
 export const TIME_OF_DAY_PATTERN = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;

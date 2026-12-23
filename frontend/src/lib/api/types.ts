@@ -38,6 +38,8 @@ export type PackageSort = ValueOf<typeof V.PACKAGE_SORTS>;
 export type RoomType = ValueOf<typeof V.ROOM_TYPES>;
 export type PilgrimKind = ValueOf<typeof V.PILGRIM_KINDS>;
 export type VisaStatus = ValueOf<typeof V.VISA_STATUSES>;
+export type StayCity = ValueOf<typeof V.STAY_CITIES>;
+export type StayMeals = ValueOf<typeof V.STAY_MEALS>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
 
 /** "YYYY-MM-DD" (a calendar date, no time zone). */
@@ -516,6 +518,26 @@ export interface FinanceOverview {
 
 // --- Umrah ----------------------------------------------------------------
 
+/** One hotel stay of a programme. Everything but the city may be unknown. */
+export interface UmrahStay {
+  id: string;
+  city: StayCity;
+  /** The city's name when `city` is "other". */
+  otherCity: string | null;
+  hotel: string | null;
+  arrival: DateOnly | null;
+  nights: number | null;
+  /** Metres to the Haram, in Makkah and Madinah. */
+  distance: number | null;
+  meals: StayMeals | null;
+}
+
+/** What happens on one day of the trip; day 1 is the day of departure. */
+export interface UmrahDay {
+  day: number;
+  details: string;
+}
+
 export interface UmrahPackage {
   id: string;
   agencyId: string;
@@ -553,8 +575,10 @@ export interface UmrahPackage {
   costHotelTriple?: number | null;
   costHotelDouble?: number | null;
   costHotelSingle?: number | null;
-  makkahHotel: string | null;
-  madinahHotel: string | null;
+  /** Hijri year of the Umrah season (lib/umrah/season.ts). */
+  season: number;
+  /** In the order of the trip. */
+  stays: UmrahStay[];
   guideName: string | null;
 }
 
@@ -615,6 +639,11 @@ export interface UmrahBooking {
 
 /** GET /umrah/:id. */
 export interface UmrahPackageDetail extends UmrahPackage {
+  /** Days with something to say, in order. */
+  days: UmrahDay[];
+  /** What the price covers and what it does not, one line each. */
+  included: string[];
+  excluded: string[];
   bookings: UmrahBooking[];
   pilgrims: Pilgrim[];
 }
@@ -628,7 +657,7 @@ export interface UmrahBookingSummary
   pilgrims: Array<{ name: string; passport: string | null }>;
 }
 
-/** GET /umrah/stats: the Umrah page header. */
+/** GET /umrah/stats: the Umrah page header, for one season or all of them. */
 export interface UmrahStats {
   /** Packages open for booking, and their free seats. */
   open: number;

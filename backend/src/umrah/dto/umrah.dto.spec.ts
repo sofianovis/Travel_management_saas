@@ -1,6 +1,6 @@
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
 import { createValidationPipe } from '../../common/validation/validation.pipe.js';
-import { CreatePackageDto, CreateUmrahBookingDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './umrah.dto.js';
+import { CreatePackageDto, CreateUmrahBookingDto, ListPackagesQueryDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './umrah.dto.js';
 
 const pipe = createValidationPipe();
 const validate = <T>(dto: new () => T, payload: unknown) =>
@@ -25,12 +25,60 @@ const B = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 const packagePayload = {
   name: 'عمرة رمضان', status: 'open', flight: 'Air Algérie', departure: '2027-02-20', returnDate: '2027-03-06',
   departurePort: '', arrivalPort: '', departureTime: '', returnTime: '', guideName: '',
-  makkahHotel: 'فندق مكة', madinahHotel: '', capacity: 45, priceQuad: 195000, priceTriple: 220000.5, costFlight: 90000,
+  season: 1448, stays: [], capacity: 45, priceQuad: 195000, priceTriple: 220000.5, costFlight: 90000,
 };
 
 describe('CreatePackageDto', () => {
   it('accepts the form; empty text becomes null', async () => {
-    expect(await validate(CreatePackageDto, packagePayload)).toMatchObject({ name: 'عمرة رمضان', capacity: 45, madinahHotel: null, priceTriple: 220000.5 });
+    expect(await validate(CreatePackageDto, packagePayload)).toMatchObject({ name: 'عمرة رمضان', capacity: 45, guideName: null, priceTriple: 220000.5 });
+  });
+
+  it('reads the season; an empty one is left to be proposed', async () => {
+    const seasonFrom = async (season: unknown) => (await validate(CreatePackageDto, { name: 'x', season })).season;
+    expect([await seasonFrom('1448'), await seasonFrom(''), await seasonFrom(null)]).toEqual([1448, undefined, undefined]);
+    for (const season of [2027, 1448.5, 'x']) expect(await fieldsOf(CreatePackageDto, { name: 'x', season })).toEqual(['season']);
+    expect((await validate(ListPackagesQueryDto, { season: '1447' })).season).toBe(1447);
+    expect(await fieldsOf(ListPackagesQueryDto, { season: 'all' })).toEqual(['season']);
+  });
+
+  it('reads hotel stays typed in the form', async () => {
+    const { stays } = await validate(CreatePackageDto, {
+      name: 'x',
+      stays: [
+        { id: A, city: 'makkah', hotel: ' فندق ', arrival: '2027-02-21', nights: '7', distance: '450', meals: 'breakfast', packageId: B },
+        { id: '', city: 'other', otherCity: ' الطائف ', hotel: '', arrival: '', nights: '', distance: '', meals: '' },
+      ],
+    });
+    expect(JSON.parse(JSON.stringify(stays))).toEqual([
+      { id: A, city: 'makkah', hotel: 'فندق', arrival: '2027-02-21', nights: 7, distance: 450, meals: 'breakfast' },
+      { city: 'other', otherCity: 'الطائف', hotel: null, arrival: null, nights: null, distance: null, meals: null },
+    ]);
+  });
+
+  it('names each wrong field of a stay', async () => {
+    const stays = [{ city: 'paris', arrival: 'x', nights: 0, distance: -1, meals: 'all' }, { city: 'other' }, { id: '12', city: 'jeddah', otherCity: 5 }];
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', stays })).toEqual([
+      'stays.0.arrival', 'stays.0.city', 'stays.0.distance', 'stays.0.meals', 'stays.0.nights', 'stays.1.otherCity', 'stays.2.id',
+    ]);
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', stays: Array(11).fill({ city: 'makkah' }) })).toEqual(['stays']);
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', stays: 'makkah' })).toEqual(['stays']);
+  });
+
+  it('reads the programme by day, each day once', async () => {
+    const { days } = await validate(CreatePackageDto, { name: 'x', days: [{ day: '1', details: ' السفر ' }, { day: 2, details: 'زيارة' }] });
+    expect(days).toEqual([{ day: 1, details: 'السفر' }, { day: 2, details: 'زيارة' }]);
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', days: [{ day: 1, details: 'أ' }, { day: 1, details: 'ب' }] })).toEqual(['days']);
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', days: [{ day: '', details: ' ' }, { day: 91, details: 'أ' }] })).toEqual([
+      'days.0.day', 'days.0.details', 'days.1.day',
+    ]);
+    expect((await fieldsOf(CreatePackageDto, { name: 'x', days: [null] }))[0]).toMatch(/^days/);
+  });
+
+  it('cleans the included and not included lists', async () => {
+    const dto = await validate(CreatePackageDto, { name: 'x', included: [' التأشيرة ', '', '  ', 'النقل'], excluded: null });
+    expect(dto).toMatchObject({ included: ['التأشيرة', 'النقل'], excluded: [] });
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', included: 'التأشيرة', excluded: [5] })).toEqual(['excluded', 'included']);
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', included: Array(41).fill('أ'), excluded: ['أ'.repeat(201)] })).toEqual(['excluded', 'included']);
   });
 
   it('requires a name and refuses bad values, including the old Arabic statuses', async () => {

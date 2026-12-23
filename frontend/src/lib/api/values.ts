@@ -86,4 +86,8 @@ export const PILGRIM_KINDS = ["adult", "child_bed", "child_no_bed", "infant"] as
 /** In the order a visa moves; "rejected" ends it. */
 export const VISA_STATUSES = ["pending", "passport_received", "at_embassy", "ready", "delivered", "rejected"] as const;
 
+/** Where a hotel stay is; "other" comes with the city's name. */
+export const STAY_CITIES = ["makkah", "madinah", "jeddah", "other"] as const;
+export const STAY_MEALS = ["none", "breakfast", "half_board", "full_board"] as const;
+
 export const FILE_PURPOSES = ["customer_photo", "customer_passport", "booking_attachment", "agency_logo"] as const;

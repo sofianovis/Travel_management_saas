@@ -317,6 +317,8 @@ export const useDebts = (customerId?: string, enabled = true) =>
 export interface PackageListParams {
   page: number;
   search: string;
+  /** Hijri year. */
+  season: number | "";
   status: PackageStatus | "";
   sort: PackageSort;
   direction: "asc" | "desc";
@@ -343,7 +345,15 @@ export const useUmrahSummary = (enabled = true) =>
 export const useUmrahBookings = (enabled = true) =>
   useQuery({ queryKey: queryKeys.umrahBookings, queryFn: list<UmrahBookingSummary>("/umrah/bookings"), enabled });
 
-export const useUmrahStats = () => useQuery({ queryKey: queryKeys.umrahStats, queryFn: () => api.get<UmrahStats>("/umrah/stats") });
+/** The numbers on top of the Umrah page, for one season or ("") all of them. */
+export const useUmrahStats = (season: number | "") =>
+  useQuery({
+    queryKey: [...queryKeys.umrahStats, season],
+    queryFn: () => api.get<UmrahStats>("/umrah/stats", { query: { season } }),
+  });
+
+/** The seasons the agency has packages in, latest first. */
+export const useUmrahSeasons = () => useQuery({ queryKey: [...queryKeys.umrah, "seasons"], queryFn: list<number>("/umrah/seasons") });
 
 /** The caller's open till shift, or null. */
 export const useCurrentShift = (enabled = true) =>

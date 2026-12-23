@@ -4,7 +4,7 @@ Detailed plan, 2026-12-22. Piece 1 is started: one passport can be read from the
 customer form (step B), and a whole group can be imported from photos or Excel
 (step C). The reading is tested on invented passports only; real photos are still to
 be tested. Its step D is not started. Piece 2 is started: travellers and prices
-(step A) are done.
+(step A), then season, hotels and daily programme (step B) are done.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -207,7 +207,7 @@ registered becomes an adult; staff correct the children.
 | Step | Content | State |
 |---|---|---|
 | A | Travellers and prices: rooms, kinds, seats, beds, costs | done 2026-12-23 |
-| B | Season, hotel stays, programme day by day, what is included | to do |
+| B | Season, hotel stays, programme day by day, what is included | done 2026-12-23 |
 | C | Payment terms and cancellation steps | to do |
 | D | Offer sheet and contract | to do |
 
@@ -236,6 +236,34 @@ registered becomes an adult; staff correct the children.
 
 Checked on an invented family of six (two adults, two children, two infants): 4 seats
 of 5, price 740 000 DA, cost 770 000 DA, as calculated by hand.
+
+**Step B: season, hotels and daily programme (done 2026-12-23)**
+- **A season has the number of its Hijri year** and opens on 14 Dhu al-Hijjah of the
+  year before, just after the Hajj, as Saudi Arabia does: season 1448 opened on
+  31 May 2026. So a trip in June 2026 is in season 1448, not 1447. A programme
+  without a date is proposed in today's season.
+- **The list shows one season,** and the four figures above it follow. The choice is
+  remembered on that browser. The current season is not stored, so the page moves to
+  the next one by itself. Saving a programme in another season shows that season.
+- **Up to 10 stays,** in the order of the trip: Makkah, Madinah, Jeddah or another
+  city with its name. The hotel is typed freely, with the known hotels suggested. The
+  distance to the Haram is asked only in Makkah and Madinah.
+- **Arrival dates can be calculated** from the departure and the nights. The program
+  refuses a stay before the departure, one that overlaps the next, or one that ends
+  after the return. Nights without a hotel are accepted (night flights): a line
+  compares the hotel nights with the nights of the trip.
+- **Daily programme:** one box per day of the trip, with its date. Empty days are not
+  shown. If the trip is shortened, the text of the extra days is kept and marked
+  "after the return".
+- **Included and not included:** one item per line. The usual ones are added with one
+  click, in the language of the page.
+- **The contract and the traveller list print each hotel** with its dates and nights.
+  The daily programme and the services are printed in step D.
+- **Existing programmes:** their Makkah and Madinah hotels became their first two
+  stays, and their season was filled from the departure date.
+
+Checked on an invented trip of 14 nights with three hotels, in Arabic and French, on
+computer and phone sizes.
 
 ## 3. Flights and guides
 

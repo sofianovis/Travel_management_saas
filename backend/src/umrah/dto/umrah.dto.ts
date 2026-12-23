@@ -14,6 +14,7 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateIf,
   ValidateNested,
 } from 'class-validator';
 import { Trim, TrimToUndefined } from '../../common/validation/transforms.js';
@@ -23,14 +24,17 @@ import {
   OptionalAmount,
   OptionalChoice,
   OptionalDate,
+  OptionalLines,
   OptionalRequiredChoice,
   OptionalText,
   OptionalTime,
+  OptionalWhole,
   RequiredAmount,
 } from '../../common/validation/fields.js';
 import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 import { later } from '../../common/i18n/language.js';
+import { SEASONS } from '../umrah-season.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -45,6 +49,10 @@ export const PILGRIM_KINDS = ['adult', 'child_bed', 'child_no_bed', 'infant'] as
 /** In the order a visa moves; `rejected` ends it. */
 export const VISA_STATUSES = ['pending', 'passport_received', 'at_embassy', 'ready', 'delivered', 'rejected'] as const;
 
+/** Where a hotel stay is; "other" comes with the city's name. */
+export const STAY_CITIES = ['makkah', 'madinah', 'jeddah', 'other'] as const;
+export const STAY_MEALS = ['none', 'breakfast', 'half_board', 'full_board'] as const;
+
 /** Sorting of the packages table (not stored). */
 export const PACKAGE_SORTS = ['departure', 'name'] as const;
 
@@ -52,8 +60,72 @@ export const PACKAGE_SORTS = ['departure', 'name'] as const;
 export const MAX_GROUP_SIZE = 50;
 export const MAX_CAPACITY = 10_000;
 
+/** Limits of an offer; those of numbers are also database CHECKs (db-guards.spec.ts compares them). */
+export const MAX_STAYS = 10;
+export const STAY_NIGHTS = { min: 1, max: 90 } as const;
+/** Metres to the Haram. */
+export const STAY_DISTANCE = { min: 0, max: 50_000 } as const;
+export const TRIP_DAY = { min: 1, max: 90 } as const;
+const OFFER_LIST = { lines: 40, length: 200 } as const;
+
 // ---------------------------------------------------------------------------
 // Packages
+
+/** One hotel stay. It is always sent whole: what is left out is cleared. */
+export class UmrahStayDto {
+  /** The stored stay this one replaces; left out for a new one. */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsUUID('all', { message: later('الإقامة غير صالحة', 'Séjour non valide') })
+  id?: string;
+
+  @IsIn(STAY_CITIES, { message: later('اختر المدينة', 'Choisissez la ville') })
+  city: string;
+
+  /** Only for "other", and then required. */
+  @ValidateIf((stay: UmrahStayDto) => stay.city === 'other')
+  @Trim()
+  @IsString({ message: MSG.string })
+  @Length(1, 100, { message: later('اسم المدينة مطلوب (100 حرف كحد أقصى)', 'Le nom de la ville est obligatoire (100 caractères au maximum)') })
+  otherCity?: string | null;
+
+  @OptionalText(200) hotel?: string | null;
+  @OptionalDate() arrival?: string | null;
+
+  @OptionalWhole(STAY_NIGHTS, later(
+    `عدد الليالي يجب أن يكون بين ${STAY_NIGHTS.min} و ${STAY_NIGHTS.max}`,
+    `Le nombre de nuits doit être compris entre ${STAY_NIGHTS.min} et ${STAY_NIGHTS.max}`,
+  ))
+  nights?: number | null;
+
+  /** Metres to the Haram; dropped in the cities that have none. */
+  @OptionalWhole(STAY_DISTANCE, later(
+    `المسافة يجب أن تكون بالأمتار، بين ${STAY_DISTANCE.min} و ${STAY_DISTANCE.max}`,
+    `La distance se saisit en mètres, entre ${STAY_DISTANCE.min} et ${STAY_DISTANCE.max}`,
+  ))
+  distance?: number | null;
+
+  @OptionalChoice(STAY_MEALS) meals?: string | null;
+}
+
+const DAY_MESSAGE = later(
+  `رقم اليوم يجب أن يكون بين ${TRIP_DAY.min} و ${TRIP_DAY.max}`,
+  `Le numéro du jour doit être compris entre ${TRIP_DAY.min} et ${TRIP_DAY.max}`,
+);
+
+/** What happens on one day of the trip; day 1 is the day of departure. */
+export class UmrahDayDto {
+  @Transform(({ value }) => (typeof value === 'string' && value.trim() !== '' ? Number(value) : value))
+  @IsInt({ message: DAY_MESSAGE })
+  @Min(TRIP_DAY.min, { message: DAY_MESSAGE })
+  @Max(TRIP_DAY.max, { message: DAY_MESSAGE })
+  day: number;
+
+  @Trim()
+  @IsString({ message: MSG.string })
+  @Length(1, 2000, { message: later('اكتب برنامج اليوم (2000 حرف كحد أقصى)', 'Écrivez le programme du jour (2000 caractères au maximum)') })
+  details: string;
+}
 
 export class CreatePackageDto {
   @Trim()
@@ -70,9 +142,32 @@ export class CreatePackageDto {
   @OptionalDate() returnDate?: string | null;
   @OptionalTime() returnTime?: string | null;
   @OptionalText(200) arrivalPort?: string | null;
-  @OptionalText(200) makkahHotel?: string | null;
-  @OptionalText(200) madinahHotel?: string | null;
   @OptionalText(200) guideName?: string | null;
+
+  /** Hijri year. Proposed from the departure when left out on creation. */
+  @OptionalWhole(SEASONS, later('الموسم غير صالح (مثال: 1448)', 'Saison non valide (exemple : 1448)'), { required: true })
+  season?: number;
+
+  /** Every hotel stay, in the order of the trip; stored ones left out are removed. */
+  @IsOptional()
+  @IsArray({ message: later('قائمة الفنادق غير صالحة', 'Liste d’hôtels non valide') })
+  @ArrayMaxSize(MAX_STAYS, { message: later(`لا يمكن إدخال أكثر من ${MAX_STAYS} فنادق`, `Pas plus de ${MAX_STAYS} hôtels`) })
+  @ValidateNested({ each: true, message: later('قائمة الفنادق غير صالحة', 'Liste d’hôtels non valide') })
+  @Type(() => UmrahStayDto)
+  stays?: UmrahStayDto[];
+
+  /** The whole programme, day by day; days without anything to say are left out. */
+  @IsOptional()
+  @IsArray({ message: later('برنامج الأيام غير صالح', 'Programme des jours non valide') })
+  @ArrayMaxSize(TRIP_DAY.max, { message: DAY_MESSAGE })
+  @ArrayUnique((entry: UmrahDayDto | null) => entry?.day, { message: later('اليوم نفسه مكرر في البرنامج', 'Un même jour figure deux fois dans le programme') })
+  @ValidateNested({ each: true, message: later('برنامج الأيام غير صالح', 'Programme des jours non valide') })
+  @Type(() => UmrahDayDto)
+  days?: UmrahDayDto[];
+
+  /** What the price covers, and what it does not. */
+  @OptionalLines(OFFER_LIST) included?: string[];
+  @OptionalLines(OFFER_LIST) excluded?: string[];
 
   /** Seats (infants take none); "" or null keep the default (50) / current value. */
   @IsOptional()
@@ -105,6 +200,12 @@ export class CreatePackageDto {
 
 export class UpdatePackageDto extends PartialType(CreatePackageDto) {}
 
+/** Limits a list or its numbers to one season; every season when left out. */
+export class SeasonQueryDto {
+  @OptionalWhole(SEASONS, later('الموسم غير صالح', 'Saison non valide'), { required: true })
+  season?: number;
+}
+
 /** `GET /umrah`: one page of the agency's packages. */
 export class ListPackagesQueryDto extends PageQueryDto {
   /** Matches the package, airline, guide, hotels, or a pilgrim or booking on it (case-insensitive). */
@@ -114,6 +215,7 @@ export class ListPackagesQueryDto extends PageQueryDto {
   @MaxLength(100, { message: MSG.tooLong(100) })
   search?: string;
 
+  @OptionalWhole(SEASONS, later('الموسم غير صالح', 'Saison non valide'), { required: true }) season?: number;
   @OptionalRequiredChoice(PACKAGE_STATUSES) status?: string;
   @OptionalRequiredChoice(PACKAGE_SORTS) sort?: (typeof PACKAGE_SORTS)[number];
   @OptionalRequiredChoice(SORT_DIRECTIONS) direction?: (typeof SORT_DIRECTIONS)[number];

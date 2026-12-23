@@ -15,12 +15,16 @@ import { useUmrahPackage } from "@/lib/api/queries";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { Manifest } from "./Manifest";
+import { OfferFormDialog } from "./OfferFormDialog";
 import { PackageBookings } from "./PackageBookings";
 import { PackageFormDialog } from "./PackageFormDialog";
+import { PackageOffer } from "./PackageOffer";
 import { Occupancy, PackageStatusBadge } from "./PackageTable";
 import { RoomList } from "./RoomList";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
@@ -28,7 +32,7 @@ import { UmrahPrint, type PrintJob } from "./UmrahPrint";
 import { WithdrawDialog } from "./WithdrawDialog";
 import { UMRAH_KEYS, exportManifestCsv, groupPhones, packageFinance } from "./umrah-utils";
 
-/** One package: its money, bookings, manifest and rooms. */
+/** One package: its money, offer, bookings, manifest and rooms. */
 export function PackageView({ id }: { id: string }) {
   const t = useTranslations("umrah.package");
   const { data: pkg, error } = useUmrahPackage(id);
@@ -80,7 +84,9 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const t = useTranslations("umrah.package");
   const umrah = useTranslations("umrah");
   const common = useTranslations("common");
+  const cityOf = useStayCity();
   const [editing, setEditing] = useState(false);
+  const [editingOffer, setEditingOffer] = useState(false);
   const [booking, setBooking] = useState(false);
   const [paying, setPaying] = useState<UmrahBooking | null>(null);
   const [withdrawing, setWithdrawing] = useState<UmrahBooking | null>(null);
@@ -89,6 +95,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const money = packageFinance(pkg);
   const can = useCan();
   const seeProfit = can("profit.view");
+  const manage = can("umrah.manage");
   const empty = pkg.pilgrims.length === 0;
   // A full programme still takes infants: the booking window says so.
   const blocked = pkg.status !== "open" ? umrah("blocked.closed") : null;
@@ -104,11 +111,11 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             </div>
             <p className="text-sm text-muted-foreground">
               {[
-                pkg.departure && t("departure", { value: pkg.departure }),
-                pkg.returnDate && t("return", { value: pkg.returnDate }),
+                umrah("season.name", { season: String(pkg.season) }),
+                pkg.departure && t("departure", { value: isolated(pkg.departure) }),
+                pkg.returnDate && t("return", { value: isolated(pkg.returnDate) }),
                 pkg.flight,
-                pkg.makkahHotel && t("makkah", { value: pkg.makkahHotel }),
-                pkg.madinahHotel && t("madinah", { value: pkg.madinahHotel }),
+                ...pkg.stays.map((stay) => stay.hotel && t("stay", { city: cityOf(stay), value: isolated(stay.hotel) })),
                 pkg.guideName && t("guide", { value: pkg.guideName }),
               ]
                 .filter(Boolean)
@@ -123,7 +130,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             <Button onClick={() => setBooking(true)} disabled={blocked !== null} title={blocked ?? undefined}>
               <UserPlus aria-hidden /> {t("book")}
             </Button>
-            {can("umrah.manage") && (
+            {manage && (
               <Button variant="outline" onClick={() => setEditing(true)}>
                 <Edit2 aria-hidden /> {common("edit")}
               </Button>
@@ -157,10 +164,12 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
       <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm">
         <Tabs defaultValue="bookings">
           <div className="border-b bg-muted/50 p-4">
-            <TabsList>
+            {/* On a phone the tabs take two lines instead of leaving the screen. */}
+            <TabsList className="max-sm:flex-wrap max-sm:justify-start max-sm:group-data-horizontal/tabs:h-auto">
               <TabsTrigger value="bookings">{t("tabs.bookings", { count: pkg.bookings.length })}</TabsTrigger>
               <TabsTrigger value="manifest">{t("tabs.manifest", { count: pkg.pilgrims.length })}</TabsTrigger>
               <TabsTrigger value="rooms">{t("tabs.rooms")}</TabsTrigger>
+              <TabsTrigger value="offer">{t("tabs.offer")}</TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="bookings">
@@ -172,10 +181,18 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
           <TabsContent value="rooms">
             <RoomList pilgrims={pkg.pilgrims} />
           </TabsContent>
+          <TabsContent value="offer">
+            <PackageOffer
+              pkg={pkg}
+              onEditHotels={manage ? () => setEditing(true) : undefined}
+              onEditOffer={manage ? () => setEditingOffer(true) : undefined}
+            />
+          </TabsContent>
         </Tabs>
       </section>
 
       <PackageFormDialog target={editing ? { kind: "edit", pkg } : null} onClose={() => setEditing(false)} />
+      <OfferFormDialog pkg={pkg} open={editingOffer} onClose={() => setEditingOffer(false)} />
       <UmrahBookingDialog packageId={booking ? pkg.id : null} onClose={() => setBooking(false)} />
       <PaymentDialog
         target={

@@ -1,13 +1,18 @@
 import { z } from "zod";
 import type { UmrahPackage } from "@/lib/api/types";
-import { PACKAGE_STATUSES, PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
+import { PACKAGE_STATUSES, PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
+import { stayProblems, type StayDates } from "@/lib/umrah/offer";
+import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
 import { amountText, optionalDate, optionalPhone, optionalText, requiredText, type FieldLabel } from "./fields";
 
 /** The API's limits (backend: umrah.dto.ts). */
 const MAX_CAPACITY = 10_000;
 const MAX_GROUP_SIZE = 50;
+export const MAX_STAYS = 10;
+const STAY_NIGHTS = { min: 1, max: 90 };
+const STAY_DISTANCE = { min: 0, max: 50_000 };
 
 const ROOM_PRICES = Object.values(ROOM_PRICE);
 const PRICE_FIELDS = [...ROOM_PRICES, ...Object.values(KIND_PRICE)];
@@ -22,6 +27,39 @@ const each = <K extends string, V>(fields: readonly K[], valueOf: (field: K) => 
 
 const price = (label: FieldLabel) => amountText(label, { optional: true });
 
+/** A whole number typed in a form, kept as text; "" while unknown. */
+const optionalWhole = ({ min, max }: { min: number; max: number }, error: () => string) =>
+  z
+    .string()
+    .trim()
+    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= max), { error });
+
+const staySchema = z
+  .object({
+    /** The stored stay; "" for a new one. */
+    id: z.string(),
+    city: z.enum(STAY_CITIES),
+    otherCity: optionalText(100),
+    hotel: optionalText(200),
+    arrival: optionalDate,
+    nights: optionalWhole(STAY_NIGHTS, () => tr("umrah.rules.nights")),
+    distance: optionalWhole(STAY_DISTANCE, () => tr("umrah.rules.distance")),
+    meals: z.enum(["", ...STAY_MEALS]),
+  })
+  .refine((v) => v.city !== "other" || v.otherCity !== "", {
+    path: ["otherCity"],
+    error: () => tr("validation.required", { label: tr("umrah.rules.otherCity") }),
+  });
+export type StayFormValues = z.input<typeof staySchema>;
+
+export const emptyStay: StayFormValues = { id: "", city: "makkah", otherCity: "", hotel: "", arrival: "", nights: "", distance: "", meals: "" };
+
+/** The dates of a stay being typed. */
+export const stayDates = ({ arrival, nights }: Pick<StayFormValues, "arrival" | "nights">): StayDates => ({
+  arrival,
+  nights: Number(nights) || null,
+});
+
 /** The package form; mirrors the API's CreatePackageDto. A draft may be incomplete; a package on sale may not. */
 export const packageSchema = z
   .object({
@@ -35,8 +73,9 @@ export const packageSchema = z
     returnDate: optionalDate,
     returnTime: z.string(),
     arrivalPort: optionalText(200),
-    makkahHotel: optionalText(200),
-    madinahHotel: optionalText(200),
+    /** "" follows the departure date. */
+    season: z.string(),
+    stays: z.array(staySchema),
     capacity: z
       .string()
       .trim()
@@ -48,6 +87,12 @@ export const packageSchema = z
   .refine((v) => !v.departure || !v.returnDate || v.returnDate >= v.departure, {
     path: ["returnDate"],
     error: () => tr("umrah.rules.returnBefore"),
+  })
+  .refine((v) => isSeason(proposedSeason(v.departure)), { path: ["departure"], error: () => tr("umrah.rules.departureYear") })
+  .superRefine((v, ctx) => {
+    for (const { index, problem } of stayProblems(v, v.stays.map(stayDates))) {
+      ctx.addIssue({ code: "custom", path: ["stays", index, "arrival"], message: tr(`umrah.rules.${problem}`) });
+    }
   })
   .refine((v) => v.status !== "open" || v.departure !== "", { path: ["departure"], error: () => tr("umrah.rules.openDeparture") })
   .refine((v) => v.status !== "open" || ROOM_PRICES.some((field) => Number(v[field]) > 0), {
@@ -68,8 +113,8 @@ export const emptyPackage: PackageFormValues = {
   returnDate: "",
   returnTime: "",
   arrivalPort: "",
-  makkahHotel: "",
-  madinahHotel: "",
+  season: "",
+  stays: [],
   capacity: "50",
   ...each(MONEY_FIELDS, () => ""),
 };
@@ -89,8 +134,17 @@ export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
     returnDate: pkg.returnDate ?? "",
     returnTime: pkg.returnTime ?? "",
     arrivalPort: pkg.arrivalPort ?? "",
-    makkahHotel: pkg.makkahHotel ?? "",
-    madinahHotel: pkg.madinahHotel ?? "",
+    season: pkg.season === proposedSeason(pkg.departure) ? "" : String(pkg.season),
+    stays: pkg.stays.map((stay) => ({
+      id: stay.id,
+      city: stay.city,
+      otherCity: stay.otherCity ?? "",
+      hotel: stay.hotel ?? "",
+      arrival: stay.arrival ?? "",
+      nights: stay.nights === null ? "" : String(stay.nights),
+      distance: stay.distance === null ? "" : String(stay.distance),
+      meals: stay.meals ?? "",
+    })),
     capacity: String(pkg.capacity),
     ...each(MONEY_FIELDS, (field) => amountInput(pkg[field])),
   };
@@ -103,6 +157,7 @@ export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
  */
 export const toPackagePayload = (values: z.output<typeof packageSchema>, withCosts = true) => ({
   ...values,
+  season: Number(values.season) || proposedSeason(values.departure),
   capacity: Number(values.capacity),
   ...each(PRICE_FIELDS, (field) => Number(values[field])),
   ...each(COST_FIELDS, (field) => (withCosts ? Number(values[field]) : undefined)),

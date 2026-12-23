@@ -21,6 +21,8 @@ export type { Role, SessionUser } from "./api/types";
 
 /** Branch filter chosen by an agency admin in the navbar (not secret). */
 export const SELECTED_BRANCH_KEY = "selectedBranchId";
+/** Season last chosen on the Umrah page, when it is not the current one (lib/umrah/use-season.ts). */
+export const UMRAH_SEASON_KEY = "umrahSeason";
 /**
  * Agency data cached by the pages (name, RC/NIF numbers for printed
  * documents). Dropped whenever the account changes, so the next account on
@@ -178,6 +180,7 @@ export async function restoreSession(): Promise<void> {
 
 function clearAgencyCaches() {
   localStorage.removeItem(SELECTED_BRANCH_KEY);
+  localStorage.removeItem(UMRAH_SEASON_KEY);
   AGENCY_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));
 }
 
