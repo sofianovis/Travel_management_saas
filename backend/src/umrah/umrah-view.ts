@@ -1,6 +1,8 @@
 import { Prisma } from '@prisma/client';
+import { businessDate } from '../common/dates.js';
 import { ZERO } from '../common/money.js';
 import { bookingTotals } from './umrah-rules.js';
+import { balanceDue, bookingTerms, daysLeft, depositFor, withdrawalTerms, type CancellationRules } from './umrah-terms.js';
 
 /** What a manifest line shows; personal details come from the pilgrim's own customer file. */
 export const PILGRIM_INCLUDE = {
@@ -22,7 +24,8 @@ export const PILGRIM_INCLUDE = {
 export const BOOKING_INCLUDE = {
   customer: { select: { id: true, name: true, phone: true } },
   createdBy: { select: { id: true, name: true } },
-  pilgrims: { select: { price: true } },
+  package: { select: { departure: true, terms: true } },
+  pilgrims: { select: { id: true, price: true } },
   ledgerEntries: { where: { status: 'pending' }, select: { amount: true } },
 } as const satisfies Prisma.UmrahBookingInclude;
 
@@ -34,11 +37,21 @@ export const pilgrimView = ({ customer, ...pilgrim }: PilgrimRow) => ({ ...custo
 
 /**
  * A booking with its total, what is still due, how many places it holds, and
- * the part of `paidAmount` the bank has not cleared yet.
+ * the part of `paidAmount` the bank has not cleared yet. With the terms it
+ * follows: the deposit asked for, the day the balance is due, and what is
+ * kept from each pilgrim who would withdraw today (`withdrawal`, null when
+ * the terms do not say).
  */
-export const bookingView = ({ pilgrims, ledgerEntries, ...booking }: BookingRow) => ({
-  ...booking,
-  ...bookingTotals({ ...booking, pilgrims }),
-  places: pilgrims.length,
-  pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
-});
+export const bookingView = ({ pilgrims, ledgerEntries, package: { departure, terms: programme }, ...booking }: BookingRow, rules: CancellationRules) => {
+  const terms = bookingTerms(booking.terms, programme, rules);
+  return {
+    ...booking,
+    ...bookingTotals({ ...booking, pilgrims }),
+    places: pilgrims.length,
+    pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
+    terms,
+    deposit: depositFor(terms, pilgrims.map((p) => p.price)),
+    balanceDue: balanceDue(terms, departure, businessDate(booking.createdAt)),
+    withdrawal: withdrawalTerms({ ...booking, pilgrims }, terms, daysLeft(departure, businessDate())),
+  };
+};

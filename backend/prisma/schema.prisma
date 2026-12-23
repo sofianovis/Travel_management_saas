@@ -211,6 +211,14 @@ model AgencySettings {
   monthlyTarget      Decimal     @default(5000000) @db.Decimal(14, 2)
   // Umrah: a traveller younger than this on the return date is proposed as a child.
   childAgeLimit      Int         @default(12)
+  /// Umrah payment and cancellation terms a new programme starts with
+  /// (OfferTerms in src/umrah/umrah-terms.ts). Null: none.
+  umrahTerms         Json?
+  /// What a percentage of the cancellation steps is taken from: the trip's
+  /// price, or what was paid.
+  cancellationBase   String      @default("price") // price, paid
+  /// Who still owes the part of a cancellation fee that payments do not cover.
+  cancellationClaim  String      @default("staying") // staying, always, never
   updatedAt          DateTime    @updatedAt
 }
 
@@ -350,6 +358,10 @@ model UmrahPackage {
   included String[] @default([])
   excluded String[] @default([])
 
+  /// Deposit, balance date and cancellation steps (step C): OfferTerms in
+  /// src/umrah/umrah-terms.ts, always read and written whole. Null: none.
+  terms Json?
+
   stays    UmrahStay[]
   days     UmrahDay[]
   bookings UmrahBooking[]
@@ -416,8 +428,15 @@ model UmrahBooking {
   paidAmount       Decimal @default(0) @db.Decimal(14, 2)
   /// Money kept when pilgrims withdrew.
   cancellationFees Decimal @default(0) @db.Decimal(14, 2)
+  /// The part of it that the terms give back and nobody has given back yet.
+  refundDue        Decimal @default(0) @db.Decimal(14, 2)
   paymentMethod    String? // last method used
   notes            String?
+
+  /// The terms the customer agreed to when booking, with the agency's rules of
+  /// that day (BookingTerms in src/umrah/umrah-terms.ts). Null when the
+  /// programme had none: it then follows the programme's.
+  terms Json?
 
   createdAt   DateTime @default(now())
   createdById String?

@@ -61,6 +61,12 @@ export default {
   roomType: { quint: "Quintuple", quad: "Quadruple", triple: "Triple", double: "Double", single: "Individuelle" },
   stayCity: { makkah: "La Mecque", madinah: "Médine", jeddah: "Djeddah", other: "Autre ville" },
   stayMeals: { none: "Sans repas", breakfast: "Petit déjeuner", half_board: "Demi-pension", full_board: "Pension complète" },
+  cancellationBase: { price: "Le prix du voyage", paid: "Le montant payé" },
+  cancellationClaim: {
+    staying: "Réclamer le reste tant que d’autres voyagent",
+    always: "Toujours réclamer le reste, même si tous partent",
+    never: "Ne rien réclamer de plus que le montant payé",
+  },
   pilgrimKind: { adult: "Adulte", child_bed: "Enfant avec lit", child_no_bed: "Enfant sans lit", infant: "Bébé" },
   visaStatus: {
     pending: "En traitement",
@@ -78,6 +84,7 @@ export default {
     paymentCleared: "Encaissement confirmé",
     paymentBounced: "Encaissement rejeté",
     packagePricesEdited: "Prix de programme modifiés",
+    packageTermsEdited: "Conditions de programme modifiées",
     packageDeleted: "Programme supprimé",
     umrahBooked: "Réservation Omra",
     pilgrimWithdrawn: "Désistement",

@@ -1,32 +1,44 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ActivityService, type LogDetails } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
-import { MoneyInput, ZERO, money } from '../common/money.js';
+import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { nextReference } from '../common/references.js';
 import { CreateUmrahBookingDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './dto/umrah.dto.js';
 import {
   ageOn,
   bookingTotals,
-  DEFAULT_CHILD_AGE_LIMIT,
-  feesAfterRefund,
   INFANT_AGE_LIMIT,
+  keptAfterRefund,
   kindForAge,
+  less,
   packagePrice,
   refundableAfterWithdrawal,
   ROOM_CAPACITY,
   settleWithdrawal,
   takesBed,
   takesSeat,
+  type KeptMoney,
   type RoomType,
   type Traveller,
 } from './umrah-rules.js';
+import { agencyRules } from './umrah-agency.js';
 import { lockPackage } from './umrah-packages.service.js';
+import {
+  bookingTerms,
+  daysLeft,
+  depositFor,
+  isClaimable,
+  settleFee,
+  termsColumn,
+  withdrawalTerms,
+  type CancellationRules,
+} from './umrah-terms.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
-import { today } from '../common/dates.js';
+import { businessDate, today } from '../common/dates.js';
 import { say } from '../common/i18n/language.js';
-import { assertRight, type Right } from '../common/auth/rights.js';
+import { assertRight, can, type Right } from '../common/auth/rights.js';
 
 /** Customer tag that blocks a booking (set on the customers page). */
 const BLACKLIST_TAG = 'محظور (Blacklist)';
@@ -36,7 +48,7 @@ const INCOME_CATEGORY = 'umrah_sales';
 
 const LOCKED_BOOKING = {
   customer: { select: { name: true } },
-  package: { select: { name: true } },
+  package: { select: { name: true, departure: true, terms: true } },
   pilgrims: { select: { id: true, price: true, customer: { select: { name: true } } } },
 } as const satisfies Prisma.UmrahBookingInclude;
 type LockedBooking = Prisma.UmrahBookingGetPayload<{ include: typeof LOCKED_BOOKING }>;
@@ -89,13 +101,13 @@ export class UmrahBookingsService {
   /**
    * Books the travellers onto an open package. The price of each is the
    * package's for their kind and room type unless staff agreed another one,
-   * and it is fixed from then on. Infants take no seat.
+   * and it is fixed from then on, like the terms. Infants take no seat.
    */
   async create(packageId: string, dto: CreateUmrahBookingDto, actor: LedgerActor) {
     const people = await this.loadPeople(actor.agencyId, [dto.customerId, ...dto.pilgrims.map((p) => p.customerId)]);
-    const childAgeLimit = await this.childAgeLimit(actor.agencyId);
+    const rules = await agencyRules(this.prisma, actor.agencyId);
 
-    const { booking, packageName, discounts } = await this.prisma.$transaction(async (tx) => {
+    const { booking, packageName, discounts, deposit } = await this.prisma.$transaction(async (tx) => {
       const pkg = await lockPackage(tx, packageId, actor.agencyId);
       if (pkg.status !== 'open') throw new ConflictException(say(
         'هذا البرنامج غير مفتوح للتسجيل',
@@ -121,12 +133,18 @@ export class UmrahBookingsService {
           `لا يوجد في البرنامج سعر يناسب ${person.name}: اكتب السعر المتفق عليه`,
           `Le programme n’a pas de prix pour ${person.name} : indiquez le prix convenu`,
         ));
-        return { packageId, customerId: p.customerId, ...traveller, price, listed: this.listedPrice(pkg, traveller, person, childAgeLimit) };
+        return { packageId, customerId: p.customerId, ...traveller, price, listed: this.listedPrice(pkg, traveller, person, rules.childAgeLimit) };
       });
       // Below the programme's price: a discount (phase 1, piece 3).
       if (pilgrims.some((p) => p.listed && p.price.lt(p.listed))) assertRight(actor, 'price.discount');
       const paidAmount = dto.paidAmount ?? 0;
       this.assertPaidWithinTotal(bookingTotals({ pilgrims, cancellationFees: ZERO, paidAmount }).remaining);
+      const terms = bookingTerms(null, pkg.terms, rules);
+      const deposit = depositFor(terms, pilgrims.map((p) => p.price));
+      if (deposit.gt(paidAmount) && !can(actor, 'deposit.waive')) throw new ForbiddenException(say(
+        `العربون المطلوب لهذا الحجز هو ${deposit} د.ج. يمكن لمدير تسجيله بمبلغ أقل.`,
+        `L’acompte demandé pour cette réservation est de ${deposit} DA. Un responsable peut l’enregistrer avec un montant inférieur.`,
+      ));
 
       const created = await tx.umrahBooking.create({
         data: {
@@ -138,6 +156,7 @@ export class UmrahBookingsService {
           paidAmount,
           paymentMethod: paidAmount > 0 ? (dto.paymentMethod ?? DEFAULT_METHOD) : null,
           notes: dto.notes,
+          terms: termsColumn(terms),
           createdById: actor.userId,
           pilgrims: { create: pilgrims.map(({ listed: _listed, ...p }) => p) },
         },
@@ -145,8 +164,9 @@ export class UmrahBookingsService {
       });
       await this.recordPaymentChange(tx, actor, created, ZERO, created.paymentMethod);
       return {
-        booking: await this.readBack(tx, created.id),
+        booking: await this.readBack(tx, created.id, rules),
         packageName: pkg.name,
+        deposit,
         discounts: pilgrims.filter((p) => !p.listed || !p.price.eq(p.listed)),
       };
     });
@@ -162,7 +182,14 @@ export class UmrahBookingsService {
           const name = people.get(p.customerId)?.name;
           return say(`${name}: ${p.price} د.ج بدل ${p.listed ?? '—'}`, `${name} : ${p.price} DA au lieu de ${p.listed ?? '—'}`);
         });
-        return agreed.length ? `${booked}${say('. سعر خاص: ', '. Prix spécial : ')}${agreed.join(say('، ', ', '))}` : booked;
+        return [
+          booked,
+          agreed.length > 0 && `${say('سعر خاص: ', 'Prix spécial : ')}${agreed.join(say('، ', ', '))}`,
+          deposit.gt(booking.paidAmount) && say(
+            `العربون غير كامل: ${booking.paidAmount} د.ج من ${deposit}`,
+            `Acompte incomplet : ${booking.paidAmount} DA sur ${deposit}`,
+          ),
+        ].filter(Boolean).join('. ');
       },
     );
     return booking;
@@ -171,6 +198,7 @@ export class UmrahBookingsService {
   /** Adds an instalment to, or gives a refund from, what the payer has paid. */
   async recordPayment(id: string, dto: UmrahPaymentDto, actor: LedgerActor) {
     const refund = dto.direction === 'refund';
+    const rules = await agencyRules(this.prisma, actor.agencyId);
     const booking = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockBooking(tx, id, actor.agencyId);
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
@@ -180,8 +208,8 @@ export class UmrahBookingsService {
       ));
       if (refund) await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.amount);
       else this.assertPaidWithinTotal(bookingTotals({ ...existing, paidAmount }).remaining);
-      const cancellationFees = refund ? feesAfterRefund(existing.cancellationFees, dto.amount) : existing.cancellationFees;
-      return this.settle(tx, actor, existing, { paidAmount, cancellationFees }, dto.method, dto.note);
+      const kept = refund ? keptAfterRefund(existing, dto.amount) : {};
+      return this.settle(tx, actor, existing, rules, { paidAmount, ...kept }, dto.method, dto.note);
     });
     this.log(
       actor, refund ? 'استرجاع دفعة' : 'دفعة حجز',
@@ -198,9 +226,14 @@ export class UmrahBookingsService {
   /**
    * Frees the places of pilgrims who withdraw. The booking itself stays, even
    * when nobody is left on it: it carries the history and any fee kept.
+   *
+   * The terms say what is kept. Someone who may not refund can still record
+   * the withdrawal: nothing is given back, and a manager does it afterwards
+   * from the booking's payments. Deciding otherwise needs 'money.refund'.
    */
   async withdraw(id: string, dto: WithdrawPilgrimsDto, actor: LedgerActor) {
-    const { booking, names } = await this.prisma.$transaction(async (tx) => {
+    const rules = await agencyRules(this.prisma, actor.agencyId);
+    const { booking, names, agreed, added, later } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockBooking(tx, id, actor.agencyId);
       const leaving = existing.pilgrims.filter((p) => dto.pilgrimIds.includes(p.id));
       if (leaving.length !== dto.pilgrimIds.length) throw new NotFoundException(say(
@@ -217,18 +250,46 @@ export class UmrahBookingsService {
         ));
       }
       await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.refundAmount);
+
+      const terms = bookingTerms(existing.terms, existing.package.terms, rules);
+      const claimable = isClaimable((terms ?? rules).claim, staying.pilgrims.length > 0);
+      const kept = withdrawalTerms(existing, terms, daysLeft(existing.package.departure, businessDate()));
+      const agreed = kept && settleFee(refundable, leaving.reduce((sum, p) => sum.plus(kept.fees[p.id]), ZERO), claimable);
+      // Giving money back already says that nothing more is claimed.
+      const proposed = dto.refundAmount > 0 ? ZERO : (agreed?.added ?? ZERO);
+      const added = dto.addedFee === undefined ? proposed : money(dto.addedFee);
+      // Owed to the customer until someone who may refund gives it back.
+      const notGiven = agreed && added.isZero() ? less(agreed.refund, dto.refundAmount) : ZERO;
+      const later = dto.refundLater === undefined ? notGiven : money(dto.refundLater);
+      if (!added.eq(agreed?.added ?? ZERO) || !later.eq(notGiven)) assertRight(actor, 'money.refund');
+      const givenBack = later.plus(dto.refundAmount);
+      if (givenBack.gt(refundable)) throw new BadRequestException(say(
+        `أقصى مبلغ يمكن استرجاعه هو ${refundable} د.ج`,
+        `Le remboursement possible est de ${refundable} DA au maximum`,
+      ));
+      if (added.gt(0)) this.assertCanBeAdded(added, { refund: givenBack, refundable, leaving, claimable });
+
       await tx.pilgrim.deleteMany({ where: { id: { in: dto.pilgrimIds }, bookingId: id } });
       const method = dto.method ?? existing.paymentMethod;
       return {
-        booking: await this.settle(tx, actor, existing, settleWithdrawal(staying, dto.refundAmount), method),
+        booking: await this.settle(tx, actor, existing, rules, settleWithdrawal(staying, { refund: dto.refundAmount, added, later }), method),
         names: leaving.map((p) => p.customer.name),
+        agreed,
+        added,
+        later,
       };
     });
     this.log(actor, 'انسحاب معتمر', () =>
-      say(
-        `انسحاب ${names.join('، ')} من حجز العمرة ${booking.reference}، المسترجع: ${dto.refundAmount} د.ج`,
-        `Désistement sur la réservation Omra ${booking.reference} : ${names.join(', ')}, remboursé : ${dto.refundAmount} DA`,
-      ),
+      [
+        say(
+          `انسحاب ${names.join('، ')} من حجز العمرة ${booking.reference}، المسترجع: ${dto.refundAmount} د.ج`,
+          `Désistement sur la réservation Omra ${booking.reference} : ${names.join(', ')}, remboursé : ${dto.refundAmount} DA`,
+        ),
+        added.gt(0) && say(`أضيف إلى الفاتورة: ${added} د.ج`, `ajouté à la facture : ${added} DA`),
+        later.gt(0) && say(`يبقى للاسترجاع: ${later} د.ج`, `reste à rendre : ${later} DA`),
+        agreed && !agreed.refund.eq(later.plus(dto.refundAmount)) && say(`حسب الشروط يُسترجع: ${agreed.refund} د.ج`, `selon les conditions, à rembourser : ${agreed.refund} DA`),
+        agreed && !agreed.added.eq(added) && say(`حسب الشروط يُضاف: ${agreed.added} د.ج`, `selon les conditions, à ajouter : ${agreed.added} DA`),
+      ].filter(Boolean).join(say('، ', ', ')),
     );
     return booking;
   }
@@ -240,7 +301,7 @@ export class UmrahBookingsService {
     user: { userId: string; agencyId: string; branchId: string | null; rights: readonly Right[] },
   ) {
     const found = await this.findPilgrim(this.prisma, id, user.agencyId);
-    const childAgeLimit = await this.childAgeLimit(user.agencyId);
+    const { childAgeLimit } = await agencyRules(this.prisma, user.agencyId);
     const { before, pilgrim } = await this.prisma.$transaction(async (tx) => {
       // Two people given the last bed at once must wait for each other.
       const pkg = await lockPackage(tx, found.packageId, user.agencyId);
@@ -297,10 +358,27 @@ export class UmrahBookingsService {
 
   // ---------------------------------------------------------------------------
 
-  /** Under this age on the return date, a traveller is a child: the agency's setting. */
-  private async childAgeLimit(agencyId: string): Promise<number> {
-    const settings = await this.prisma.agencySettings.findUnique({ where: { agencyId }, select: { childAgeLimit: true } });
-    return settings?.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT;
+  /**
+   * A fee joins the bill only when the payments do not cover it, when the
+   * agency claims it, and never beyond the price of those who leave.
+   */
+  private assertCanBeAdded(
+    added: Money,
+    { refund, refundable, leaving, claimable }: { refund: Money; refundable: Money; leaving: LockedBooking['pilgrims']; claimable: boolean },
+  ) {
+    if (!claimable) throw new BadRequestException(say(
+      'لا يمكن إضافة مبلغ إلى الفاتورة: لم يبق أحد في الحجز، أو أن الوكالة لا تطالب به',
+      'Rien ne peut être ajouté à la facture : plus personne n’est sur la réservation, ou l’agence ne le réclame pas',
+    ));
+    if (refund.gt(0)) throw new BadRequestException(say(
+      'لا يمكن استرجاع مبلغ وإضافة آخر إلى الفاتورة في الوقت نفسه',
+      'Impossible de rembourser et d’ajouter un montant à la facture en même temps',
+    ));
+    const most = leaving.reduce((sum, p) => sum.plus(p.price), ZERO).minus(refundable);
+    if (added.gt(most)) throw new BadRequestException(say(
+      `أقصى مبلغ يمكن إضافته هو ${most} د.ج (سعر المنسحبين)`,
+      `Le montant ajouté est de ${most} DA au maximum (le prix de ceux qui partent)`,
+    ));
   }
 
   /**
@@ -384,7 +462,8 @@ export class UmrahBookingsService {
     tx: Prisma.TransactionClient,
     actor: LedgerActor,
     existing: LockedBooking,
-    balance: { paidAmount: MoneyInput; cancellationFees: MoneyInput },
+    rules: CancellationRules,
+    balance: { paidAmount: MoneyInput } & Partial<KeptMoney>,
     method: string | null,
     note?: string | null,
   ) {
@@ -395,12 +474,12 @@ export class UmrahBookingsService {
       include: { customer: { select: { name: true } } },
     });
     await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method, note);
-    return this.readBack(tx, existing.id);
+    return this.readBack(tx, existing.id, rules);
   }
 
   /** The booking as the API returns it, after its ledger entry was written. */
-  private async readBack(tx: Prisma.TransactionClient, id: string) {
-    return bookingView(await tx.umrahBooking.findUniqueOrThrow({ where: { id }, include: BOOKING_INCLUDE }));
+  private async readBack(tx: Prisma.TransactionClient, id: string, rules: CancellationRules) {
+    return bookingView(await tx.umrahBooking.findUniqueOrThrow({ where: { id }, include: BOOKING_INCLUDE }), rules);
   }
 
   private recordPaymentChange(

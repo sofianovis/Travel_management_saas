@@ -5,15 +5,31 @@ import { Building2, Check, Edit2, X } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
+import type { AgreedTerms, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
 import { packageDays } from "@/lib/forms/umrah-offer";
 import { isolated } from "@/lib/format";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
+import { useTermsText } from "@/lib/i18n/use-terms-text";
 import { dateOfDay, stayEnd } from "@/lib/umrah/offer";
+import { balanceDate } from "@/lib/umrah/terms";
 
-/** What the customer is offered: hotels, programme by day, services. The buttons are left out without the 'umrah.manage' right. */
-export function PackageOffer({ pkg, onEditHotels, onEditOffer }: { pkg: UmrahPackageDetail; onEditHotels?: () => void; onEditOffer?: () => void }) {
+/**
+ * What the customer is offered: hotels, programme by day, services, payment
+ * and cancellation terms. The buttons are left out without the 'umrah.manage' right.
+ */
+export function PackageOffer({
+  pkg,
+  onEditHotels,
+  onEditOffer,
+  onEditTerms,
+}: {
+  pkg: UmrahPackageDetail;
+  onEditHotels?: () => void;
+  onEditOffer?: () => void;
+  onEditTerms?: () => void;
+}) {
   const t = useTranslations("umrah.offer");
+  const terms = useTranslations("umrahTerms");
   return (
     <div className="space-y-8 p-6">
       <Block title={t("hotels")} action={onEditHotels && <EditButton onClick={onEditHotels}>{t("editHotels")}</EditButton>}>
@@ -38,6 +54,9 @@ export function PackageOffer({ pkg, onEditHotels, onEditOffer }: { pkg: UmrahPac
           <Services items={pkg.excluded} icon={<X aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600" />} />
         </Block>
       </div>
+      <Block title={terms("title")} action={onEditTerms && <EditButton onClick={onEditTerms}>{terms("edit")}</EditButton>}>
+        {pkg.terms ? <Terms terms={pkg.terms} departure={pkg.departure} /> : <Empty>{terms("empty")}</Empty>}
+      </Block>
     </div>
   );
 }
@@ -61,6 +80,46 @@ const EditButton = ({ onClick, children }: { onClick: () => void; children: Reac
 );
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="text-sm text-muted-foreground">{children}</p>;
+
+function Terms({ terms, departure }: { terms: AgreedTerms; departure: string | null }) {
+  const t = useTranslations("umrahTerms");
+  const text = useTermsText();
+  const { deposit, balanceDays, steps, base, claim } = terms;
+  const due = balanceDate(balanceDays, departure);
+  return (
+    <dl className="grid gap-4 text-sm md:grid-cols-2">
+      <div>
+        <dt className="text-xs text-muted-foreground">{t("deposit")}</dt>
+        <dd className="mt-1 font-bold text-gray-900">{deposit ? text.share(deposit) : t("none")}</dd>
+      </div>
+      <div>
+        <dt className="text-xs text-muted-foreground">{t("balance")}</dt>
+        <dd className="mt-1 font-bold text-gray-900">
+          {balanceDays === null ? t("none") : t("balanceDays", { days: balanceDays })}
+          {due && <span className="font-normal text-muted-foreground"> · {isolated(due)}</span>}
+        </dd>
+      </div>
+      <div className="md:col-span-2">
+        <dt className="text-xs text-muted-foreground">{t("steps")}</dt>
+        {steps.length === 0 ? (
+          <dd className="mt-1 font-bold text-gray-900">{t("none")}</dd>
+        ) : (
+          <dd className="mt-1">
+            <ul className="divide-y rounded-xl border bg-muted/30">
+              {steps.map((step) => (
+                <li key={step.days ?? "booking"} className="flex flex-col gap-0.5 px-4 py-2 sm:flex-row sm:gap-4">
+                  <span className="text-gray-600 sm:w-64 sm:shrink-0">{text.when(step)}</span>
+                  <span className="font-bold text-gray-900">{text.keeps(step, base)}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted-foreground">{t(`claim.${claim}`)}</p>
+          </dd>
+        )}
+      </div>
+    </dl>
+  );
+}
 
 function StayCard({ stay }: { stay: UmrahStay }) {
   const t = useTranslations("umrah");

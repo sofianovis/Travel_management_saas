@@ -59,6 +59,12 @@ export default {
   roomType: { quint: "خماسية", quad: "رباعية", triple: "ثلاثية", double: "ثنائية", single: "فردية" },
   stayCity: { makkah: "مكة", madinah: "المدينة", jeddah: "جدة", other: "مدينة أخرى" },
   stayMeals: { none: "بدون وجبات", breakfast: "إفطار", half_board: "نصف إقامة", full_board: "إقامة كاملة" },
+  cancellationBase: { price: "سعر الرحلة", paid: "المبلغ المدفوع" },
+  cancellationClaim: {
+    staying: "يُطلب الباقي ما دام في الحجز من يسافر",
+    always: "يُطلب الباقي دائماً، حتى لو انسحب الجميع",
+    never: "لا يُطلب شيء فوق ما دُفع",
+  },
   pilgrimKind: { adult: "بالغ", child_bed: "طفل بسرير", child_no_bed: "طفل بدون سرير", infant: "رضيع" },
   visaStatus: {
     pending: "قيد المعالجة",
@@ -76,6 +82,7 @@ export default {
     paymentCleared: "تحصيل مبلغ",
     paymentBounced: "مبلغ لم يُحصّل",
     packagePricesEdited: "تعديل أسعار برنامج",
+    packageTermsEdited: "تعديل شروط برنامج",
     packageDeleted: "حذف برنامج",
     umrahBooked: "حجز عمرة",
     pilgrimWithdrawn: "انسحاب معتمر",

@@ -244,6 +244,7 @@ export default {
     places: "Nombre de pèlerins : {value}",
     paid: "Payé : {value}",
     due: "Reste à payer : {value}",
+    dueBefore: "À régler au plus tard le : {value}",
     bye: "Nous vous souhaitons une Omra acceptée !",
   },
   manifest: {

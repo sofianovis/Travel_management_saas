@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "use-intl";
+import { RadioOption } from "@/components/form/RadioOption";
 import { SelectField } from "@/components/form/SelectField";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
@@ -12,7 +13,6 @@ import { PAYMENT_METHODS } from "@/lib/api/values";
 import { paymentSchema, type PaymentFormValues } from "@/lib/forms/payment";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
-import { cn } from "cn";
 
 type Choice = "all" | "part" | "none";
 
@@ -53,9 +53,24 @@ export function RefundChoice({ refund: { max, choice, setChoice, control } }: { 
       <fieldset className="space-y-2">
         <legend className="sr-only">{t("choice.label")}</legend>
         {!mayRefund && <p className="text-xs text-muted-foreground">{t("noRefundRight")}</p>}
-        <Option value="all" choice={choice} onChoose={setChoice} title={t("choice.all", { amount: money(max) })} disabled={!mayRefund} />
-        <Option value="part" choice={choice} onChoose={setChoice} title={t("choice.part")} hint={t("choice.partHint")} disabled={!mayRefund} />
-        <Option value="none" choice={choice} onChoose={setChoice} title={t("choice.none")} hint={t("choice.noneHint")} />
+        <RadioOption
+          group="refund"
+          value="all"
+          choice={choice}
+          onChoose={setChoice}
+          title={t("choice.all", { amount: money(max) })}
+          disabled={!mayRefund}
+        />
+        <RadioOption
+          group="refund"
+          value="part"
+          choice={choice}
+          onChoose={setChoice}
+          title={t("choice.part")}
+          hint={t("choice.partHint")}
+          disabled={!mayRefund}
+        />
+        <RadioOption group="refund" value="none" choice={choice} onChoose={setChoice} title={t("choice.none")} hint={t("choice.noneHint")} />
       </fieldset>
       {choice === "part" && (
         <TextField control={control} name="amount" label={t("choice.amount")} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
@@ -64,45 +79,5 @@ export function RefundChoice({ refund: { max, choice, setChoice, control } }: { 
         <SelectField control={control} name="method" label={t("refundMethod")} options={options("paymentMethod", PAYMENT_METHODS)} />
       )}
     </>
-  );
-}
-
-function Option({
-  value,
-  choice,
-  onChoose,
-  title,
-  hint,
-  disabled = false,
-}: {
-  value: Choice;
-  choice: Choice | null;
-  onChoose: (value: Choice) => void;
-  title: string;
-  hint?: string;
-  disabled?: boolean;
-}) {
-  return (
-    <label
-      className={cn(
-        "flex items-start gap-3 rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
-        disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-        choice === value ? "border-primary bg-primary/5" : !disabled && "hover:bg-muted",
-      )}
-    >
-      <input
-        type="radio"
-        name="refund"
-        value={value}
-        checked={choice === value}
-        disabled={disabled}
-        onChange={() => onChoose(value)}
-        className="mt-1 accent-primary"
-      />
-      <span>
-        <span className="font-bold">{title}</span>
-        {hint && <span className="block text-xs text-muted-foreground">{hint}</span>}
-      </span>
-    </label>
   );
 }

@@ -34,6 +34,8 @@ export interface PaymentTarget {
   pending: number;
   /** Still to be paid; 0 when nothing more can be received. */
   due: number;
+  /** Owed to the customer after a withdrawal; proposed when giving money back. */
+  owed?: number;
   /** Method of the last payment: the default for the next one. */
   method: PaymentMethod | null;
   /** Endpoint taking `{ direction, amount, method, note }`. */
@@ -58,7 +60,9 @@ function Payment({ target, invalidate, onDone }: FormProps) {
   const money = useMoney();
   const refundable = subtractMoney(target.paid, target.pending);
   const mayRefund = useCan()("money.refund");
-  const [direction, setDirection] = useState<Direction>(target.due > 0 || !mayRefund ? "payment" : "refund");
+  // What can be given back now of the money owed to the customer.
+  const owed = Math.min(target.owed ?? 0, refundable);
+  const [direction, setDirection] = useState<Direction>(mayRefund && (owed > 0 || target.due <= 0) ? "refund" : "payment");
 
   return (
     <>
@@ -76,6 +80,12 @@ function Payment({ target, invalidate, onDone }: FormProps) {
       {target.pending > 0 && (
         <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
           {t("pending", { amount: money(target.pending) })}
+        </p>
+      )}
+
+      {(target.owed ?? 0) > 0 && (
+        <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">
+          {t("owed", { amount: money(target.owed ?? 0) })}
         </p>
       )}
 
@@ -97,6 +107,7 @@ function Payment({ target, invalidate, onDone }: FormProps) {
         target={target}
         direction={direction}
         max={direction === "payment" ? target.due : refundable}
+        proposed={direction === "refund" ? owed : 0}
         invalidate={invalidate}
         onDone={onDone}
       />
@@ -104,7 +115,19 @@ function Payment({ target, invalidate, onDone }: FormProps) {
   );
 }
 
-function MoneyForm({ target, direction, max, invalidate, onDone }: FormProps & { direction: Direction; max: number }) {
+function MoneyForm({
+  target,
+  direction,
+  max,
+  proposed,
+  invalidate,
+  onDone,
+}: FormProps & {
+  direction: Direction;
+  max: number;
+  /** The amount to start with; 0 leaves the field empty. */
+  proposed: number;
+}) {
   const t = useTranslations();
   const money = useMoney();
   const options = useOptions();
@@ -114,7 +137,7 @@ function MoneyForm({ target, direction, max, invalidate, onDone }: FormProps & {
     resolver: zodResolver(
       paymentSchema(max, refund ? t("payments.refundTooMuch", { amount: money(max) }) : t("payments.tooMuch", { amount: money(max) })),
     ),
-    defaultValues: { amount: "", method: target.method ?? "Cash", note: "" },
+    defaultValues: { amount: proposed > 0 ? String(proposed) : "", method: target.method ?? "Cash", note: "" },
   });
 
   const method = useWatch({ control, name: "method" });

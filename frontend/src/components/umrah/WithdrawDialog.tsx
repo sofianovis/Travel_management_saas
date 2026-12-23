@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { RefundChoice, useRefundChoice } from "@/components/payments/RefundChoice";
@@ -9,14 +9,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
-import type { Pilgrim, UmrahBooking } from "@/lib/api/types";
+import type { AgreedTerms, Pilgrim, UmrahBooking } from "@/lib/api/types";
 import { subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { isClaimable } from "@/lib/umrah/terms";
+import { WithdrawalTerms, useWithdrawalTerms, type AppliedTerms, type Settlement } from "./WithdrawalTerms";
 import { UMRAH_KEYS } from "./umrah-utils";
 
 /**
- * Frees the places of one or more pilgrims of a booking. Money paid beyond
- * the price of those who stay is refunded or kept, as staff decide.
+ * Frees the places of one or more pilgrims of a booking. The cancellation
+ * terms say what the agency keeps. Without terms, money paid beyond the price
+ * of those who stay is refunded or kept, as staff decide.
  */
 export function WithdrawDialog({ booking, pilgrims, onClose }: { booking: UmrahBooking | null; pilgrims: Pilgrim[]; onClose: () => void }) {
   return (
@@ -30,49 +33,35 @@ export function WithdrawDialog({ booking, pilgrims, onClose }: { booking: UmrahB
 
 function Withdraw({ booking, pilgrims, onDone }: { booking: UmrahBooking; pilgrims: Pilgrim[]; onDone: () => void }) {
   const t = useTranslations("umrah.withdraw");
-  const common = useTranslations("common");
   const money = useMoney();
-  const run = useApiAction();
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set(pilgrims.length === 1 ? [pilgrims[0].id] : []));
-  const [busy, setBusy] = useState(false);
-
-  // Counted in centimes, so decimal prices subtract exactly (the API checks it again).
-  const freed = pilgrims.filter((p) => leaving.has(p.id)).reduce((sum, p) => sum + Math.round(p.price * 100), 0);
-  const balance = Math.round(booking.total * 100) - freed - Math.round(booking.paidAmount * 100);
-  // A cheque the bank has not cleared cannot be given back.
-  const refundable = Math.min(Math.max(0, -balance) / 100, subtractMoney(booking.paidAmount, booking.pendingAmount));
-  const stillDue = Math.max(0, balance) / 100;
-  const refund = useRefundChoice(refundable, booking.paymentMethod);
+  const left = pilgrims.filter((p) => leaving.has(p.id));
 
   const toggle = (id: string) => {
     const next = new Set(leaving);
     if (!next.delete(id)) next.add(id);
     setLeaving(next);
-    // The amount to decide on changed with it.
-    refund.setChoice(null);
   };
 
-  const withdraw = async (body: { refundAmount: number; method: string }) => {
-    setBusy(true);
-    const result = await run(() => api.post(`/umrah/bookings/${booking.id}/withdraw`, { pilgrimIds: [...leaving], ...body }), {
-      success: t("done"),
-      invalidate: UMRAH_KEYS,
-    });
-    setBusy(false);
-    if (result.ok) onDone();
-  };
+  // What the terms keep from those chosen, counted in centimes.
+  const { terms, withdrawal } = booking;
+  const applied: AppliedTerms | null =
+    terms && withdrawal
+      ? {
+          step: withdrawal.step,
+          base: terms.base,
+          fee: left.reduce((sum, p) => sum + Math.round((withdrawal.fees[p.id] ?? 0) * 100), 0) / 100,
+        }
+      : null;
+  // The amounts to decide on change with the people chosen: the choice starts again.
+  const key = [...leaving].sort().join();
+  const settle = { booking, leaving: left, onDone };
 
   return (
-    <form
-      noValidate
-      className="space-y-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        refund.submit(withdraw);
-      }}
-    >
+    <div className="space-y-4">
       <DialogHeader>
-        <DialogTitle>{t("title", { reference: booking.reference })}</DialogTitle>
+        {/* Room for the close button on a phone. */}
+        <DialogTitle className="pe-8 leading-snug">{t("title", { reference: booking.reference })}</DialogTitle>
         <DialogDescription>{t("help")}</DialogDescription>
       </DialogHeader>
 
@@ -88,18 +77,108 @@ function Withdraw({ booking, pilgrims, onDone }: { booking: UmrahBooking; pilgri
         ))}
       </ul>
 
-      {leaving.size > 0 && (
-        <p className="text-sm">
-          {refundable > 0 ? t("extra", { amount: money(refundable) }) : stillDue > 0 ? t("stillDue", { amount: money(stillDue) }) : t("settled")}
-        </p>
+      {applied && terms ? (
+        <SettleByTerms key={key} {...settle} applied={applied} claim={terms.claim} someoneStays={left.length < pilgrims.length} />
+      ) : (
+        <SettleFreely key={key} {...settle} />
       )}
-      {leaving.size > 0 && <RefundChoice refund={refund} />}
+    </div>
+  );
+}
 
+interface SettleProps {
+  booking: UmrahBooking;
+  /** Those who leave; empty until someone is chosen. */
+  leaving: Pilgrim[];
+  onDone: () => void;
+}
+
+/** The programme has cancellation steps: they say what is kept, and only someone who may refund decides otherwise. */
+function SettleByTerms({
+  applied,
+  claim,
+  someoneStays,
+  ...props
+}: SettleProps & { applied: AppliedTerms; claim: AgreedTerms["claim"]; someoneStays: boolean }) {
+  const { booking, leaving } = props;
+  const settling = { booking, leaving: leaving.map((p) => p.price), claimable: isClaimable(claim, someoneStays) };
+  const terms = useWithdrawalTerms(settling, applied, booking.paymentMethod);
+  return (
+    <WithdrawForm {...props} ready onSubmit={terms.submit}>
+      <WithdrawalTerms terms={terms} />
+    </WithdrawForm>
+  );
+}
+
+/** No cancellation steps: staff decide on the money paid beyond the price of those who stay. */
+function SettleFreely(props: SettleProps) {
+  const t = useTranslations("umrah.withdraw");
+  const money = useMoney();
+  const { booking, leaving } = props;
+  // Counted in centimes, so decimal prices subtract exactly (the API checks it again).
+  const freed = leaving.reduce((sum, p) => sum + Math.round(p.price * 100), 0);
+  const balance = Math.round(booking.total * 100) - freed - Math.round(booking.paidAmount * 100);
+  // A cheque the bank has not cleared cannot be given back.
+  const refundable = Math.min(Math.max(0, -balance) / 100, subtractMoney(booking.paidAmount, booking.pendingAmount));
+  const stillDue = Math.max(0, balance) / 100;
+  const refund = useRefundChoice(refundable, booking.paymentMethod);
+  return (
+    <WithdrawForm {...props} ready={refund.choice !== null} onSubmit={refund.submit}>
+      <p className="text-sm">
+        {refundable > 0 ? t("extra", { amount: money(refundable) }) : stillDue > 0 ? t("stillDue", { amount: money(stillDue) }) : t("settled")}
+      </p>
+      <RefundChoice refund={refund} />
+    </WithdrawForm>
+  );
+}
+
+/** Without terms, only the refund and its method are decided. */
+type SettlementBody = Pick<Settlement, "refundAmount" | "method"> & Partial<Settlement>;
+
+/** The buttons around either way to settle, and the request itself. */
+function WithdrawForm({
+  booking,
+  leaving,
+  onDone,
+  ready,
+  onSubmit,
+  children,
+}: SettleProps & {
+  /** The choice about the money is made. */
+  ready: boolean;
+  onSubmit: (send: (body: SettlementBody) => Promise<void>) => void;
+  children: ReactNode;
+}) {
+  const t = useTranslations("umrah.withdraw");
+  const common = useTranslations("common");
+  const run = useApiAction();
+  const [busy, setBusy] = useState(false);
+
+  const send = async (body: SettlementBody) => {
+    setBusy(true);
+    const result = await run(() => api.post(`/umrah/bookings/${booking.id}/withdraw`, { pilgrimIds: leaving.map((p) => p.id), ...body }), {
+      success: t("done"),
+      invalidate: UMRAH_KEYS,
+    });
+    setBusy(false);
+    if (result.ok) onDone();
+  };
+
+  return (
+    <form
+      noValidate
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSubmit(send);
+      }}
+    >
+      {leaving.length > 0 && children}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {common("back")}
         </Button>
-        <Button type="submit" variant="destructive" disabled={leaving.size === 0 || refund.choice === null || busy}>
+        <Button type="submit" variant="destructive" disabled={leaving.length === 0 || !ready || busy}>
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {t("submit")}
         </Button>

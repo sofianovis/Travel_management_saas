@@ -93,6 +93,17 @@ Prisma ignores these database objects, so they live only in migration SQL.
   `src/umrah/umrah-season.ts` (db-guards.spec.ts compares them).
   **`UmrahStay_otherCity_check`**: a city's name is stored for "other", and only
   then. Created in `20270101000000_umrah_offer`.
+- **`AgencySettings_cancellationBase_check`** and **`AgencySettings_cancellationClaim_check`**:
+  the agency's two rules about Umrah withdrawals (`CANCELLATION_BASES` and
+  `CANCELLATION_CLAIMS` in `src/umrah/umrah-terms.ts`; db-guards.spec.ts compares
+  them). **`AgencySettings_umrahTerms_check`**, **`UmrahPackage_terms_check`** and
+  **`UmrahBooking_terms_check`**: terms are a JSON object or nothing; the API
+  checks what is in them. Created in `20270102000000_umrah_terms`, which also
+  added the `deposit.waive` right to `User_rights_check` and gave it to branch
+  managers whose rights had been chosen one by one.
+- **`UmrahBooking_refundDue_check`**: the money still to give back after a
+  withdrawal is a part of the money kept (`cancellationFees`), never more.
+  Created in `20270102000100_umrah_refund_due`.
 - **`User_twoFactor_check`**: two-step sign-in is on (`twoFactorEnabledAt`)
   only with a secret to check the codes against. Created in
   `20261228000000_two_factor_sign_in`, which also ended the platform admin's

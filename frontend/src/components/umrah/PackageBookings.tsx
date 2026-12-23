@@ -8,8 +8,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { businessToday } from "@/lib/format";
+import { businessToday, isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { missingDeposit } from "@/lib/umrah/terms";
+import { cn } from "cn";
 import { useBookingMessageUrl } from "./umrah-utils";
 
 /** The package's bookings: who pays, for whom, and what is still due. */
@@ -23,8 +25,10 @@ export function PackageBookings({
   onWithdraw: (booking: UmrahBooking) => void;
 }) {
   const t = useTranslations("umrah.bookings");
+  const terms = useTranslations("umrahTerms.list");
   const common = useTranslations("common");
   const money = useMoney();
+  const today = businessToday();
   const bookingMessageUrl = useBookingMessageUrl();
   if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
@@ -42,6 +46,8 @@ export function PackageBookings({
       <CardTableBody>
         {pkg.bookings.map((b) => {
           const whatsapp = bookingMessageUrl(b, pkg);
+          // Money to give back is not a fee, even while the agency still holds it.
+          const fees = subtractMoney(b.cancellationFees, b.refundDue);
           const names = pkg.pilgrims.filter((p) => p.bookingId === b.id).map((p) => p.name);
           return (
             <CardRow key={b.id}>
@@ -72,10 +78,8 @@ export function PackageBookings({
               </CardCell>
               <CardCell label={t("total")}>
                 <p className="font-bold text-gray-900">{money(b.total)}</p>
-                {b.cancellationFees > 0 && (
-                  <p className="max-w-32 text-xs whitespace-normal text-gray-500 @max-3xl/table:max-w-none">
-                    {t("fees", { amount: money(b.cancellationFees) })}
-                  </p>
+                {fees > 0 && (
+                  <p className="max-w-32 text-xs whitespace-normal text-gray-500 @max-3xl/table:max-w-none">{t("fees", { amount: money(fees) })}</p>
                 )}
               </CardCell>
               <CardCell label={t("paid")} className="text-green-700">
@@ -83,10 +87,21 @@ export function PackageBookings({
                 {b.pendingAmount > 0 && (
                   <p className="mt-1 text-xs font-medium text-orange-700">{t("pending", { amount: money(b.pendingAmount) })}</p>
                 )}
+                {b.refundDue > 0 && <p className="mt-1 text-xs font-bold text-orange-700">{terms("refundDue", { amount: money(b.refundDue) })}</p>}
+                {missingDeposit(b) > 0 && (
+                  <p className="mt-1 max-w-36 text-xs font-medium whitespace-normal text-orange-700 @max-3xl/table:max-w-none">
+                    {terms("missing", { amount: money(subtractMoney(b.deposit, missingDeposit(b))), deposit: money(b.deposit) })}
+                  </p>
+                )}
               </CardCell>
               <CardCell label={t("due")}>
                 {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
                 {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{money(b.remaining)}</p>}
+                {b.remaining > 0 && b.balanceDue && (
+                  <p className={cn("mt-0.5 text-xs", b.balanceDue < today ? "font-medium text-red-600" : "text-gray-500")}>
+                    {terms(b.balanceDue < today ? "late" : "due", { date: isolated(b.balanceDue) })}
+                  </p>
+                )}
               </CardCell>
               <CardCell layout="actions">
                 <div className="flex items-center justify-center gap-1">

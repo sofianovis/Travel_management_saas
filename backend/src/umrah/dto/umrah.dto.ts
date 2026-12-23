@@ -35,6 +35,7 @@ import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 import { later } from '../../common/i18n/language.js';
 import { SEASONS } from '../umrah-season.js';
+import { OptionalTerms, UmrahTermsDto } from './umrah-terms.dto.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -169,6 +170,9 @@ export class CreatePackageDto {
   @OptionalLines(OFFER_LIST) included?: string[];
   @OptionalLines(OFFER_LIST) excluded?: string[];
 
+  /** Deposit, balance date and cancellation steps, whole. A new programme starts with the agency's when left out. */
+  @OptionalTerms() terms?: UmrahTermsDto | null;
+
   /** Seats (infants take none); "" or null keep the default (50) / current value. */
   @IsOptional()
   @Transform(({ value }) => (value === '' || value === null ? undefined : typeof value === 'string' ? Number(value) : value))
@@ -284,7 +288,8 @@ export class UmrahPaymentDto {
 /**
  * `POST /umrah/bookings/:id/withdraw`: frees the places of some or all of
  * the booking's pilgrims. What was paid beyond the price of those who stay
- * is refunded or kept as a fee.
+ * is refunded or kept as a fee. The programme's cancellation steps say how
+ * much; only someone who may refund decides otherwise.
  */
 export class WithdrawPilgrimsDto {
   @IsArray({ message: later('قائمة المعتمرين غير صالحة', 'Liste de pèlerins non valide') })
@@ -297,6 +302,12 @@ export class WithdrawPilgrimsDto {
   /** Required even when 0, so keeping the money is always a choice. */
   @RequiredAmount(later('مبلغ الاسترجاع', 'Montant du remboursement'))
   refundAmount: number;
+
+  /** The part of the fee that payments do not cover, added to what the booking owes. What the terms say when left out. */
+  @OptionalAmount(later('المبلغ المضاف إلى الفاتورة', 'Montant ajouté à la facture')) addedFee?: number;
+
+  /** Owed to the customer but not given back now. When left out: what the terms give back, less `refundAmount`. */
+  @OptionalAmount(later('المبلغ الباقي للاسترجاع', 'Montant restant à rendre')) refundLater?: number;
 
   /** How the refund is paid out; the booking's last method when left out. */
   @OptionalChoice(PAYMENT_METHODS) method?: string | null;

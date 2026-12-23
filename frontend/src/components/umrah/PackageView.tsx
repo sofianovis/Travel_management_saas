@@ -27,6 +27,7 @@ import { PackageFormDialog } from "./PackageFormDialog";
 import { PackageOffer } from "./PackageOffer";
 import { Occupancy, PackageStatusBadge } from "./PackageTable";
 import { RoomList } from "./RoomList";
+import { TermsFormDialog } from "./TermsFormDialog";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { UmrahPrint, type PrintJob } from "./UmrahPrint";
 import { WithdrawDialog } from "./WithdrawDialog";
@@ -87,6 +88,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const cityOf = useStayCity();
   const [editing, setEditing] = useState(false);
   const [editingOffer, setEditingOffer] = useState(false);
+  const [editingTerms, setEditingTerms] = useState(false);
   const [booking, setBooking] = useState(false);
   const [paying, setPaying] = useState<UmrahBooking | null>(null);
   const [withdrawing, setWithdrawing] = useState<UmrahBooking | null>(null);
@@ -186,6 +188,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               pkg={pkg}
               onEditHotels={manage ? () => setEditing(true) : undefined}
               onEditOffer={manage ? () => setEditingOffer(true) : undefined}
+              onEditTerms={manage ? () => setEditingTerms(true) : undefined}
             />
           </TabsContent>
         </Tabs>
@@ -193,6 +196,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
 
       <PackageFormDialog target={editing ? { kind: "edit", pkg } : null} onClose={() => setEditing(false)} />
       <OfferFormDialog pkg={pkg} open={editingOffer} onClose={() => setEditingOffer(false)} />
+      <TermsFormDialog pkg={pkg} open={editingTerms} onClose={() => setEditingTerms(false)} />
       <UmrahBookingDialog packageId={booking ? pkg.id : null} onClose={() => setBooking(false)} />
       <PaymentDialog
         target={
@@ -204,6 +208,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             paid: paying.paidAmount,
             pending: paying.pendingAmount,
             due: paying.remaining,
+            owed: paying.refundDue,
             method: paying.paymentMethod,
             endpoint: `/umrah/bookings/${paying.id}/payments`,
           }

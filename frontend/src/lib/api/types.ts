@@ -40,6 +40,9 @@ export type PilgrimKind = ValueOf<typeof V.PILGRIM_KINDS>;
 export type VisaStatus = ValueOf<typeof V.VISA_STATUSES>;
 export type StayCity = ValueOf<typeof V.STAY_CITIES>;
 export type StayMeals = ValueOf<typeof V.STAY_MEALS>;
+export type ShareUnit = ValueOf<typeof V.SHARE_UNITS>;
+export type CancellationBase = ValueOf<typeof V.CANCELLATION_BASES>;
+export type CancellationClaim = ValueOf<typeof V.CANCELLATION_CLAIMS>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
 
 /** "YYYY-MM-DD" (a calendar date, no time zone). */
@@ -194,6 +197,12 @@ export interface AgencySettings {
   monthlyTarget: number;
   /** Umrah: a traveller younger than this on the return date is proposed as a child. */
   childAgeLimit: number;
+  /** Umrah: the terms a new programme starts with. */
+  umrahTerms: OfferTerms | null;
+  /** What a cancellation percentage is taken from. */
+  cancellationBase: CancellationBase;
+  /** Who still owes the part of a cancellation fee that payments do not cover. */
+  cancellationClaim: CancellationClaim;
   updatedAt: Timestamp;
 }
 
@@ -538,6 +547,33 @@ export interface UmrahDay {
   details: string;
 }
 
+/** A part of a price: a percentage, or an amount per person. */
+export interface PriceShare {
+  unit: ShareUnit;
+  value: number;
+}
+
+/** What is kept from someone who withdraws with fewer than `days` days left; null: from the booking on. */
+export interface CancellationStep extends PriceShare {
+  days: number | null;
+}
+
+/** Payment and cancellation terms of a programme (backend: umrah-terms.ts). */
+export interface OfferTerms {
+  /** Per person, asked for when booking. */
+  deposit: PriceShare | null;
+  /** The balance is due this many days before the departure. */
+  balanceDays: number | null;
+  /** From the earliest to the latest. */
+  steps: CancellationStep[];
+}
+
+/** The terms with the agency's rules: of today on a programme, of the day it was made on a booking. */
+export interface AgreedTerms extends OfferTerms {
+  base: CancellationBase;
+  claim: CancellationClaim;
+}
+
 export interface UmrahPackage {
   id: string;
   agencyId: string;
@@ -629,10 +665,20 @@ export interface UmrahBooking {
   remaining: number;
   /** Money kept when pilgrims withdrew. */
   cancellationFees: number;
+  /** The part of it that still has to be given back to the customer. */
+  refundDue: number;
   paymentStatus: BookingPaymentStatus;
   /** Method of the last payment or refund. */
   paymentMethod: PaymentMethod | null;
   notes: string | null;
+  /** The terms it follows; null when there are none. */
+  terms: AgreedTerms | null;
+  /** The deposit asked for those still on it; 0 without one. */
+  deposit: number;
+  /** The last day to pay the balance. */
+  balanceDue: DateOnly | null;
+  /** What the terms keep from each pilgrim (by id) who would withdraw today, and the step that says so. Null when they do not say. */
+  withdrawal: { step: CancellationStep | null; fees: Record<string, number> } | null;
   createdAt: Timestamp;
   createdBy: { id: string; name: string } | null;
 }
@@ -644,6 +690,7 @@ export interface UmrahPackageDetail extends UmrahPackage {
   /** What the price covers and what it does not, one line each. */
   included: string[];
   excluded: string[];
+  terms: AgreedTerms | null;
   bookings: UmrahBooking[];
   pilgrims: Pilgrim[];
 }

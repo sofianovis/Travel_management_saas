@@ -79,6 +79,7 @@ export class ProfitReportService {
           branchId: true,
           createdById: true,
           cancellationFees: true,
+          refundDue: true,
           customer: { select: { name: true } },
           pilgrims: { select: { price: true, kind: true, roomType: true } },
           package: { select: { name: true, ...PACKAGE_COSTS } },

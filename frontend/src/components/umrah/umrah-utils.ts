@@ -32,7 +32,8 @@ export const freeSeats = (pkg: Pick<UmrahPackage, "capacity" | "booked">) => Mat
 /** Money of the whole package. Costs count for registered pilgrims only, by kind and room type, not for empty seats. */
 export function packageFinance(pkg: UmrahPackageDetail) {
   const sum = (read: (booking: UmrahBooking) => number) => pkg.bookings.reduce((total, b) => total + read(b), 0);
-  const revenue = sum((b) => b.total);
+  // What still goes back to a customer was not sold.
+  const revenue = sum((b) => b.total - b.refundDue);
   const cost = pkg.pilgrims.reduce((total, p) => total + pilgrimCost(pkg, p), 0);
   return { revenue, collected: sum((b) => b.paidAmount), outstanding: sum((b) => b.remaining), cost, profit: revenue - cost };
 }
@@ -60,6 +61,7 @@ export function useBookingMessageUrl(): (booking: UmrahBooking, pkg: UmrahPackag
       t("places", { value: String(booking.places) }),
       t("paid", { value: money(booking.paidAmount) }),
       booking.remaining > 0 && t("due", { value: money(booking.remaining) }),
+      booking.remaining > 0 && booking.balanceDue && t("dueBefore", { value: booking.balanceDue }),
       "",
       t("bye"),
     ];

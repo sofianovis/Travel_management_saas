@@ -16,6 +16,7 @@ export default {
   saved: "تم تسجيل الدفعة",
   refundAmount: "المبلغ المُرجع",
   receivedAmount: "المبلغ المستلم الآن",
+  owed: "يجب إرجاع {amount} للعميل بعد الانسحاب.",
   allPaid: "كل المدفوع",
   allDue: "كل المتبقي",
   method: "طريقة الدفع",

@@ -2,19 +2,23 @@
 
 import { Section } from "@/components/data/Section";
 import { useTranslations } from "use-intl";
-import { useForm } from "react-hook-form";
+import { FormProvider, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
 import { SelectField } from "@/components/form/SelectField";
 import { TextAreaField } from "@/components/form/TextAreaField";
 import { TextField } from "@/components/form/TextField";
+import { TermsFields } from "@/components/umrah/TermsFields";
 import { Button } from "@/components/ui/button";
+import { FieldGroup } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { AgencySettings } from "@/lib/api/types";
-import { LICENCE_CATEGORIES } from "@/lib/api/values";
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS, LICENCE_CATEGORIES } from "@/lib/api/values";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
+import { toTermsPayload } from "@/lib/forms/umrah-terms";
+import { useOptions } from "@/lib/i18n/use-options";
 import { EXPIRY_NOTICE_DAYS } from "@/lib/licence";
 import { LogoField } from "./LogoField";
 
@@ -32,17 +36,21 @@ const GRID3 = "grid grid-cols-1 items-start gap-4 p-5 md:grid-cols-3";
 function AgencyForm({ settings }: { settings: AgencySettings }) {
   const t = useTranslations("settings.agency");
   const labels = useTranslations("labels");
+  const newTerms = t("newTerms");
+  const options = useOptions();
   const run = useApiAction();
-  const { control, handleSubmit, formState, reset } = useForm<AgencyFormValues>({
+  const form = useForm<AgencyFormValues>({
     resolver: zodResolver(agencySchema),
     defaultValues: toAgencyValues(settings),
     mode: "onTouched",
   });
+  const { control, handleSubmit, formState, reset } = form;
   const { dirtyFields, isDirty, isSubmitting } = formState;
 
   const onSubmit = handleSubmit(async (values) => {
     // Only what changed, so two admins editing different fields don't undo each other.
-    const changed = Object.fromEntries(Object.entries(values).filter(([key]) => dirtyFields[key as keyof AgencyFormValues]));
+    const body = { ...values, umrahTerms: toTermsPayload(values.umrahTerms) };
+    const changed = Object.fromEntries(Object.entries(body).filter(([key]) => dirtyFields[key as keyof AgencyFormValues]));
     const result = await run(() => api.patch<AgencySettings>("/settings", changed), {
       success: t("saved"),
       invalidate: [queryKeys.settings, queryKeys.activity],
@@ -102,15 +110,34 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
         <div className="space-y-4 p-5">
           <TextAreaField control={control} name="bookingTerms" label={t("bookingTerms")} maxLength={3000} className="min-h-28" />
           <TextAreaField control={control} name="cancellationPolicy" label={t("cancellation")} maxLength={3000} className="min-h-28" />
-          <TextField
+        </div>
+      </Section>
+
+      <Section title={t("umrah")} description={t("umrahHelp")}>
+        <div className={GRID}>
+          <SelectField
             control={control}
-            name="childAgeLimit"
-            label={t("childAge")}
-            dir="ltr"
-            inputMode="numeric"
-            description={t("childAgeHelp")}
-            className="md:max-w-xs"
+            name="cancellationBase"
+            label={t("cancellationBase")}
+            options={options("cancellationBase", CANCELLATION_BASES)}
+            description={t("cancellationBaseHelp")}
           />
+          <SelectField
+            control={control}
+            name="cancellationClaim"
+            label={t("cancellationClaim")}
+            options={options("cancellationClaim", CANCELLATION_CLAIMS)}
+            description={t("cancellationClaimHelp")}
+          />
+          <TextField control={control} name="childAgeLimit" label={t("childAge")} dir="ltr" inputMode="numeric" description={t("childAgeHelp")} />
+        </div>
+        <div role="group" aria-label={newTerms} className="border-t p-5">
+          <h3 className="mb-4 text-sm font-bold text-gray-800">{newTerms}</h3>
+          <FieldGroup>
+            <FormProvider {...form}>
+              <TermsFields />
+            </FormProvider>
+          </FieldGroup>
         </div>
       </Section>
 

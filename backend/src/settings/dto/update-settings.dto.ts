@@ -2,9 +2,21 @@ import { Transform } from 'class-transformer';
 import { IsEmail, IsInt, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
-import { Centimes, MAX_AMOUNT, OptionalChoice, OptionalDate, OptionalId, OptionalPhone, OptionalRib, OptionalText } from '../../common/validation/fields.js';
+import {
+  Centimes,
+  MAX_AMOUNT,
+  OptionalChoice,
+  OptionalDate,
+  OptionalId,
+  OptionalPhone,
+  OptionalRequiredChoice,
+  OptionalRib,
+  OptionalText,
+} from '../../common/validation/fields.js';
 import { stack } from '../../common/validation/stack.js';
 import { later, say, type Text } from '../../common/i18n/language.js';
+import { OptionalTerms, UmrahTermsDto } from '../../umrah/dto/umrah-terms.dto.js';
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 
 /** Categories of a travel agency licence (Ministry of Tourism). Same list as the DB CHECK and the page. */
 export const LICENCE_CATEGORIES = ['A', 'B'] as const;
@@ -131,4 +143,10 @@ export class UpdateSettingsDto {
   @Min(CHILD_AGE_LIMITS.min, { message: CHILD_AGE_MESSAGE })
   @Max(CHILD_AGE_LIMITS.max, { message: CHILD_AGE_MESSAGE })
   childAgeLimit?: number;
+
+  /** Umrah: the payment and cancellation terms a new programme starts with. Existing ones keep theirs. */
+  @OptionalTerms() umrahTerms?: UmrahTermsDto | null;
+  /** What a cancellation percentage is taken from, and who owes the part payments do not cover. */
+  @OptionalRequiredChoice(CANCELLATION_BASES) cancellationBase?: string;
+  @OptionalRequiredChoice(CANCELLATION_CLAIMS) cancellationClaim?: string;
 }

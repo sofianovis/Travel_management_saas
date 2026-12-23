@@ -4,7 +4,8 @@ Detailed plan, 2026-12-22. Piece 1 is started: one passport can be read from the
 customer form (step B), and a whole group can be imported from photos or Excel
 (step C). The reading is tested on invented passports only; real photos are still to
 be tested. Its step D is not started. Piece 2 is started: travellers and prices
-(step A), then season, hotels and daily programme (step B) are done.
+(step A), season, hotels and daily programme (step B), then payment terms and
+cancellation steps (step C) are done.
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -208,7 +209,7 @@ registered becomes an adult; staff correct the children.
 |---|---|---|
 | A | Travellers and prices: rooms, kinds, seats, beds, costs | done 2026-12-23 |
 | B | Season, hotel stays, programme day by day, what is included | done 2026-12-23 |
-| C | Payment terms and cancellation steps | to do |
+| C | Payment terms and cancellation steps | done 2026-12-23 |
 | D | Offer sheet and contract | to do |
 
 **Step A: travellers and prices (done 2026-12-23)**
@@ -264,6 +265,44 @@ of 5, price 740 000 DA, cost 770 000 DA, as calculated by hand.
 
 Checked on an invented trip of 14 nights with three hotels, in Arabic and French, on
 computer and phone sizes.
+
+**Step C: payment terms and cancellation steps (done 2026-12-23)**
+- **Terms of a programme** (tab "Offer"): the deposit per pilgrim, how many days before
+  the departure the balance is due, and what the agency keeps from a withdrawal, step
+  by step. Each amount is a percentage or a fixed sum. The step closest to the
+  departure applies.
+- **The agency writes its usual terms once,** in the settings. A new programme starts
+  with them. A button fills in an example to correct; it is not a legal model.
+- **Two rules are chosen by the agency's owner** in the settings:
+
+| Rule | Choices | At first |
+|---|---|---|
+| A cancellation percentage is taken from | the trip's price, or what was paid | the price |
+| Paid less than the fee: is the rest claimed? | while others travel on the booking, always, or never | while others travel |
+
+- **A booking keeps the terms and the two rules of the day it was made.** Changing the
+  programme does not change them. A booking made before the programme had terms
+  follows those written later.
+- **Deposit:** the booking window shows it. An employee cannot save with less; an admin
+  or a branch manager can, and the activity log says so. This is a new right that the
+  admin can give or remove per person.
+- **Balance date:** shown in the bookings list, in red once it has passed, and in the
+  WhatsApp message. Someone who books after that date owes the balance the same day.
+- **Withdrawal:** the program shows the step that applies, what is kept, and what goes
+  back or is added to the bill. Only someone with the refund right can choose another
+  amount; the activity log keeps the difference with the terms.
+- **Money still to give back stays visible on the booking** when an employee without
+  the refund right records the withdrawal, when a cheque has not cleared, or when the
+  manager chooses "give the money back later". The payment window then proposes that
+  amount. It counts neither as a fee nor as profit. If the cheque bounces, nothing is
+  to be given back any more.
+- **Existing programmes and bookings have no terms.** Withdrawals work as before until
+  someone writes them.
+- The contract and the offer sheet print the terms in step D.
+
+Checked on invented terms (deposit 30 %, then 10, 30, 50 and 100 % kept), in Arabic
+and French, on computer and phone sizes, as an admin and as an employee. **The real
+terms of an agency are still to be tested.**
 
 ## 3. Flights and guides
 
@@ -399,6 +438,9 @@ computer, and a push only after your yes.
 | 1 | Who may import a list? | Admins and branch managers | 1 |
 | 2 | Does an infant take a seat, and a child without a bed a bed? | **Decided 2026-12-22:** no and no, as in the table of piece 2 | 2 |
 | 3 | Is the hotel cost known per person, for each room type? | **Decided 2026-12-22:** yes, per person | 2 |
+| 3a | A cancellation percentage: of the price or of what was paid? | **Decided 2026-12-23:** each agency chooses in its settings | 2 |
+| 3b | One of a family withdraws after paying less than the fee: is the rest claimed? | **Decided 2026-12-23:** each agency chooses in its settings | 2 |
+| 3c | A customer pays less than the deposit? | **Decided 2026-12-23:** only an admin or a branch manager may accept | 2 |
 | 4 | Can one programme have two different flights? | No: make two programmes. Add it when an agency asks | 3 |
 | 5 | A woman or a minor without a mahram: warn or refuse? | Warn. We found no written rule | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |

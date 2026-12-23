@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
 import { later, say, type Text } from '../common/i18n/language.js';
 import { dateOnly } from '../common/dates.js';
+import { normalizeTerms, termsColumn } from '../umrah/umrah-terms.js';
 
 /** Logo metadata returned with the settings; the image comes from GET /files/:id. */
 const SETTINGS_FILES = { logoFile: { select: FILE_SUMMARY } } as const;
@@ -39,7 +40,13 @@ const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
   currency: later('العملة', 'devise'),
   monthlyTarget: later('الهدف الشهري', 'objectif mensuel'),
   childAgeLimit: later('سن الطفل', 'âge limite d’un enfant'),
+  umrahTerms: later('شروط العمرة', 'conditions Omra'),
+  cancellationBase: later('أساس نسبة الإلغاء', 'base du pourcentage d’annulation'),
+  cancellationClaim: later('المطالبة بالمبلغ الناقص عند الإلغاء', 'réclamation du reste des frais d’annulation'),
 };
+
+/** A setting as text, to tell whether it changed. Both sides come from the database, so JSON keys are in the same order. */
+const asText = (value: unknown) => (value !== null && typeof value === 'object' && !(value instanceof Date) ? JSON.stringify(value) : String(value ?? ''));
 
 /** The agency's own details. */
 @Injectable()
@@ -64,8 +71,13 @@ export class SettingsService {
   /** Upsert: agencies created before settings existed have no row yet. */
   async updateSettings(user: AuthUser, dto: UpdateSettingsDto) {
     const { agencyId } = user;
-    const { logoFileId, licenceExpiry, insuranceExpiry, ...rest } = dto;
-    const fields = { ...rest, licenceExpiry: dateOnly(licenceExpiry), insuranceExpiry: dateOnly(insuranceExpiry) };
+    const { logoFileId, licenceExpiry, insuranceExpiry, umrahTerms, ...rest } = dto;
+    const fields = {
+      ...rest,
+      licenceExpiry: dateOnly(licenceExpiry),
+      insuranceExpiry: dateOnly(insuranceExpiry),
+      umrahTerms: umrahTerms === undefined ? undefined : termsColumn(normalizeTerms(umrahTerms)),
+    };
     const current = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
     const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current?.logoFileId ?? null);
     const settings = await this.prisma.agencySettings.upsert({
@@ -78,7 +90,7 @@ export class SettingsService {
 
     // Printed on contracts and receipts (and customers pay into the account), so changes are traced.
     const changed = (Object.keys(FIELD_LABELS) as Array<keyof UpdateSettingsDto>).filter(
-      (key) => dto[key] !== undefined && String(settings[key] ?? '') !== String(current?.[key] ?? ''),
+      (key) => dto[key] !== undefined && asText(settings[key]) !== asText(current?.[key]),
     );
     if (changed.length > 0) {
       this.activity.record(user, 'تعديل بيانات الوكالة', () => changed.map((key) => FIELD_LABELS[key]()).join(say('، ', ', ')));

@@ -12,9 +12,10 @@ import print from "./print";
 import settings from "./settings";
 import shell from "./shell";
 import umrah from "./umrah";
+import umrahTerms from "./umrah-terms";
 import validation from "./validation";
 
 /** Every Arabic text, by area. */
-const messages = { auth, bookings, common, customers, dashboard, finance, imports, labels, payments, platform, print, settings, shell, umrah, validation };
+const messages = { auth, bookings, common, customers, dashboard, finance, imports, labels, payments, platform, print, settings, shell, umrah, umrahTerms, validation };
 
 export default messages;

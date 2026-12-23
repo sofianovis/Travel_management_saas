@@ -23,6 +23,7 @@ export function can(user: { role: Role; rights?: readonly Right[] }, right: Righ
 /** Message key of each right (`settings.staff.rightNames`): message keys cannot contain dots. */
 export const RIGHT_MESSAGE_KEYS = {
   "price.discount": "priceDiscount",
+  "deposit.waive": "depositWaive",
   "money.refund": "moneyRefund",
   "expense.record": "expenseRecord",
   "journal.all": "journalAll",

@@ -9,7 +9,7 @@ import { nextReference } from '../common/references.js';
 import { businessDate, dateOnly, today } from '../common/dates.js';
 import { findOpenShiftId, SHIFT_CLOSED } from '../shifts/till.js';
 import { paymentStatusOf } from '../bookings/booking-rules.js';
-import { feesAfterRefund } from '../umrah/umrah-rules.js';
+import { keptAfterBounce } from '../umrah/umrah-rules.js';
 import { CreateFinanceDto, ListFinanceQueryDto, SettleFinanceDto, UpdateFinanceDto, VoidFinanceDto } from './dto/finance.dto.js';
 import { categoriesOf, categoryName, initialStatus, REFUND_CATEGORY } from './finance-rules.js';
 import type { LedgerActor } from './ledger.service.js';
@@ -225,14 +225,13 @@ export class FinanceService {
     if (umrahBookingId) {
       const booking = await tx.umrahBooking.findUniqueOrThrow({
         where: { id: umrahBookingId },
-        select: { paidAmount: true, cancellationFees: true, _count: { select: { pilgrims: true } } },
+        select: { paidAmount: true, cancellationFees: true, refundDue: true, _count: { select: { pilgrims: true } } },
       });
       await tx.umrahBooking.update({
         where: { id: umrahBookingId },
         data: {
           paidAmount: booking.paidAmount.minus(amount),
-          // Everyone withdrew: a fee kept out of money that never came is not a debt.
-          ...(booking._count.pilgrims === 0 ? { cancellationFees: feesAfterRefund(booking.cancellationFees, amount) } : {}),
+          ...keptAfterBounce(booking, amount, booking._count.pilgrims > 0),
         },
       });
     }

@@ -18,6 +18,7 @@ export default {
   saved: "Paiement enregistré",
   refundAmount: "Montant remboursé",
   receivedAmount: "Montant reçu maintenant",
+  owed: "À rendre au client après le désistement : {amount}.",
   allPaid: "Tout le payé",
   allDue: "Tout le reste",
   method: "Mode de paiement",

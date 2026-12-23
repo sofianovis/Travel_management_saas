@@ -124,6 +124,12 @@ interface Balance {
   paidAmount: MoneyInput;
 }
 
+/** Money kept from pilgrims who withdrew, and the part of it that still goes back to the customer. */
+export interface KeptMoney {
+  cancellationFees: MoneyInput;
+  refundDue: MoneyInput;
+}
+
 /**
  * What a booking costs and what is still due: its pilgrims' agreed prices,
  * plus anything kept from pilgrims who withdrew.
@@ -145,10 +151,19 @@ export function refundableAfterWithdrawal(staying: Balance): Money {
   return remaining.lt(0) ? remaining.negated() : ZERO;
 }
 
-/** Fees and amount paid once `refund` was given back; the rest of the surplus is kept as a fee. */
-export function settleWithdrawal(staying: Balance, refund: MoneyInput) {
+/**
+ * Fees and amount paid once `refund` was given back; the rest of the surplus
+ * is kept as a fee. `added`: the part of the fee that payments do not cover,
+ * which the booking still owes (umrah-terms.ts). `later`: the part to give
+ * back that could not be given now.
+ */
+export function settleWithdrawal(
+  staying: Balance & KeptMoney,
+  { refund, added = 0, later = 0 }: { refund: MoneyInput; added?: MoneyInput; later?: MoneyInput },
+) {
   return {
-    cancellationFees: money(staying.cancellationFees).plus(refundableAfterWithdrawal(staying)).minus(refund),
+    cancellationFees: money(staying.cancellationFees).plus(refundableAfterWithdrawal(staying)).minus(refund).plus(added),
+    refundDue: money(staying.refundDue).plus(later),
     paidAmount: money(staying.paidAmount).minus(refund),
   };
 }
@@ -157,7 +172,25 @@ export function settleWithdrawal(staying: Balance, refund: MoneyInput) {
  * A refund outside a withdrawal gives back kept fees first: otherwise the
  * returned fee would show as owed again.
  */
-export function feesAfterRefund(cancellationFees: MoneyInput, refund: MoneyInput): Money {
-  const left = money(cancellationFees).minus(refund);
+export const keptAfterRefund = ({ cancellationFees, refundDue }: KeptMoney, refund: MoneyInput) => ({
+  cancellationFees: less(cancellationFees, refund),
+  refundDue: less(refundDue, refund),
+});
+
+/**
+ * A payment that never came (a bounced cheque) has nothing to give back. What
+ * was really kept as a fee stays owed while someone still travels; once
+ * everyone withdrew, a fee out of money that never came is not a debt.
+ */
+export function keptAfterBounce(kept: KeptMoney, amount: MoneyInput, someoneStays: boolean) {
+  const left = keptAfterRefund(kept, amount);
+  if (!someoneStays) return left;
+  const notOwed = money(kept.refundDue).minus(left.refundDue);
+  return { cancellationFees: money(kept.cancellationFees).minus(notOwed), refundDue: left.refundDue };
+}
+
+/** `amount` minus `by`, never below zero. */
+export function less(amount: MoneyInput, by: MoneyInput): Money {
+  const left = money(amount).minus(by);
   return left.lt(0) ? ZERO : left;
 }

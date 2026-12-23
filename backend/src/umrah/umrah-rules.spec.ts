@@ -2,8 +2,9 @@ import { money } from '../common/money.js';
 import {
   ageOn,
   bookingTotals,
-  feesAfterRefund,
   isCostMissing,
+  keptAfterBounce,
+  keptAfterRefund,
   kindForAge,
   packagePrice,
   pilgrimCost,
@@ -16,10 +17,11 @@ import {
 } from './umrah-rules.js';
 import { PILGRIM_KINDS, ROOM_TYPES } from './dto/umrah.dto.js';
 
-const balance = (prices: number[], paidAmount: number, cancellationFees = 0) => ({
+const balance = (prices: number[], paidAmount: number, cancellationFees = 0, refundDue = 0) => ({
   pilgrims: prices.map((price) => ({ price })),
   paidAmount,
   cancellationFees,
+  refundDue,
 });
 const plain = (value: Record<string, unknown>) => JSON.parse(JSON.stringify(value));
 
@@ -40,7 +42,7 @@ describe('withdrawing a pilgrim', () => {
   it('owes nothing back while those who stay still cost more than was paid', () => {
     const staying = balance([100, 100], 150);
     expect(refundableAfterWithdrawal(staying).toNumber()).toBe(0);
-    expect(plain(settleWithdrawal(staying, 0))).toEqual({ cancellationFees: '0', paidAmount: '150' });
+    expect(plain(settleWithdrawal(staying, { refund: 0 }))).toEqual({ cancellationFees: '0', refundDue: '0', paidAmount: '150' });
   });
 
   it('can refund what was paid beyond the price of those who stay', () => {
@@ -50,20 +52,36 @@ describe('withdrawing a pilgrim', () => {
 
   it('keeps what is not refunded as a fee, leaving nothing owed', () => {
     const staying = balance([100, 100], 300);
-    const settled = settleWithdrawal(staying, 60);
-    expect(plain(settled)).toEqual({ cancellationFees: '40', paidAmount: '240' });
+    const settled = settleWithdrawal(staying, { refund: 60 });
+    expect(plain(settled)).toEqual({ cancellationFees: '40', refundDue: '0', paidAmount: '240' });
     expect(bookingTotals({ ...staying, ...settled }).remaining.toNumber()).toBe(0);
   });
 
   it('adds to a fee kept earlier', () => {
-    expect(plain(settleWithdrawal(balance([100], 240, 40), 70))).toEqual({ cancellationFees: '70', paidAmount: '170' });
+    expect(plain(settleWithdrawal(balance([100], 240, 40), { refund: 70 }))).toEqual({ cancellationFees: '70', refundDue: '0', paidAmount: '170' });
+  });
+
+  it('remembers what is to give back later, inside the money kept', () => {
+    const settled = settleWithdrawal(balance([100], 300, 0, 0), { refund: 20, later: 80 });
+    expect(plain(settled)).toEqual({ cancellationFees: '180', refundDue: '80', paidAmount: '280' });
+    // A second one adds to it.
+    expect(plain(settleWithdrawal({ ...balance([], 0), ...settled }, { refund: 0, later: 50 }))).toEqual({ cancellationFees: '280', refundDue: '130', paidAmount: '280' });
   });
 });
 
-describe('feesAfterRefund', () => {
-  it('gives kept fees back first, never below zero', () => {
-    expect(feesAfterRefund(40, 30).toNumber()).toBe(10);
-    expect(feesAfterRefund(40, 100).toNumber()).toBe(0);
+describe('money kept', () => {
+  const kept = { cancellationFees: 200, refundDue: 100 };
+
+  it('goes back first when something is refunded, never below zero', () => {
+    expect(plain(keptAfterRefund(kept, 60))).toEqual({ cancellationFees: '140', refundDue: '40' });
+    expect(plain(keptAfterRefund(kept, 100))).toEqual({ cancellationFees: '100', refundDue: '0' });
+    expect(plain(keptAfterRefund(kept, 500))).toEqual({ cancellationFees: '0', refundDue: '0' });
+  });
+
+  it('after a bounced cheque nothing goes back; the fee itself is owed only while someone travels', () => {
+    expect(plain(keptAfterBounce(kept, 200, true))).toEqual({ cancellationFees: '100', refundDue: '0' });
+    expect(plain(keptAfterBounce(kept, 200, false))).toEqual({ cancellationFees: '0', refundDue: '0' });
+    expect(plain(keptAfterBounce({ cancellationFees: 40, refundDue: 0 }, 100, true))).toEqual({ cancellationFees: '40', refundDue: '0' });
   });
 });
 

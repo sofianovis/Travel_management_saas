@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { describeChanges, moneyChange } from '../common/changes.js';
+import { describeChanges, moneyChange, textChange } from '../common/changes.js';
 import { money, ZERO } from '../common/money.js';
 import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
@@ -12,6 +12,8 @@ import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './um
 import { dayProblem, hasHaram, stayProblem } from './umrah-offer.js';
 import { takesSeat } from './umrah-rules.js';
 import { isSeason, proposedSeason } from './umrah-season.js';
+import { agencyRules } from './umrah-agency.js';
+import { bookingTerms, describeTerms, normalizeTerms, readTerms, termsColumn } from './umrah-terms.js';
 import { later, say, type Text } from '../common/i18n/language.js';
 
 /** Bookings money was recorded on, even if all of it was refunded since. */
@@ -68,6 +70,7 @@ const LOGGED_MONEY = {
   costHotelSingle: later('تكلفة الفندق في الفردية', 'coût de l’hôtel en individuelle'),
 } as const satisfies Partial<Record<keyof Prisma.UmrahPackageUncheckedUpdateInput, Text>>;
 const MONEY_FIELDS = Object.keys(LOGGED_MONEY) as Array<keyof typeof LOGGED_MONEY>;
+const TERMS_LABEL = later('شروط الدفع والإلغاء', 'conditions de paiement et d’annulation');
 
 /** Umrah packages: the trips an agency sells. Bookings are in UmrahBookingsService. */
 @Injectable()
@@ -83,11 +86,13 @@ export class UmrahPackagesService {
     this.assertDates(trip);
     this.assertFits(stayProblem(trip, (dto.stays ?? []).map(stayData)));
     this.assertFits(dayProblem(trip, dto.days ?? []));
+    const terms = dto.terms === undefined ? (await agencyRules(this.prisma, agencyId)).terms : normalizeTerms(dto.terms);
     const pkg = await this.prisma.umrahPackage.create({
       data: {
         ...this.toData(dto),
         name: dto.name,
         season: dto.season ?? this.seasonFor(dto.departure),
+        terms: termsColumn(terms),
         stays: { create: (dto.stays ?? []).map(stayData) },
         days: { create: (dto.days ?? []).map(({ day, details }) => ({ day, details })) },
         agencyId,
@@ -115,7 +120,7 @@ export class UmrahPackagesService {
       this.prisma.umrahPackage.findMany({
         where,
         include: PACKAGE_INCLUDE,
-        omit: { included: true, excluded: true }, // on the package's own page
+        omit: { included: true, excluded: true, terms: true }, // on the package's own page
         orderBy: [
           // Packages with no date yet go last either way; id breaks ties, so rows never move between pages.
           query.sort === 'name' ? { name: direction } : { departure: { sort: direction, nulls: 'last' } },
@@ -167,8 +172,9 @@ export class UmrahPackagesService {
     };
   }
 
-  /** The package with its programme, its bookings (balances) and its manifest, both in booking order. */
+  /** The package with its programme and terms, its bookings (balances) and its manifest, both in booking order. */
   async findOne(id: string, agencyId: string) {
+    const rules = await agencyRules(this.prisma, agencyId);
     const pkg = await this.prisma.umrahPackage.findFirst({
       where: { id, agencyId },
       include: {
@@ -181,10 +187,18 @@ export class UmrahPackagesService {
     if (!pkg) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));
     const { bookings, ...rest } = pkg;
     const infants = pkg.pilgrims.filter((p) => !takesSeat(p.kind));
-    return { ...packageView({ ...rest, pilgrims: infants }), bookings: bookings.map(bookingView), pilgrims: pkg.pilgrims.map(pilgrimView) };
+    return {
+      ...packageView({ ...rest, pilgrims: infants }),
+      terms: bookingTerms(null, pkg.terms, rules),
+      bookings: bookings.map((booking) => bookingView(booking, rules)),
+      pilgrims: pkg.pilgrims.map(pilgrimView),
+    };
   }
 
-  /** Edits the package. New prices and costs are recorded in the activity log with the old ones. */
+  /**
+   * Edits the package. New prices, costs and terms are recorded in the
+   * activity log with the old ones. Bookings made under other terms keep them.
+   */
   async update(id: string, dto: UpdatePackageDto, user: AuthUser) {
     const { agencyId } = user;
     const { before, pkg } = await this.prisma.$transaction(async (tx) => {
@@ -214,6 +228,7 @@ export class UmrahPackagesService {
           ...this.toData(dto),
           name: dto.name,
           season: dto.season,
+          terms: dto.terms === undefined ? undefined : termsColumn(normalizeTerms(dto.terms)),
           stays: dto.stays && stayChanges(dto.stays, stays.map((stay) => stay.id)),
           days: dto.days && { deleteMany: {}, create: dto.days.map(({ day, details }) => ({ day, details })) },
         },
@@ -221,8 +236,11 @@ export class UmrahPackagesService {
       });
       return { before: existing, pkg: updated };
     });
-    const changes = describeChanges(pkg.name, MONEY_FIELDS.map((field) => moneyChange(LOGGED_MONEY[field], before[field], pkg[field])));
-    if (changes) this.activityService.record(user, 'تعديل أسعار برنامج', changes);
+    const prices = describeChanges(pkg.name, MONEY_FIELDS.map((field) => moneyChange(LOGGED_MONEY[field], before[field], pkg[field])));
+    if (prices) this.activityService.record(user, 'تعديل أسعار برنامج', prices);
+    const inWords = (terms: Prisma.JsonValue) => () => describeTerms(readTerms(terms)) ?? '';
+    const terms = describeChanges(pkg.name, [textChange(TERMS_LABEL, inWords(before.terms), inWords(pkg.terms))]);
+    if (terms) this.activityService.record(user, 'تعديل شروط برنامج', terms);
     return packageView(pkg);
   }
 

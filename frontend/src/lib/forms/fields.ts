@@ -80,6 +80,13 @@ export const optionalDate = z
   .string()
   .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), { error: () => tr("validation.dateInvalid") });
 
+/** A whole number between two limits, kept as text until it is sent; "" when `optional`. */
+export const wholeText = ({ min, max }: { min: number; max: number }, error: () => string, { optional = false } = {}) =>
+  z
+    .string()
+    .trim()
+    .refine((value) => (value === "" ? optional : /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max), { error });
+
 /** Largest money amount the API accepts. */
 const MAX_AMOUNT = 10_000_000_000;
 

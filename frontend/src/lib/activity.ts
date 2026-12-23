@@ -7,6 +7,7 @@ export const ACTION_KEYS = {
   "تحصيل مبلغ": "paymentCleared",
   "مبلغ لم يُحصّل": "paymentBounced",
   "تعديل أسعار برنامج": "packagePricesEdited",
+  "تعديل شروط برنامج": "packageTermsEdited",
   "حذف برنامج": "packageDeleted",
   "حجز عمرة": "umrahBooked",
   "انسحاب معتمر": "pilgrimWithdrawn",

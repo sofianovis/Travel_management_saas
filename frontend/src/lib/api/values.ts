@@ -14,6 +14,7 @@ export const PLAN_NAMES = ["basic", "pro", "enterprise"] as const;
 /** Rights a staff member may be given (phase 1, piece 3), in the order of the staff form. Admins have them all. */
 export const RIGHTS = [
   "price.discount",
+  "deposit.waive",
   "money.refund",
   "expense.record",
   "journal.all",
@@ -29,6 +30,7 @@ export const RIGHTS = [
 /** What each role can do until the admin chooses otherwise for the person. */
 export const BRANCH_MANAGER_RIGHTS = [
   "price.discount",
+  "deposit.waive",
   "money.refund",
   "expense.record",
   "journal.all",
@@ -89,5 +91,9 @@ export const VISA_STATUSES = ["pending", "passport_received", "at_embassy", "rea
 /** Where a hotel stay is; "other" comes with the city's name. */
 export const STAY_CITIES = ["makkah", "madinah", "jeddah", "other"] as const;
 export const STAY_MEALS = ["none", "breakfast", "half_board", "full_board"] as const;
+/** Umrah terms: a part of a price as a percentage or an amount, and the agency's two rules about withdrawals. */
+export const SHARE_UNITS = ["percent", "amount"] as const;
+export const CANCELLATION_BASES = ["price", "paid"] as const;
+export const CANCELLATION_CLAIMS = ["staying", "always", "never"] as const;
 
 export const FILE_PURPOSES = ["customer_photo", "customer_passport", "booking_attachment", "agency_logo"] as const;

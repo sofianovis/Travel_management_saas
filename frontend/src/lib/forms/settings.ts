@@ -1,10 +1,22 @@
 import { z } from "zod";
 import type { AgencySettings, Branch, StaffUser } from "@/lib/api/types";
-import { AGENCY_ASSIGNABLE_ROLES, LICENCE_CATEGORIES, RIGHTS } from "@/lib/api/values";
+import { AGENCY_ASSIGNABLE_ROLES, CANCELLATION_BASES, CANCELLATION_CLAIMS, LICENCE_CATEGORIES, RIGHTS } from "@/lib/api/values";
 import { roleRights } from "@/lib/rights";
 import { tr } from "@/lib/i18n/browser";
-import { amountText, currentPassword, email, newPassword, optionalDate, optionalEmail, optionalPhone, optionalText, requiredText } from "./fields";
+import {
+  amountText,
+  currentPassword,
+  email,
+  newPassword,
+  optionalDate,
+  optionalEmail,
+  optionalPhone,
+  optionalText,
+  requiredText,
+  wholeText,
+} from "./fields";
 import { PASSWORD_MIN_LENGTH, RIB_PATTERN } from "./rules";
+import { termsSchema, toTermsValues } from "./umrah-terms";
 
 /** A full web address, as the API wants it; "" when there is none. */
 const optionalLink = z
@@ -37,10 +49,10 @@ export const agencySchema = z.object({
   rib: z.string().refine((value) => value.trim() === "" || RIB_PATTERN.test(value.replace(/[\s-]/g, "")), { error: () => tr("settings.rules.rib") }),
   monthlyTarget: amountText(() => tr("settings.rules.target"), { positive: true }),
   // The API's bounds (backend: CHILD_AGE_LIMITS).
-  childAgeLimit: z
-    .string()
-    .trim()
-    .refine((value) => /^\d+$/.test(value) && Number(value) >= 3 && Number(value) <= 18, { error: () => tr("settings.rules.childAge") }),
+  childAgeLimit: wholeText({ min: 3, max: 18 }, () => tr("settings.rules.childAge")),
+  umrahTerms: termsSchema,
+  cancellationBase: z.enum(CANCELLATION_BASES),
+  cancellationClaim: z.enum(CANCELLATION_CLAIMS),
   whatsapp: optionalPhone,
   workingHours: optionalText(200),
   facebookUrl: optionalLink,
@@ -71,6 +83,9 @@ export const toAgencyValues = (s: AgencySettings): AgencyFormValues => ({
   rib: s.rib ?? "",
   monthlyTarget: String(s.monthlyTarget),
   childAgeLimit: String(s.childAgeLimit),
+  umrahTerms: toTermsValues(s.umrahTerms),
+  cancellationBase: s.cancellationBase,
+  cancellationClaim: s.cancellationClaim,
   whatsapp: s.whatsapp ?? "",
   workingHours: s.workingHours ?? "",
   facebookUrl: s.facebookUrl ?? "",

@@ -27,7 +27,7 @@ describe('salesOf', () => {
 
 describe('umrahSold', () => {
   const booking = {
-    packageId: 'p1', branchId: 'b1', createdById: 'u1', cancellationFees: 10000,
+    packageId: 'p1', branchId: 'b1', createdById: 'u1', cancellationFees: 10000, refundDue: 0,
     pilgrims: [
       { price: 250000, kind: 'adult', roomType: 'quad' },
       { price: 230000, kind: 'child_no_bed', roomType: 'quad' },
@@ -47,6 +47,10 @@ describe('umrahSold', () => {
     expect(s.costs.toNumber()).toBe(350000);
     expect(s.withoutCost).toBe(0);
     expect(s.service).toBe('umrah');
+  });
+
+  it('does not count as sold what still goes back to the customer', () => {
+    expect(umrahSold({ ...booking, refundDue: 4000 }, costs).sales.toNumber()).toBe(516000);
   });
 
   it('is without a cost when the programme has none', () => {

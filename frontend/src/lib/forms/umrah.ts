@@ -5,7 +5,7 @@ import { tr } from "@/lib/i18n/browser";
 import { stayProblems, type StayDates } from "@/lib/umrah/offer";
 import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
-import { amountText, optionalDate, optionalPhone, optionalText, requiredText, type FieldLabel } from "./fields";
+import { amountText, optionalDate, optionalPhone, optionalText, requiredText, wholeText, type FieldLabel } from "./fields";
 
 /** The API's limits (backend: umrah.dto.ts). */
 const MAX_CAPACITY = 10_000;
@@ -27,13 +27,6 @@ const each = <K extends string, V>(fields: readonly K[], valueOf: (field: K) => 
 
 const price = (label: FieldLabel) => amountText(label, { optional: true });
 
-/** A whole number typed in a form, kept as text; "" while unknown. */
-const optionalWhole = ({ min, max }: { min: number; max: number }, error: () => string) =>
-  z
-    .string()
-    .trim()
-    .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) >= min && Number(v) <= max), { error });
-
 const staySchema = z
   .object({
     /** The stored stay; "" for a new one. */
@@ -42,8 +35,8 @@ const staySchema = z
     otherCity: optionalText(100),
     hotel: optionalText(200),
     arrival: optionalDate,
-    nights: optionalWhole(STAY_NIGHTS, () => tr("umrah.rules.nights")),
-    distance: optionalWhole(STAY_DISTANCE, () => tr("umrah.rules.distance")),
+    nights: wholeText(STAY_NIGHTS, () => tr("umrah.rules.nights"), { optional: true }),
+    distance: wholeText(STAY_DISTANCE, () => tr("umrah.rules.distance"), { optional: true }),
     meals: z.enum(["", ...STAY_MEALS]),
   })
   .refine((v) => v.city !== "other" || v.otherCity !== "", {

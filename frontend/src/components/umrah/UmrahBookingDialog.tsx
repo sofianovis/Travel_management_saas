@@ -9,6 +9,7 @@ import { useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -21,7 +22,7 @@ import { PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { familyMembersOf } from "@/lib/family";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { sumPrices, toUmrahBookingPayload, umrahBookingSchema, type UmrahBookingFormValues } from "@/lib/forms/umrah";
-import { businessToday } from "@/lib/format";
+import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
@@ -37,6 +38,7 @@ import {
   takesSeat,
   type Traveller,
 } from "@/lib/umrah/travellers";
+import { balanceDate, depositFor } from "@/lib/umrah/terms";
 import { cn } from "cn";
 import { QuickCustomer } from "./QuickCustomer";
 import { UMRAH_KEYS, freeSeats } from "./umrah-utils";
@@ -80,11 +82,13 @@ type Person = Pick<Customer, "id" | "name" | "tags" | "dateOfBirth">;
 function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; childAgeLimit: number; onDone: () => void }) {
   const t = useTranslations("umrah.booking");
   const common = useTranslations("common");
+  const terms = useTranslations("umrahTerms.booking");
   const payments = useTranslations("payments");
   const money = useMoney();
   const options = useOptions();
   const stored = useStoredLabels();
   const run = useApiAction();
+  const can = useCan();
   const { data: everyone = [] } = useCustomerSummary();
   const seats = freeSeats(pkg);
   const onTrip = new Set(pkg.pilgrims.map((p) => p.customerId));
@@ -101,6 +105,14 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
   const [customerId, customerName, pilgrims, paidAmount] = useWatch({ control, name: ["customerId", "customerName", "pilgrims", "paidAmount"] });
   const total = sumPrices(pilgrims);
   const tooMany = pilgrims.filter((p) => takesSeat(p.kind)).length > seats;
+  const deposit = depositFor(
+    pkg.terms,
+    pilgrims.map((p) => Number(p.price) || 0),
+  );
+  const belowDeposit = (Number(paidAmount) || 0) < deposit;
+  // The API refuses it too.
+  const depositRefused = belowDeposit && !can("deposit.waive");
+  const due = balanceDate(pkg.terms?.balanceDays ?? null, pkg.departure);
 
   const [travellerName, setTravellerName] = useState("");
   /** The quick file being typed: for the payer, or for a traveller. */
@@ -138,6 +150,8 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
       setValue(`pilgrims.${index}.price`, priceText(traveller), { shouldDirty: true, shouldValidate: formState.isSubmitted });
     }
   };
+
+  const payNow = (amount: number) => setValue("paidAmount", String(amount), { shouldDirty: true, shouldValidate: true });
 
   const choosePayer = (person: Person) => {
     const reason = refusal(person, false);
@@ -314,6 +328,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
               <div className="self-start rounded-lg bg-muted px-3 py-2">
                 <p className="text-xs text-muted-foreground">{t("total")}</p>
                 <p className="text-lg font-bold">{money(total)}</p>
+                {deposit > 0 && <p className="text-xs text-muted-foreground">{terms("deposit", { amount: money(deposit) })}</p>}
               </div>
               <TextField
                 control={control}
@@ -324,12 +339,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
                 placeholder="0"
                 autoComplete="off"
                 addon={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10"
-                    onClick={() => setValue("paidAmount", String(total), { shouldDirty: true, shouldValidate: true })}
-                  >
+                  <Button type="button" variant="outline" className="h-10" onClick={() => payNow(total)}>
                     {t("fullAmount")}
                   </Button>
                 }
@@ -338,6 +348,21 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
                 <SelectField control={control} name="paymentMethod" label={payments("method")} options={options("paymentMethod", PAYMENT_METHODS)} />
               )}
             </div>
+            {belowDeposit && (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                <p role={depositRefused ? "alert" : undefined} className="min-w-60 flex-1">
+                  {terms(depositRefused ? "refused" : "accepted")}
+                </p>
+                <Button type="button" variant="outline" size="sm" onClick={() => payNow(deposit)}>
+                  {terms("fill", { amount: money(deposit) })}
+                </Button>
+              </div>
+            )}
+            {due && (Number(paidAmount) || 0) < total && (
+              <p className="text-xs text-muted-foreground">
+                {due <= businessToday() ? terms("balanceNow") : terms("balanceDue", { date: isolated(due) })}
+              </p>
+            )}
             <TextField control={control} name="notes" label={t("notes")} />
           </FieldSet>
         </FieldGroup>
@@ -347,7 +372,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
         <Button type="button" variant="outline" onClick={onDone}>
           {common("cancel")}
         </Button>
-        <Button type="submit" disabled={formState.isSubmitting || creating !== null || tooMany}>
+        <Button type="submit" disabled={formState.isSubmitting || creating !== null || tooMany || depositRefused}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {t("submit")}
         </Button>

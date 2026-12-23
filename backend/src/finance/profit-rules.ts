@@ -67,7 +67,7 @@ export const salesOf = (status: string, amount: MoneyInput, paidAmount: MoneyInp
 
 /**
  * One Umrah booking: its pilgrims' agreed prices plus the fees kept from
- * those who withdrew, against what each pilgrim still on it costs (by kind
+ * those who withdrew (not what still goes back to the customer), against what each pilgrim still on it costs (by kind
  * and room type). What a withdrawn pilgrim cost is not known (a limit of phase 1).
  */
 export function umrahSold(
@@ -76,6 +76,7 @@ export function umrahSold(
     branchId: string | null;
     createdById: string | null;
     cancellationFees: MoneyInput;
+    refundDue: MoneyInput;
     pilgrims: ReadonlyArray<Traveller & { price: MoneyInput }>;
   },
   pkg: PackageCosts,
@@ -86,7 +87,7 @@ export function umrahSold(
     employeeId: booking.createdById,
     branchId: booking.branchId,
     bookings: 1,
-    sales: booking.pilgrims.reduce<Money>((sum, p) => sum.plus(p.price), money(booking.cancellationFees)),
+    sales: booking.pilgrims.reduce<Money>((sum, p) => sum.plus(p.price), money(booking.cancellationFees).minus(booking.refundDue)),
     costs: booking.pilgrims.reduce<Money>((sum, p) => sum.plus(pilgrimCost(pkg, p)), ZERO),
     withoutCost: booking.pilgrims.some((p) => isCostMissing(pkg, p)) ? 1 : 0,
   };

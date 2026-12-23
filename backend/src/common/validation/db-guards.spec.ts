@@ -17,6 +17,7 @@ import {
   VISA_STATUSES,
 } from '../../umrah/dto/umrah.dto.js';
 import { SEASONS } from '../../umrah/umrah-season.js';
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
@@ -60,6 +61,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   User_rights_check: RIGHTS,
   // Phase 1, piece 5.
   AgencySettings_licenceCategory_check: LICENCE_CATEGORIES,
+  // Phase 2, piece 2, step C.
+  AgencySettings_cancellationBase_check: CANCELLATION_BASES,
+  AgencySettings_cancellationClaim_check: CANCELLATION_CLAIMS,
 };
 const TIME_CHECKS = ['UmrahPackage_departureTime_check', 'UmrahPackage_returnTime_check'];
 /** Passport and national numbers, stored clean (phase 1, piece 2). */
@@ -73,7 +77,16 @@ const RANGES: Record<string, { min: number; max: number }> = {
   UmrahDay_day_check: TRIP_DAY,
 };
 /** Rules that are not a list of values: e2e covers them. */
-const OTHER_CHECKS = ['Branch_main_open_check', 'User_refundLimit_check', 'User_twoFactor_check', 'UmrahStay_otherCity_check'];
+const OTHER_CHECKS = [
+  'Branch_main_open_check',
+  'User_refundLimit_check',
+  'User_twoFactor_check',
+  'UmrahStay_otherCity_check',
+  'AgencySettings_umrahTerms_check',
+  'UmrahPackage_terms_check',
+  'UmrahBooking_terms_check',
+  'UmrahBooking_refundDue_check',
+];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */
 function checksInMigrations(): Map<string, string> {
