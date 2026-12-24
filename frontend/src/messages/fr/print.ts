@@ -92,14 +92,15 @@ export default {
     passport: "N° de passeport",
     agencySign: "Cachet et signature de l’agence",
     manifest: { title: "Liste des voyageurs (manifeste) : {name}", index: "N°", visa: "N° de visa", room: "Chambre", bus: "Bus" },
+    // "Guide", not "Accompagnateur": the small badge has no room for it.
     badge: {
       fileName: "Badges {name}",
       country: "Algérie",
       hotel: "{city} :",
-      guide: "Accompagnateur :",
+      guide: "Guide :",
       bus: "Bus {number}",
       photo: "Photo",
-      scan: "Appeler l’accompagnateur",
+      scan: "Appeler le guide",
     },
     contract: {
       fileName: "Contrat {name}",
