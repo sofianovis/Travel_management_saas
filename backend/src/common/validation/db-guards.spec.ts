@@ -77,6 +77,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   AgencySettings_followUpSteps_check: FOLLOW_UP_STEPS,
   PilgrimStep_step_check: FOLLOW_UP_STEPS,
   PilgrimStep_state_check: STEP_STATES,
+  // Phase 2, piece 7.
+  UmrahRoom_roomType_check: ROOM_TYPES,
 };
 const TIME_CHECKS = [
   'UmrahPackage_departureTime_check',

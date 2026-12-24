@@ -15,18 +15,17 @@ import {
   less,
   packagePrice,
   refundableAfterWithdrawal,
-  ROOM_CAPACITY,
   settleWithdrawal,
   takesBed,
   takesSeat,
   type KeptMoney,
-  type RoomType,
   type Traveller,
 } from './umrah-rules.js';
 import { agencyRules } from './umrah-agency.js';
 import { tick } from './umrah-documents.js';
 import { freeOnFlight } from './umrah-flights.js';
 import { planToStore, propose, type Instalment } from './umrah-instalments.js';
+import { freeBeds } from './umrah-rooms.js';
 import { lockPackage } from './umrah-seats.js';
 import {
   balanceDue,
@@ -378,7 +377,7 @@ export class UmrahBookingsService {
     return pilgrims.map(pilgrimView);
   }
 
-  /** Edits a manifest line: kind, room, bus, mahram, papers held, or the price agreed. */
+  /** Edits a manifest line: kind, type of room, bus, mahram, papers held, or the price agreed. */
   async updatePilgrim(
     id: string,
     dto: UpdatePilgrimDto,
@@ -399,11 +398,7 @@ export class UmrahBookingsService {
         if (takesSeat(kind) && !takesSeat(existing.kind)) this.assertSeatsFree(pkg, 1);
       }
 
-      // A room number stands for a bed in one type of room: another type, or a bed not needed until now, frees it.
-      const sameBed = roomType === existing.roomType && (takesBed(existing.kind) || !takesBed(kind));
-      const roomNumber = dto.roomNumber !== undefined ? dto.roomNumber : sameBed ? undefined : null;
-      // Those who sleep in their family's bed can be put in any room.
-      if (roomNumber && takesBed(kind)) await this.assertBedFree(tx, existing.packageId, id, roomType as RoomType, roomNumber);
+      if (takesBed(kind) && !takesBed(existing.kind)) await this.leaveFullRooms(tx, id);
       if (dto.mahram) await this.assertOnSameTrip(tx, existing, dto.mahram.pilgrimId);
       if (booking) {
         // A discount (phase 1, piece 3): lowered below the programme's price, or once money was paid.
@@ -424,7 +419,6 @@ export class UmrahBookingsService {
           data: {
             kind: dto.kind,
             roomType: dto.roomType,
-            roomNumber,
             busNumber: dto.busNumber,
             mahramId: dto.mahram === null ? null : dto.mahram?.pilgrimId,
             mahramRelation: dto.mahram === null ? null : dto.mahram?.relation,
@@ -558,18 +552,14 @@ export class UmrahBookingsService {
     return new Map(customers.map((c) => [c.id, c]));
   }
 
-  /** A room has as many beds as its type, all sold as that type. Those without a bed do not count. */
-  private async assertBedFree(tx: Prisma.TransactionClient, packageId: string, pilgrimId: string, roomType: RoomType, roomNumber: string) {
-    const others = await tx.pilgrim.findMany({ where: { packageId, roomNumber, id: { not: pilgrimId } }, select: { kind: true, roomType: true } });
-    const inRoom = others.filter((p) => takesBed(p.kind));
-    if (inRoom.some((p) => p.roomType !== roomType)) throw new ConflictException(say(
-      `الغرفة ${roomNumber} مخصصة لنوع آخر من الغرف`,
-      `La chambre ${roomNumber} est d’un autre type`,
-    ));
-    if (inRoom.length >= ROOM_CAPACITY[roomType]) throw new ConflictException(say(
-      `الغرفة ${roomNumber} ممتلئة (${inRoom.length} أسرّة)`,
-      `La chambre ${roomNumber} est complète (lits : ${inRoom.length})`,
-    ));
+  /** A child who shared a bed needs one now: they give up their place in each room that has none left. */
+  private async leaveFullRooms(tx: Prisma.TransactionClient, pilgrimId: string) {
+    const places = await tx.umrahRoomPlace.findMany({
+      where: { pilgrimId },
+      select: { stayId: true, room: { select: { roomType: true, places: { select: { pilgrim: { select: { kind: true } } } } } } },
+    });
+    const full = places.filter(({ room }) => freeBeds(room.roomType, room.places.map((place) => place.pilgrim)) < 1);
+    await tx.umrahRoomPlace.deleteMany({ where: { pilgrimId, stayId: { in: full.map(({ stayId }) => stayId) } } });
   }
 
   /** A mahram travels on the same programme. Their line is held until the link is saved: they cannot withdraw in between. */

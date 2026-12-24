@@ -9,6 +9,7 @@ import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { mahramWord } from "@/lib/umrah/mahram";
 import { stayEnd } from "@/lib/umrah/offer";
+import { stayNames } from "@/lib/umrah/rooms";
 import { FlightTable } from "./FlightTable";
 import { CELL, CENTER, dateTime, HEAD, pairRows, PairTable, PersonName, Signatures, TABLE, type PairRow, type SheetProps } from "./parts";
 
@@ -37,11 +38,15 @@ function useStayRows(): (pkg: UmrahPackageDetail) => PairRow[] {
 /** The list of travellers, for the airport and the guide. */
 export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
   const t = useTranslations("print.umrah");
+  const rooms = useTranslations("umrah.manifest");
   const mahramWords = useTranslations("umrah.mahram");
   const mahramText = useMahramText();
   const roomLabel = useRoomLabel();
   const stored = useStoredLabels();
   const stayRows = useStayRows();
+  // The hotels' own numbers only: ours mean nothing to them.
+  const names = stayNames(pkg.stays, useStayCity());
+  const numbered = pkg.rooms.filter((room) => room.number);
   return (
     <div style={{ color: "#111", background: "white" }}>
       <Letterhead settings={settings} logo={logo} />
@@ -94,7 +99,16 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
                 <td style={CENTER}>{stored.nationality(p.nationality) ?? "—"}</td>
                 <td style={CENTER}>{p.passport ?? "—"}</td>
                 <td style={CENTER}>{p.steps.visa?.number ?? "—"}</td>
-                <td style={CENTER}>{[roomLabel(p), p.roomNumber].filter(Boolean).join(" ")}</td>
+                <td style={CENTER}>
+                  {roomLabel(p)}
+                  {numbered
+                    .filter((room) => room.pilgrimIds.includes(p.id))
+                    .map((room) => (
+                      <div key={room.id} style={{ fontSize: 11 }}>
+                        {rooms("roomAt", { stay: names.get(room.stayId) ?? "", room: isolated(room.number ?? "") })}
+                      </div>
+                    ))}
+                </td>
                 <td style={CENTER}>{p.busNumber ?? "—"}</td>
               </tr>
             );

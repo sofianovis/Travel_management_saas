@@ -8,6 +8,7 @@ import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isAlgerian } from "@/lib/nationality";
 import type { DocumentCheck } from "@/lib/umrah/documents";
+import { stayNames } from "@/lib/umrah/rooms";
 import { stepOf } from "@/lib/umrah/steps";
 import { pilgrimCost, takesBed } from "@/lib/umrah/travellers";
 import { seasonParam, type SeasonChoice } from "@/lib/umrah/use-season";
@@ -38,13 +39,6 @@ export function packageFinance(pkg: UmrahPackageDetail) {
   const revenue = sum((b) => b.total - b.refundDue);
   const cost = pkg.pilgrims.reduce((total, p) => total + pilgrimCost(pkg, p), 0);
   return { revenue, collected: sum((b) => b.paidAmount), outstanding: sum((b) => b.remaining), cost, profit: revenue - cost };
-}
-
-/** Pilgrims sharing each numbered room, rooms in order ("2" before "10"). */
-export function roomsOf(pilgrims: Pilgrim[]) {
-  const rooms = new Map<string, Pilgrim[]>();
-  for (const p of pilgrims) if (p.roomNumber) rooms.set(p.roomNumber, [...(rooms.get(p.roomNumber) ?? []), p]);
-  return [...rooms].sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true }));
 }
 
 /**
@@ -107,7 +101,17 @@ export async function exportManifestCsv(pkg: UmrahPackageDetail, files: Readonly
     [tr("umrah.csv.mahramRelation"), (p) => (p.mahramId && p.mahramRelation ? tr(`labels.mahramRelation.${p.mahramRelation}`) : null)],
     [tr("umrah.csv.kind"), (p) => tr(`labels.pilgrimKind.${p.kind}`)],
     [tr("umrah.csv.roomType"), (p) => (takesBed(p.kind) ? tr(`labels.roomType.${p.roomType}`) : null)],
-    [tr("umrah.csv.roomNumber"), (p) => p.roomNumber],
+    // One column per hotel; a provisional number still tells who shares a room.
+    ...[...stayNames(pkg.stays, ({ city, otherCity }) => otherCity ?? tr(`labels.stayCity.${city}`))].map(([stayId, stay]): CsvColumn<Pilgrim> => {
+      const rooms = pkg.rooms.filter((room) => room.stayId === stayId);
+      return [
+        tr("umrah.csv.roomAt", { stay }),
+        (p) => {
+          const room = rooms.find(({ pilgrimIds }) => pilgrimIds.includes(p.id));
+          return room ? (room.number ?? tr("umrah.rooms.provisional", { number: String(room.position) })) : null;
+        },
+      ];
+    }),
     [tr("umrah.manifest.bus"), (p) => p.busNumber],
     ...followed.flatMap((step): CsvColumn<Pilgrim>[] => {
       const name = tr(`labels.followUpStep.${step}`);

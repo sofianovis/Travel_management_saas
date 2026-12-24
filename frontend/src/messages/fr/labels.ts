@@ -117,6 +117,7 @@ export default {
     pilgrimWithdrawn: "Désistement",
     pilgrimPapers: "Documents d’un pèlerin",
     pilgrimFollowUp: "Suivi d’un pèlerin",
+    umrahRooms: "Chambres Omra",
     pilgrimPriceEdited: "Prix d’un pèlerin modifié",
     supportSession: "Session d’assistance",
     bookingCreated: "Nouvelle réservation",

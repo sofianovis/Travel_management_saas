@@ -68,6 +68,21 @@ export const BOOKING_INCLUDE = {
   instalments: { select: { dueOn: true, amount: true, withBalance: true } },
 } as const satisfies Prisma.UmrahBookingInclude;
 
+/** A room, with who sleeps in it. */
+export const ROOM_SELECT = {
+  id: true,
+  stayId: true,
+  position: true,
+  roomType: true,
+  number: true,
+  places: { select: { pilgrimId: true } },
+} as const satisfies Prisma.UmrahRoomSelect;
+
+export const roomView = ({ places, ...room }: Prisma.UmrahRoomGetPayload<{ select: typeof ROOM_SELECT }>) => ({
+  ...room,
+  pilgrimIds: places.map(({ pilgrimId }) => pilgrimId),
+});
+
 type PilgrimRow = Prisma.PilgrimGetPayload<{ include: typeof PILGRIM_INCLUDE }>;
 type BookingRow = Prisma.UmrahBookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;
 

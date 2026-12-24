@@ -472,7 +472,42 @@ model UmrahStay {
   distance  Int? // metres to the Haram, in Makkah and Madinah
   meals     String? // none, breakfast, half_board, full_board
 
+  rooms UmrahRoom[]
+
   @@index([packageId, position])
+}
+
+/// A room of one hotel stay (phase 2, piece 7).
+model UmrahRoom {
+  id     String    @id @default(uuid())
+  stayId String
+  stay   UmrahStay @relation(fields: [stayId], references: [id], onDelete: Cascade)
+
+  /// Its place in the hotel's list, from 1: its name until the hotel gives a number.
+  position Int
+  roomType String // single, double, triple, quad, quint
+  number   String?
+
+  places UmrahRoomPlace[]
+
+  @@unique([stayId, position])
+  @@unique([stayId, number])
+  // Lets a place name its room and its stay together, so both always agree.
+  @@unique([id, stayId])
+}
+
+/// Someone in a room: one at most in each hotel.
+model UmrahRoomPlace {
+  stayId String
+  roomId String
+  room   UmrahRoom @relation(fields: [roomId, stayId], references: [id, stayId], onDelete: Cascade)
+
+  pilgrimId String
+  pilgrim   Pilgrim @relation(fields: [pilgrimId], references: [id], onDelete: Cascade)
+
+  @@id([stayId, pilgrimId])
+  @@index([roomId])
+  @@index([pilgrimId])
 }
 
 /// What happens on one day of the trip. Day 1 is the day of departure, so the
@@ -576,9 +611,10 @@ model Pilgrim {
   /// Where they are with ONPO, the insurance, Nusuk and the visa.
   steps PilgrimStep[]
 
-  roomType   String  @default("quad") // single, double, triple, quad, quint
-  roomNumber String?
-  busNumber  String?
+  /// The type of room they paid for; where they sleep is in `places`.
+  roomType  String           @default("quad") // single, double, triple, quad, quint
+  places    UmrahRoomPlace[]
+  busNumber String?
 
   /// The person they travel with, on the same package (checked by the API).
   mahramId       String?

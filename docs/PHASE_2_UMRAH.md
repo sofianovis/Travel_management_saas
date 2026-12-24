@@ -12,7 +12,8 @@ set aside for now. Piece 4 is built: papers and identity (step A), mahram (step 
 missing documents (step C). Piece 5 is started: the four steps of each pilgrim
 (step A), many pilgrims at once and copy buttons (step B). Piece 6 is built: the
 payment dates of Umrah bookings (step A), then late and due-soon payments for every
-kind of booking (step B).
+kind of booking (step B). Piece 7 is started: rooms for each hotel, arranged by hand
+(step A).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -665,9 +666,9 @@ sizes. **Not checked:** on a real phone, in Safari (iPhone), and on real paper.
 
 ## 7. Rooms by city
 
-**Today:** one room number for the whole trip, although Makkah and Madinah are two
-hotels. The program checks the type and the number of beds only: nothing warns
-when two strangers, a man and a woman, are put in the same room.
+**Before this piece:** one room number for the whole trip, although Makkah and Madinah
+are two hotels. The program checked the type and the number of beds only: nothing warned
+when two strangers, a man and a woman, were put in the same room.
 
 - Rooms are arranged for each hotel stay. One arrangement can be copied to the next.
 - **Automatic proposal:**
@@ -681,6 +682,41 @@ when two strangers, a man and a woman, are put in the same room.
 - Room numbers can come later, when the hotel gives them.
 
 Someone whose sex is not filled in is listed first: they cannot be placed.
+
+**Built in two steps:**
+
+| Step | Content | State |
+|---|---|---|
+| A | Rooms for each hotel, arranged by hand on a computer or a phone; warnings; the copy from one hotel to the next | done 2026-12-24 |
+| B | The automatic proposal, and drag and drop on a computer | next |
+
+**What step A does:**
+
+- **The "Rooms" tab** shows one hotel at a time, with how many people have a room in it.
+  A programme without a hotel says so, and offers to add them.
+- **Those without a room** are listed by booking, with their sex, a child's age and the type
+  they paid for. Tick one person, several, or a whole booking, then choose a new room or one
+  with enough beds. The rooms with their own family come first, those with a warning last.
+- **A room** has a provisional number until the hotel gives its own, and its type can change
+  as long as everyone still has a bed. Someone can be moved or taken out at any time.
+- **Red:** a grown man and a grown woman who are not on the same booking, not linked as
+  mahram and not in the same family file. It is checked pair by pair.
+- **Orange:** someone who paid for another type of room, or whose sex is not on file.
+  One button shows only the rooms to check. Nothing is refused for these.
+- **Refused:** more people than beds, a grown person without a sex on file, the same hotel
+  number twice, and removing a hotel while people have a room in it.
+- **Copy:** the rooms and the people of another hotel, without its numbers. When it replaces
+  rooms, or when all rooms are deleted, the program asks first and the activity log keeps it.
+- **Elsewhere:** the list of pilgrims shows each person's rooms, the printed list gives the
+  hotels' numbers, and the Excel file has one column per hotel.
+- Room numbers typed before this step were kept, in every hotel of their programme.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- everyone on the staff may arrange the rooms, as before;
+- ages are counted on the day of return, as for prices;
+- infants and children without a bed take a place in a room, not a bed;
+- a child who starts to need a bed leaves the rooms that are full, and waits for another.
 
 ## 8. Print centre
 
@@ -782,6 +818,9 @@ computer, and a push only after your yes.
 | 7b | Payment dates for Umrah only? | **Decided 2026-12-24:** for all bookings; one "pay before" date for flights, hotels and visas | 6 |
 | 7c | No "pay before" date: when is a booking late? | **Decided 2026-12-24:** after the travel date (or hotel arrival); never when it has neither | 6 |
 | 7d | May an employee let a customer pay after the trip? | **Decided 2026-12-24:** no, a manager only, as for Umrah | 6 |
+| 7e | A husband and wife who each paid a bed in a room for four, alone: together or apart? | **Decided 2026-12-24:** always apart. A family stays together only when it fills a room of the type it paid for | 7 |
+| 7f | May someone sleep in another type of room than the one paid for? | **Decided 2026-12-24:** yes, with an orange warning. The price does not change, and the automatic proposal follows what was paid | 7 |
+| 7g | Until what age may a boy stay in a women's room? | **Decided 2026-12-24:** the agency's child age in the settings, 12 at the start | 7 |
 
 ## What we need from you or the pilot agency
 

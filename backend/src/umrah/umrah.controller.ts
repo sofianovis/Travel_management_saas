@@ -148,7 +148,7 @@ export class UmrahController {
     return this.steps.change(id, dto, user);
   }
 
-  /** Kind (adult, child, infant), room, bus, mahram, papers or price of one pilgrim. */
+  /** Kind (adult, child, infant), type of room, bus, mahram, papers or price of one pilgrim. */
   @Patch('pilgrims/:pilgrimId')
   updatePilgrim(@Param('pilgrimId') pilgrimId: string, @Body() dto: UpdatePilgrimDto, @CurrentUser() user: AuthUser) {
     return this.bookings.updatePilgrim(pilgrimId, dto, user);

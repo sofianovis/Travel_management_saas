@@ -130,6 +130,11 @@ Prisma ignores these database objects, so they live only in migration SQL.
   **`PilgrimStep_date_check`**: a step still to do has no date. Created in
   `20270107000000_pilgrim_steps`, which also moved `Pilgrim.visaStatus` and
   `visaNumber` there and dropped both columns.
+- **`UmrahRoom_roomType_check`**: `ROOM_TYPES` in `src/umrah/dto/umrah.dto.ts`
+  (db-guards.spec.ts compares them). Created in `20270110000000_umrah_rooms`, which
+  also moved `Pilgrim.roomNumber` to rooms in every hotel of the programme and
+  dropped the column. `UmrahRoomPlace` names its room and its stay in one foreign
+  key, so nobody can be in a room of another hotel.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.

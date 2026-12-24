@@ -67,7 +67,7 @@ export default {
       nusuk: "Inscription du pèlerin sur Nusuk Masar.",
     },
     childAge: "Un enfant a moins de (ans)",
-    childAgeHelp: "Un pèlerin plus jeune à la date du retour est proposé comme enfant.",
+    childAgeHelp: "Un pèlerin plus jeune à la date du retour est proposé comme enfant, et peut dormir avec un parent dans une chambre d’hommes ou de femmes.",
     terms: "Conditions de l’agence",
     termsHelp: "Imprimées en bas des reçus et des contrats Omra.",
     bookingTerms: "Conditions de réservation",

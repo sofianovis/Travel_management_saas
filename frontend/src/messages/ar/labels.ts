@@ -116,6 +116,7 @@ export default {
     pilgrimPriceEdited: "تعديل سعر معتمر",
     pilgrimPapers: "وثائق معتمر",
     pilgrimFollowUp: "متابعة معتمر",
+    umrahRooms: "غرف العمرة",
     supportSession: "دخول الدعم الفني",
     bookingCreated: "حجز جديد",
     bookingPaid: "دفعة حجز",

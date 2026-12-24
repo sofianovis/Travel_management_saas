@@ -31,7 +31,7 @@ import { PackageBookings } from "./PackageBookings";
 import { PackageFormDialog } from "./PackageFormDialog";
 import { PackageOffer } from "./PackageOffer";
 import { Occupancy, PackageStatusBadge } from "./PackageTable";
-import { RoomList } from "./RoomList";
+import { Rooms } from "./rooms/Rooms";
 import { TermsFormDialog } from "./TermsFormDialog";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { WithdrawDialog } from "./WithdrawDialog";
@@ -218,7 +218,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             </TabsContent>
           )}
           <TabsContent value="rooms">
-            <RoomList pilgrims={pkg.pilgrims} />
+            <Rooms pkg={pkg} onAddHotels={manage ? () => setEditing(true) : undefined} />
           </TabsContent>
           <TabsContent value="offer">
             <PackageOffer

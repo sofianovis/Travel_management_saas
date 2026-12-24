@@ -18,10 +18,13 @@ import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { usePaperText } from "@/lib/i18n/use-paper-text";
+import { useRoomName } from "@/lib/i18n/use-room-name";
+import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { isComplete, type DocumentCheck } from "@/lib/umrah/documents";
 import { mahramStatus, needsMahram } from "@/lib/umrah/mahram";
 import { paperWarnings } from "@/lib/umrah/papers";
+import { stayNames } from "@/lib/umrah/rooms";
 import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { MahramDialog, MahramLine, type MahramChoice } from "./Mahram";
@@ -30,7 +33,7 @@ import { Cell, Choice } from "./PilgrimFields";
 import { DocumentsLine, PilgrimFileDialog, type PaperTicks } from "./PilgrimFile";
 import { UMRAH_KEYS } from "./umrah-utils";
 
-type PilgrimChange = Partial<Pick<Pilgrim, "kind" | "roomType" | "roomNumber" | "busNumber" | "price">> &
+type PilgrimChange = Partial<Pick<Pilgrim, "kind" | "roomType" | "busNumber" | "price">> &
   PaperTicks & {
     mahram?: MahramChoice;
   };
@@ -46,9 +49,9 @@ const FILES_STYLE: Record<FilesFilter, string> = {
 const priceRule = amountText(() => tr("umrah.rules.price"));
 
 /**
- * The travellers with their kind, mahram, visa, room, bus and price, edited in place. Each
+ * The travellers with their kind, mahram, type of room, bus and price, edited in place. Each
  * field is saved when left (or on Enter); a refused value goes back to the
- * stored one, with the API's reason in a toast.
+ * stored one, with the API's reason in a toast. Their rooms are arranged on their own tab.
  */
 export function Manifest({
   pkg,
@@ -206,27 +209,18 @@ export function Manifest({
                 {files.has(p.id) && <DocumentsLine pilgrim={p} checks={files.get(p.id) ?? []} onOpen={() => setFileOf(p.id)} />}
               </CardCell>
               <CardCell label={t("room")}>
-                <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
-                  {takesBed(p.kind) ? (
-                    <Choice
-                      label={t("roomTypeOf", { name: p.name })}
-                      value={p.roomType}
-                      options={options("roomType", ROOM_TYPES)}
-                      onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
-                      className="w-24 text-xs"
-                    />
-                  ) : (
-                    <span className="w-24 text-center text-xs text-muted-foreground">{t("noBed")}</span>
-                  )}
-                  <Cell
-                    label={t("roomNumberOf", { name: p.name })}
-                    placeholder={t("number")}
-                    value={p.roomNumber}
-                    maxLength={20}
-                    onSave={(v) => save(p, { roomNumber: v })}
-                    className="w-20"
+                {takesBed(p.kind) ? (
+                  <Choice
+                    label={t("roomTypeOf", { name: p.name })}
+                    value={p.roomType}
+                    options={options("roomType", ROOM_TYPES)}
+                    onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
+                    className="w-28 text-xs"
                   />
-                </div>
+                ) : (
+                  <span className="text-xs text-muted-foreground">{t("noBed")}</span>
+                )}
+                <SleepsIn pilgrim={p} pkg={pkg} />
               </CardCell>
               <CardCell label={t("bus")}>
                 <Cell
@@ -273,6 +267,21 @@ export function Manifest({
       />
     </div>
   );
+}
+
+/** Their room in each hotel; nothing where they have none yet. */
+function SleepsIn({ pilgrim, pkg }: { pilgrim: Pilgrim; pkg: UmrahPackageDetail }) {
+  const t = useTranslations("umrah.manifest");
+  const cityOf = useStayCity();
+  const roomName = useRoomName();
+  const names = stayNames(pkg.stays, cityOf);
+  return pkg.rooms
+    .filter((room) => room.pilgrimIds.includes(pilgrim.id))
+    .map((room) => (
+      <p key={room.id} className="mt-1 text-xs text-muted-foreground">
+        {t("roomAt", { stay: names.get(room.stayId) ?? "", room: roomName(room) })}
+      </p>
+    ));
 }
 
 /** What does not suit the dates of the trip: red when the trip cannot go ahead like this, orange when it is to follow. */

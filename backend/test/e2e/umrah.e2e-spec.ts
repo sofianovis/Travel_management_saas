@@ -1,7 +1,7 @@
 /**
  * Umrah packages and bookings (step 14): one booking per payer with its own
  * number and balance, prices agreed per pilgrim, instalments, withdrawals
- * and refunds, rooming, capacity under concurrent bookings, paged list.
+ * and refunds, capacity under concurrent bookings, paged list.
  */
 import { Api, Session, ledgerFor, netOf, startApi } from './support/api.js';
 
@@ -246,15 +246,10 @@ describe('the manifest', () => {
     expect(bookings[0].customer).toMatchObject({ id: person, name, nameLatin, passport, address, wilaya });
   });
 
-  it('a room holds its type and no more people than its beds', async () => {
-    expect((await edit(0, { roomNumber: '101' })).status).toBe(200);
-    expect((await edit(1, { roomNumber: '101' })).status).toBe(200);
-    expect((await edit(2, { roomNumber: '101' })).status).toBe(409);
-    expect((await edit(0, { roomNumber: '101' })).status).toBe(200); // already in it
-    // Changing the type frees the bed; the room still refuses another type.
-    expect((await edit(1, { roomType: 'quad' })).json).toMatchObject({ roomType: 'quad', roomNumber: null });
-    expect((await edit(1, { roomNumber: '101' })).status).toBe(409);
-    expect((await edit(2, { roomNumber: '101' })).status).toBe(200);
+  it('keeps the type of room paid for, not where they sleep', async () => {
+    const res = await edit(1, { roomType: 'quad', roomNumber: '101' });
+    expect(res.json).toMatchObject({ roomType: 'quad', price: 1000 });
+    expect(res.json).not.toHaveProperty('roomNumber');
   });
 });
 
@@ -324,18 +319,6 @@ describe('children and infants', () => {
     expect(res.status).toBe(400);
     expect(res.json.message).toContain('ابن سنتين');
     expect((await edit(family.girl, { kind: 'infant' })).status).toBe(400);
-  });
-
-  it('those without a bed fit in a full room', async () => {
-    for (const who of [family.father, family.mother]) expect((await edit(who, { roomNumber: '7' })).status).toBe(200);
-    expect((await edit(family.son, { roomNumber: '7' })).status).toBe(409);
-    expect((await edit(family.girl, { roomNumber: '7' })).status).toBe(200);
-    expect((await edit(family.baby, { roomNumber: '7' })).status).toBe(200);
-    // A bed is needed from now on: the place in the full room is given up.
-    expect((await edit(family.girl, { kind: 'child_bed' })).json).toMatchObject({ kind: 'child_bed', roomNumber: null });
-    // Giving up a bed keeps the room.
-    expect((await edit(family.mother, { kind: 'child_no_bed' })).json).toMatchObject({ kind: 'child_no_bed', roomNumber: '7' });
-    expect((await edit(family.son, { roomNumber: '7' })).status).toBe(200);
   });
 
   it('a programme with only an infant left is not deleted', async () => {

@@ -17,6 +17,7 @@ export const ACTION_KEYS = {
   "تعديل سعر معتمر": "pilgrimPriceEdited",
   "وثائق معتمر": "pilgrimPapers",
   "متابعة معتمر": "pilgrimFollowUp",
+  "غرف العمرة": "umrahRooms",
   "دخول الدعم الفني": "supportSession",
   "حجز جديد": "bookingCreated",
   "دفعة حجز": "bookingPaid",

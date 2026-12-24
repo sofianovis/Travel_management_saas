@@ -363,13 +363,12 @@ export class BookingContractDto {
   signed: boolean;
 }
 
-/** `PATCH /umrah/pilgrims/:id`: kind, room, bus, mahram, papers or price. Personal details are edited on the customer file, the visa with the other steps (umrah-step.dto.ts). */
+/** `PATCH /umrah/pilgrims/:id`: kind, type of room, bus, mahram, papers or price. Personal details are edited on the customer file, the visa with the other steps (umrah-step.dto.ts). */
 export class UpdatePilgrimDto {
   /** The price agreed stays, unless a new one is sent. */
   @OptionalRequiredChoice(PILGRIM_KINDS) kind?: string;
-  /** Changing the type clears the room number unless a new one is sent. */
+  /** What they pay for. Where they sleep is arranged by hotel (umrah-room.dto.ts) and stays as it is. */
   @OptionalRequiredChoice(ROOM_TYPES) roomType?: string;
-  @OptionalText(20) roomNumber?: string | null;
   @OptionalText(20) busNumber?: string | null;
   @OptionalAmount(later('سعر المعتمر', 'Prix du pèlerin')) price?: number;
 

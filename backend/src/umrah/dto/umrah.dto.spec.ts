@@ -129,7 +129,7 @@ describe('money on a booking', () => {
 
 describe('UpdatePilgrimDto', () => {
   it('accepts each manifest field on its own', async () => {
-    for (const [field, value] of [['roomNumber', '412'], ['busNumber', '2'], ['price', 5], ['kind', 'infant'], ['roomType', 'quint']]) {
+    for (const [field, value] of [['busNumber', '2'], ['price', 5], ['kind', 'infant'], ['roomType', 'quint']]) {
       await expect(validate(UpdatePilgrimDto, { [field]: value })).resolves.toEqual({ [field]: value });
     }
   });

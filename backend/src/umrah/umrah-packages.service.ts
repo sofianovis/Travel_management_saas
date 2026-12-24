@@ -8,7 +8,7 @@ import { money, ZERO } from '../common/money.js';
 import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { CreatePackageDto, ListPackagesQueryDto, UmrahStayDto, UpdatePackageDto } from './dto/umrah.dto.js';
-import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
+import { BOOKING_INCLUDE, PILGRIM_INCLUDE, ROOM_SELECT, bookingView, pilgrimView, roomView } from './umrah-view.js';
 import { dayProblem, hasHaram, stayProblem } from './umrah-offer.js';
 import { takesSeat } from './umrah-rules.js';
 import { freeOnFlight, totalFreeSeats, tripOf } from './umrah-flights.js';
@@ -178,23 +178,26 @@ export class UmrahPackagesService {
     };
   }
 
-  /** The package with its programme and terms, its bookings (balances) and its manifest, both in booking order. */
+  /** The package with its programme and terms, its bookings (balances) and its manifest, both in booking order, and the rooms of its hotels. */
   async findOne(id: string, agencyId: string) {
     const rules = await agencyRules(this.prisma, agencyId);
     const pkg = await this.prisma.umrahPackage.findFirst({
       where: { id, agencyId },
       include: {
         ...PACKAGE_INCLUDE,
+        stays: { ...PACKAGE_INCLUDE.stays, include: { rooms: { select: ROOM_SELECT, orderBy: { position: 'asc' } } } },
         days: { select: { day: true, details: true }, orderBy: { day: 'asc' } },
         bookings: { include: BOOKING_INCLUDE, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         pilgrims: { include: PILGRIM_INCLUDE, orderBy: [{ booking: { createdAt: 'asc' } }, { customer: { name: 'asc' } }, { id: 'asc' }] },
       },
     });
     if (!pkg) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));
-    const { bookings, ...rest } = pkg;
+    const { bookings, stays, ...rest } = pkg;
     const infants = pkg.pilgrims.filter((p) => !takesSeat(p.kind));
     return {
       ...packageView({ ...rest, pilgrims: infants }),
+      stays: stays.map(({ rooms: _rooms, ...stay }) => stay),
+      rooms: stays.flatMap(({ rooms }) => rooms.map(roomView)),
       terms: bookingTerms(null, pkg.terms, rules),
       bookings: bookings.map((booking) => bookingView(booking, rules)),
       pilgrims: pkg.pilgrims.map(pilgrimView),
@@ -216,11 +219,16 @@ export class UmrahPackagesService {
         returnDate: changes.returnDate !== undefined ? changes.returnDate : existing.returnDate,
       };
       this.assertDates(trip);
-      const stays = await tx.umrahStay.findMany({ where: { packageId: id }, orderBy: { position: 'asc' } });
+      const stays = await tx.umrahStay.findMany({
+        where: { packageId: id },
+        orderBy: { position: 'asc' },
+        include: { rooms: { where: { places: { some: {} } }, select: { id: true } } },
+      });
       // The stored stays must also follow new trip dates.
       if (dto.stays || changes.departure !== undefined || changes.returnDate !== undefined) {
         this.assertFits(stayProblem(trip, dto.stays?.map(stayData) ?? stays));
       }
+      if (dto.stays) this.assertNobodyLosesRoom(stays, dto.stays);
       // Days are only checked when they are sent: a shorter trip keeps them, and the page points at those after the return.
       if (dto.days) this.assertFits(dayProblem(trip, dto.days));
       if (dto.capacity !== undefined && dto.capacity < existing.booked) {
@@ -308,6 +316,16 @@ export class UmrahPackagesService {
     }
   }
 
+  /** Removing a hotel would lose who sleeps where in it: its rooms are emptied first, on purpose. */
+  private assertNobodyLosesRoom(stored: ReadonlyArray<{ id: string; rooms: unknown[] }>, sent: readonly UmrahStayDto[]) {
+    const kept = new Set(sent.map(({ id }) => id));
+    const lost = stored.findIndex(({ id, rooms }) => rooms.length > 0 && !kept.has(id));
+    if (lost >= 0) throw new ConflictException(say(
+      `الفندق ${lost + 1}: معتمرون موزعون على غرفه. أفرغ غرفه أولاً ثم احذفه`,
+      `Hôtel ${lost + 1} : des pèlerins ont une chambre dans cet hôtel. Videz d’abord ses chambres, puis supprimez-le`,
+    ));
+  }
+
   /** Refuses what umrah-offer.ts found wrong, in its words. */
   private assertFits(problem: string | null) {
     if (problem) throw new BadRequestException(problem);
@@ -374,8 +392,8 @@ const stayData = (stay: UmrahStayDto, position: number) => ({
 });
 
 /**
- * Stays keep their id from one edit to the next: rooms will be arranged for
- * each of them (piece 7). An id the package does not have (removed meanwhile
+ * Stays keep their id from one edit to the next: rooms are arranged for each
+ * of them (umrah-rooms.service.ts). An id the package does not have (removed meanwhile
  * by a colleague, or sent twice) makes a new stay.
  */
 function stayChanges(stays: UmrahStayDto[], storedIds: string[]) {

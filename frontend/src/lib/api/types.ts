@@ -759,9 +759,8 @@ export interface Pilgrim {
   /** ONPO, insurance, Nusuk and visa; one that is not there was not started. */
   steps: Partial<Record<FollowUpStep, PilgrimStep>>;
   kind: PilgrimKind;
-  /** No effect for those without a bed. */
+  /** What they paid for; no effect for those without a bed. Where they sleep is in the programme's `rooms`. */
   roomType: RoomType;
-  roomNumber: string | null;
   busNumber: string | null;
   /** The person they travel with, on the same programme. */
   mahramId: string | null;
@@ -844,6 +843,17 @@ export interface UmrahBooking extends DueSummary {
   createdBy: { id: string; name: string } | null;
 }
 
+/** A room of one hotel of a programme. Everyone has one at most in each hotel. */
+export interface UmrahRoom {
+  id: string;
+  stayId: string;
+  /** Its place in the hotel's list, from 1: its name until the hotel gives a number. */
+  position: number;
+  roomType: RoomType;
+  number: string | null;
+  pilgrimIds: string[];
+}
+
 /** GET /umrah/:id. */
 export interface UmrahPackageDetail extends UmrahPackage {
   /** Days with something to say, in order. */
@@ -854,6 +864,8 @@ export interface UmrahPackageDetail extends UmrahPackage {
   terms: AgreedTerms | null;
   bookings: UmrahBooking[];
   pilgrims: Pilgrim[];
+  /** Hotel after hotel, in the order of the trip. */
+  rooms: UmrahRoom[];
 }
 
 /** GET /umrah/bookings: every balance with the travellers' names. */
