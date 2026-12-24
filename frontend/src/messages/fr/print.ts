@@ -92,6 +92,15 @@ export default {
     passport: "N° de passeport",
     agencySign: "Cachet et signature de l’agence",
     manifest: { title: "Liste des voyageurs (manifeste) : {name}", index: "N°", visa: "N° de visa", room: "Chambre", bus: "Bus" },
+    badge: {
+      fileName: "Badges {name}",
+      country: "Algérie",
+      hotel: "{city} :",
+      guide: "Accompagnateur :",
+      bus: "Bus {number}",
+      photo: "Photo",
+      scan: "Appeler l’accompagnateur",
+    },
     contract: {
       fileName: "Contrat {name}",
       title: "Contrat de voyage pour la Omra",

@@ -7,8 +7,8 @@ import { tr } from "./i18n/browser";
  * stylesheet, so documents carry inline styles.
  */
 
-/** Pages to print; the same squeezed on one A4 page when it fits; or a picture to send. */
-export type PrintOutput = "pages" | "onePage" | "picture";
+/** Pages to print; the same squeezed on one A4 page when it fits; A4 pages laid out to the millimetre (badges); or a picture to send. */
+export type PrintOutput = "pages" | "onePage" | "sheets" | "picture";
 
 const FONT = "font-family: system-ui, -apple-system, sans-serif;";
 /** A4 at 96 dots per inch. */
@@ -21,11 +21,29 @@ const SMALLEST_ZOOM = 0.7;
 export async function produceDocument(element: HTMLElement, title: string, output: PrintOutput) {
   try {
     if (output === "picture") await sendPicture(await toPicture(element), title);
+    else if (output === "sheets") openSheets(element, title);
     else openPrintWindow(element, title, output === "onePage");
   } catch (error) {
     console.error("The document could not be produced:", error);
     toast.error(tr("common.print.failed"));
   }
+}
+
+/** Pages that hold their own margins: nothing around them, and nothing moved or squeezed. */
+function openSheets(element: HTMLElement, title: string) {
+  printIn(
+    title,
+    `<!doctype html>
+    <html lang="${element.lang}" dir="${element.dir}">
+      <head>
+        <style>
+          @page { margin: 0; size: A4 portrait; }
+          body { margin: 0; ${FONT} -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        </style>
+      </head>
+      <body>${element.innerHTML}</body>
+    </html>`,
+  );
 }
 
 /**
@@ -35,10 +53,9 @@ export async function produceDocument(element: HTMLElement, title: string, outpu
  */
 function openPrintWindow(element: HTMLElement, title: string, onePage: boolean) {
   const margin = onePage ? "1cm" : "1.6cm";
-  const printWindow = window.open("", "_blank", "width=800,height=900");
-  if (!printWindow) return void toast.warning(tr("common.print.popup"));
-
-  printWindow.document.write(`<!doctype html>
+  printIn(
+    title,
+    `<!doctype html>
     <html lang="${element.lang}" dir="${element.dir}">
       <head>
         <style>
@@ -55,15 +72,26 @@ function openPrintWindow(element: HTMLElement, title: string, onePage: boolean) 
           <tfoot><tr><td></td></tr></tfoot>
         </table>
       </body>
-    </html>`);
+    </html>`,
+    onePage ? fitOnePage : undefined,
+  );
+}
+
+/** Opens a window with this page and prints it. `prepare` runs just before. */
+function printIn(title: string, html: string, prepare?: (page: Document) => void) {
+  const printWindow = window.open("", "_blank", "width=800,height=900");
+  if (!printWindow) return void toast.warning(tr("common.print.popup"));
+
+  printWindow.document.write(html);
   printWindow.document.close();
   // Set as text: a name typed by staff must not be read as HTML.
   printWindow.document.title = title;
   printWindow.focus();
 
-  // A short delay, to load the fonts and the logo.
-  setTimeout(() => {
-    if (onePage) fitOnePage(printWindow.document);
+  // A short delay, to load the fonts and the logo; the photos of a group may take longer.
+  setTimeout(async () => {
+    await Promise.all(Array.from(printWindow.document.images, (image) => image.decode().catch(() => undefined)));
+    prepare?.(printWindow.document);
     printWindow.print();
   }, 500);
 }

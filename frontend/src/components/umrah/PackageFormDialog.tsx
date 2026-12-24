@@ -180,22 +180,18 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
 
             <FieldSet>
               <FieldLegend>{t("trip")}</FieldLegend>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                <SelectField
-                  control={control}
-                  name="flightId"
-                  label={flightWords("programme.title")}
-                  options={flights.map((choice) => {
-                    const name = flightText.name(choice);
-                    const left = freeOnFlight(choice);
-                    return { value: choice.id, label: left === null ? name : flightWords("programme.option", { name, count: left }) };
-                  })}
-                  emptyLabel={flightWords("programme.typed")}
-                  onChange={(id) => takeTrip(flights.find((choice) => choice.id === id))}
-                  className="md:col-span-3"
-                />
-                <TextField control={control} name="guideName" label={t("guide")} />
-              </div>
+              <SelectField
+                control={control}
+                name="flightId"
+                label={flightWords("programme.title")}
+                options={flights.map((choice) => {
+                  const name = flightText.name(choice);
+                  const left = freeOnFlight(choice);
+                  return { value: choice.id, label: left === null ? name : flightWords("programme.option", { name, count: left }) };
+                })}
+                emptyLabel={flightWords("programme.typed")}
+                onChange={(id) => takeTrip(flights.find((choice) => choice.id === id))}
+              />
               {flight ? (
                 <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
                   <FlightSummary flight={flight} />
@@ -223,6 +219,19 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
                   </div>
                 </>
               )}
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <TextField control={control} name="guideName" label={t("guide")} />
+                <TextField
+                  control={control}
+                  name="guidePhoneSaudi"
+                  label={t("guidePhoneSaudi")}
+                  description={t("guidePhoneHelp")}
+                  type="tel"
+                  dir="ltr"
+                  autoComplete="off"
+                />
+                <TextField control={control} name="guidePhone" label={t("guidePhone")} type="tel" dir="ltr" autoComplete="off" />
+              </div>
             </FieldSet>
 
             <StaysFields control={control} setValue={setValue} trigger={trigger} landing={groupLanding(flight)} />

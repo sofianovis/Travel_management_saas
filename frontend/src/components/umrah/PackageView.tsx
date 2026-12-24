@@ -35,6 +35,7 @@ import { Rooms } from "./rooms/Rooms";
 import { TermsFormDialog } from "./TermsFormDialog";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { WithdrawDialog } from "./WithdrawDialog";
+import { PrintCentre } from "./print/PrintCentre";
 import { UmrahPrint, type PrintJob } from "./print/UmrahPrint";
 import { UMRAH_KEYS, exportManifestCsv, groupPhones, packageFinance } from "./umrah-utils";
 
@@ -197,6 +198,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               {followed.length > 0 && <TabsTrigger value="followUp">{t("tabs.followUp")}</TabsTrigger>}
               <TabsTrigger value="rooms">{t("tabs.rooms")}</TabsTrigger>
               <TabsTrigger value="offer">{t("tabs.offer")}</TabsTrigger>
+              <TabsTrigger value="print">{t("tabs.print")}</TabsTrigger>
             </TabsList>
           </div>
           <TabsContent value="bookings">
@@ -227,6 +229,13 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               onEditTrip={manage ? () => setEditing(true) : undefined}
               onEditOffer={manage ? () => setEditingOffer(true) : undefined}
               onEditTerms={manage ? () => setEditingTerms(true) : undefined}
+            />
+          </TabsContent>
+          <TabsContent value="print">
+            <PrintCentre
+              pkg={pkg}
+              onPrint={(people, options) => setPrinting({ kind: "badges", people, options })}
+              onEditTrip={manage ? () => setEditing(true) : undefined}
             />
           </TabsContent>
         </Tabs>

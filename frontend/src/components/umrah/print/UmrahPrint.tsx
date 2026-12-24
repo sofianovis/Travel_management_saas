@@ -3,15 +3,22 @@
 import { useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import { BadgePrint } from "./BadgePrint";
+import type { BadgeOptions } from "./BadgeSheet";
 import { ContractSheet } from "./ContractSheet";
 import { ManifestSheet } from "./ManifestSheet";
 import { OfferSheet } from "./OfferSheet";
 
 /**
  * What to print: the whole manifest; a contract, for one pilgrim or (without
- * `pilgrim`) for everyone on the booking; or the offer, on paper or as a picture.
+ * `pilgrim`) for everyone on the booking; the offer, on paper or as a picture;
+ * or the badges of these people.
  */
-export type PrintJob = { kind: "manifest" } | { kind: "contract"; booking: UmrahBooking; pilgrim?: Pilgrim } | { kind: "offer"; picture: boolean };
+export type PrintJob =
+  | { kind: "manifest" }
+  | { kind: "contract"; booking: UmrahBooking; pilgrim?: Pilgrim }
+  | { kind: "offer"; picture: boolean }
+  | { kind: "badges"; people: readonly Pilgrim[]; options: BadgeOptions };
 
 /** Prints one of a package's documents, then calls `onDone`. Their styles are inline (see PrintSheet). */
 export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPackageDetail; onDone: () => void }) {
@@ -32,6 +39,8 @@ export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPack
         </PrintSheet>
       );
     }
+    case "badges":
+      return <BadgePrint people={job.people} options={job.options} pkg={pkg} {...agency} ready={ready} onDone={onDone} />;
     case "offer":
       return (
         <PrintSheet title={pkg.name} output={job.picture ? "picture" : "onePage"} ready={ready} onDone={onDone}>

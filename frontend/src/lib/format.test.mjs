@@ -12,6 +12,11 @@ test("a phone number with its country", () => {
   assert.equal(internationalPhone("00213550112233"), "213550112233");
   assert.equal(internationalPhone("+33612345678"), "33612345678");
   assert.equal(internationalPhone("—"), "");
+  // The first 0 left out.
+  assert.equal(internationalPhone("550 11 22 33"), "213550112233");
+  assert.equal(internationalPhone("213550112233"), "213550112233");
+  assert.equal(internationalPhone("50 123 4567", "966"), "966501234567");
+  assert.equal(internationalPhone("966501234567", "966"), "966501234567");
 });
 
 test("a WhatsApp link, or none without a number", () => {

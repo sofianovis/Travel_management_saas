@@ -390,7 +390,9 @@ model UmrahPackage {
   costHotelQuad    Decimal? @db.Decimal(14, 2)
   costHotelQuint   Decimal? @db.Decimal(14, 2)
 
-  guideName String?
+  guideName       String?
+  guidePhone      String? // the Algerian number
+  guidePhoneSaudi String? // the one used there; first on the badges, called by their QR code
 
   // The offer (phase 2, piece 2, step B): what the price covers and what it
   // does not, one line each, as the agency wrote it.

@@ -43,11 +43,17 @@ export function addMonths(date: string, months: number): string {
 /** A "YYYY-MM-DD" date as it is typed in Algeria: "DD/MM/YYYY". */
 export const dayFirst = (date: string) => date.split("-").reverse().join("/");
 
-/** A phone number with its country, digits only: the Algerian 0XXXXXXXXX becomes 213XXXXXXXXX. Empty without digits. */
-export function internationalPhone(phone: string): string {
+/**
+ * A phone number with its country, digits only: the Algerian 0XXXXXXXXX becomes
+ * 213XXXXXXXXX. `country` is the one of a number typed without it. Empty without digits.
+ */
+export function internationalPhone(phone: string, country = "213"): string {
   const digits = phone.replace(/[^\d+]/g, "");
+  if (digits.startsWith("+")) return digits.slice(1);
   if (digits.startsWith("00")) return digits.slice(2);
-  return digits.startsWith("0") ? `213${digits.slice(1)}` : digits.replace(/^\+/, "");
+  if (digits.startsWith("0")) return `${country}${digits.slice(1)}`;
+  // Its first 0 left out: with a country, a number has more digits than this.
+  return digits && digits.length <= 9 ? `${country}${digits}` : digits;
 }
 
 /** wa.me link for a phone number, with an optional message. */

@@ -31,6 +31,7 @@ import {
   OptionalFlag,
   OptionalId,
   OptionalLines,
+  OptionalPhone,
   OptionalRequiredChoice,
   OptionalText,
   OptionalTime,
@@ -153,6 +154,8 @@ export class CreatePackageDto {
   @OptionalTime() returnTime?: string | null;
   @OptionalText(200) arrivalPort?: string | null;
   @OptionalText(200) guideName?: string | null;
+  @OptionalPhone() guidePhone?: string | null;
+  @OptionalPhone() guidePhoneSaudi?: string | null;
 
   /** Hijri year. Proposed from the departure when left out on creation. */
   @OptionalWhole(SEASONS, later('الموسم غير صالح (مثال: 1448)', 'Saison non valide (exemple : 1448)'), { required: true })

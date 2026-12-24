@@ -87,22 +87,29 @@ describe('the papers staff tick', () => {
   });
 });
 
-it('the list says when each scan was uploaded, and gives nothing to open it with', async () => {
+it('the list says when each scan was uploaded, and gives only the photo to open, for the badge', async () => {
   const { pkg, customers: [customer] } = await trip(a, ['سعاد']);
   expect((await list(a, pkg))[0].scans).toEqual({ photo: null, passport: null, vaccine: null });
 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-  const form = new FormData();
-  form.set('purpose', 'customer_passport');
-  form.set('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
-  const uploaded = await fetch(`${api.base}/files`, { method: 'POST', headers: { Authorization: `Bearer ${a.token}` }, body: form });
-  expect(uploaded.status).toBe(201);
-  const file = (await uploaded.json()) as { id: string; createdAt: string };
+  const upload = async (purpose: string) => {
+    const form = new FormData();
+    form.set('purpose', purpose);
+    form.set('file', new Blob([new Uint8Array(png)], { type: 'image/png' }), 'p.png');
+    const uploaded = await fetch(`${api.base}/files`, { method: 'POST', headers: { Authorization: `Bearer ${a.token}` }, body: form });
+    expect(uploaded.status).toBe(201);
+    return (await uploaded.json()) as { id: string; createdAt: string };
+  };
+  const file = await upload('customer_passport');
   expect((await api.patch(`/customers/${customer}`, a.token, { passportFileId: file.id })).status).toBe(200);
 
   const [line] = await list(a, pkg);
   expect(line.scans).toEqual({ photo: null, passport: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), vaccine: null });
   expect(JSON.stringify(line)).not.toContain(file.id);
+
+  const face = await upload('customer_photo');
+  expect((await api.patch(`/customers/${customer}`, a.token, { photoFileId: face.id })).status).toBe(200);
+  expect((await list(a, pkg))[0]).toMatchObject({ photoFileId: face.id, scans: { photo: expect.stringMatching(/^\d{4}-/) } });
 });
 
 it('each agency chooses what a file must hold', async () => {

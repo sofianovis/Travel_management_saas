@@ -123,7 +123,8 @@ describe('a programme on a flight', () => {
     const res = await newPackage({ flightId: flight, departure: '2027-05-01', returnDate: '2027-05-10', airline: 'أخرى', stays: [{ city: 'makkah', arrival: '2027-02-21', nights: 7 }] });
     expect(res.json).toMatchObject({ ...TRIP, season: 1448, freeSeats: 5, flight: { id: flight, seats: 5, taken: 0, outbound: [{ number: 'AH 5480' }], return: [{ number: 'AH 5481' }] } });
     pkg = res.json.id;
-    expect((await api.patch(`/umrah/${pkg}`, a.token, { departure: '2027-05-01', airline: 'أخرى', guideName: 'المشرف' })).json).toMatchObject({ ...TRIP, guideName: 'المشرف' });
+    expect((await api.patch(`/umrah/${pkg}`, a.token, { departure: '2027-05-01', airline: 'أخرى', guideName: 'المشرف', guidePhone: '0550 11 22 33', guidePhoneSaudi: '0501234567' })).json)
+      .toMatchObject({ ...TRIP, guideName: 'المشرف', guidePhone: '0550 11 22 33', guidePhoneSaudi: '0501234567' });
     // Hotels must suit the flight.
     expect((await newPackage({ flightId: flight, stays: [{ city: 'makkah', arrival: '2027-02-19', nights: 2 }] })).status).toBe(400);
   });

@@ -89,6 +89,15 @@ export default {
     passport: "رقم الجواز",
     agencySign: "ختم وتوقيع الوكالة",
     manifest: { title: "قائمة المسافرين (Manifest): {name}", index: "م", visa: "رقم التأشيرة", room: "الغرفة", bus: "الحافلة" },
+    badge: {
+      fileName: "شارات {name}",
+      country: "الجزائر",
+      hotel: "{city}:",
+      guide: "المشرف:",
+      bus: "الحافلة {number}",
+      photo: "الصورة",
+      scan: "الاتصال بالمشرف",
+    },
     contract: {
       fileName: "عقد {name}",
       title: "عقد سفر لأداء العمرة",

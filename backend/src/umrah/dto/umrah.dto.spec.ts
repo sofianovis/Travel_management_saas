@@ -24,13 +24,16 @@ const B = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 /** What the package form sends (empty fields as ""). */
 const packagePayload = {
   name: 'عمرة رمضان', status: 'open', airline: 'Air Algérie', departure: '2027-02-20', returnDate: '2027-03-06',
-  departurePort: '', arrivalPort: '', departureTime: '', returnTime: '', guideName: '',
+  departurePort: '', arrivalPort: '', departureTime: '', returnTime: '', guideName: '', guidePhone: '', guidePhoneSaudi: ' +966 50 123 4567 ',
   season: 1448, stays: [], capacity: 45, priceQuad: 195000, priceTriple: 220000.5, costFlight: 90000,
 };
 
 describe('CreatePackageDto', () => {
   it('accepts the form; empty text becomes null', async () => {
-    expect(await validate(CreatePackageDto, packagePayload)).toMatchObject({ name: 'عمرة رمضان', capacity: 45, guideName: null, priceTriple: 220000.5 });
+    expect(await validate(CreatePackageDto, packagePayload)).toMatchObject({
+      name: 'عمرة رمضان', capacity: 45, guideName: null, guidePhone: null, guidePhoneSaudi: '+966 50 123 4567', priceTriple: 220000.5,
+    });
+    expect(await fieldsOf(CreatePackageDto, { name: 'x', guidePhone: 'مشرف', guidePhoneSaudi: '12' })).toEqual(['guidePhone', 'guidePhoneSaudi']);
   });
 
   it('reads the season; an empty one is left to be proposed', async () => {

@@ -708,6 +708,9 @@ export interface UmrahPackage {
   /** In the order of the trip. */
   stays: UmrahStay[];
   guideName: string | null;
+  /** The guide's Algerian number, and the one used there: printed on the badges. */
+  guidePhone: string | null;
+  guidePhoneSaudi: string | null;
 }
 
 /** GET /umrah/summary: what the dashboard and the search need. */
@@ -771,6 +774,8 @@ export interface Pilgrim {
   /** Their family on the customers page (lib/family.ts). */
   familyId: string | null;
   familyRelation: string | null;
+  /** Their photo, for the badge. */
+  photoFileId: string | null;
   /** When each picture of the customer's file was uploaded; null: not there. */
   scans: { photo: Timestamp | null; passport: Timestamp | null; vaccine: Timestamp | null };
   /** Papers kept in the agency's folder: since when staff hold them, and who said so. */

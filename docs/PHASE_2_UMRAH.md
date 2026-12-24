@@ -13,7 +13,8 @@ missing documents (step C). Piece 5 is started: the four steps of each pilgrim
 (step A), many pilgrims at once and copy buttons (step B). Piece 6 is built: the
 payment dates of Umrah bookings (step A), then late and due-soon payments for every
 kind of booking (step B). Piece 7 is built: rooms for each hotel, arranged by hand
-(step A), then the automatic proposal and drag and drop (step B).
+(step A), then the automatic proposal and drag and drop (step B). Piece 8 is started:
+the "Print" tab and the pilgrims' badges (step A).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -31,7 +32,7 @@ Eight pieces, each built, tested, shown and committed before the next one.
 | 5 | Follow-up and visas | medium | yes | visa part needs a sample visa |
 | 6 | Instalments | medium | yes | yes |
 | 7 | Rooms by city | large | yes | yes |
-| 8 | Print centre | large | no | needs the official models |
+| 8 | Print centre | large | small | contract, card and airline file need the models |
 
 The order follows what each piece needs: rooms (7) use the hotels of 2 and the
 mahram of 4; the print centre (8) uses everything before it.
@@ -758,6 +759,44 @@ Someone whose sex is not filled in is listed first: they cannot be placed.
 **Needed:** the official contract and card models, and the Excel file one of your
 airlines asks for. We found no public model from flyadeal.
 
+**Built in four steps:**
+
+| Step | Content | State |
+|---|---|---|
+| A | The "Print" tab and the badges, in two sizes | done 2026-12-24 |
+| B | Labels for luggage and Zamzam | to do |
+| C | Lists: rooms for each hotel, buses, airport, incomplete files | to do |
+| D | Contract and card on the official models, airline file | waits for the models |
+
+**What step A does:**
+
+- **The "Print" tab** of a programme: choose the size, the photos, then the whole group or
+  some people (search by name, passport or booking). It says how many A4 pages come out and
+  shows the first badge.
+- **Two sizes:** large, 10.5 × 14.8 cm, 4 per page; small, 8.6 × 5.4 cm (a bank card), 10 per
+  page. Dotted lines show where to cut.
+- **On the badge:** the agency with its logo and phone, the programme, the bus, the photo, the
+  name in Arabic and Latin letters, the guide with their two numbers, up to three hotels, and
+  "If I am lost, please call my guide" in Arabic and English.
+- **The QR code** calls the guide's Saudi number, or the Algerian one when there is no other. It
+  holds nothing else.
+- **The guide's two phone numbers** are typed in the programme, beside the name.
+- **Phones:** Algerian numbers are printed with +213, or nobody could call them from there.
+- **Before printing,** the tab says what is missing: the guide's phone (no QR code), the hotels,
+  a fourth hotel that does not fit, the people without a photo (an empty frame is printed, to
+  stick one in) or without a Latin name. Nothing is refused.
+- **If photos cannot be read,** the program says how many before it prints.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- everyone on the staff may print badges, as for the list of pilgrims;
+- with "men only", someone whose sex is not on file is printed without a photo;
+- a hotel the group comes back to is written once;
+- a photo that is not in the shape of an identity photo is cut to it, from the middle.
+
+**To check on paper:** the sizes, with the print window left at 100 %, and the QR code with a
+real phone. They were checked on the PDF and by reading the code back on screen.
+
 ---
 
 ## Left out of this phase
@@ -848,6 +887,10 @@ computer, and a push only after your yes.
 | 7g | Until what age may a boy stay in a women's room? | **Decided 2026-12-24:** the agency's child age in the settings, 12 at the start | 7 |
 | 7h | May the proposal split a group of friends or sisters to fill the rooms? | **Decided 2026-12-24:** yes, only when it saves a room. A small child is never separated from the parent | 7 |
 | 7i | When the parents are in two rooms, who does a small child go with? | **Decided 2026-12-24:** boys with the father, girls with the mother, babies with the mother | 7 |
+| 8a | Which size are the badges? | **Decided 2026-12-24:** both, staff choose: 10.5 × 14.8 cm or 8.6 × 5.4 cm | 8 |
+| 8b | Are women's photos printed on the badges? | **Decided 2026-12-24:** staff choose: photos for everyone, for men only, or none | 8 |
+| 8c | Which phone numbers are on the badges? | **Decided 2026-12-24:** the guide's Saudi number, which the QR code calls, the guide's Algerian number, then the agency's | 8 |
+| 8d | Is the passport number on the badges? | **Decided 2026-12-24:** no, anyone who finds a badge could read it | 8 |
 
 ## What we need from you or the pilot agency
 

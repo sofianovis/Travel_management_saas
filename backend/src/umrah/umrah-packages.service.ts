@@ -344,6 +344,8 @@ export class UmrahPackagesService {
       status: dto.status,
       flightId: dto.flightId,
       guideName: dto.guideName,
+      guidePhone: dto.guidePhone,
+      guidePhoneSaudi: dto.guidePhoneSaudi,
       included: dto.included,
       excluded: dto.excluded,
       capacity: dto.capacity,

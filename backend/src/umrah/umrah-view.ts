@@ -47,7 +47,9 @@ export const PILGRIM_INCLUDE = {
       mahramRelation: true,
       familyId: true,
       familyRelation: true,
-      // Only when each was uploaded: the pictures stay on the customer's file.
+      // The face, printed on the badge. The passport and the certificate stay on the customer's
+      // file: only when each was uploaded is said here.
+      photoFileId: true,
       photoFile: { select: { createdAt: true } },
       passportFile: { select: { createdAt: true } },
       meningitisFile: { select: { createdAt: true } },

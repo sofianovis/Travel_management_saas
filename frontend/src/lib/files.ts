@@ -60,6 +60,34 @@ export async function fetchFileDataUrl(id: string): Promise<string> {
   });
 }
 
+/** An identity photo on paper (35 x 45 mm) at 300 dots per inch. */
+const PORTRAIT = { width: 413, height: 531 };
+
+/**
+ * A person's photo as a `data:` URL, cut to the shape of an identity photo and
+ * as small as paper allows: a photo from a phone is several megabytes, and a
+ * group has 50 of them.
+ */
+export async function fetchPortrait(id: string): Promise<string> {
+  const picture = await createImageBitmap(await fetchFile(id));
+  try {
+    const { width, height } = PORTRAIT;
+    const canvas = Object.assign(document.createElement("canvas"), PORTRAIT);
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("No canvas to draw the photo on");
+    context.fillStyle = "white";
+    context.fillRect(0, 0, width, height);
+    // Fills the frame. A tall photo loses more below than above, where the head is.
+    const scale = Math.max(width / picture.width, height / picture.height);
+    const [drawnWidth, drawnHeight] = [picture.width * scale, picture.height * scale];
+    context.imageSmoothingQuality = "high";
+    context.drawImage(picture, (width - drawnWidth) / 2, (height - drawnHeight) / 4, drawnWidth, drawnHeight);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    picture.close();
+  }
+}
+
 /**
  * Opens a private file (PDF or image) in a new tab. If the browser blocks the
  * tab, the file is downloaded instead; the current page is never left.
