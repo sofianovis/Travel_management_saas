@@ -1,4 +1,4 @@
-import type { DateOnly, FollowUpStep, Pilgrim, PilgrimStep, UmrahPackage } from "../api/types";
+import type { DateOnly, FollowUpStep, Pilgrim, PilgrimStep, StepState, UmrahPackage } from "../api/types";
 import { addDays } from "../format.ts";
 import { landingOf } from "./papers.ts";
 
@@ -14,6 +14,25 @@ export const stepOf = (pilgrim: Pick<Pilgrim, "steps">, step: FollowUpStep): Pil
 /** How many are not through a step yet: to do, sent or refused. */
 export const waitingFor = (pilgrims: ReadonlyArray<Pick<Pilgrim, "steps">>, step: FollowUpStep) =>
   pilgrims.filter((pilgrim) => stepOf(pilgrim, step).state !== "done").length;
+
+/**
+ * What moving several pilgrims at once would replace, for staff to see it
+ * before: those already done who would go back and lose their day, and how
+ * many would get another day or another number than the one written.
+ */
+export function replacedBy<P extends Pick<Pilgrim, "steps">>(
+  pilgrims: readonly P[],
+  step: FollowUpStep,
+  { state, date, number }: { state: StepState; date?: string; number?: string },
+): { undone: P[]; dates: number; numbers: number } {
+  const current = pilgrims.map((pilgrim) => stepOf(pilgrim, step));
+  return {
+    undone: state === "done" ? [] : pilgrims.filter((_, i) => current[i].state === "done"),
+    // Another state always gets another day; the same one only when a day is given.
+    dates: date ? current.filter((now) => now.state === state && now.date !== null && now.date !== date).length : 0,
+    numbers: number ? current.filter((now) => now.number !== null && now.number !== number).length : 0,
+  };
+}
 
 /**
  * Days between the issue of an Umrah visa and the entry. Reported by the Saudi

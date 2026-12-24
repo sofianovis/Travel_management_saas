@@ -10,6 +10,13 @@ export const PILGRIM_INCLUDE = {
     select: {
       name: true,
       nameLatin: true,
+      // First and family names apart, the national number and the e-mail: typed on the ONPO and Nusuk sites.
+      firstName: true,
+      lastName: true,
+      firstNameLatin: true,
+      lastNameLatin: true,
+      nin: true,
+      email: true,
       fatherName: true,
       fatherNameLatin: true,
       grandfatherName: true,

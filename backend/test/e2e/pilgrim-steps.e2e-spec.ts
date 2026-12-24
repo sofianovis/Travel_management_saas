@@ -38,6 +38,22 @@ beforeAll(async () => {
 });
 afterAll(() => api?.stop());
 
+describe('the details typed on the ONPO and Nusuk sites', () => {
+  it('come with each pilgrim, first and family names apart', async () => {
+    const details = {
+      name: 'كريم بن علي', firstName: 'كريم', lastName: 'بن علي', nameLatin: 'KARIM BENALI', firstNameLatin: 'KARIM', lastNameLatin: 'BENALI',
+      nin: '109750301000000001', email: 'karim@example.invalid',
+    };
+    const { id: customerId } = (await api.post('/customers', a.token, details)).json;
+    const pkg = (await api.post('/umrah', a.token, { name: 'عمرة النسخ', status: 'open', capacity: 5, priceQuad: 1000 })).json.id as string;
+    expect((await api.post(`/umrah/${pkg}/bookings`, a.token, { customerId, pilgrims: [{ customerId, roomType: 'quad' }] })).status).toBe(201);
+    const [pilgrim] = await list(a, pkg);
+    expect(pilgrim).toMatchObject(details);
+    // Still there after a change, which returns the same line.
+    expect((await change(a, pkg, { step: 'nusuk', pilgrimIds: [pilgrim.id], state: 'sent' })).json[0]).toMatchObject(details);
+  });
+});
+
 describe('one step of one pilgrim', () => {
   it('keeps its state, number, day and author', async () => {
     const { pkg, ids: [pilgrim], customers } = await trip(a, ['أمينة']);

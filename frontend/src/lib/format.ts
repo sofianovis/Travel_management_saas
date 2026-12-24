@@ -33,10 +33,18 @@ export const daysUntil = (date: string, today = businessToday()) => Math.round((
 /** The day `days` after a "YYYY-MM-DD" date (before it when negative). */
 export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** wa.me link for an Algerian number (0XXXXXXXXX becomes +213XXXXXXXXX), with an optional message. */
+/** A "YYYY-MM-DD" date as it is typed in Algeria: "DD/MM/YYYY". */
+export const dayFirst = (date: string) => date.split("-").reverse().join("/");
+
+/** A phone number with its country, digits only: the Algerian 0XXXXXXXXX becomes 213XXXXXXXXX. Empty without digits. */
+export function internationalPhone(phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, "");
+  if (digits.startsWith("00")) return digits.slice(2);
+  return digits.startsWith("0") ? `213${digits.slice(1)}` : digits.replace(/^\+/, "");
+}
+
+/** wa.me link for a phone number, with an optional message. */
 export function whatsappUrl(phone: string | null, text?: string): string | null {
-  const digits = phone?.replace(/[^\d+]/g, "");
-  if (!digits) return null;
-  const number = digits.startsWith("0") ? `213${digits.slice(1)}` : digits.replace(/^\+/, "");
-  return `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+  const number = internationalPhone(phone ?? "");
+  return number ? `https://wa.me/${number}${text ? `?text=${encodeURIComponent(text)}` : ""}` : null;
 }

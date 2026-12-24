@@ -55,6 +55,7 @@ export default {
   },
   errors: {
     failed: "L’opération a échoué",
+    copyFailed: "La copie a échoué",
     unreachable: "Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.",
     loading: "Impossible de charger les données",
   },

@@ -27,6 +27,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCustomer, useCustomerSummary } from "@/lib/api/queries";
 import type { CustomerDetail, TransactionType } from "@/lib/api/types";
+import { copyText } from "@/lib/clipboard";
 import { familyMembersOf } from "@/lib/family";
 import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
@@ -457,7 +458,7 @@ function Item({
             variant="ghost"
             size="icon-xs"
             aria-label={t("copy", { label })}
-            onClick={() => navigator.clipboard.writeText(copy).then(() => toast.success(t("copied")))}
+            onClick={() => void copyText(copy).then((copied) => copied && toast.success(t("copied")))}
           >
             <Copy aria-hidden />
           </Button>

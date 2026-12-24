@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { FollowUpStep, Pilgrim, PilgrimStep } from "@/lib/api/types";
-import { replacePilgrims } from "./pilgrim-cache";
+import { replacePilgrims } from "../pilgrim-cache";
 
 /** What is left out stays as it is; a new state without a day is dated today. */
 export type StepChange = Partial<Pick<PilgrimStep, "state" | "number" | "date">>;

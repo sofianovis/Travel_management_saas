@@ -13,6 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/api/client";
 import { useAgencySettings, useUmrahPackage } from "@/lib/api/queries";
 import type { FollowUpStep, Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import { copyText } from "@/lib/clipboard";
 import { tr } from "@/lib/i18n/browser";
 import { isolated } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
@@ -21,7 +22,7 @@ import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
 import { cn } from "cn";
-import { FollowUp } from "./FollowUp";
+import { FollowUp } from "./follow-up/FollowUp";
 import { Manifest, type FilesFilter } from "./Manifest";
 import { OfferFormDialog } from "./OfferFormDialog";
 import { PackageBookings } from "./PackageBookings";
@@ -75,12 +76,8 @@ async function exportManifest(pkg: UmrahPackageDetail, files: ReadonlyMap<string
 async function copyPhones(pkg: UmrahPackageDetail) {
   const phones = groupPhones(pkg);
   if (phones.length === 0) return void toast.warning(tr("umrah.package.noPhones"));
-  try {
-    await navigator.clipboard.writeText(phones.join(","));
+  if (await copyText(phones.join(",")))
     toast.success(tr("umrah.package.phonesCopied", { count: phones.length }), { description: tr("umrah.package.phonesHelp") });
-  } catch {
-    toast.error(tr("umrah.package.copyFailed"));
-  }
 }
 
 function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
@@ -187,7 +184,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
         </dl>
       </section>
 
-      <section ref={lists} className="scroll-mt-4 overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm">
+      <section ref={lists} className="scroll-mt-4 overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm">
         <Tabs value={tab} onValueChange={setTab}>
           <div className="border-b bg-muted/50 p-4">
             {/* On a phone the tabs take two lines instead of leaving the screen. */}

@@ -10,7 +10,7 @@ tested on invented programmes only, and the contract's wording still has to be
 compared with a real Umrah contract. Piece 3 is built for the flights; the guides are
 set aside for now. Piece 4 is built: papers and identity (step A), mahram (step B),
 missing documents (step C). Piece 5 is started: the four steps of each pilgrim
-(step A).
+(step A), many pilgrims at once and copy buttons (step B).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -519,7 +519,7 @@ matching needs the reader of piece 1.
 | Step | Content | State |
 |---|---|---|
 | A | ONPO, insurance, Nusuk and visa for each pilgrim: state, number, date and name | done 2026-12-24 |
-| B | Many pilgrims at once, and copy buttons for the ONPO and Nusuk sites | next |
+| B | Many pilgrims at once, and copy buttons for the ONPO and Nusuk sites | done 2026-12-24 |
 | C | Visa files matched by passport number | waits for sample visas |
 
 **What the sources say,** read on 2026-12-24 (links at the end). None is an official text
@@ -555,8 +555,31 @@ Visas recorded before were converted: "at the embassy" became sent, "ready" and 
 became done, "refused" stayed refused. "Passport received" became to do, because it was
 about the passport. Their dates and names are empty: nobody had recorded them.
 
-Checked with invented people, in Arabic and French, on computer and phone sizes. **Not
-checked:** on a real phone, and in Safari (iPhone).
+**What step B does:**
+
+- **Ticks** on every pilgrim of the tab, or on all those shown. A bar stays at the bottom of
+  the window with the number ticked. A search keeps the ticks, and the bar says how many are
+  out of sight; another step or filter starts again without ticks.
+- **One change for all of them:** the state, the day if it is not today, and one number for
+  everyone when they share it, such as a group insurance. Each visa has its own number, so
+  none is offered there.
+- **It says what will be lost before it is done:** steps already done that would go back,
+  with a button to leave them out, and the dates and numbers it would replace.
+- **"Copy the details"** opens a pilgrim's file as a list where one click copies a value, and
+  marks those already copied. Then the next pilgrim, without closing. In the view of one
+  step, its state and number can be filled in there too.
+- First and family names are apart, in Arabic and in Latin letters. The mahram chosen on the
+  programme is there with their passport number.
+
+**What we do not know:** which details the ONPO and Nusuk sites ask for, and how they want
+dates and phone numbers. Their forms are behind a login and no public guide was found on
+2026-12-24. So everything on the file can be copied, dates in both forms (15/03/1975 and
+1975-03-15) and phone numbers with and without +213. The pilot agency can tell us what to
+keep.
+
+Steps A and B were checked with invented people, in Arabic and French, on computer and phone
+sizes. A change for 300 people takes under a second on this computer. **Not checked:** on a
+real phone, in Safari (iPhone), and by pasting into the real sites.
 
 ## 6. Instalments
 

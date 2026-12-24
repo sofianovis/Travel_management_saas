@@ -715,13 +715,21 @@ export interface Pilgrim {
   customerId: string;
   name: string;
   nameLatin: string | null;
+  /** Null on files older than the split of names. */
+  firstName: string | null;
+  lastName: string | null;
+  firstNameLatin: string | null;
+  lastNameLatin: string | null;
   fatherName: string | null;
   fatherNameLatin: string | null;
   grandfatherName: string | null;
   grandfatherNameLatin: string | null;
+  /** National identity number. */
+  nin: string | null;
   profession: string | null;
   phone: string | null;
   whatsapp: string | null;
+  email: string | null;
   /** A relative to call about this person during a trip. */
   contactName: string | null;
   contactPhone: string | null;
