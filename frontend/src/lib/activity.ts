@@ -15,6 +15,7 @@ export const ACTION_KEYS = {
   "انسحاب معتمر": "pilgrimWithdrawn",
   "تعديل سعر معتمر": "pilgrimPriceEdited",
   "وثائق معتمر": "pilgrimPapers",
+  "متابعة معتمر": "pilgrimFollowUp",
   "دخول الدعم الفني": "supportSession",
   "حجز جديد": "bookingCreated",
   "دفعة حجز": "bookingPaid",

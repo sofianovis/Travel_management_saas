@@ -39,6 +39,7 @@ import { useNotes } from "@/lib/notes";
 import { fullAddress } from "@/lib/umrah/contract";
 import { vaccineEnd } from "@/lib/umrah/papers";
 import { cn } from "cn";
+import { STEP_STATE_STYLE } from "@/components/umrah/umrah-utils";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
 /** Read-only customer card: identity, trips, money, family, contact, health, notes, files. */
@@ -201,9 +202,11 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                           })}
                         </p>
                       </div>
-                      <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-bold text-green-700">
-                        {t("visa", { status: labels(`visaStatus.${trip.visaStatus}`) })}
-                      </span>
+                      {trip.visa && (
+                        <span className={cn("rounded-full border px-3 py-1 text-xs font-bold", STEP_STATE_STYLE[trip.visa])}>
+                          {t("visa", { status: labels(`stepState.${trip.visa}`) })}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

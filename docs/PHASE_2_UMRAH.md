@@ -9,7 +9,8 @@ cancellation steps (step C), then the offer sheet and the contract (step D). It 
 tested on invented programmes only, and the contract's wording still has to be
 compared with a real Umrah contract. Piece 3 is built for the flights; the guides are
 set aside for now. Piece 4 is built: papers and identity (step A), mahram (step B),
-missing documents (step C).
+missing documents (step C). Piece 5 is started: the four steps of each pilgrim
+(step A).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -499,7 +500,7 @@ checked:** on a real phone, and in Safari (iPhone).
 
 ## 5. Follow-up and visas
 
-**Today:** one visa status, changed pilgrim by pilgrim, with no date and no name.
+**Before this piece:** one visa status, changed pilgrim by pilgrim, with no date and no name.
 
 - Four steps per pilgrim: ONPO, insurance, Nusuk, visa. Each keeps its date, who did
   it and its number.
@@ -512,6 +513,50 @@ checked:** on a real phone, and in Safari (iPhone).
 
 **Needed:** two or three real visa PDFs. If the visa is a picture and not text,
 matching needs the reader of piece 1.
+
+**Built in three steps:**
+
+| Step | Content | State |
+|---|---|---|
+| A | ONPO, insurance, Nusuk and visa for each pilgrim: state, number, date and name | done 2026-12-24 |
+| B | Many pilgrims at once, and copy buttons for the ONPO and Nusuk sites | next |
+| C | Visa files matched by passport number | waits for sample visas |
+
+**What the sources say,** read on 2026-12-24 (links at the end). None is an official text
+listing what an agency does for each pilgrim, so the four steps are ours, to be confirmed
+by the pilot agency (decision 6):
+
+- the hotels must be recorded on Nusuk Masar before a visa is issued (Gulf News, June 2025);
+- since the end of October 2025, a visa is cancelled when the pilgrim does not enter within
+  30 days of its issue (Saudi Gazette and Gulf News, from Al Arabiya). The ministry's own
+  text was not found;
+- the Umrah visa is requested online. Two secondary sites also mention a consulate as a
+  possible route, without saying whether passports are sent there. "Sent" covers both;
+- the health insurance is generally included with the visa (a travel site only).
+
+**What step A does:**
+
+- **A "Follow-up" tab** on each programme. All steps side by side show who is missing what;
+  one step alone lets staff type its numbers and dates down the whole group. Each step says
+  how many people are still waiting.
+- **The same four states for every step:** to do, sent, done, refused (decision 6a). A new
+  state is dated today; staff can correct the day, never to a day in the future. The last
+  person who changed it is shown, and the activity log keeps every change of state.
+- **The agency chooses its steps** (Settings, Umrah; decision 6b). All four are on at the
+  start; with none, the tab is not shown.
+- **A visa issued too early** is marked in orange: more than 30 days before the day the
+  group lands (decision 6c). The tab also gives the first day a visa should be issued. It
+  never blocks anything.
+- **The visa left the list of pilgrims** for this tab, which gives that list more room. Its
+  number is still printed on the passenger list, and its state shown on the customer's file.
+- **Excel** has the state, number and date of each step followed.
+
+Visas recorded before were converted: "at the embassy" became sent, "ready" and "delivered"
+became done, "refused" stayed refused. "Passport received" became to do, because it was
+about the passport. Their dates and names are empty: nobody had recorded them.
+
+Checked with invented people, in Arabic and French, on computer and phone sizes. **Not
+checked:** on a real phone, and in Safari (iPhone).
 
 ## 6. Instalments
 
@@ -600,6 +645,12 @@ https://onpo.dz/my_local_site/wp-content/uploads/2025/11/دفتر-شروط-تن�
 secondary: https://rahhal.wego.com/blog/,
 https://www.algerie360.com/autorisation-parentale-algerie-enfant-mineur/ and
 https://www.visa-algerie.com/voyage-enfants-en-algerie-la-police-des-frontieres-rappelle-les-conditions
+For the steps and the visa, on 2026-12-24 (press and travel sites, no official text):
+https://gulfnews.com/world/gulf/saudi/no-umrah-visa-without-approved-hotel-booking-on-nusuk-masar-1.500163540,
+https://saudigazette.com.sa/article/656156,
+https://gulfnews.com/world/gulf/saudi/saudi-arabia-announces-new-amendments-to-umrah-visa-rules-1.500328262,
+https://www.algerie360.com/omra-2026-2027-agences-agreees-arnaques/ and the Umrah page of
+https://rahhal.wego.com/blog/ (the two that mention a consulate).
 
 ## How each piece is delivered
 
@@ -628,7 +679,10 @@ computer, and a push only after your yes.
 | 5b | Father's and grandfather's names in which alphabet? | **Decided 2026-12-24:** Arabic and Latin, both optional | 4 |
 | 5d | How does the app know a contract is signed? | **Decided 2026-12-24:** staff tick it; the app keeps who and when, the paper stays in the agency's folder | 4 |
 | 5e | Follow the parents' authorisation for a child without father or mother? | **Decided 2026-12-24:** an option of the settings, off at the start | 4 |
-| 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |
+| 6 | Which steps does an agency really follow for each pilgrim, and in which order? | Ask the pilot agency. Until then: ONPO, insurance, Nusuk, visa | 5 |
+| 6a | Which states does a step have? | **Decided 2026-12-24:** the same four for all: to do, sent, done, refused | 5 |
+| 6b | Which steps are followed at the start? | **Decided 2026-12-24:** all four, and each agency turns off those it does not follow | 5 |
+| 6c | Warn when a visa will be older than 30 days on arrival? | **Decided 2026-12-24:** yes, a warning only | 5 |
 
 ## What we need from you or the pilot agency
 

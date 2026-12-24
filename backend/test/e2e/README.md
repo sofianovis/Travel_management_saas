@@ -18,6 +18,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `pilgrim-papers.e2e-spec.ts` | Family names, a relative to call, a passport being renewed, the meningitis vaccine and its certificate: on the customer file, in an import and on the programme's list |
 | `mahram.e2e-spec.ts` | The mahram of a pilgrim: someone on the same programme, the trace left when they withdraw, and the rule each agency chooses |
 | `pilgrim-documents.e2e-spec.ts` | What a pilgrim's file must hold: the agency's own list, the scans on file, and the papers staff tick, one by one or for a booking |
+| `pilgrim-steps.e2e-spec.ts` | The follow-up of a pilgrim: ONPO, insurance, Nusuk and visa with their date, number and author, one by one or for a group, and the steps each agency follows |
 | `records.e2e-spec.ts` | Create/update/delete contracts of customers, bookings, finance entries and settings |
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |
 | `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |

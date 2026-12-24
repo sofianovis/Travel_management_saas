@@ -197,7 +197,7 @@ export class CustomersService {
             id: true,
             kind: true,
             roomType: true,
-            visaStatus: true,
+            steps: { where: { step: 'visa' }, select: { state: true } },
             package: { select: { id: true, name: true, departure: true, returnDate: true, status: true } },
           },
           orderBy: [{ package: { departure: { sort: 'desc', nulls: 'last' } } }, { id: 'asc' }],
@@ -218,6 +218,8 @@ export class CustomersService {
     if (!customer) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
     return {
       ...customer,
+      // Null: not started.
+      pilgrims: customer.pilgrims.map(({ steps: [visa], ...trip }) => ({ ...trip, visa: visa?.state ?? null })),
       umrahBookings: customer.umrahBookings.map(({ pilgrims, ...booking }) => ({
         ...booking,
         places: pilgrims.length,

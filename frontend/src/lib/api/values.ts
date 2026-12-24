@@ -88,7 +88,9 @@ export const ROOM_TYPES = ["quint", "quad", "triple", "double", "single"] as con
 /** Decides the price, and whether they take a seat and a bed (lib/umrah/travellers.ts). */
 export const PILGRIM_KINDS = ["adult", "child_bed", "child_no_bed", "infant"] as const;
 /** In the order a visa moves; "rejected" ends it. */
-export const VISA_STATUSES = ["pending", "passport_received", "at_embassy", "ready", "delivered", "rejected"] as const;
+/** The follow-up of a pilgrim, in order; each agency chooses which it follows (lib/umrah/steps.ts). */
+export const FOLLOW_UP_STEPS = ["onpo", "insurance", "nusuk", "visa"] as const;
+export const STEP_STATES = ["todo", "sent", "done", "refused"] as const;
 
 /** Where a hotel stay is; "other" comes with the city's name. */
 export const STAY_CITIES = ["makkah", "madinah", "jeddah", "other"] as const;

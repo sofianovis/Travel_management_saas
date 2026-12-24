@@ -46,6 +46,7 @@ export const PILGRIM_INCLUDE = {
   },
   contractSignedBy: { select: { name: true } },
   parentalConsentBy: { select: { name: true } },
+  steps: { select: { step: true, state: true, number: true, date: true, changedBy: { select: { name: true } } } },
 } as const satisfies Prisma.PilgrimInclude;
 
 export const BOOKING_INCLUDE = {
@@ -64,11 +65,13 @@ type BookingRow = Prisma.UmrahBookingGetPayload<{ include: typeof BOOKING_INCLUD
  * One flat manifest line. `customer` is spread first: the pilgrim's own columns win.
  * `mahramId` and `mahramRelation` are those of the trip; what the customer's file says is `mahramNote`.
  * `scans`: when each picture of the file was uploaded, null when it is not there.
+ * `steps`: the follow-up by step (umrah-steps.ts); one that is not there was not started.
  */
 export const pilgrimView = ({
   customer: { mahramName, mahramRelation, photoFile, passportFile, meningitisFile, ...customer },
   contractSignedBy,
   parentalConsentBy,
+  steps,
   ...pilgrim
 }: PilgrimRow) => ({
   ...customer,
@@ -81,6 +84,7 @@ export const pilgrimView = ({
   },
   contractSignedBy: contractSignedBy?.name ?? null,
   parentalConsentBy: parentalConsentBy?.name ?? null,
+  steps: Object.fromEntries(steps.map(({ step, changedBy, ...values }) => [step, { ...values, by: changedBy?.name ?? null }])),
 });
 
 /**

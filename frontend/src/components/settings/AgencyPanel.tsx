@@ -15,8 +15,8 @@ import { FieldGroup } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
-import type { AgencySettings, PilgrimDocument } from "@/lib/api/types";
-import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, LICENCE_CATEGORIES, PILGRIM_DOCUMENTS } from "@/lib/api/values";
+import type { AgencySettings } from "@/lib/api/types";
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, FOLLOW_UP_STEPS, LICENCE_CATEGORIES, PILGRIM_DOCUMENTS } from "@/lib/api/values";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
 import { toTermsPayload } from "@/lib/forms/umrah-terms";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -140,6 +140,7 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
           <TextField control={control} name="childAgeLimit" label={t("childAge")} dir="ltr" inputMode="numeric" description={t("childAgeHelp")} />
         </div>
         <DocumentsField control={control} />
+        <StepsField control={control} />
         <div role="group" aria-label={newTerms} className="border-t p-5">
           <h3 className="mb-4 text-sm font-bold text-gray-800">{newTerms}</h3>
           <FieldGroup>
@@ -194,38 +195,82 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
 function DocumentsField({ control }: { control: Control<AgencyFormValues> }) {
   const t = useTranslations("settings.agency.documents");
   const label = useTranslations("labels.pilgrimDocument");
-  const hints: Partial<Record<PilgrimDocument, string>> = {
-    contract: t("contract"),
-    vaccine_scan: t("vaccineScan"),
-    parental_consent: t("parentalConsent"),
-  };
   return (
-    <div role="group" aria-label={t("title")} className="border-t p-5">
-      <h3 className="text-sm font-bold text-gray-800">{t("title")}</h3>
-      <p className="mt-1 mb-4 text-sm text-muted-foreground">{t("help")}</p>
+    <ChecklistField
+      control={control}
+      name="pilgrimDocuments"
+      title={t("title")}
+      help={t("help")}
+      values={PILGRIM_DOCUMENTS}
+      label={label}
+      hints={{ contract: t("contract"), vaccine_scan: t("vaccineScan"), parental_consent: t("parentalConsent") }}
+    />
+  );
+}
+
+/** The steps followed for each pilgrim. Nothing ticked: programmes have no follow-up. */
+function StepsField({ control }: { control: Control<AgencyFormValues> }) {
+  const t = useTranslations("settings.agency.steps");
+  const label = useTranslations("labels.followUpStep");
+  return (
+    <ChecklistField
+      control={control}
+      name="followUpSteps"
+      title={t("title")}
+      help={t("help")}
+      values={FOLLOW_UP_STEPS}
+      label={label}
+      hints={{ onpo: t("onpo"), insurance: t("insurance"), nusuk: t("nusuk") }}
+    />
+  );
+}
+
+/** Some, all or none of a fixed list. */
+function ChecklistField<T extends string>({
+  control,
+  name,
+  title,
+  help,
+  values,
+  label,
+  hints,
+}: {
+  control: Control<AgencyFormValues>;
+  name: "pilgrimDocuments" | "followUpSteps";
+  title: string;
+  help: string;
+  values: readonly T[];
+  label: (value: T) => string;
+  hints: Partial<Record<T, string>>;
+}) {
+  return (
+    <div role="group" aria-label={title} className="border-t p-5">
+      <h3 className="text-sm font-bold text-gray-800">{title}</h3>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">{help}</p>
       <Controller
         control={control}
-        name="pilgrimDocuments"
-        render={({ field }) => (
-          <div className="grid gap-3 md:grid-cols-2">
-            {PILGRIM_DOCUMENTS.map((document) => (
-              <label key={document} className="flex cursor-pointer items-start gap-2.5 text-sm">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={field.value.includes(document)}
-                  onCheckedChange={(on) =>
+        name={name}
+        render={({ field }) => {
+          const chosen: readonly string[] = field.value;
+          return (
+            <div className="grid gap-3 md:grid-cols-2">
+              {values.map((value) => (
+                <label key={value} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={chosen.includes(value)}
                     // Kept in the order of the list, so an unchanged choice compares equal.
-                    field.onChange(PILGRIM_DOCUMENTS.filter((d) => (d === document ? on === true : field.value.includes(d))))
-                  }
-                />
-                <span>
-                  {label(document)}
-                  {hints[document] && <span className="block text-xs text-muted-foreground">{hints[document]}</span>}
-                </span>
-              </label>
-            ))}
-          </div>
-        )}
+                    onCheckedChange={(on) => field.onChange(values.filter((v) => (v === value ? on === true : chosen.includes(v))))}
+                  />
+                  <span>
+                    {label(value)}
+                    {hints[value] && <span className="block text-xs text-muted-foreground">{hints[value]}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          );
+        }}
       />
     </div>
   );

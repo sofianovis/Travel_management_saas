@@ -18,6 +18,7 @@ import { later, say, type Text } from '../../common/i18n/language.js';
 import { OptionalTerms, UmrahTermsDto } from '../../umrah/dto/umrah-terms.dto.js';
 import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
 import { MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
+import { FOLLOW_UP_STEPS } from '../../umrah/umrah-steps.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 
 /** Categories of a travel agency licence (Ministry of Tourism). Same list as the DB CHECK and the page. */
@@ -42,15 +43,14 @@ const OptionalLink = (label: Text) =>
     MaxLength(300, { message: MSG.tooLong(300) }),
   );
 
-const DOCUMENTS_MESSAGE = later('قائمة الوثائق غير صالحة', 'Liste de documents non valide');
-/** What a pilgrim's file must hold; null leaves the list as it is. */
-const OptionalDocuments = () =>
+/** Some of these values, or none; null leaves the list as it is. */
+const OptionalSelection = (values: readonly string[], message: Text) =>
   stack(
     Transform(({ value }) => (value === null ? undefined : value)),
     IsOptional(),
-    IsArray({ message: DOCUMENTS_MESSAGE }),
-    ArrayUnique({ message: DOCUMENTS_MESSAGE }),
-    IsIn(PILGRIM_DOCUMENTS, { each: true, message: DOCUMENTS_MESSAGE }),
+    IsArray({ message }),
+    ArrayUnique({ message }),
+    IsIn(values, { each: true, message }),
   );
 
 /**
@@ -165,5 +165,7 @@ export class UpdateSettingsDto {
   /** Umrah: who staff are warned about when no mahram is chosen. */
   @OptionalRequiredChoice(MAHRAM_RULES) mahramRule?: string;
   /** Umrah: what a pilgrim's file must hold; an empty list follows nothing. */
-  @OptionalDocuments() pilgrimDocuments?: string[];
+  @OptionalSelection(PILGRIM_DOCUMENTS, later('قائمة الوثائق غير صالحة', 'Liste de documents non valide')) pilgrimDocuments?: string[];
+  /** Umrah: the steps followed for each pilgrim; an empty list follows none. */
+  @OptionalSelection(FOLLOW_UP_STEPS, later('قائمة خطوات المتابعة غير صالحة', 'Liste d’étapes non valide')) followUpSteps?: string[];
 }

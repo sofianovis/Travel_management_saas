@@ -77,7 +77,7 @@ describe('booking a family', () => {
   it("the manifest reads each person's own file", async () => {
     const pilgrims = await manifest(pkg);
     expect(pilgrims).toHaveLength(3);
-    expect(pilgrims.find((p) => p.customerId === payer)).toMatchObject({ name: 'الأب', passport: 'P111', dateOfBirth: '1980-05-01', visaStatus: 'pending' });
+    expect(pilgrims.find((p) => p.customerId === payer)).toMatchObject({ name: 'الأب', passport: 'P111', dateOfBirth: '1980-05-01', steps: {} });
     await api.patch(`/customers/${wife}`, a.token, { passport: 'P222' });
     expect((await manifest(pkg)).find((p) => p.customerId === wife)).toMatchObject({ passport: 'P222' });
   });
@@ -226,11 +226,9 @@ describe('the manifest', () => {
     ids = (await manifest(pkg)).map((p) => p.id);
   });
 
-  it('keeps visa details per person, with a rejected status', async () => {
-    const res = await edit(0, { visaStatus: 'rejected', visaNumber: 'V-1', busNumber: '2' });
-    expect(res.json).toMatchObject({ visaStatus: 'rejected', visaNumber: 'V-1', busNumber: '2', price: 1000 });
-    expect((await manifest(pkg)).filter((p) => (p as { visaNumber?: string }).visaNumber)).toHaveLength(1);
-    expect((await edit(0, { visaStatus: 'في السفارة' })).status).toBe(400);
+  it('keeps a bus per person', async () => {
+    expect((await edit(0, { busNumber: '2' })).json).toMatchObject({ busNumber: '2', price: 1000 });
+    expect((await manifest(pkg)).filter((p) => (p as { busNumber?: string }).busNumber)).toHaveLength(1);
   });
 
   it('gives a contract what it prints about the pilgrim and the payer', async () => {

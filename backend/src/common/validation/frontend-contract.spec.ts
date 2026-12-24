@@ -8,9 +8,10 @@ import { PROFIT_GROUPS } from '../../finance/profit-rules.js';
 import { LICENCE_CATEGORIES } from '../../settings/dto/update-settings.dto.js';
 import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS, MENINGITIS_TYPES } from '../../customers/dto/customer.dto.js';
-import { PACKAGE_SORTS, PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS, VISA_STATUSES } from '../../umrah/dto/umrah.dto.js';
+import { PACKAGE_SORTS, PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS } from '../../umrah/dto/umrah.dto.js';
 import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
 import { MAHRAM_RELATIONS, MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
+import { FOLLOW_UP_STEPS, STEP_STATES } from '../../umrah/umrah-steps.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS, SHARE_UNITS } from '../../umrah/umrah-terms.js';
 import { TRANSACTION_SORTS } from '../../finance/dto/finance.dto.js';
 import {
@@ -82,7 +83,6 @@ const EXPECTED: Record<string, readonly string[]> = {
   PACKAGE_SORTS,
   ROOM_TYPES,
   PILGRIM_KINDS,
-  VISA_STATUSES,
   STAY_CITIES,
   STAY_MEALS,
   SHARE_UNITS,
@@ -91,6 +91,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   MAHRAM_RULES,
   MAHRAM_RELATIONS,
   PILGRIM_DOCUMENTS,
+  FOLLOW_UP_STEPS,
+  STEP_STATES,
   FILE_PURPOSES,
 };
 

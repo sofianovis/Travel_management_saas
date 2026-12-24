@@ -52,8 +52,6 @@ export const PACKAGE_STATUSES = ['draft', 'open', 'closed', 'completed'] as cons
 export const ROOM_TYPES = ['quint', 'quad', 'triple', 'double', 'single'] as const;
 /** Decides the price, and whether they take a seat and a bed (umrah-rules.ts). */
 export const PILGRIM_KINDS = ['adult', 'child_bed', 'child_no_bed', 'infant'] as const;
-/** In the order a visa moves; `rejected` ends it. */
-export const VISA_STATUSES = ['pending', 'passport_received', 'at_embassy', 'ready', 'delivered', 'rejected'] as const;
 
 /** Where a hotel stay is; "other" comes with the city's name. */
 export const STAY_CITIES = ['makkah', 'madinah', 'jeddah', 'other'] as const;
@@ -336,10 +334,8 @@ export class BookingContractDto {
   signed: boolean;
 }
 
-/** `PATCH /umrah/pilgrims/:id`: kind, visa, room, bus, mahram, papers or price. Personal details are edited on the customer file. */
+/** `PATCH /umrah/pilgrims/:id`: kind, room, bus, mahram, papers or price. Personal details are edited on the customer file, the visa with the other steps (umrah-step.dto.ts). */
 export class UpdatePilgrimDto {
-  @OptionalRequiredChoice(VISA_STATUSES) visaStatus?: string;
-  @OptionalText(50) visaNumber?: string | null;
   /** The price agreed stays, unless a new one is sent. */
   @OptionalRequiredChoice(PILGRIM_KINDS) kind?: string;
   /** Changing the type clears the room number unless a new one is sent. */

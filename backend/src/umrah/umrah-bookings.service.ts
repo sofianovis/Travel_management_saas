@@ -324,7 +324,7 @@ export class UmrahBookingsService {
     return pilgrims.map(pilgrimView);
   }
 
-  /** Edits a manifest line: kind, visa, room, bus, mahram, papers held, or the price agreed. */
+  /** Edits a manifest line: kind, room, bus, mahram, papers held, or the price agreed. */
   async updatePilgrim(
     id: string,
     dto: UpdatePilgrimDto,
@@ -369,8 +369,6 @@ export class UmrahBookingsService {
           where: { id },
           data: {
             kind: dto.kind,
-            visaStatus: dto.visaStatus,
-            visaNumber: dto.visaNumber,
             roomType: dto.roomType,
             roomNumber,
             busNumber: dto.busNumber,

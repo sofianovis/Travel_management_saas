@@ -93,7 +93,7 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
                 <td style={CENTER}>{p.dateOfBirth ?? "—"}</td>
                 <td style={CENTER}>{stored.nationality(p.nationality) ?? "—"}</td>
                 <td style={CENTER}>{p.passport ?? "—"}</td>
-                <td style={CENTER}>{p.visaNumber ?? "—"}</td>
+                <td style={CENTER}>{p.steps.visa?.number ?? "—"}</td>
                 <td style={CENTER}>{[roomLabel(p), p.roomNumber].filter(Boolean).join(" ")}</td>
                 <td style={CENTER}>{p.busNumber ?? "—"}</td>
               </tr>

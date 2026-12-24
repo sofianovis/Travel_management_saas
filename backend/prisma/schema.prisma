@@ -102,6 +102,7 @@ model User {
   umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
   contractsTicked      Pilgrim[]            @relation("ContractSignedBy")
   consentsTicked       Pilgrim[]            @relation("ParentalConsentBy")
+  stepsChanged         PilgrimStep[]
   financeEntries       FinanceTransaction[] @relation("FinanceCreator")
   financeStatusChanges FinanceTransaction[] @relation("FinanceStatusChanger")
 
@@ -227,6 +228,9 @@ model AgencySettings {
   /// Umrah: what a pilgrim's file must hold to be complete (PILGRIM_DOCUMENTS
   /// in src/umrah/umrah-documents.ts; CHECK lists the keys). Empty: not followed.
   pilgrimDocuments   String[]    @default(["passport", "passport_scan", "passport_validity", "photo", "vaccine", "contract"])
+  /// Umrah: the steps staff follow for each pilgrim (FOLLOW_UP_STEPS in
+  /// src/umrah/umrah-steps.ts; CHECK lists the keys). Empty: none.
+  followUpSteps      String[]    @default(["onpo", "insurance", "nusuk", "visa"])
   updatedAt          DateTime    @updatedAt
 }
 
@@ -551,8 +555,8 @@ model Pilgrim {
   /// they take a seat and a bed (src/umrah/umrah-rules.ts).
   kind String @default("adult")
 
-  visaStatus String  @default("pending") // pending, passport_received, at_embassy, ready, delivered, rejected
-  visaNumber String?
+  /// Where they are with ONPO, the insurance, Nusuk and the visa.
+  steps PilgrimStep[]
 
   roomType   String  @default("quad") // single, double, triple, quad, quint
   roomNumber String?
@@ -582,6 +586,26 @@ model Pilgrim {
   @@index([bookingId])
   @@index([customerId])
   @@index([mahramId])
+}
+
+/// One administrative step of a pilgrim (src/umrah/umrah-steps.ts). No row: not started.
+model PilgrimStep {
+  id        String  @id @default(uuid())
+  pilgrimId String
+  pilgrim   Pilgrim @relation(fields: [pilgrimId], references: [id], onDelete: Cascade)
+
+  step   String // onpo, insurance, nusuk, visa
+  state  String // todo, sent, done, refused
+  /// Given by the office, the insurer or the platform: file, policy or visa number.
+  number String?
+  /// The day it reached this state; the visa's is its day of issue. Null while to do, or when nobody knows.
+  date   DateTime? @db.Date
+
+  /// The last person who changed it.
+  changedById String?
+  changedBy   User?   @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@unique([pilgrimId, step])
 }
 
 // ====================================================

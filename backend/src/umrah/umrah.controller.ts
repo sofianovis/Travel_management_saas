@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { UmrahPackagesService } from './umrah-packages.service.js';
 import { UmrahBookingsService } from './umrah-bookings.service.js';
+import { UmrahStepsService } from './umrah-steps.service.js';
 import { Needs } from '../common/auth/access.decorators.js';
 import { assertRight } from '../common/auth/rights.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
@@ -19,6 +20,7 @@ import {
   UpdatePilgrimDto,
   WithdrawPilgrimsDto,
 } from './dto/umrah.dto.js';
+import { StepChangeDto } from './dto/umrah-step.dto.js';
 
 /**
  * Umrah packages and their bookings are shared by the agency's branches.
@@ -43,6 +45,7 @@ export class UmrahController {
   constructor(
     private readonly packages: UmrahPackagesService,
     private readonly bookings: UmrahBookingsService,
+    private readonly steps: UmrahStepsService,
   ) {}
 
   // --- Lists (declared before ':id', which would otherwise match them) ---
@@ -132,7 +135,13 @@ export class UmrahController {
     return this.bookings.signContract(bookingId, dto.signed, user);
   }
 
-  /** Kind (adult, child, infant), visa, room, bus, mahram, papers or price of one pilgrim. */
+  /** ONPO, insurance, Nusuk or visa of one or many pilgrims of a package. Returns them. */
+  @Patch(':id/steps')
+  changeStep(@Param('id') id: string, @Body() dto: StepChangeDto, @CurrentUser() user: AuthUser) {
+    return this.steps.change(id, dto, user);
+  }
+
+  /** Kind (adult, child, infant), room, bus, mahram, papers or price of one pilgrim. */
   @Patch('pilgrims/:pilgrimId')
   updatePilgrim(@Param('pilgrimId') pilgrimId: string, @Body() dto: UpdatePilgrimDto, @CurrentUser() user: AuthUser) {
     return this.bookings.updatePilgrim(pilgrimId, dto, user);

@@ -12,7 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/api/client";
 import { useAgencySettings, useUmrahPackage } from "@/lib/api/queries";
-import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import type { FollowUpStep, Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { tr } from "@/lib/i18n/browser";
 import { isolated } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
@@ -21,6 +21,7 @@ import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
 import { cn } from "cn";
+import { FollowUp } from "./FollowUp";
 import { Manifest, type FilesFilter } from "./Manifest";
 import { OfferFormDialog } from "./OfferFormDialog";
 import { PackageBookings } from "./PackageBookings";
@@ -63,9 +64,9 @@ export function PackageView({ id }: { id: string }) {
 }
 
 /** The list of pilgrims as a file; the API may refuse it (the 'list.export' right). */
-async function exportManifest(pkg: UmrahPackageDetail, files: ReadonlyMap<string, DocumentCheck[]>) {
+async function exportManifest(pkg: UmrahPackageDetail, files: ReadonlyMap<string, DocumentCheck[]>, followed: readonly FollowUpStep[]) {
   try {
-    await exportManifestCsv(pkg, files);
+    await exportManifestCsv(pkg, files, followed);
   } catch (error) {
     toast.error(errorMessage(error, tr("umrah.package.exportFailed")));
   }
@@ -98,7 +99,9 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const [tab, setTab] = useState("bookings");
   const [shownFiles, setShownFiles] = useState<FilesFilter | null>(null);
   const lists = useRef<HTMLElement>(null);
-  const asked = useAgencySettings().data?.pilgrimDocuments;
+  const settings = useAgencySettings().data;
+  const asked = settings?.pilgrimDocuments;
+  const followed = settings?.followUpSteps ?? [];
   const files = useMemo(() => packageFiles(pkg, asked), [pkg, asked]);
 
   const money = packageFinance(pkg);
@@ -162,7 +165,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               <Printer aria-hidden /> {t("print")}
             </Button>
             {can("list.export") && (
-              <Button variant="outline" disabled={empty} onClick={() => void exportManifest(pkg, files)}>
+              <Button variant="outline" disabled={empty} onClick={() => void exportManifest(pkg, files, followed)}>
                 <Download aria-hidden /> {t("export")}
               </Button>
             )}
@@ -191,6 +194,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             <TabsList className="max-sm:flex-wrap max-sm:justify-start max-sm:group-data-horizontal/tabs:h-auto">
               <TabsTrigger value="bookings">{t("tabs.bookings", { count: pkg.bookings.length })}</TabsTrigger>
               <TabsTrigger value="manifest">{t("tabs.manifest", { count: pkg.pilgrims.length })}</TabsTrigger>
+              {followed.length > 0 && <TabsTrigger value="followUp">{t("tabs.followUp")}</TabsTrigger>}
               <TabsTrigger value="rooms">{t("tabs.rooms")}</TabsTrigger>
               <TabsTrigger value="offer">{t("tabs.offer")}</TabsTrigger>
             </TabsList>
@@ -207,6 +211,11 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
           <TabsContent value="manifest">
             <Manifest pkg={pkg} files={files} shownFiles={shownFiles} onShowFiles={setShownFiles} onContract={printPilgrimContract} />
           </TabsContent>
+          {followed.length > 0 && (
+            <TabsContent value="followUp">
+              <FollowUp pkg={pkg} followed={followed} />
+            </TabsContent>
+          )}
           <TabsContent value="rooms">
             <RoomList pilgrims={pkg.pilgrims} />
           </TabsContent>

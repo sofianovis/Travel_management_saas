@@ -8,12 +8,11 @@ import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
-import { queryKeys, umrahPackageKey, useAgencySettings, useApiAction } from "@/lib/api/queries";
-import type { Pilgrim, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
-import { PILGRIM_KINDS, ROOM_TYPES, VISA_STATUSES } from "@/lib/api/values";
+import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
+import type { Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
+import { PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { amountText } from "@/lib/forms/fields";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -26,10 +25,12 @@ import { paperWarnings } from "@/lib/umrah/papers";
 import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { MahramDialog, MahramLine, type MahramChoice } from "./Mahram";
+import { replacePilgrims } from "./pilgrim-cache";
+import { Cell, Choice } from "./PilgrimFields";
 import { DocumentsLine, PilgrimFileDialog, type PaperTicks } from "./PilgrimFile";
-import { UMRAH_KEYS, VISA_STATUS_STYLE } from "./umrah-utils";
+import { UMRAH_KEYS } from "./umrah-utils";
 
-type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "kind" | "roomType" | "roomNumber" | "busNumber" | "price">> &
+type PilgrimChange = Partial<Pick<Pilgrim, "kind" | "roomType" | "roomNumber" | "busNumber" | "price">> &
   PaperTicks & {
     mahram?: MahramChoice;
   };
@@ -64,14 +65,12 @@ export function Manifest({
   onContract: (pilgrim: Pilgrim) => void;
 }) {
   const t = useTranslations("umrah.manifest");
-  const labels = useTranslations("labels");
   const options = useOptions();
   const stored = useStoredLabels();
   const client = useQueryClient();
   const run = useApiAction();
   const money = useMoney();
   const [query, setQuery] = useState("");
-  const [visa, setVisa] = useState<VisaStatus | null>(null);
   const [withoutMahram, setWithoutMahram] = useState(false);
   const [choosingFor, setChoosingFor] = useState<Pilgrim | null>(null);
   const [fileOf, setFileOf] = useState<string | null>(null);
@@ -105,10 +104,7 @@ export function Manifest({
     const keys = "price" in change || "kind" in change ? UMRAH_KEYS : [[...queryKeys.customers, "detail"]];
     const result = await run(() => api.patch<Pilgrim>(`/umrah/pilgrims/${pilgrim.id}`, change), { invalidate: keys });
     if (result.ok) {
-      client.setQueryData<UmrahPackageDetail>(
-        umrahPackageKey(pkg.id),
-        (old) => old && { ...old, pilgrims: old.pilgrims.map((p) => (p.id === pilgrim.id ? result.data : p)) },
-      );
+      replacePilgrims(client, pkg.id, [result.data]);
       if ("kind" in change || "roomType" in change) offerPrice(result.data);
       if ("kind" in change || "roomType" in change || "price" in change) askNewContract(result.data);
     }
@@ -121,7 +117,6 @@ export function Manifest({
   const shown = pkg.pilgrims.filter(
     (p) =>
       (!shownFiles || files.size === 0 || fileState(p) === shownFiles) &&
-      (!visa || p.visaStatus === visa) &&
       (!withoutMahram || needsMahram(statusOf(p))) &&
       [p.name, p.nameLatin, p.passport].some((value) => value?.toLowerCase().includes(term)),
   );
@@ -132,21 +127,6 @@ export function Manifest({
     <div>
       <div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("filter")}>
-          {VISA_STATUSES.map((status) => {
-            const count = pkg.pilgrims.filter((p) => p.visaStatus === status).length;
-            if (count === 0 && visa !== status) return null;
-            return (
-              <button
-                key={status}
-                type="button"
-                aria-pressed={visa === status}
-                onClick={() => setVisa(visa === status ? null : status)}
-                className={cn("rounded-full border px-3 py-1 text-xs font-bold", VISA_STATUS_STYLE[status], visa === status && "ring-2 ring-ring")}
-              >
-                {t("count", { status: labels(`visaStatus.${status}`), count })}
-              </button>
-            );
-          })}
           {(alone > 0 || withoutMahram) && (
             <button
               type="button"
@@ -194,14 +174,13 @@ export function Manifest({
         <CardTableHeader>
           <TableHead className="ps-6">{t("pilgrim")}</TableHead>
           <TableHead>{t("passport")}</TableHead>
-          <TableHead>{t("visa")}</TableHead>
           <TableHead>{t("room")}</TableHead>
           <TableHead>{t("bus")}</TableHead>
           <TableHead>{t("price")}</TableHead>
           <TableHead className="text-center">{t("contract")}</TableHead>
         </CardTableHeader>
         <CardTableBody>
-          {shown.length === 0 && <CardTableStatus loading={false} columns={7} empty={t("noMatch")} />}
+          {shown.length === 0 && <CardTableStatus loading={false} columns={6} empty={t("noMatch")} />}
           {shown.map((p) => (
             <CardRow key={p.id}>
               <CardCell layout="title" className="ps-6">
@@ -225,25 +204,6 @@ export function Manifest({
                 </p>
                 <PaperWarnings pilgrim={p} trip={pkg} />
                 {files.has(p.id) && <DocumentsLine pilgrim={p} checks={files.get(p.id) ?? []} onOpen={() => setFileOf(p.id)} />}
-              </CardCell>
-              <CardCell label={t("visa")}>
-                <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
-                  <Choice
-                    label={t("visaStatusOf", { name: p.name })}
-                    value={p.visaStatus}
-                    options={options("visaStatus", VISA_STATUSES)}
-                    onChange={(value) => void save(p, { visaStatus: value as VisaStatus })}
-                    className={cn("w-32 rounded-full text-xs font-bold", VISA_STATUS_STYLE[p.visaStatus])}
-                  />
-                  <Cell
-                    label={t("visaNumberOf", { name: p.name })}
-                    placeholder={t("number")}
-                    value={p.visaNumber}
-                    maxLength={50}
-                    onSave={(v) => save(p, { visaNumber: v })}
-                    className="w-24"
-                  />
-                </div>
               </CardCell>
               <CardCell label={t("room")}>
                 <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
@@ -324,91 +284,4 @@ function PaperWarnings({ pilgrim, trip }: { pilgrim: Pilgrim; trip: UmrahPackage
       {paperText(kind, pilgrim)}
     </p>
   ));
-}
-
-function Choice({
-  label,
-  value,
-  options,
-  onChange,
-  className,
-}: {
-  label: string;
-  value: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-  className?: string;
-}) {
-  return (
-    <Select value={value} onValueChange={(next) => next !== value && onChange(next)}>
-      <SelectTrigger size="sm" aria-label={label} className={className}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/** A small text field saved when left or on Enter; Escape gives the stored value back. */
-function Cell({
-  label,
-  value,
-  onSave,
-  check,
-  className,
-  ...inputProps
-}: {
-  label: string;
-  value: string | null;
-  /** Resolves to false when refused. */
-  onSave: (value: string) => Promise<boolean>;
-  /** Message when the text cannot be saved. */
-  check?: (text: string) => string | undefined;
-  className?: string;
-  placeholder?: string;
-  maxLength?: number;
-  inputMode?: "decimal";
-}) {
-  const stored = value ?? "";
-  // What is being typed; null shows the stored value, so a saved change or a refetch appears by itself.
-  const [draft, setDraft] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const error = draft === null ? undefined : check?.(draft);
-
-  const commit = async () => {
-    const text = draft?.trim();
-    if (text === undefined || saving) return;
-    if (text !== stored && !error) {
-      setSaving(true);
-      await onSave(text);
-      setSaving(false);
-    }
-    setDraft(null);
-  };
-
-  return (
-    <Input
-      {...inputProps}
-      dir="ltr"
-      aria-label={label}
-      aria-invalid={!!error}
-      title={error}
-      autoComplete="off"
-      value={draft ?? stored}
-      readOnly={saving}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => void commit()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") e.currentTarget.blur();
-        if (e.key === "Escape") setDraft(null);
-      }}
-      className={cn("h-8 bg-card px-2 text-center text-xs", saving && "opacity-60", className)}
-    />
-  );
 }

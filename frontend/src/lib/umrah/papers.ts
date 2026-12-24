@@ -43,6 +43,9 @@ export type PaperWarning = {
 type Papers = Pick<Pilgrim, "passportExpiry" | "passportRenewing" | "passportExpected" | "meningitisDate" | "meningitisType">;
 export type PaperTrip = Pick<UmrahPackage, "departure" | "returnDate" | "flight">;
 
+/** The day the group lands, else the day it leaves; null when neither is known. */
+export const landingOf = ({ departure, flight }: Pick<UmrahPackage, "departure" | "flight">) => groupLanding(flight) || departure;
+
 export function passportWarning(
   { passportExpiry, passportRenewing, passportExpected }: Papers,
   { departure, returnDate }: PaperTrip,
@@ -59,8 +62,8 @@ export function passportWarning(
   return { kind: expired ? "passportExpired" : "passportSoon", serious: expired };
 }
 
-export function vaccineWarning({ meningitisDate, meningitisType }: Papers, { departure, flight }: PaperTrip): PaperWarning | null {
-  const landing = groupLanding(flight) || departure;
+export function vaccineWarning({ meningitisDate, meningitisType }: Papers, trip: PaperTrip): PaperWarning | null {
+  const landing = landingOf(trip);
   if (!meningitisDate || !landing) return null;
   if (vaccineEnd(meningitisDate, meningitisType) < landing) return { kind: "vaccineExpired", serious: true };
   return addDays(meningitisDate, VACCINE_DAYS) > landing ? { kind: "vaccineRecent", serious: true } : null;

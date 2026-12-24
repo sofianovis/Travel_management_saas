@@ -1,12 +1,13 @@
 import { useTranslations } from "use-intl";
 import { MONEY_KEYS, queryKeys } from "@/lib/api/queries";
-import type { PackageStatus, Pilgrim, UmrahBooking, UmrahPackage, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
+import type { PackageStatus, FollowUpStep, Pilgrim, StepState, UmrahBooking, UmrahPackage, UmrahPackageDetail } from "@/lib/api/types";
 import { downloadCsv, recordExport, type CsvColumn } from "@/lib/csv";
 import { whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isAlgerian } from "@/lib/nationality";
 import type { DocumentCheck } from "@/lib/umrah/documents";
+import { stepOf } from "@/lib/umrah/steps";
 import { pilgrimCost, takesBed } from "@/lib/umrah/travellers";
 import { seasonParam, type SeasonChoice } from "@/lib/umrah/use-season";
 
@@ -22,13 +23,11 @@ export const PACKAGE_STATUS_STYLE: Record<PackageStatus, string> = {
   completed: "border-blue-200 bg-blue-50 text-blue-700",
 };
 
-export const VISA_STATUS_STYLE: Record<VisaStatus, string> = {
-  pending: "border-gray-200 bg-gray-50 text-gray-700",
-  passport_received: "border-yellow-200 bg-yellow-50 text-yellow-800",
-  at_embassy: "border-blue-200 bg-blue-50 text-blue-700",
-  ready: "border-green-200 bg-green-50 text-green-700",
-  delivered: "border-green-200 bg-green-100 text-green-800",
-  rejected: "border-red-200 bg-red-50 text-red-700",
+export const STEP_STATE_STYLE: Record<StepState, string> = {
+  todo: "border-gray-200 bg-gray-50 text-gray-700",
+  sent: "border-blue-200 bg-blue-50 text-blue-700",
+  done: "border-green-200 bg-green-50 text-green-700",
+  refused: "border-red-200 bg-red-50 text-red-700",
 };
 
 /** Money of the whole package. Costs count for registered pilgrims only, by kind and room type, not for empty seats. */
@@ -78,8 +77,11 @@ export function groupPhones(pkg: UmrahPackageDetail): string[] {
   return [...new Set(phones.filter((phone): phone is string => !!phone))];
 }
 
-/** Downloads the manifest as CSV, in the order on screen. `files`: the documents of each pilgrim (packageFiles). */
-export async function exportManifestCsv(pkg: UmrahPackageDetail, files: ReadonlyMap<string, DocumentCheck[]>) {
+/**
+ * Downloads the manifest as CSV, in the order on screen. `files`: the
+ * documents of each pilgrim (packageFiles); `followed`: the agency's steps.
+ */
+export async function exportManifestCsv(pkg: UmrahPackageDetail, files: ReadonlyMap<string, DocumentCheck[]>, followed: readonly FollowUpStep[]) {
   const references = new Map(pkg.bookings.map((b) => [b.id, b.reference]));
   const names = new Map(pkg.pilgrims.map((p) => [p.id, p.name]));
   const columns: CsvColumn<Pilgrim>[] = [
@@ -105,8 +107,14 @@ export async function exportManifestCsv(pkg: UmrahPackageDetail, files: Readonly
     [tr("umrah.csv.roomType"), (p) => (takesBed(p.kind) ? tr(`labels.roomType.${p.roomType}`) : null)],
     [tr("umrah.csv.roomNumber"), (p) => p.roomNumber],
     [tr("umrah.manifest.bus"), (p) => p.busNumber],
-    [tr("umrah.csv.visaStatus"), (p) => tr(`labels.visaStatus.${p.visaStatus}`)],
-    [tr("umrah.csv.visaNumber"), (p) => p.visaNumber],
+    ...followed.flatMap((step): CsvColumn<Pilgrim>[] => {
+      const name = tr(`labels.followUpStep.${step}`);
+      return [
+        [name, (p) => tr(`labels.stepState.${stepOf(p, step).state}`)],
+        [tr("umrah.csv.stepNumber", { step: name }), (p) => stepOf(p, step).number],
+        [tr("umrah.csv.stepDate", { step: name }), (p) => stepOf(p, step).date],
+      ];
+    }),
   ];
   if (files.size > 0) {
     const gaps = (p: Pilgrim) => (files.get(p.id) ?? []).filter(({ state }) => state !== "ready");

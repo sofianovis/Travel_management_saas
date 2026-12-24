@@ -14,12 +14,12 @@ import {
   STAY_MEALS,
   STAY_NIGHTS,
   TRIP_DAY,
-  VISA_STATUSES,
 } from '../../umrah/dto/umrah.dto.js';
 import { ARRIVAL_DAYS, FLIGHT_DIRECTIONS, FLIGHT_SEATS, MAX_LEGS } from '../../umrah/dto/umrah-flight.dto.js';
 import { SEASONS } from '../../umrah/umrah-season.js';
 import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
 import { MAHRAM_RELATIONS, MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
+import { FOLLOW_UP_STEPS, STEP_STATES } from '../../umrah/umrah-steps.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
@@ -42,7 +42,6 @@ const EXPECTED: Record<string, readonly string[]> = {
   Customer_gender_check: GENDERS,
   Customer_bloodType_check: BLOOD_TYPES,
   UmrahPackage_status_check: PACKAGE_STATUSES,
-  Pilgrim_visaStatus_check: VISA_STATUSES,
   Pilgrim_roomType_check: ROOM_TYPES,
   Pilgrim_kind_check: PILGRIM_KINDS,
   UmrahStay_city_check: STAY_CITIES,
@@ -74,6 +73,10 @@ const EXPECTED: Record<string, readonly string[]> = {
   AgencySettings_mahramRule_check: MAHRAM_RULES,
   Pilgrim_mahramRelation_check: MAHRAM_RELATIONS,
   AgencySettings_pilgrimDocuments_check: PILGRIM_DOCUMENTS,
+  // Phase 2, piece 5.
+  AgencySettings_followUpSteps_check: FOLLOW_UP_STEPS,
+  PilgrimStep_step_check: FOLLOW_UP_STEPS,
+  PilgrimStep_state_check: STEP_STATES,
 };
 const TIME_CHECKS = [
   'UmrahPackage_departureTime_check',
@@ -107,6 +110,7 @@ const OTHER_CHECKS = [
   'UmrahBooking_refundDue_check',
   'Customer_passportExpected_check',
   'Pilgrim_mahramId_check',
+  'PilgrimStep_date_check',
 ];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */

@@ -38,7 +38,8 @@ export type PackageStatus = ValueOf<typeof V.PACKAGE_STATUSES>;
 export type PackageSort = ValueOf<typeof V.PACKAGE_SORTS>;
 export type RoomType = ValueOf<typeof V.ROOM_TYPES>;
 export type PilgrimKind = ValueOf<typeof V.PILGRIM_KINDS>;
-export type VisaStatus = ValueOf<typeof V.VISA_STATUSES>;
+export type FollowUpStep = ValueOf<typeof V.FOLLOW_UP_STEPS>;
+export type StepState = ValueOf<typeof V.STEP_STATES>;
 export type StayCity = ValueOf<typeof V.STAY_CITIES>;
 export type StayMeals = ValueOf<typeof V.STAY_MEALS>;
 export type ShareUnit = ValueOf<typeof V.SHARE_UNITS>;
@@ -211,6 +212,8 @@ export interface AgencySettings {
   mahramRule: MahramRule;
   /** Umrah: what a pilgrim's file must hold to be complete. Empty: not followed. */
   pilgrimDocuments: PilgrimDocument[];
+  /** Umrah: the steps followed for each pilgrim. Empty: none. */
+  followUpSteps: FollowUpStep[];
   updatedAt: Timestamp;
 }
 
@@ -315,12 +318,24 @@ export interface ImportMatch {
 export type ImportResult = { status: "created"; customer: { id: string; name: string } } | { status: "refused"; message: string };
 export type ImportSource = "passports" | "excel";
 
+/** One step of the follow-up of a pilgrim (lib/umrah/steps.ts). */
+export interface PilgrimStep {
+  state: StepState;
+  /** Given by the office, the insurer or the platform. */
+  number: string | null;
+  /** The day it reached this state; a visa's is its day of issue. */
+  date: DateOnly | null;
+  /** The last person who changed it; null when nobody knows. */
+  by: string | null;
+}
+
 /** An Umrah trip the customer travels on, whoever pays (GET /customers/:id). */
 export interface CustomerTrip {
   id: string;
   kind: PilgrimKind;
   roomType: RoomType;
-  visaStatus: VisaStatus;
+  /** Null: not started. */
+  visa: StepState | null;
   package: { id: string; name: string; departure: DateOnly | null; returnDate: DateOnly | null; status: PackageStatus };
 }
 
@@ -727,8 +742,8 @@ export interface Pilgrim {
   address: string | null;
   commune: string | null;
   wilaya: string | null;
-  visaStatus: VisaStatus;
-  visaNumber: string | null;
+  /** ONPO, insurance, Nusuk and visa; one that is not there was not started. */
+  steps: Partial<Record<FollowUpStep, PilgrimStep>>;
   kind: PilgrimKind;
   /** No effect for those without a bed. */
   roomType: RoomType;

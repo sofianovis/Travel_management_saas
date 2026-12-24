@@ -59,6 +59,13 @@ export default {
       vaccineScan: "Selon les règles de la saison 1447, l’Arabie saoudite ne le demande pas aux voyageurs venant d’Algérie.",
       parentalConsent: "Pour un mineur qui voyage sans son père ni sa mère. Cochée par l’agent quand il la reçoit.",
     },
+    steps: {
+      title: "Étapes suivies pour chaque pèlerin",
+      help: "Chaque étape a un état, un numéro et une date, dans l’onglet Suivi de chaque programme. Si rien n’est coché, l’onglet n’apparaît pas.",
+      onpo: "Déclaration du pèlerin sur le portail Omra de l’ONPO.",
+      insurance: "À décocher si l’assurance est comprise dans le visa.",
+      nusuk: "Inscription du pèlerin sur Nusuk Masar.",
+    },
     childAge: "Un enfant a moins de (ans)",
     childAgeHelp: "Un pèlerin plus jeune à la date du retour est proposé comme enfant.",
     terms: "Conditions de l’agence",

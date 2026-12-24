@@ -124,6 +124,12 @@ Prisma ignores these database objects, so they live only in migration SQL.
 - **`AgencySettings_pilgrimDocuments_check`**: `PILGRIM_DOCUMENTS` in
   `src/umrah/umrah-documents.ts` (db-guards.spec.ts compares them). Created in
   `20270106000000_pilgrim_documents`.
+- **`PilgrimStep_step_check`**, **`PilgrimStep_state_check`** and
+  **`AgencySettings_followUpSteps_check`**: `FOLLOW_UP_STEPS` and `STEP_STATES` in
+  `src/umrah/umrah-steps.ts` (db-guards.spec.ts compares them).
+  **`PilgrimStep_date_check`**: a step still to do has no date. Created in
+  `20270107000000_pilgrim_steps`, which also moved `Pilgrim.visaStatus` and
+  `visaNumber` there and dropped both columns.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.
