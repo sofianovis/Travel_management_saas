@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { AddRoomDto, ChangeRoomDto, CopyRoomsDto, MoveDto } from './dto/umrah-room.dto.js';
+import { AddRoomDto, ChangeRoomDto, CopyRoomsDto, MoveDto, ProposeDto } from './dto/umrah-room.dto.js';
 import { UmrahRoomsService } from './umrah-rooms.service.js';
 
 /** The rooms of one hotel of a programme. They are read with it (`GET /umrah/:id`); each change returns them all. */
@@ -35,6 +35,13 @@ export class UmrahRoomsController {
   @Patch('places')
   move(@Param('stayId') stayId: string, @Body() dto: MoveDto, @CurrentUser() user: AuthUser) {
     return this.rooms.move(stayId, dto, user);
+  }
+
+  /** Finds a room for those who have none; nobody is moved, unless the hotel is started again. */
+  @Post('proposal')
+  @HttpCode(200)
+  propose(@Param('stayId') stayId: string, @Body() dto: ProposeDto, @CurrentUser() user: AuthUser) {
+    return this.rooms.propose(stayId, dto.again ?? false, user);
   }
 
   /** Replaces the hotel's rooms by those of another hotel of the programme. */

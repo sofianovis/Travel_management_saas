@@ -8,7 +8,7 @@ import { money, ZERO } from '../common/money.js';
 import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { CreatePackageDto, ListPackagesQueryDto, UmrahStayDto, UpdatePackageDto } from './dto/umrah.dto.js';
-import { BOOKING_INCLUDE, PILGRIM_INCLUDE, ROOM_SELECT, bookingView, pilgrimView, roomView } from './umrah-view.js';
+import { BOOKING_INCLUDE, PILGRIM_INCLUDE, PILGRIM_ORDER, ROOM_SELECT, bookingView, pilgrimView, roomView } from './umrah-view.js';
 import { dayProblem, hasHaram, stayProblem } from './umrah-offer.js';
 import { takesSeat } from './umrah-rules.js';
 import { freeOnFlight, totalFreeSeats, tripOf } from './umrah-flights.js';
@@ -188,7 +188,7 @@ export class UmrahPackagesService {
         stays: { ...PACKAGE_INCLUDE.stays, include: { rooms: { select: ROOM_SELECT, orderBy: { position: 'asc' } } } },
         days: { select: { day: true, details: true }, orderBy: { day: 'asc' } },
         bookings: { include: BOOKING_INCLUDE, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
-        pilgrims: { include: PILGRIM_INCLUDE, orderBy: [{ booking: { createdAt: 'asc' } }, { customer: { name: 'asc' } }, { id: 'asc' }] },
+        pilgrims: { include: PILGRIM_INCLUDE, orderBy: PILGRIM_ORDER },
       },
     });
     if (!pkg) throw new NotFoundException(say('البرنامج غير موجود', 'Programme introuvable'));

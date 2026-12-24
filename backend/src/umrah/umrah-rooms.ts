@@ -17,19 +17,22 @@ export interface Sleeper {
   gender: string | null;
   dateOfBirth: Date | null;
 }
-interface Trip {
+export interface Trip {
   departure: Date | null;
   returnDate: Date | null;
 }
 
+/** The day ages are counted on: the return, as for prices, or the best date known. */
+export const ageDay = ({ departure, returnDate }: Trip): Date => returnDate ?? departure ?? today();
+
 /**
  * A man or a woman, no longer a child who follows a parent anywhere: from the
- * agency's child age on, counted on the same day as for prices. Without a
- * birth date, someone registered as a child is one.
+ * agency's child age on. Without a birth date, someone registered as a child
+ * is one.
  */
 export function isGrown({ kind, dateOfBirth }: Pick<Sleeper, 'kind' | 'dateOfBirth'>, trip: Trip, childAgeLimit: number): boolean {
   if (!dateOfBirth) return kind === 'adult';
-  return ageOn(dateOfBirth, trip.returnDate ?? trip.departure ?? today()) >= childAgeLimit;
+  return ageOn(dateOfBirth, ageDay(trip)) >= childAgeLimit;
 }
 
 /** Beds left in a room; below zero, too many people. Those without a bed sleep in their family's. */

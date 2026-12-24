@@ -1,5 +1,5 @@
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsOptional, IsUUID, ValidateIf } from 'class-validator';
-import { OptionalRequiredChoice, OptionalText } from '../../common/validation/fields.js';
+import { OptionalFlag, OptionalRequiredChoice, OptionalText } from '../../common/validation/fields.js';
 import { MSG } from '../../common/validation/rules.js';
 import { stack } from '../../common/validation/stack.js';
 import { later } from '../../common/i18n/language.js';
@@ -41,6 +41,11 @@ export class MoveDto {
   @ValidateIf((dto: MoveDto) => dto.roomId !== null)
   @IsUUID('all', { message: MSG.invalidChoice })
   roomId: string | null;
+}
+
+/** `POST /umrah/stays/:stayId/proposal`: `again` removes the hotel's rooms first. */
+export class ProposeDto {
+  @OptionalFlag() again?: boolean;
 }
 
 /** `POST /umrah/stays/:stayId/copy`: the same rooms as in another hotel of the programme. */

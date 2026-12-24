@@ -58,6 +58,9 @@ export const PILGRIM_INCLUDE = {
   steps: { select: { step: true, state: true, number: true, date: true, changedBy: { select: { name: true } } } },
 } as const satisfies Prisma.PilgrimInclude;
 
+/** Booking after booking, as in the lists of the page. */
+export const PILGRIM_ORDER = [{ booking: { createdAt: 'asc' } }, { customer: { name: 'asc' } }, { id: 'asc' }] satisfies Prisma.PilgrimOrderByWithRelationInput[];
+
 export const BOOKING_INCLUDE = {
   // The payer signs the contract of a booking.
   customer: { select: { id: true, name: true, nameLatin: true, phone: true, passport: true, address: true, commune: true, wilaya: true } },

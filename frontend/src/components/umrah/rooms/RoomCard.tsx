@@ -5,11 +5,12 @@ import type { Pilgrim, RoomType, UmrahRoom } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useRoomName } from "@/lib/i18n/use-room-name";
-import { freeBeds, needsCheck, type AgeRule, type RoomCheck } from "@/lib/umrah/rooms";
+import { freeBeds, needsCheck, type RoomCheck } from "@/lib/umrah/rooms";
 import { cn } from "cn";
 import { Cell, Choice } from "../PilgrimFields";
-import { PersonRow } from "./PersonRow";
+import { PersonRow, type Handling } from "./PersonRow";
 import { RoomWarnings } from "./RoomWarnings";
+import { useDrop } from "./use-drag";
 import type { RoomActions } from "./use-rooms";
 
 /** A room with the people in it. */
@@ -23,29 +24,34 @@ export function RoomCard({
   room,
   people,
   check,
-  rule,
+  hand,
   actions,
-  ticked,
-  onTick,
-  onMove,
+  drop,
   onRemove,
 }: ArrangedRoom & {
-  rule: AgeRule;
+  hand: Handling;
   actions: RoomActions;
-  ticked: ReadonlySet<string>;
-  onTick: (pilgrim: Pilgrim) => void;
-  onMove: (pilgrim: Pilgrim) => void;
+  /** While the mouse moves people: puts them here, and what the room would be like; "no" without a bed for each. */
+  drop: { run: () => void; check: RoomCheck<Pilgrim> } | "no" | null;
   onRemove: () => void;
 }) {
   const t = useTranslations("umrah.rooms");
   const options = useOptions();
   const name = useRoomName()(room);
   const free = freeBeds(room.roomType, people);
+  const open = drop === "no" ? null : drop;
+  const { over, target } = useDrop(open && open.run);
   return (
     <li
+      {...target}
       className={cn(
         "flex flex-col gap-3 rounded-xl border p-4",
         check.strangers ? "border-red-300 bg-red-50/40" : needsCheck(check) && "border-orange-300 bg-orange-50/40",
+        drop === "no" && "opacity-50",
+        // An outline moves nothing on the page.
+        open && "outline-2 outline-offset-2 outline-dashed",
+        open && (open.check.strangers ? "outline-red-400" : needsCheck(open.check) ? "outline-orange-400" : "outline-blue-400"),
+        over && "bg-blue-50 outline-solid",
       )}
     >
       <div className="flex items-center gap-2">
@@ -85,7 +91,7 @@ export function RoomCard({
       {people.length > 0 ? (
         <ul className="divide-y">
           {people.map((p) => (
-            <PersonRow key={p.id} pilgrim={p} rule={rule} ticked={ticked.has(p.id)} onTick={() => onTick(p)} onMove={() => onMove(p)} />
+            <PersonRow key={p.id} pilgrim={p} hand={hand} />
           ))}
         </ul>
       ) : (

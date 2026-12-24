@@ -11,14 +11,19 @@ export function useRooms(packageId: string, stayId: string) {
   const key = umrahPackageKey(packageId);
 
   /** The API answers with all the rooms of the hotel, a colleague's changes included. */
-  const send = async (request: () => Promise<UmrahRoom[]>, options: { success?: string; invalidate?: (readonly string[])[] } = {}) => {
+  const send = async (
+    request: () => Promise<UmrahRoom[]>,
+    { onDone, ...options }: { success?: string; invalidate?: (readonly string[])[]; onDone?: (rooms: UmrahRoom[]) => void } = {},
+  ) => {
     const result = await run(request, options);
-    if (result.ok)
+    if (result.ok) {
       client.setQueryData<UmrahPackageDetail>(
         key,
         (old) =>
           old && { ...old, rooms: old.stays.flatMap(({ id }) => (id === stayId ? result.data : old.rooms.filter((room) => room.stayId === id))) },
       );
+      onDone?.(result.data);
+    }
     // Refused: often because the rooms are not those on screen any more.
     else void client.invalidateQueries({ queryKey: key });
     return result.ok;
@@ -33,6 +38,9 @@ export function useRooms(packageId: string, stayId: string) {
     change: (roomId: string, change: { roomType?: RoomType; number?: string }) => send(() => api.patch(`${path}/rooms/${roomId}`, change)),
     remove: (roomId: string) => send(() => api.del(`${path}/rooms/${roomId}`)),
     clear: () => send(() => api.del(`${path}/rooms`), { invalidate: [queryKeys.activity] }),
+    /** Finds a room for those who have none; `again` removes the rooms first and places everyone anew. */
+    propose: (again: boolean, onDone: (rooms: UmrahRoom[]) => void) =>
+      send(() => api.post(`${path}/proposal`, { again }), { onDone, invalidate: again ? [queryKeys.activity] : [] }),
     copyFrom: (fromStayId: string, success: string) =>
       send(() => api.post(`${path}/copy`, { fromStayId }), { success, invalidate: [queryKeys.activity] }),
     /** Written on the customer's file: without it nobody can say where they sleep. */

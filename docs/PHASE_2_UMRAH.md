@@ -12,8 +12,8 @@ set aside for now. Piece 4 is built: papers and identity (step A), mahram (step 
 missing documents (step C). Piece 5 is started: the four steps of each pilgrim
 (step A), many pilgrims at once and copy buttons (step B). Piece 6 is built: the
 payment dates of Umrah bookings (step A), then late and due-soon payments for every
-kind of booking (step B). Piece 7 is started: rooms for each hotel, arranged by hand
-(step A).
+kind of booking (step B). Piece 7 is built: rooms for each hotel, arranged by hand
+(step A), then the automatic proposal and drag and drop (step B).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -673,8 +673,8 @@ when two strangers, a man and a woman, were put in the same room.
 - Rooms are arranged for each hotel stay. One arrangement can be copied to the next.
 - **Automatic proposal:**
   1. each person gets the type of room they paid for;
-  2. a family or a booking stays together, with its mahram;
-  3. the others: men with men, women with women;
+  2. a family or a booking stays together when it fills a room of that type;
+  3. the others: men with men, women with women, in as few rooms as possible;
   4. empty beds are listed.
 - Staff then correct: drag and drop on a computer, "Move to" on a phone.
 - A room mixing a man and a woman who are not on the same booking or linked as
@@ -688,7 +688,7 @@ Someone whose sex is not filled in is listed first: they cannot be placed.
 | Step | Content | State |
 |---|---|---|
 | A | Rooms for each hotel, arranged by hand on a computer or a phone; warnings; the copy from one hotel to the next | done 2026-12-24 |
-| B | The automatic proposal, and drag and drop on a computer | next |
+| B | The automatic proposal, and drag and drop on a computer | done 2026-12-24 |
 
 **What step A does:**
 
@@ -711,12 +711,37 @@ Someone whose sex is not filled in is listed first: they cannot be placed.
   hotels' numbers, and the Excel file has one column per hotel.
 - Room numbers typed before this step were kept, in every hotel of their programme.
 
+**What step B does:**
+
+- **"Propose the rooms"** finds a room for everyone who has none, and moves nobody. It fills
+  the free beds of the rooms already there first, then adds rooms.
+- **Everyone gets the type they paid for.** People who are linked and fill a room of that type
+  stay together: first the same family file, then the mahram, then the booking.
+- **The others** go men with men and women with women, in as few rooms as possible. A group
+  stays whole unless splitting it saves a room.
+- **Small children** (under the agency's child age) are never separated from the parent: boys go
+  with the father, girls and babies with the mother, or with the only parent travelling.
+  The parent is the person chosen as the child's mahram, then the same family file, then an
+  adult of the booking who is old enough.
+- **Left without a room,** and shown as such: an adult whose sex is not on file, a child without
+  a parent on the trip, or whose parent has no bed left for them.
+- **"Propose everything again"** removes the hotel's rooms, with the numbers it gave, and places
+  everyone anew. The program asks first, and the activity log keeps it.
+- **With the mouse:** drag a person to another room, to the list of those without a room, or to
+  a new room in the bar at the bottom. If they are ticked, all those ticked go together. The
+  rooms with enough beds are outlined: blue, orange for another type of room than paid, red for
+  a man and a woman who are not together. The others are greyed out.
+- **On a phone** the window "Choose the room" stays as it was, for the keyboard too.
+
 **Choices made while building it,** to correct if an agency disagrees:
 
 - everyone on the staff may arrange the rooms, as before;
 - ages are counted on the day of return, as for prices;
 - infants and children without a bed take a place in a room, not a bed;
-- a child who starts to need a bed leaves the rooms that are full, and waits for another.
+- a child who starts to need a bed leaves the rooms that are full, and waits for another;
+- the proposal adds nobody to a room shared by men and women, unless their own people
+  complete it;
+- an adult is taken for a parent from 16 years older than the child.
 
 ## 8. Print centre
 
@@ -821,6 +846,8 @@ computer, and a push only after your yes.
 | 7e | A husband and wife who each paid a bed in a room for four, alone: together or apart? | **Decided 2026-12-24:** always apart. A family stays together only when it fills a room of the type it paid for | 7 |
 | 7f | May someone sleep in another type of room than the one paid for? | **Decided 2026-12-24:** yes, with an orange warning. The price does not change, and the automatic proposal follows what was paid | 7 |
 | 7g | Until what age may a boy stay in a women's room? | **Decided 2026-12-24:** the agency's child age in the settings, 12 at the start | 7 |
+| 7h | May the proposal split a group of friends or sisters to fill the rooms? | **Decided 2026-12-24:** yes, only when it saves a room. A small child is never separated from the parent | 7 |
+| 7i | When the parents are in two rooms, who does a small child go with? | **Decided 2026-12-24:** boys with the father, girls with the mother, babies with the mother | 7 |
 
 ## What we need from you or the pilot agency
 

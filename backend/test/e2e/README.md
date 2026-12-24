@@ -23,7 +23,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |
 | `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |
 | `umrah-flights.e2e-spec.ts` | Flights with their stops; programmes follow the dates of their flight and share its seats, even when two sell the last ones at once; rights, another agency, deletion |
-| `umrah-rooms.e2e-spec.ts` | Rooms of each hotel of a programme: who fits in, moves, the hotel's numbers, the copy from one hotel to the next, and what happens when a child needs a bed, someone withdraws or a hotel is removed |
+| `umrah-rooms.e2e-spec.ts` | Rooms of each hotel of a programme: who fits in, moves, the automatic proposal, the hotel's numbers, the copy from one hotel to the next, and what happens when a child needs a bed, someone withdraws or a hotel is removed |
 | `umrah-instalments.e2e-spec.ts` | Payment dates of an Umrah booking: proposed from the terms, settled oldest first, adjusted when the price or the departure changes, and who may go past the last day |
 | `pay-before.e2e-spec.ts` | The last day to pay a flight, hotel, visa or transport booking, who may go past the trip, and what is late or next in the debts list, for these and for Umrah |
 | `files.e2e-spec.ts` | Upload checks, who may read a file, attachment lifecycle, disk cleanup |

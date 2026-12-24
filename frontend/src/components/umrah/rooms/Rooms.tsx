@@ -1,21 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import { Copy, Plus, Trash2 } from "lucide-react";
+import { Copy, Plus, RotateCcw, Trash2, WandSparkles } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { Button } from "@/components/ui/button";
 import { useAgencySettings } from "@/lib/api/queries";
-import type { Pilgrim, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
+import type { Pilgrim, UmrahPackageDetail, UmrahRoom, UmrahStay } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
 import { isolated } from "@/lib/format";
 import { useRoomName } from "@/lib/i18n/use-room-name";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
-import { checkRoom, freeBeds, needsCheck, stayNames, type AgeRule } from "@/lib/umrah/rooms";
+import { checkRoom, freeBeds, needsCheck, roomsFor, sleepers, stayNames, type AgeRule } from "@/lib/umrah/rooms";
 import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { ConfirmDialog, type Confirmation } from "./ConfirmDialog";
+import { DropBar } from "./DropBar";
 import { MoveDialog } from "./MoveDialog";
+import type { Handling } from "./PersonRow";
 import { RoomCard, type ArrangedRoom } from "./RoomCard";
 import { useRooms } from "./use-rooms";
 import { WaitingList } from "./WaitingList";
@@ -72,6 +75,7 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
   const childAgeLimit = useAgencySettings().data?.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT;
   const [ticked, setTicked] = useState(NOBODY);
   const [moving, setMoving] = useState<readonly string[]>([]);
+  const [dragged, setDragged] = useState(NOBODY);
   const [asked, setAsked] = useState<Confirmation | null>(null);
   const [onlyToCheck, setOnlyToCheck] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -95,6 +99,10 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
   // Someone may have withdrawn since they were ticked.
   const chosen = pkg.pilgrims.filter((p) => ticked.has(p.id));
 
+  // Those the mouse is moving, and the rooms with a bed for each.
+  const movers = pkg.pilgrims.filter((p) => dragged.has(p.id));
+  const open = new Map(movers.length > 0 ? roomsFor(rooms, movers, rule).map(({ room, check }) => [room.id, check]) : []);
+
   const tick = (people: readonly Pilgrim[], on: boolean) => {
     const next = new Set(ticked);
     for (const { id } of people)
@@ -102,11 +110,40 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
       else next.delete(id);
     setTicked(next);
   };
-  const add = async (type: (typeof ROOM_TYPES)[number]) => {
-    setBusy(true);
-    await actions.add(type);
-    setBusy(false);
+  /** Those who moved are done; the others stay ticked. */
+  const untick = (ids: readonly string[]) => setTicked((old) => new Set([...old].filter((id) => !ids.includes(id))));
+  const hand: Handling = {
+    rule,
+    ticked,
+    onTick: tick,
+    onMove: (p) => setMoving([p.id]),
+    dragged,
+    // Someone ticked takes the others along.
+    onDrag: (p) => setDragged(p === null ? NOBODY : ticked.has(p.id) ? new Set(chosen.map(({ id }) => id)) : new Set([p.id])),
   };
+  const dropped = async (send: (ids: string[]) => Promise<boolean>) => {
+    const ids = movers.map((p) => p.id);
+    setDragged(NOBODY);
+    if (await send(ids)) untick(ids);
+  };
+  const takeOut = movers.some((p) => inside.has(p.id)) ? () => void dropped((ids) => actions.move(ids, null)) : null;
+
+  const whileBusy = async (request: Promise<boolean>) => {
+    setBusy(true);
+    const done = await request;
+    setBusy(false);
+    return done;
+  };
+  const propose = (again: boolean) =>
+    whileBusy(
+      actions.propose(again, (now: UmrahRoom[]) => {
+        const placed = now.reduce((sum, room) => sum + room.pilgrimIds.length, 0);
+        const count = again ? placed : placed - inside.size;
+        const left = pkg.pilgrims.length - placed;
+        if (count === 0) toast.warning(t("proposal.nobody"));
+        else toast.success(left === 0 ? t("allPlaced") : t("proposal.done", { count, left }));
+      }),
+    );
   const copyFrom = (from: UmrahStay) => {
     const source = names.get(from.id) ?? "";
     const run = () => actions.copyFrom(from.id, t("copied", { stay: source }));
@@ -132,15 +169,47 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("add")}>
-          <span className="text-sm text-muted-foreground">{t("add")}</span>
-          {ROOM_TYPES.map((type) => (
-            <Button key={type} variant="outline" size="sm" disabled={busy} onClick={() => void add(type)} className="max-md:h-11">
-              <Plus aria-hidden /> {labels(`roomType.${type}`)}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          {waiting.length > 0 && (
+            <Button disabled={busy} onClick={() => void propose(false)} className="max-md:h-11 max-md:w-full">
+              <WandSparkles aria-hidden /> {t("proposal.start")}
             </Button>
-          ))}
+          )}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("add")}>
+            <span className="text-sm text-muted-foreground">{t("add")}</span>
+            {ROOM_TYPES.map((type) => (
+              <Button
+                key={type}
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => void whileBusy(actions.add(type))}
+                className="max-md:h-11"
+              >
+                <Plus aria-hidden /> {labels(`roomType.${type}`)}
+              </Button>
+            ))}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {rooms.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                setAsked({
+                  title: t("proposal.title", { stay: name }),
+                  body: t("proposal.body", { count: rooms.length }),
+                  action: t("proposal.action"),
+                  run: () => propose(true),
+                })
+              }
+              className="max-md:h-11"
+            >
+              <RotateCcw aria-hidden /> {t("proposal.again")}
+            </Button>
+          )}
           {others.map((other) => (
             <Button key={other.id} variant="outline" size="sm" onClick={() => copyFrom(other)} className="max-md:h-11">
               <Copy aria-hidden /> {t("copyFrom", { stay: names.get(other.id) ?? "" })}
@@ -188,6 +257,7 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
               {t("toCheck", { count: toCheck.length })}
             </button>
           )}
+          <p className="hidden text-xs text-muted-foreground pointer-fine:block">{t("dragHint")}</p>
         </div>
       )}
 
@@ -196,10 +266,8 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
           <WaitingList
             waiting={waiting}
             bookings={pkg.bookings}
-            rule={rule}
-            ticked={ticked}
-            onTick={tick}
-            onMove={(p) => setMoving([p.id])}
+            hand={hand}
+            onDrop={takeOut}
             onSex={(p, gender) => void actions.setSex(p.customerId, gender)}
           />
         )}
@@ -212,23 +280,34 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
               waiting.length === 0 ? "lg:grid-cols-3" : "lg:grid-cols-1 xl:grid-cols-2",
             )}
           >
-            {shown.map((arranged) => (
-              <RoomCard
-                key={arranged.room.id}
-                {...arranged}
-                rule={rule}
-                actions={actions}
-                ticked={ticked}
-                onTick={(p) => tick([p], !ticked.has(p.id))}
-                onMove={(p) => setMoving([p.id])}
-                onRemove={() => remove(arranged)}
-              />
-            ))}
+            {shown.map((arranged) => {
+              const { id } = arranged.room;
+              const check = open.get(id);
+              const drop = check ? { check, run: () => void dropped((ids) => actions.move(ids, id)) } : "no";
+              return (
+                <RoomCard
+                  key={id}
+                  {...arranged}
+                  hand={hand}
+                  actions={actions}
+                  drop={movers.length > 0 ? drop : null}
+                  onRemove={() => remove(arranged)}
+                />
+              );
+            })}
           </ul>
         )}
       </div>
 
-      {chosen.length > 0 && (
+      {movers.length > 0 && (
+        <DropBar
+          count={movers.length}
+          beds={sleepers(movers)}
+          onNewRoom={(type) => void dropped((ids) => actions.add(type, ids))}
+          onTakeOut={takeOut}
+        />
+      )}
+      {movers.length === 0 && chosen.length > 0 && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-blue-100 bg-blue-50 px-4 py-3">
           <p role="status" className="text-sm font-bold text-blue-800">
             {t("chosen", { count: chosen.length })}
@@ -248,8 +327,7 @@ function HotelRooms({ pkg, stay, names }: { pkg: UmrahPackageDetail; stay: Umrah
         rule={rule}
         actions={actions}
         onMoved={() => {
-          // Those who moved are done; the others stay ticked.
-          setTicked(new Set([...ticked].filter((id) => !moving.includes(id))));
+          untick(moving);
           setMoving([]);
         }}
         onClose={() => setMoving([])}

@@ -1,6 +1,7 @@
 /**
- * Rooms by hotel (phase 2, piece 7, step A): each hotel of a programme has its
- * own rooms, and a pilgrim one place at most in each.
+ * Rooms by hotel (phase 2, piece 7): each hotel of a programme has its own
+ * rooms, and a pilgrim one place at most in each. What is proposed is tested
+ * in src/umrah/umrah-room-proposal.spec.ts.
  */
 import { Api, Session, startApi } from './support/api.js';
 
@@ -120,6 +121,72 @@ describe('the rooms of one hotel', () => {
     expect((await read(pkg)).rooms).toHaveLength(1);
     await api.patch(`/customers/${customers['الجد']}`, a.token, { gender: 'male' });
     expect((await add(madinah, 'quad', [ids['الجد']])).status).toBe(201);
+  });
+});
+
+describe('the proposal', () => {
+  const propose = (stay: string, token = a.token) => api.post(`/umrah/stays/${stay}/proposal`, token);
+
+  it('finds a room for those who have none, and moves nobody', async () => {
+    const { pkg, madinah, makkah, ids, customers } = await trip(
+      [['زوج', 'male', { roomType: 'double' }], ['زوجة', 'female', { roomType: 'double' }]],
+      [['أم الطفل', 'female'], ['ولد', 'male', { kind: 'child_bed', dateOfBirth: '2019-06-01' }], ['رضيعة', 'female', { kind: 'infant', dateOfBirth: '2026-06-01' }]],
+      [['صديقة', 'female']], [['شاب', 'male']], [['مجهول', null]],
+    );
+    // Staff began: one man in a quad, and the third place of the list is free.
+    const [men] = (await add(madinah, 'quad', [ids['شاب']])).json as Room[];
+    await change(madinah, men.id, { number: '7' });
+
+    const res = await propose(madinah);
+    expect(res.status).toBe(200);
+    expect(res.json).toMatchObject([
+      { id: men.id, position: 1, number: '7', roomType: 'quad' }, { position: 2, roomType: 'double', number: null }, { position: 3, roomType: 'quad' },
+    ]);
+    expect(inside(res.json)).toEqual([
+      [ids['شاب']], [ids['زوج'], ids['زوجة']].sort(), [ids['أم الطفل'], ids['ولد'], ids['رضيعة'], ids['صديقة']].sort(),
+    ]);
+    // Asked again, it changes nothing; the other hotel is untouched.
+    expect((await propose(madinah)).json).toEqual(res.json);
+    expect((await read(pkg)).rooms.every((r: Room) => r.stayId === madinah)).toBe(true);
+
+    // Once his sex is known he joins the other man.
+    await api.patch(`/customers/${customers['مجهول']}`, a.token, { gender: 'male' });
+    expect(inside((await propose(madinah)).json)[0]).toEqual([ids['شاب'], ids['مجهول']].sort());
+    expect((await propose(makkah, b.token)).status).toBe(404);
+  });
+
+  it('follows the child age of the agency', async () => {
+    const { madinah, ids } = await trip([['والدة', 'female'], ['ابن العاشرة', 'male', { kind: 'child_bed', dateOfBirth: '2017-01-01' }]], [['جار', 'male']]);
+    const settings = (childAgeLimit: number) => api.patch('/settings', a.token, { childAgeLimit });
+    expect((await settings(8)).status).toBe(200);
+    // Too old for his mother's room: he goes with the other man.
+    expect(inside((await propose(madinah)).json)).toEqual([[ids['ابن العاشرة'], ids['جار']].sort(), [ids['والدة']]]);
+    expect((await settings(12)).status).toBe(200);
+    await api.del(`/umrah/stays/${madinah}/rooms`, a.token);
+    expect(inside((await propose(madinah)).json)).toEqual([[ids['والدة'], ids['ابن العاشرة']].sort(), [ids['جار']]]);
+  });
+
+  it('starts a hotel again when asked to, and says so in the log', async () => {
+    const { madinah, ids } = await trip([['رجل أول', 'male']], [['رجل ثان', 'male']]);
+    const [first] = (await add(madinah, 'double', [ids['رجل أول']])).json as Room[];
+    await add(madinah, 'triple', [ids['رجل ثان']]);
+    const before = (await logs()).length;
+    // Both have a room, not the one they paid for: nobody is moved.
+    expect((await propose(madinah)).json).toHaveLength(2);
+
+    const again = await api.post(`/umrah/stays/${madinah}/proposal`, a.token, { again: true });
+    expect(again.json).toMatchObject([{ position: 1, roomType: 'quad' }]);
+    expect(again.json[0].id).not.toBe(first.id);
+    expect(inside(again.json)).toEqual([[ids['رجل أول'], ids['رجل ثان']].sort()]);
+    // Only what was removed is recorded.
+    await vi.waitFor(async () => expect((await logs()).slice(before)).toEqual(['حُذفت الغرف (2) وأُعيد التوزيع الآلي: المدينة المنورة - عمرة الغرف']));
+    expect((await api.post(`/umrah/stays/${madinah}/proposal`, a.token, { again: 'yes' })).status).toBe(400);
+  });
+
+  it('two colleagues asking at once do not make two rooms for one person', async () => {
+    const { pkg, madinah } = await trip([['مزدوج1', 'male'], ['مزدوج2', 'female']]);
+    await Promise.all([propose(madinah), propose(madinah), propose(madinah)]);
+    expect((await read(pkg)).rooms.map((r: Room) => r.pilgrimIds.length)).toEqual([1, 1]);
   });
 });
 

@@ -5,31 +5,30 @@ import type { Gender, Pilgrim, UmrahBooking } from "@/lib/api/types";
 import { GENDERS } from "@/lib/api/values";
 import { isolated } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
-import { lacksSex, type AgeRule } from "@/lib/umrah/rooms";
+import { lacksSex } from "@/lib/umrah/rooms";
 import { cn } from "cn";
-import { PersonRow } from "./PersonRow";
+import { PersonRow, type Handling } from "./PersonRow";
+import { useDrop } from "./use-drag";
 
 /** Those without a room in this hotel, by booking. Those whose sex is not on file come first: they cannot be placed. */
 export function WaitingList({
   waiting,
   bookings,
-  rule,
-  ticked,
-  onTick,
-  onMove,
+  hand,
+  onDrop,
   onSex,
 }: {
   waiting: readonly Pilgrim[];
   bookings: readonly UmrahBooking[];
-  rule: AgeRule;
-  ticked: ReadonlySet<string>;
-  /** Ticks these people, or takes their ticks off. */
-  onTick: (pilgrims: readonly Pilgrim[], on: boolean) => void;
-  onMove: (pilgrim: Pilgrim) => void;
+  hand: Handling;
+  /** Takes those the mouse moves out of their room; null when none of them has one. */
+  onDrop: (() => void) | null;
   onSex: (pilgrim: Pilgrim, gender: Gender) => void;
 }) {
   const t = useTranslations("umrah.rooms");
   const options = useOptions();
+  const { rule, ticked, onTick } = hand;
+  const { over, target } = useDrop(onDrop);
   const unknown = waiting.filter((p) => lacksSex(p, rule));
   const groups = bookings
     .map((booking) => ({ booking, people: waiting.filter((p) => p.bookingId === booking.id && !unknown.includes(p)) }))
@@ -38,8 +37,13 @@ export function WaitingList({
   return (
     // On a computer it stays beside the rooms, above the bar of those ticked.
     <section
+      {...target}
       aria-label={t("waiting", { count: waiting.length })}
-      className="space-y-4 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto"
+      className={cn(
+        "space-y-4 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto",
+        onDrop && "outline-2 outline-offset-2 outline-blue-400 outline-dashed",
+        over && "bg-blue-50 outline-solid",
+      )}
     >
       <h2 className="text-sm font-bold">{t("waiting", { count: waiting.length })}</h2>
       {unknown.length > 0 && (
@@ -82,14 +86,7 @@ export function WaitingList({
             )}
             <ul className={alone ? undefined : "ps-4"}>
               {people.map((p) => (
-                <PersonRow
-                  key={p.id}
-                  pilgrim={p}
-                  rule={rule}
-                  ticked={ticked.has(p.id)}
-                  onTick={() => onTick([p], !ticked.has(p.id))}
-                  onMove={() => onMove(p)}
-                />
+                <PersonRow key={p.id} pilgrim={p} hand={hand} />
               ))}
             </ul>
           </div>

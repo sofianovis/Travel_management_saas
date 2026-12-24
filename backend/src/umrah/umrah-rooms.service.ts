@@ -8,9 +8,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import type { STAY_CITIES } from './dto/umrah.dto.js';
 import type { AddRoomDto, ChangeRoomDto, MoveDto } from './dto/umrah-room.dto.js';
 import { agencyRules } from './umrah-agency.js';
+import { proposeRooms } from './umrah-room-proposal.js';
 import { freeBeds, isGrown, nextPosition } from './umrah-rooms.js';
 import { lockPackage } from './umrah-seats.js';
-import { ROOM_SELECT, roomView } from './umrah-view.js';
+import { PILGRIM_ORDER, ROOM_SELECT, roomView } from './umrah-view.js';
 
 type Tx = Prisma.TransactionClient;
 
@@ -89,6 +90,51 @@ export class UmrahRoomsService {
   }
 
   /**
+   * Finds a room for those who have none (umrah-room-proposal.ts), and moves
+   * nobody. Those it cannot place keep waiting: staff see them on the page.
+   * `again`: the hotel's rooms are removed first, and everyone is placed anew.
+   */
+  propose(stayId: string, again: boolean, user: AuthUser) {
+    return this.change(stayId, user.agencyId, async (tx, { pkg, stay }) => {
+      if (again) await tx.umrahRoom.deleteMany({ where: { stayId } });
+      const rooms = again ? [] : stay.rooms;
+      const pilgrims = await tx.pilgrim.findMany({
+        where: { packageId: pkg.id },
+        orderBy: PILGRIM_ORDER,
+        select: {
+          id: true, bookingId: true, kind: true, roomType: true, mahramId: true, mahramRelation: true,
+          customer: { select: { gender: true, dateOfBirth: true, familyId: true } },
+        },
+      });
+      const { childAgeLimit } = await agencyRules(tx, pkg.agencyId);
+      const proposed = proposeRooms(
+        pilgrims.map(({ customer, ...pilgrim }) => ({ ...pilgrim, ...customer })),
+        rooms.map(({ id, roomType, places }) => ({ id, roomType, pilgrimIds: places.map(({ pilgrimId }) => pilgrimId) })),
+        pkg,
+        childAgeLimit,
+      );
+      const taken = rooms.map((room) => room.position);
+      const added: Prisma.UmrahRoomCreateManyInput[] = [];
+      const places = proposed.flatMap(({ id, roomType, pilgrimIds }) => {
+        const roomId = id ?? randomUUID();
+        if (id === null) {
+          const position = nextPosition(taken);
+          taken.push(position);
+          added.push({ id: roomId, stayId, position, roomType });
+        }
+        return pilgrimIds.map((pilgrimId) => ({ stayId, roomId, pilgrimId }));
+      });
+      await tx.umrahRoom.createMany({ data: added });
+      await tx.umrahRoomPlace.createMany({ data: places });
+    }, (locked) => {
+      if (again) this.log(user, locked, (count, where) => say(
+        `حُذفت الغرف (${count}) وأُعيد التوزيع الآلي: ${where}`,
+        `chambres supprimées (${count}) puis proposées de nouveau : ${where}`,
+      ));
+    });
+  }
+
+  /**
    * The same rooms and people as in another hotel of the programme, in place
    * of those that were there. The numbers are the other hotel's: left out.
    */
@@ -145,7 +191,7 @@ export class UmrahRoomsService {
     // Read again: it may have been removed while waiting.
     const stay = await tx.umrahStay.findUnique({
       where: { id: stayId },
-      select: { id: true, city: true, rooms: { include: { places: { select: { pilgrimId: true, pilgrim: { select: { kind: true } } } } } } },
+      select: { id: true, city: true, rooms: { orderBy: { position: 'asc' }, include: { places: { select: { pilgrimId: true, pilgrim: { select: { kind: true } } } } } } },
     });
     if (!stay) throw missing();
     return { pkg, stay };
