@@ -1,13 +1,14 @@
 import { addMonths, dateOnly } from '../common/dates.js';
 import { money } from '../common/money.js';
-import { dueOf, planToStore, propose, scheduleOf, type Instalment, type InstalmentState, type Schedule, type StoredInstalment } from './umrah-instalments.js';
+import { dueOf, type ExpectedPayment } from '../common/payment-due.js';
+import { planToStore, propose, scheduleOf, type Instalment, type Schedule, type StoredInstalment } from './umrah-instalments.js';
 
 const BOOKED = '2027-01-05';
 const BALANCE = '2027-04-20';
 
 /** "2027-01-05 90000" lines, easier to read than objects. */
 const text = (lines: readonly Instalment[]) => lines.map(({ dueOn, amount }) => `${dueOn} ${amount}`);
-const paidText = (lines: readonly InstalmentState[]) => lines.map(({ dueOn, amount, paid }) => `${dueOn} ${paid}/${amount}`);
+const paidText = (lines: readonly ExpectedPayment[]) => lines.map(({ dueOn, amount, paid }) => `${dueOn} ${paid}/${amount}`);
 const line = (dueOn: string, amount: number) => ({ dueOn, amount: money(amount) });
 const stored = (dueOn: string, amount: number, withBalance = false): StoredInstalment => ({ dueOn: dateOnly(dueOn), amount: money(amount), withBalance });
 
@@ -106,14 +107,10 @@ describe('late, and next', () => {
     expect(due('2027-02-21')).toEqual(['2027-02-20 60000', '2027-03-20 70000']);
     expect(due('2027-05-01')).toEqual(['2027-02-20 200000', null]);
   });
-
-  it('is nothing once all is paid', () => {
-    expect(dueOf([], BOOKED)).toEqual({ late: null, next: null });
-  });
 });
 
 describe('a new plan', () => {
-  const current: InstalmentState[] = [
+  const current: ExpectedPayment[] = [
     { ...line(BOOKED, 90000), paid: money(90000) },
     { ...line('2027-02-20', 70000), paid: money(30000) },
     { ...line(BALANCE, 140000), paid: money(0) },

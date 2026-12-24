@@ -254,8 +254,6 @@ export default {
     places: "Nombre de pèlerins : {value}",
     paid: "Payé : {value}",
     due: "Reste à payer : {value}",
-    late: "Montant en retard : {amount} (prévu le {date})",
-    next: "Prochain paiement : {amount} au plus tard le {date}",
     bye: "Nous vous souhaitons une Omra acceptée !",
   },
   manifest: {

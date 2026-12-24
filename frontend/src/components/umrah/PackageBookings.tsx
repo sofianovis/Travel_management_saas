@@ -5,12 +5,13 @@ import { useState } from "react";
 import { CalendarClock, FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
+import { DueLines } from "@/components/payments/DueLines";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableHead } from "@/components/ui/table";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { businessToday, isolated, subtractMoney } from "@/lib/format";
+import { businessToday, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { missingDeposit } from "@/lib/umrah/terms";
 import { useBookingMessageUrl } from "./umrah-utils";
@@ -111,7 +112,7 @@ export function PackageBookings({
               <CardCell label={t("due")}>
                 {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
                 {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{money(b.remaining)}</p>}
-                <PaymentDates booking={b} />
+                <DueLines late={b.late} next={b.next} remaining={b.remaining} />
                 {b.remaining > 0 && (
                   <Button
                     variant="link"
@@ -176,19 +177,6 @@ export function PackageBookings({
         })}
       </CardTableBody>
     </CardTable>
-  );
-}
-
-/** What is late, and what comes next. */
-function PaymentDates({ booking: { late, next } }: { booking: UmrahBooking }) {
-  const t = useTranslations("umrahTerms.list");
-  const money = useMoney();
-  const wrap = "mt-1 max-w-44 text-xs whitespace-normal @max-3xl/table:max-w-none";
-  return (
-    <>
-      {late && <p className={`${wrap} font-medium text-red-600`}>{t("late", { amount: money(late.amount), date: isolated(late.since) })}</p>}
-      {next && <p className={`${wrap} text-gray-600`}>{t("next", { amount: money(next.amount), date: isolated(next.dueOn) })}</p>}
-    </>
   );
 }
 

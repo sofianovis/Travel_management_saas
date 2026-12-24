@@ -1,18 +1,27 @@
 import { z } from "zod";
 import type { Booking, BookingType } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
+import { isolated } from "../format";
 import { tr } from "../i18n/browser";
+import { payBeforeProblem, type PayDates } from "../payments/due";
 import { amountText, optionalDate, optionalPhone, optionalText, requiredText } from "./fields";
 
 /** Services with a return (or check-out) date. */
 export const hasReturnDate = (type: BookingType) => type === "flight" || type === "hotel";
 
-/**
- * The booking form; mirrors the API's CreateBookingDto. `paidAmount` and
- * `paymentMethod` are only sent for a new booking: later money goes through
- * the payment and cancel dialogs.
- */
-export const bookingSchema = z
+/** What the last day to pay is checked against. */
+export interface PayBeforeRules {
+  today: string;
+  /** Of the booking being edited; null for a new one. */
+  before: PayDates | null;
+  /** The 'payment.extend' right: a manager may accept a day after the trip. */
+  mayExtend: boolean;
+}
+
+/** Nothing is left to pay, so no date is asked for. */
+export const isFullyPaid = ({ amount, paidAmount }: { amount: string; paidAmount: string }) => Number(paidAmount) >= Number(amount);
+
+const fields = z
   .object({
     /** "" when the name is typed freely instead of picked from the customers. */
     customerId: z.string(),
@@ -30,6 +39,7 @@ export const bookingSchema = z
     amount: amountText(() => tr("bookings.form.amountName")),
     paidAmount: amountText(() => tr("bookings.form.paidName"), { optional: true }),
     paymentMethod: z.enum(PAYMENT_METHODS),
+    payBefore: optionalDate,
     passengers: optionalText(2000),
     attachmentFileId: z.string(),
     notes: optionalText(5000),
@@ -43,7 +53,20 @@ export const bookingSchema = z
     error: () => tr("bookings.form.paidTooMuch"),
   });
 
-export type BookingFormValues = z.input<typeof bookingSchema>;
+/**
+ * The booking form; mirrors the API's CreateBookingDto. `paidAmount` and
+ * `paymentMethod` are only sent for a new booking: later money goes through
+ * the payment and cancel dialogs.
+ */
+export const bookingSchema = ({ today, before, mayExtend }: PayBeforeRules) =>
+  fields.superRefine((values, context) => {
+    const problem = isFullyPaid(values) ? null : payBeforeProblem(values, before, today);
+    if (problem === null || (problem === "afterTrip" && mayExtend)) return;
+    const message = problem === "past" ? tr("bookings.form.payBeforePast") : tr("bookings.form.payBeforeRefused", { date: isolated(values.date) });
+    context.addIssue({ code: "custom", path: ["payBefore"], message });
+  });
+
+export type BookingFormValues = z.input<typeof fields>;
 
 export const emptyBooking: BookingFormValues = {
   customerId: "",
@@ -60,6 +83,7 @@ export const emptyBooking: BookingFormValues = {
   amount: "",
   paidAmount: "",
   paymentMethod: "Cash",
+  payBefore: "",
   passengers: "",
   attachmentFileId: "",
   notes: "",
@@ -83,6 +107,7 @@ export function toBookingFormValues(booking: Booking): BookingFormValues {
     amount: String(booking.amount),
     paidAmount: String(booking.paidAmount),
     paymentMethod: booking.paymentMethod ?? "Cash",
+    payBefore: booking.payBefore ?? "",
     passengers: booking.passengers ?? "",
     attachmentFileId: booking.attachmentFileId ?? "",
     notes: booking.notes ?? "",
@@ -92,12 +117,14 @@ export function toBookingFormValues(booking: Booking): BookingFormValues {
 /**
  * The request body: the API turns "" into null, and an empty status means
  * "unchanged". Without `withCost` (the 'booking.cost' right) the cost is
- * not sent, so the one stored stays as it is.
+ * not sent, so the one stored stays as it is. Nor is the last day to pay
+ * once all is paid: its field is hidden.
  */
-export function toBookingPayload(values: z.output<typeof bookingSchema>, editing: boolean, withCost = true) {
-  const { paidAmount, paymentMethod, cost, ...rest } = values;
+export function toBookingPayload(values: z.output<typeof fields>, editing: boolean, withCost = true) {
+  const { paidAmount, paymentMethod, cost, payBefore, ...rest } = values;
   return {
     ...rest,
+    ...(isFullyPaid(values) ? {} : { payBefore }),
     returnDate: hasReturnDate(values.type) ? values.returnDate : "",
     ...(withCost ? { cost: Number(cost) } : {}),
     amount: Number(values.amount),

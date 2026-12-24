@@ -23,6 +23,16 @@ export default {
   allDue: "Tout le reste",
   late: "Montant en retard : {amount}",
   next: "Paiement du {date} : {amount}",
+  lines: {
+    late: "En retard : {amount} depuis le <day>{date}</day>",
+    next: "Prochain paiement : {amount} le <day>{date}</day>",
+    lateWhole: "En retard depuis le <day>{date}</day>",
+    nextWhole: "À payer au plus tard le <day>{date}</day>",
+  },
+  message: {
+    late: "Montant en retard : {amount} (prévu le {date})",
+    next: "Prochain paiement : {amount} au plus tard le {date}",
+  },
   method: "Mode de paiement",
   refundMethod: "Mode de remboursement",
   chequeNote: "Numéro du chèque et banque",

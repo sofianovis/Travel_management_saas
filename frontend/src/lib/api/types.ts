@@ -376,7 +376,7 @@ export interface Page<T> {
 
 // --- Bookings -------------------------------------------------------------
 
-export interface Booking {
+export interface Booking extends DueSummary {
   id: string;
   /** Number shown to staff and customers, e.g. "B-2026-0001". */
   reference: string;
@@ -404,6 +404,8 @@ export interface Booking {
   notes: string | null;
   /** Method of the last payment or refund. */
   paymentMethod: PaymentMethod | null;
+  /** Last day to pay agreed with the customer; null: the travel date. */
+  payBefore: DateOnly | null;
   passengers: string | null;
   attachmentFileId: string | null;
   attachmentFile: StoredFileSummary | null;
@@ -533,8 +535,8 @@ export interface ProfitReport {
   result: number;
 }
 
-/** GET /finance/debts: a booking with money still due, general or Umrah. */
-export interface Debt {
+/** GET /finance/debts: a booking with money still due, general or Umrah. The most urgent come first. */
+export interface Debt extends DueSummary {
   kind: "booking" | "umrah";
   id: string;
   reference: string;
@@ -552,6 +554,8 @@ export interface Debt {
   /** The part of `paidAmount` the bank has not cleared yet. */
   pendingAmount: number;
   remaining: number;
+  /** What is left to pay on each day, oldest first; empty when nothing gives a date. */
+  dates: Array<{ dueOn: DateOnly; amount: number }>;
   paymentMethod: PaymentMethod | null;
 }
 

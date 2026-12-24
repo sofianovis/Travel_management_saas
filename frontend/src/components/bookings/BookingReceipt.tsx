@@ -24,7 +24,8 @@ function Receipt({ booking, settings, logo }: { booking: Booking; settings?: Age
   const labels = useTranslations("labels");
   const common = useTranslations("common");
   const money = useMoney();
-  const due = booking.status === "cancelled" ? 0 : remainingOf(booking);
+  const due = remainingOf(booking);
+  const lastDay = booking.late?.since ?? booking.next?.dueOn;
   return (
     <div style={{ padding: 40, color: "#1F2937", background: "white" }}>
       <div style={{ border: "2px dashed #DC2626", padding: 30, borderRadius: 15 }}>
@@ -60,6 +61,11 @@ function Receipt({ booking, settings, logo }: { booking: Booking; settings?: Age
           ) : (
             <Item label={labels(`bookingPaymentStatus.${booking.paymentStatus}`)}>
               {due > 0 ? t("due", { amount: money(due) }) : t("nothingDue")}
+              {lastDay && (
+                <div style={{ marginTop: 4, fontSize: 13 }}>
+                  {t.rich(booking.late ? "lateSince" : "dueBy", { date: lastDay, day: (date) => <bdi style={{ whiteSpace: "nowrap" }}>{date}</bdi> })}
+                </div>
+              )}
             </Item>
           )}
         </div>

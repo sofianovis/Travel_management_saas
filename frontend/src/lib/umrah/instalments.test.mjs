@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { addMonths } from "../format.ts";
-import { askedNow, isPastLastDay, openPayments, propose, readRows, toRows } from "./instalments.ts";
+import { isPastLastDay, openPayments, propose, readRows, toRows } from "./instalments.ts";
 
 // The same examples as the API's tests (backend: umrah-instalments.spec.ts).
 const proposal = (over = {}) =>
@@ -91,11 +91,4 @@ test("starts typing from what is left of each instalment", () => {
   ]);
   assert.deepEqual(toRows(open)[0], { dueOn: "2027-02-20", amount: "39999.5" });
   assert.deepEqual(toRows([]), [{ dueOn: "", amount: "" }]);
-});
-
-test("asks first for all that is late", () => {
-  const next = { dueOn: "2027-03-20", amount: 70000 };
-  assert.deepEqual(askedNow({ late: { amount: 40000, since: "2027-02-20" }, next }), { dueOn: "2027-02-20", amount: 40000, late: true });
-  assert.deepEqual(askedNow({ late: null, next }), { ...next, late: false });
-  assert.equal(askedNow({ late: null, next: null }), null);
 });

@@ -4,6 +4,7 @@ import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader,
 import { Ban, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
+import { DueLines } from "@/components/payments/DueLines";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -181,6 +182,7 @@ function BookingRow({
           <>
             <PaymentBadge status={b.paymentStatus} />
             {b.paymentStatus === "partial" && <p className="mt-1 text-xs font-bold text-red-700">{t("due", { amount: money(remaining) })}</p>}
+            <DueLines late={b.late} next={b.next} remaining={remaining} />
           </>
         )}
         {b.pendingAmount > 0 && <p className="mt-1 text-xs font-medium text-orange-700">{t("pending", { amount: money(b.pendingAmount) })}</p>}

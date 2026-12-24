@@ -69,9 +69,9 @@ describe('when booking', () => {
     expect(await booked(pkg, { paidAmount: 50000 })).toMatchObject({ next: { dueOn: TODAY, amount: 40000 }, late: null });
   });
 
-  it('has no dates when the programme gives none, and nothing to plan when all is paid', async () => {
+  it('has no plan when the programme gives no date, only the departure; and nothing to plan when all is paid', async () => {
     const without = await newPackage({ terms: { deposit: TERMS.deposit, steps: [] } });
-    expect(await booked(without)).toMatchObject({ instalments: [], late: null, next: null });
+    expect(await booked(without)).toMatchObject({ instalments: [], late: null, next: { dueOn: inDays(100), amount: 210000 } });
     expect(await booked(pkg, { paidAmount: 300000 })).toMatchObject({ remaining: 0, late: null, next: null });
   });
 

@@ -23,6 +23,7 @@ import { useMoney } from "@/lib/i18n/use-money";
 import { expiryNotices } from "@/lib/licence";
 import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
+import { DuePayments } from "./DuePayments";
 import { ExpiryNotices } from "./ExpiryNotices";
 import { debtsByCustomer, Panel, PanelStatus, PERIODS, periodFilter, type CustomerDebt } from "./dashboard-utils";
 import { MonthlyTarget } from "./MonthlyTarget";
@@ -123,6 +124,7 @@ export function DashboardView() {
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+        <DuePayments />
         <QuickTasks />
         <Departures packages={departures} isError={packages.isError} />
         <TopDebts debts={customerDebts} isError={debts.isError} />

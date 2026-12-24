@@ -65,13 +65,14 @@ export class FinanceController {
   }
 
   /**
-   * Bookings with money still due: everyone's, or one customer's (the payment
-   * form). The latter ignores an admin's branch filter, so no booking of
-   * theirs is missed when they pay.
+   * Bookings with money still due: everyone's, one customer's (the payment
+   * form) or a single one (a printed receipt). The last two ignore an admin's
+   * branch filter, so no booking is missed when a customer pays.
    */
   @Get('debts')
   debts(@Query() query: FinanceDebtsQueryDto, @CurrentUser() user: AuthUser) {
-    return this.reports.debts(readScope(user, query.customerId ? 'all' : query.branchId), query.customerId);
+    const { customerId, bookingId, branchId } = query;
+    return this.reports.debts(readScope(user, customerId || bookingId ? 'all' : branchId), { customerId, bookingId });
   }
 
   /** Money in and out between two days, by category: it shows what the agency earns. */

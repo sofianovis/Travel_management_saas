@@ -39,6 +39,15 @@ export default {
     empty: "لا توجد رحلات مبرمجة قريباً.",
     seats: "{booked, number} من {capacity, number} مقعد",
   },
+  due: {
+    title: "دفعات للمتابعة",
+    empty: "لا توجد دفعات متأخرة ولا منتظرة خلال 7 أيام.",
+    late: "متأخرة",
+    soon: "خلال 7 أيام",
+    bookings: "{count, plural, zero {لا حجوزات} one {حجز واحد} two {حجزان} few {# حجوزات} many {# حجزاً} other {# حجز}}",
+    since: "متأخر منذ {date}",
+    before: "آخر أجل {date}",
+  },
   topDebts: {
     title: "أبرز الديون المستحقة",
     empty: "لا توجد ديون مستحقة.",

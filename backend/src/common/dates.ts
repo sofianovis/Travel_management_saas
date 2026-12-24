@@ -16,6 +16,13 @@ export function dateOnly(value: string | null | undefined): Date | null | undefi
   return value == null ? value : new Date(`${value}T00:00:00.000Z`);
 }
 
+/** A DATE column as "YYYY-MM-DD"; null passes through. */
+export function dayOf(date: Date): string;
+export function dayOf(date: Date | null): string | null;
+export function dayOf(date: Date | null): string | null {
+  return date && date.toISOString().slice(0, 10);
+}
+
 /** True for a real calendar day in YYYY-MM-DD form (refuses 2026-02-31). */
 export function isCalendarDate(value: unknown): boolean {
   if (typeof value !== 'string' || !DATE_ONLY_PATTERN.test(value)) return false;

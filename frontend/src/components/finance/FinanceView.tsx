@@ -16,7 +16,7 @@ import { PAYMENT_METHODS, TRANSACTION_SORTS, TRANSACTION_STATUSES, TRANSACTION_T
 import { tr } from "@/lib/i18n/browser";
 import { DATE_ONLY_PATTERN } from "@/lib/forms/rules";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
-import { DebtsDialog } from "./DebtsDialog";
+import { DebtsDialog, debtFilter } from "./DebtsDialog";
 import { EditEntryDialog, SettleEntryDialog, VoidEntryDialog } from "./EntryDialogs";
 import { exportFinanceCsv } from "./finance-utils";
 import { FinanceFilters } from "./FinanceFilters";
@@ -71,13 +71,14 @@ type OpenDialog = { kind: "create" | "debts" | "shift" | "report" } | { kind: "e
 export function FinanceView() {
   const t = useTranslations("finance");
   const can = useCan();
-  const open = useSearchParams().get("open");
+  const search = useSearchParams();
+  const open = search.get("open");
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useFinancePage(params);
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
-  // The dashboard links here with a dialog already open (?open=debts, ?open=create).
+  // The dashboard links here with a dialog already open (?open=debts&due=late, ?open=create).
   const [dialog, setDialog] = useState<OpenDialog | null>(open === "debts" || open === "create" ? { kind: open } : null);
   const [printing, setPrinting] = useState<LedgerEntry | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -164,7 +165,7 @@ export function FinanceView() {
       </section>
 
       <TransactionFormDialog open={dialog?.kind === "create"} onClose={close} />
-      <DebtsDialog open={dialog?.kind === "debts"} onClose={close} />
+      <DebtsDialog open={dialog?.kind === "debts"} startWith={debtFilter(search.get("due"))} onClose={close} />
       <ShiftDialog open={dialog?.kind === "shift"} onClose={close} />
       <ReportDialog open={dialog?.kind === "report"} onClose={close} />
       <EditEntryDialog entry={entryFor("edit")} onClose={close} />

@@ -22,6 +22,8 @@ export default {
     paid: "Payé",
     remaining: "Reste à payer",
     due: "Reste à payer : {amount}",
+    dueBy: "Au plus tard le <day>{date}</day>",
+    lateSince: "En retard depuis le <day>{date}</day>",
     nothingDue: "Rien à payer",
     paidInWords: "Montant payé en lettres :",
     transfer: "Pour payer par virement bancaire : {bank}compte n° <rib>{number}</rib>, en indiquant le n° de réservation {reference}.",
@@ -44,6 +46,9 @@ export default {
     agencySign: "Cachet et signature de l’agence",
     printed: "Imprimé le {date}",
     inWords: "Montant en lettres :",
+    left: "Reste à payer sur la réservation {reference}, au {date} : {amount}",
+    leftOn: "Au plus tard le {date} : {amount}",
+    leftLate: "En retard depuis le {date} : {amount}",
   },
   shift: {
     title: "État de caisse",

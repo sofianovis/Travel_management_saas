@@ -26,7 +26,7 @@ import {
 import { agencyRules } from './umrah-agency.js';
 import { tick } from './umrah-documents.js';
 import { freeOnFlight } from './umrah-flights.js';
-import { planToStore, propose, type Instalment, type InstalmentState } from './umrah-instalments.js';
+import { planToStore, propose, type Instalment } from './umrah-instalments.js';
 import { lockPackage } from './umrah-seats.js';
 import {
   balanceDue,
@@ -40,7 +40,8 @@ import {
   type CancellationRules,
 } from './umrah-terms.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingPlan, bookingView, pilgrimView } from './umrah-view.js';
-import { businessDate, today } from '../common/dates.js';
+import { businessDate, dayOf, today } from '../common/dates.js';
+import { PAYMENT_DATES_ACTION, openPayments } from '../common/payment-due.js';
 import { say } from '../common/i18n/language.js';
 import { assertRight, can, type Right } from '../common/auth/rights.js';
 
@@ -51,8 +52,6 @@ const ADULT = 'adult';
 const INCOME_CATEGORY = 'umrah_sales';
 /** Activity log: the papers staff say they hold. */
 const PAPERS_ACTION = 'وثائق معتمر';
-/** Activity log: other payment dates or amounts. */
-const PLAN_ACTION = 'تعديل آجال الدفع';
 
 const LOCKED_BOOKING = {
   customer: { select: { name: true } },
@@ -62,11 +61,7 @@ const LOCKED_BOOKING = {
 } as const satisfies Prisma.UmrahBookingInclude;
 type LockedBooking = Prisma.UmrahBookingGetPayload<{ include: typeof LOCKED_BOOKING }>;
 type LockedPackage = Awaited<ReturnType<typeof lockPackage>>;
-const dayOf = (date: Date | null) => date && date.toISOString().slice(0, 10);
 const toInstalment = ({ dueOn, amount }: InstalmentsDto['instalments'][number]): Instalment => ({ dueOn, amount: money(amount) });
-/** What is left of each instalment that is not fully paid. */
-const openLines = (lines: readonly InstalmentState[]): Instalment[] =>
-  lines.filter(({ amount, paid }) => amount.gt(paid)).map(({ dueOn, amount, paid }) => ({ dueOn, amount: amount.minus(paid) }));
 
 /** What a customer file says about a traveller. */
 type Person = { name: string; dateOfBirth: Date | null };
@@ -267,17 +262,17 @@ export class UmrahBookingsService {
       const { remaining } = bookingTotals(existing);
       if (remaining.lte(0)) throw new ConflictException(say('لم يبق شيء للدفع في هذا الحجز', 'Il ne reste rien à payer sur cette réservation'));
       const { instalments: current, balanceDue: balance } = bookingPlan(existing, rules);
-      const open = openLines(current);
+      const open = openPayments(current);
       this.assertPlanAllowed(dto.instalments, { left: remaining, open, lastDay: balance ?? dayOf(existing.package.departure), actor });
       const lines = planToStore(current, dto.instalments.map(toInstalment), balance);
       await tx.umrahInstalment.deleteMany({ where: { bookingId: id } });
       await tx.umrahInstalment.createMany({ data: lines.map((line) => ({ ...line, bookingId: id })) });
       return { before: open, booking: await this.readBack(tx, id, rules) };
     });
-    this.log(actor, PLAN_ACTION, () => {
+    this.log(actor, PAYMENT_DATES_ACTION, () => {
       const plan = (lines: Instalment[]) =>
         lines.length === 0 ? '—' : lines.map(({ dueOn, amount }) => say(`${amount} د.ج في ${dueOn}`, `${amount} DA le ${dueOn}`)).join(say('، ', ', '));
-      const [from, to] = [plan(before), plan(openLines(booking.instalments))];
+      const [from, to] = [plan(before), plan(openPayments(booking.instalments))];
       return say(
         `${booking.reference} (${booking.customer.name}): من [${from}] إلى [${to}]`,
         `${booking.reference} (${booking.customer.name}) : de [${from}] à [${to}]`,

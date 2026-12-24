@@ -18,6 +18,7 @@ export const DATE_ONLY_FIELDS: ReadonlySet<string> = new Set([
   'date',
   'countedOn',
   'returnDate',
+  'payBefore',
   'departure',
   'arrival',
   'dateOfBirth',

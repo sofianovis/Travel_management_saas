@@ -1,8 +1,9 @@
 import { Prisma } from '@prisma/client';
-import { businessDate } from '../common/dates.js';
-import { ZERO } from '../common/money.js';
+import { businessDate, dayOf } from '../common/dates.js';
+import { ZERO, money } from '../common/money.js';
+import { dueOf, type ExpectedPayment } from '../common/payment-due.js';
 import { bookingTotals } from './umrah-rules.js';
-import { dueOf, scheduleOf } from './umrah-instalments.js';
+import { scheduleOf } from './umrah-instalments.js';
 import { balanceDue, bookingTerms, daysLeft, depositFor, withdrawalTerms, type CancellationRules } from './umrah-terms.js';
 
 /** What a manifest line and a contract show; personal details come from the pilgrim's own customer file. */
@@ -102,19 +103,23 @@ type PlannedBooking = Pick<BookingRow, 'terms' | 'paidAmount' | 'cancellationFee
   package: BookingRow['package'];
 };
 
-/** The terms a booking follows, its deposit, its last day to pay and its instalments (umrah-instalments.ts). */
+/**
+ * The terms a booking follows, its deposit, its last day to pay and its
+ * instalments (umrah-instalments.ts). `expected` is what to ask the customer
+ * for: the instalments, or everything before the departure when nothing gives
+ * a date (decided 2026-12-24).
+ */
 export function bookingPlan({ pilgrims, package: { departure, terms: programme }, ...booking }: PlannedBooking, rules: CancellationRules) {
   const terms = bookingTerms(booking.terms, programme, rules);
   const deposit = depositFor(terms, pilgrims.map((p) => p.price));
   const bookedOn = businessDate(booking.createdAt);
   const balance = balanceDue(terms, departure, bookedOn);
   const { total } = bookingTotals({ ...booking, pilgrims: [...pilgrims] });
-  return {
-    terms,
-    deposit,
-    balanceDue: balance,
-    instalments: scheduleOf({ stored: booking.instalments, total, paid: booking.paidAmount, deposit, bookedOn, balance }),
-  };
+  const instalments = scheduleOf({ stored: booking.instalments, total, paid: booking.paidAmount, deposit, bookedOn, balance });
+  const lastDay = dayOf(departure);
+  const expected: ExpectedPayment[] =
+    instalments.length > 0 || lastDay === null ? instalments : [{ dueOn: lastDay, amount: total, paid: money(booking.paidAmount) }];
+  return { terms, deposit, balanceDue: balance, instalments, expected };
 }
 
 /**
@@ -127,7 +132,7 @@ export function bookingPlan({ pilgrims, package: { departure, terms: programme }
  */
 export const bookingView = ({ ledgerEntries, ...row }: BookingRow, rules: CancellationRules) => {
   const { pilgrims, package: { departure }, ...booking } = row;
-  const plan = bookingPlan(row, rules);
+  const { expected, ...plan } = bookingPlan(row, rules);
   const today = businessDate();
   return {
     ...booking,
@@ -135,7 +140,7 @@ export const bookingView = ({ ledgerEntries, ...row }: BookingRow, rules: Cancel
     places: pilgrims.length,
     pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
     ...plan,
-    ...dueOf(plan.instalments, today),
+    ...dueOf(expected, today),
     withdrawal: withdrawalTerms({ ...booking, pilgrims }, plan.terms, daysLeft(departure, today)),
   };
 };

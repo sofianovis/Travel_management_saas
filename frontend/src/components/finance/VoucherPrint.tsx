@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { AmountInWords, Letterhead, useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
-import type { AgencySettings, LedgerEntry } from "@/lib/api/types";
-import { businessToday } from "@/lib/format";
+import { useBookingDebt } from "@/lib/api/queries";
+import type { AgencySettings, Debt, LedgerEntry } from "@/lib/api/types";
+import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
 import { partyOf } from "./finance-utils";
@@ -38,17 +39,44 @@ export function FinanceSheet({
   );
 }
 
-/** Prints a receipt (money in) or a payment voucher (money out), then calls `onDone`. */
+/**
+ * Prints a receipt (money in) or a payment voucher (money out), then calls
+ * `onDone`. The receipt of a booking also says what is left to pay, and when.
+ */
 export function VoucherPrint({ entry, onDone }: { entry: LedgerEntry; onDone: () => void }) {
   const { settings, logo, ready } = useLetterhead();
+  const received = entry.type === "income" && (entry.status === "confirmed" || entry.status === "pending");
+  const bookingId = received ? (entry.bookingId ?? entry.umrahBookingId) : null;
+  // The receipt is still worth printing when this fails.
+  const { data: debt, isPending } = useBookingDebt(bookingId);
   return (
-    <PrintSheet title={entry.reference} ready={ready} onDone={onDone}>
-      <Voucher entry={entry} settings={settings} logo={logo} />
+    <PrintSheet title={entry.reference} ready={ready && (bookingId === null || !isPending)} onDone={onDone}>
+      <Voucher entry={entry} debt={debt ?? null} settings={settings} logo={logo} />
     </PrintSheet>
   );
 }
 
-function Voucher({ entry, settings, logo }: { entry: LedgerEntry; settings?: AgencySettings; logo: string | null }) {
+/** What is still due on the booking today, and by when. */
+function LeftToPay({ debt }: { debt: Debt }) {
+  const t = useTranslations("print.voucher");
+  const money = useMoney();
+  return (
+    <div style={{ marginTop: 20, padding: 12, border: "1px solid #e5e7eb", borderRadius: 8, fontSize: 13, breakInside: "avoid" }}>
+      <b>{t("left", { reference: isolated(debt.reference), date: isolated(businessToday()), amount: money(debt.remaining) })}</b>
+      {debt.dates.length > 0 && (
+        <ul style={{ margin: "8px 0 0", paddingInlineStart: 20 }}>
+          {debt.dates.map(({ dueOn, amount }) => (
+            <li key={dueOn} style={{ marginTop: 2 }}>
+              {t(dueOn < businessToday() ? "leftLate" : "leftOn", { date: isolated(dueOn), amount: money(amount) })}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Voucher({ entry, debt, settings, logo }: { entry: LedgerEntry; debt: Debt | null; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("print.voucher");
   const notes = useNotes()(entry);
   const labels = useTranslations("labels");
@@ -83,6 +111,7 @@ function Voucher({ entry, settings, logo }: { entry: LedgerEntry; settings?: Age
       <div style={{ marginTop: 16 }}>
         <AmountInWords label={t("inWords")} amount={entry.amount} />
       </div>
+      {debt && <LeftToPay debt={debt} />}
       {entry.status === "pending" && (
         <p style={{ marginTop: 20, padding: 12, border: "1px solid #fdba74", borderRadius: 8, fontSize: 13 }}>{t("pending")}</p>
       )}

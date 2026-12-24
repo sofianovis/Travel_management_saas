@@ -1,5 +1,6 @@
 import { MoneyInput, money } from '../common/money.js';
-import { addDays } from '../common/dates.js';
+import { addDays, dayOf } from '../common/dates.js';
+import type { ExpectedPayment } from '../common/payment-due.js';
 import type { BOOKING_TYPES, DATE_FIELDS, PAYMENT_STATUSES, PERIODS } from './dto/booking.dto.js';
 import { later, type Text } from '../common/i18n/language.js';
 
@@ -31,6 +32,42 @@ export function paymentStatusOf(amount: MoneyInput, paidAmount: MoneyInput): Val
   const paid = money(paidAmount);
   if (paid.lte(0)) return 'unpaid';
   return paid.gte(amount) ? 'paid' : 'partial';
+}
+
+/** The days that decide when a booking must be paid, "YYYY-MM-DD". */
+export interface PayDates {
+  payBefore: string | null;
+  /** The travel date. */
+  date: string | null;
+}
+
+/** The last day to pay: the one agreed, or else the travel date (decided 2026-12-24). Null when neither is known. */
+export const lastDayToPay = ({ payBefore, date }: PayDates) => payBefore ?? date;
+
+/** What a booking still expects from the customer. A cancelled one expects nothing: what was kept on it is a fee. */
+export function expectedPayments(booking: {
+  status: string;
+  amount: MoneyInput;
+  paidAmount: MoneyInput;
+  payBefore: Date | null;
+  date: Date | null;
+}): ExpectedPayment[] {
+  const dueOn = lastDayToPay({ payBefore: dayOf(booking.payBefore), date: dayOf(booking.date) });
+  if (booking.status === 'cancelled' || dueOn === null) return [];
+  return [{ dueOn, amount: money(booking.amount), paid: money(booking.paidAmount) }];
+}
+
+/**
+ * What is wrong with a "pay before" date: already `past`, or `afterTrip`,
+ * which only a manager may accept. A date that was already so on the stored
+ * booking (`before`) can stay when something else changes.
+ */
+export function payBeforeProblem({ payBefore, date }: PayDates, before: PayDates | null, today: string): 'past' | 'afterTrip' | null {
+  if (payBefore === null) return null;
+  const kept = before?.payBefore === payBefore;
+  if (!kept && payBefore < today) return 'past';
+  const isAfter = (trip: string | null) => trip !== null && payBefore > trip;
+  return isAfter(date) && !(kept && isAfter(before.date)) ? 'afterTrip' : null;
 }
 
 /**

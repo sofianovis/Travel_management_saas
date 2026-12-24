@@ -70,7 +70,8 @@ export default {
     dialogTitle: "آجال دفع الحجز {reference}",
     paid: "المدفوع",
     left: "الباقي للدفع: {amount}",
-    none: "البرنامج لا يحدد أجلاً للباقي: يُسجل الحجز دون آجال دفع.",
+    none: "البرنامج لا يحدد أجلاً للباقي: يُدفع كاملاً قبل نهاية يوم الذهاب ({date}).",
+    noDeparture: "البرنامج لا يحدد أجلاً للباقي ولا تاريخاً للذهاب: يُسجل الحجز دون آجال دفع.",
     today: "اليوم",
     set: "تحديد آجال",
     change: "تعديل الآجال",
@@ -100,8 +101,6 @@ export default {
   list: {
     refundDue: "يجب إرجاع {amount} للعميل",
     missing: "العربون ناقص: {amount} من {deposit}",
-    next: "الدفعة القادمة: {amount} في {date}",
-    late: "متأخر: {amount} منذ {date}",
     dates: "آجال الدفع",
     datesLabel: "آجال دفع الحجز {reference}",
   },

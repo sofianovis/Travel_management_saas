@@ -1,11 +1,11 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ActivityService, type LogDetails } from '../activity/activity.service.js';
 import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
-import { assertRight } from '../common/auth/rights.js';
+import { assertRight, can } from '../common/auth/rights.js';
 import {
   BookingPaymentDto,
   CancelBookingDto,
@@ -13,12 +13,23 @@ import {
   ListBookingsQueryDto,
   UpdateBookingDto,
 } from './dto/booking.dto.js';
-import { bookingTypeName, paymentStatusOf, periodRange, salesCategory, isDiscount } from './booking-rules.js';
+import {
+  bookingTypeName,
+  expectedPayments,
+  isDiscount,
+  lastDayToPay,
+  payBeforeProblem,
+  paymentStatusOf,
+  periodRange,
+  salesCategory,
+  type PayDates,
+} from './booking-rules.js';
 import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
 import { describeChanges, moneyChange } from '../common/changes.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { addDays, businessDate, businessDayStart, dateOnly, endsBeforeStart } from '../common/dates.js';
+import { addDays, businessDate, businessDayStart, dateOnly, dayOf, endsBeforeStart } from '../common/dates.js';
+import { PAYMENT_DATES_ACTION, dueOf } from '../common/payment-due.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { nextReference } from '../common/references.js';
 import { later, say } from '../common/i18n/language.js';
@@ -35,11 +46,14 @@ const BOOKING_DETAILS = {
  * - `pendingAmount`: the part of `paidAmount` the bank has not cleared yet.
  * - `everPaid`: money was recorded on it, even if all of it was refunded
  *   since. Such a booking is cancelled, never deleted.
+ * - `late` and `next`: what is still owed, once its last day to pay is past,
+ *   or before.
  */
 const bookingView = ({ ledgerEntries, _count, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
   ...booking,
   pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
   everPaid: _count.ledgerEntries > 0 || booking.paidAmount.gt(0),
+  ...dueOf(expectedPayments(booking), businessDate()),
 });
 
 /** The light fields the dashboard and the navbar search need. */
@@ -63,6 +77,8 @@ const DEFAULT_METHOD = 'Cash';
 
 type StoredBooking = Prisma.GeneralBookingGetPayload<object>;
 
+const payDatesOf = ({ payBefore, date }: Pick<StoredBooking, 'payBefore' | 'date'>): PayDates => ({ payBefore: dayOf(payBefore), date: dayOf(date) });
+
 @Injectable()
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
@@ -83,6 +99,8 @@ export class BookingsService {
     const paidAmount = dto.paidAmount ?? 0;
     this.assertPaidWithinPrice(amount, paidAmount);
     this.assertDatesInOrder(dateOnly(dto.date), dateOnly(dto.returnDate));
+    const payDates = { payBefore: dto.payBefore ?? null, date: dto.date ?? null };
+    const extended = this.assertPayBefore(user, payDates, null);
     const attachment = await this.filesService.prepareLink(agencyId, 'booking_attachment', dto.attachmentFileId, null);
 
     // Booking, its number and its payment are written together, or not at all.
@@ -109,7 +127,13 @@ export class BookingsService {
     });
 
     this.logActivity(userId, agencyId, branchId, 'حجز جديد', () =>
-      say(`تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`, `Réservation ${booking.reference} pour ${booking.customerName}`),
+      [
+        say(`تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`, `Réservation ${booking.reference} pour ${booking.customerName}`),
+        extended && say(
+          `أجل الدفع ${payDates.payBefore} بعد تاريخ السفر ${payDates.date}`,
+          `Paiement accordé jusqu’au ${payDates.payBefore}, après le voyage du ${payDates.date}`,
+        ),
+      ].filter(Boolean).join('. '),
     );
     return booking;
   }
@@ -173,8 +197,8 @@ export class BookingsService {
   /**
    * Edits the booking itself. Money already received is not touched, but a
    * new price can change the payment status. A cancelled booking is reopened
-   * by setting its status back to confirmed or pending. A new price or cost is
-   * recorded in the activity log with the old one.
+   * by setting its status back to confirmed or pending. A new price, cost or
+   * last day to pay is recorded in the activity log with the old one.
    */
   async update(id: string, dto: UpdateBookingDto, scope: ReadScope, user: AuthUser) {
     const found = await this.findInScope(this.prisma, id, scope);
@@ -195,6 +219,12 @@ export class BookingsService {
         dto.date === undefined ? existing.date : dateOnly(dto.date),
         dto.returnDate === undefined ? existing.returnDate : dateOnly(dto.returnDate),
       );
+      // Once all is paid, the date no longer matters.
+      if (money(amount).gt(existing.paidAmount)) {
+        const stored = payDatesOf(existing);
+        const { payBefore = stored.payBefore, date = stored.date } = dto;
+        this.assertPayBefore(user, { payBefore, date }, stored);
+      }
       const updated = await tx.generalBooking.update({
         where: { id },
         data: {
@@ -212,6 +242,14 @@ export class BookingsService {
       moneyChange(later('التكلفة', 'coût'), before.cost, booking.cost),
     ]);
     if (changes) this.logActivity(user.userId, user.agencyId, booking.branchId, 'تعديل سعر حجز', changes);
+    const [oldDates, newDates] = [payDatesOf(before), payDatesOf(booking)];
+    if (oldDates.payBefore !== newDates.payBefore) {
+      const [from, to] = [lastDayToPay(oldDates) ?? '—', lastDayToPay(newDates) ?? '—'];
+      this.logActivity(user.userId, user.agencyId, booking.branchId, PAYMENT_DATES_ACTION, () => say(
+        `${booking.reference} (${booking.customerName}): آخر أجل للدفع ${to} (كان ${from})`,
+        `${booking.reference} (${booking.customerName}) : à payer avant le ${to} (c’était ${from})`,
+      ));
+    }
     await this.filesService.discard([attachment.replaced]);
     return bookingView(booking);
   }
@@ -469,6 +507,23 @@ export class BookingsService {
     ));
   }
 
+  /**
+   * The last day to pay is a day to come, and no later than the trip unless a
+   * manager accepts it (decided 2026-12-24). Returns whether one just did.
+   */
+  private assertPayBefore(user: AuthUser, dates: PayDates, before: PayDates | null): boolean {
+    const problem = payBeforeProblem(dates, before, businessDate());
+    if (problem === 'past') throw new BadRequestException(say(
+      'آخر أجل للدفع لا يمكن أن يكون في الماضي',
+      'La date limite de paiement ne peut pas être passée',
+    ));
+    if (problem === 'afterTrip' && !can(user, 'payment.extend')) throw new ForbiddenException(say(
+      `آخر أجل للدفع هو تاريخ السفر (${dates.date}). يمكن لمدير منح أجل بعده.`,
+      `Le paiement est attendu au plus tard le jour du voyage (${dates.date}). Un responsable peut accorder un délai plus long.`,
+    ));
+    return problem === 'afterTrip';
+  }
+
   private async assertCustomerInAgency(customerId: string, agencyId: string) {
     const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { id: true } });
     // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
@@ -492,6 +547,7 @@ export class BookingsService {
       status: dto.status,
       amount: dto.amount,
       cost: dto.cost,
+      payBefore: dateOnly(dto.payBefore),
       passengers: dto.passengers,
       notes: dto.notes,
     } satisfies Prisma.GeneralBookingUncheckedUpdateInput;

@@ -41,6 +41,15 @@ export default {
     empty: "Aucun départ programmé prochainement.",
     seats: "{booked, number} places sur {capacity, number}",
   },
+  due: {
+    title: "Paiements à suivre",
+    empty: "Aucun paiement en retard ni attendu dans les 7 jours.",
+    late: "En retard",
+    soon: "Dans les 7 jours",
+    bookings: "{count, plural, one {# réservation} other {# réservations}}",
+    since: "En retard depuis le {date}",
+    before: "Au plus tard le {date}",
+  },
   topDebts: {
     title: "Principaux impayés",
     empty: "Aucun impayé.",

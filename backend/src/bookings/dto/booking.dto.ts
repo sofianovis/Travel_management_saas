@@ -73,6 +73,9 @@ export class CreateBookingDto {
   @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;
   @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
 
+  /** Last day to pay what is left; empty: the travel date. Later than the trip needs 'payment.extend'. */
+  @OptionalDate() payBefore?: string | null;
+
   @OptionalText(2000) passengers?: string | null;
   /** Uploaded first via POST /files (purpose booking_attachment); "" or null removes it. */
   @OptionalId(later('المرفق غير صالح', 'Pièce jointe non valide')) attachmentFileId?: string | null;

@@ -314,6 +314,14 @@ export const useDebts = (customerId?: string, enabled = true) =>
     enabled,
   });
 
+/** What is still due on one booking, general or Umrah; null once it is paid. */
+export const useBookingDebt = (bookingId: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "debt", bookingId],
+    queryFn: async () => (await api.get<Debt[]>("/finance/debts", { query: { bookingId: bookingId ?? undefined } }))[0] ?? null,
+    enabled: bookingId !== null,
+  });
+
 /** Filters of the Umrah packages table; they also live in the page URL. "" means "all". */
 export interface PackageListParams {
   page: number;

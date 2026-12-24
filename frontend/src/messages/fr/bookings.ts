@@ -136,6 +136,12 @@ export default {
     paid: "Montant payé maintenant (facultatif)",
     paidName: "Montant payé",
     fullAmount: "Totalité",
+    payBefore: "Reste à payer au plus tard le",
+    payBeforeHelp: "Si vous laissez ce champ vide, la date limite est le {date}.",
+    payBeforeNone: "Sans cette date ni date de voyage, la réservation n’apparaîtra jamais en retard.",
+    payBeforeExtended: "Après le voyage : le journal d’activité en garde la trace.",
+    payBeforePast: "Cette date est passée",
+    payBeforeRefused: "C’est après la date du voyage ({date}). Un responsable peut accorder un délai plus long.",
     notes: "Remarques (facultatif)",
     notesHint: "Demandes particulières…",
     submit: "Enregistrer la réservation",
@@ -154,6 +160,7 @@ export default {
     destination: "Destination : {value}",
     date: "Date de voyage : {value}",
     pnr: "Code de réservation (PNR) : {value}",
+    due: "Reste à payer : {amount}",
     bye: "Nous vous souhaitons un excellent voyage !",
   },
   csv: {
@@ -164,6 +171,7 @@ export default {
     price: "Prix",
     paid: "Payé",
     due: "Reste à payer",
+    payBefore: "Date limite de paiement",
     payment: "État du paiement",
   },
 } satisfies Translation<typeof ar>;

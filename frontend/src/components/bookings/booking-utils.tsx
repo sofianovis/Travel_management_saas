@@ -1,11 +1,13 @@
 import { Building2, Car, FileText, Plane, type LucideIcon } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { useDueMessage } from "@/components/payments/use-due-message";
 import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingPaymentStatus, BookingStatus, BookingType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
 import { businessToday, daysUntil, subtractMoney, whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
+import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
 
 /** What a change to a booking touches: bookings, the ledger and shifts, and customers' payment history. */
@@ -57,13 +59,16 @@ export function PaymentBadge({ status }: { status: BookingPaymentStatus }) {
 }
 
 /**
- * Writes the WhatsApp reminder with a booking's details, in the language of
- * the page; null without a phone number.
+ * Writes the WhatsApp reminder with a booking's details and what is left to
+ * pay, in the language of the page; null without a phone number.
  */
 export function useReminderUrl(): (booking: Booking) => string | null {
   const t = useTranslations("bookings.reminder");
   const labels = useTranslations("labels");
+  const dueLines = useDueMessage();
+  const money = useMoney();
   return (booking) => {
+    const due = remainingOf(booking);
     const lines = [
       t("hello", { name: booking.customerName }),
       t("intro"),
@@ -72,6 +77,8 @@ export function useReminderUrl(): (booking: Booking) => string | null {
       booking.destination && t("destination", { value: booking.destination }),
       booking.date && t("date", { value: booking.date }),
       booking.pnr && t("pnr", { value: booking.pnr }),
+      due > 0 ? t("due", { amount: money(due) }) : null,
+      ...dueLines(booking),
       "",
       t("bye"),
     ];
@@ -94,6 +101,7 @@ const csvColumns = (): CsvColumn<Booking>[] => [
   [tr("bookings.csv.price"), (b) => b.amount],
   [tr("bookings.csv.paid"), (b) => b.paidAmount],
   [tr("bookings.csv.due"), (b) => remainingOf(b)],
+  [tr("bookings.csv.payBefore"), (b) => b.late?.since ?? b.next?.dueOn ?? null],
   [tr("bookings.csv.payment"), (b) => tr(`labels.bookingPaymentStatus.${b.paymentStatus}`)],
   [tr("bookings.table.status"), (b) => tr(`labels.bookingStatus.${b.status}`)],
   [tr("bookings.table.agent"), (b) => b.createdBy?.name ?? null],

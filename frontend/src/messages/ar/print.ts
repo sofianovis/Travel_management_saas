@@ -19,6 +19,8 @@ export default {
     paid: "المدفوع",
     remaining: "المتبقي",
     due: "المتبقي: {amount}",
+    dueBy: "آخر أجل للدفع: <day>{date}</day>",
+    lateSince: "متأخر منذ <day>{date}</day>",
     nothingDue: "لا شيء متبقٍ",
     paidInWords: "المبلغ المدفوع بالحروف:",
     transfer: "للدفع بتحويل بنكي: {bank}رقم الحساب <rib>{number}</rib>، مع ذكر رقم الحجز {reference}.",
@@ -41,6 +43,9 @@ export default {
     agencySign: "ختم وتوقيع الوكالة",
     printed: "طُبع بتاريخ {date}",
     inWords: "المبلغ بالحروف:",
+    left: "المتبقي على الحجز {reference} إلى غاية {date}: {amount}",
+    leftOn: "قبل نهاية {date}: {amount}",
+    leftLate: "متأخر منذ {date}: {amount}",
   },
   shift: {
     title: "كشف الوردية",

@@ -1,5 +1,6 @@
 import { addDays, addMonths, dateOnly } from '../common/dates.js';
 import { Money, MoneyInput, ZERO, money } from '../common/money.js';
+import type { ExpectedPayment } from '../common/payment-due.js';
 
 /**
  * The payment dates of an Umrah booking (phase 2, piece 6, decided
@@ -25,15 +26,7 @@ const FIRST_GAP_DAYS = 7;
 /** Proposed amounts are whole thousands of dinars; the last one takes the rest. */
 const ROUND_TO = 1000;
 
-export interface Instalment {
-  dueOn: string;
-  amount: Money;
-}
-
-/** An instalment with the part of it that is paid. */
-export interface InstalmentState extends Instalment {
-  paid: Money;
-}
+export type Instalment = Pick<ExpectedPayment, 'dueOn' | 'amount'>;
 
 /** As the database keeps it. `withBalance`: due on the programme's balance date, whenever that is. */
 export interface StoredInstalment {
@@ -44,7 +37,6 @@ export interface StoredInstalment {
 
 const least = (a: Money, b: Money) => (a.lt(b) ? a : b);
 const most = (a: Money, b: Money) => (a.gt(b) ? a : b);
-const sumOf = (lines: ReadonlyArray<{ amount: Money }>) => lines.reduce<Money>((sum, line) => sum.plus(line.amount), ZERO);
 
 /** In order, one line a day, without empty ones. */
 function tidy(lines: readonly Instalment[]): Instalment[] {
@@ -97,7 +89,7 @@ export function propose({ left, now, count, from, until }: { left: MoneyInput; n
  * paid keeps its place before them. Its dates never come after the new ones,
  * or the money would settle the wrong line.
  */
-export function planToStore(current: readonly InstalmentState[], plan: readonly Instalment[], balance: string | null): StoredInstalment[] {
+export function planToStore(current: readonly ExpectedPayment[], plan: readonly Instalment[], balance: string | null): StoredInstalment[] {
   const next = tidy(plan);
   const first = next[0]?.dueOn;
   const settled = current.map(({ dueOn, paid }) => ({ dueOn: first !== undefined && first < dueOn ? first : dueOn, amount: paid }));
@@ -143,7 +135,7 @@ export interface Schedule {
 }
 
 /** The instalments of a booking today, oldest first. Empty when nothing gives a date. */
-export function scheduleOf({ stored, total, paid, deposit, bookedOn, balance }: Schedule): InstalmentState[] {
+export function scheduleOf({ stored, total, paid, deposit, bookedOn, balance }: Schedule): ExpectedPayment[] {
   const agreed = stored.length > 0
     ? onTheirDates(stored, balance)
     : propose({ left: total, now: deposit, count: 1, from: bookedOn, until: balance });
@@ -153,14 +145,4 @@ export function scheduleOf({ stored, total, paid, deposit, bookedOn, balance }: 
     left = left.minus(settled);
     return { ...line, paid: settled };
   });
-}
-
-/** What should have been paid already and since when, and what comes next. An instalment is late from the day after its date. */
-export function dueOf(lines: readonly InstalmentState[], today: string) {
-  const open = lines.map(({ dueOn, amount, paid }) => ({ dueOn, amount: amount.minus(paid) })).filter((line) => line.amount.gt(0));
-  const late = open.filter((line) => line.dueOn < today);
-  return {
-    late: late.length > 0 ? { amount: sumOf(late), since: late[0].dueOn } : null,
-    next: open.find((line) => line.dueOn >= today) ?? null,
-  };
 }

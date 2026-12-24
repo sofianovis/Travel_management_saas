@@ -1,4 +1,5 @@
 import { useTranslations } from "use-intl";
+import { useDueMessage } from "@/components/payments/use-due-message";
 import { MONEY_KEYS, queryKeys } from "@/lib/api/queries";
 import type { PackageStatus, FollowUpStep, Pilgrim, StepState, UmrahBooking, UmrahPackage, UmrahPackageDetail } from "@/lib/api/types";
 import { downloadCsv, recordExport, type CsvColumn } from "@/lib/csv";
@@ -52,6 +53,7 @@ export function roomsOf(pilgrims: Pilgrim[]) {
  */
 export function useBookingMessageUrl(): (booking: UmrahBooking, pkg: UmrahPackage) => string | null {
   const t = useTranslations("umrah.message");
+  const dueLines = useDueMessage();
   const money = useMoney();
   return (booking, pkg) => {
     const lines = [
@@ -62,8 +64,7 @@ export function useBookingMessageUrl(): (booking: UmrahBooking, pkg: UmrahPackag
       t("places", { value: String(booking.places) }),
       t("paid", { value: money(booking.paidAmount) }),
       booking.remaining > 0 && t("due", { value: money(booking.remaining) }),
-      booking.late && t("late", { amount: money(booking.late.amount), date: booking.late.since }),
-      booking.next && t("next", { amount: money(booking.next.amount), date: booking.next.dueOn }),
+      ...dueLines(booking),
       "",
       t("bye"),
     ];

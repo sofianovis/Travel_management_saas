@@ -149,10 +149,15 @@ export class FinanceOverviewQueryDto extends FinanceStatsQueryDto {
   @OptionalRequiredChoice(OVERVIEW_PERIODS) period?: OverviewPeriod;
 }
 
-/** `GET /finance/debts`: everyone's, or one customer's. */
+/** `GET /finance/debts`: everyone's, one customer's, or what is left on one booking (general or Umrah). */
 export class FinanceDebtsQueryDto extends FinanceStatsQueryDto {
   @IsOptional()
   @TrimToUndefined()
   @IsUUID('all', { message: later('العميل غير صالح', 'Client non valide') })
   customerId?: string;
+
+  @IsOptional()
+  @TrimToUndefined()
+  @IsUUID('all', { message: later('الحجز غير صالح', 'Réservation non valide') })
+  bookingId?: string;
 }

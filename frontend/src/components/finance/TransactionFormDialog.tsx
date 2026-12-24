@@ -8,6 +8,7 @@ import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
+import { DueLines } from "@/components/payments/DueLines";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError } from "@/components/ui/field";
@@ -258,7 +259,7 @@ function DebtChoice({ control, debts, onChoose }: { control: Control<Transaction
       control={control}
       name="target"
       render={({ field, fieldState }) => {
-        const option = (value: string, label: string, hint?: string, due?: number) => (
+        const option = (value: string, label: string, hint?: string, debt?: Debt) => (
           <label
             key={value}
             className={cn(
@@ -280,20 +281,16 @@ function DebtChoice({ control, debts, onChoose }: { control: Control<Transaction
             <span className="min-w-0 flex-1">
               <span className="font-bold">{label}</span>
               {hint && <span className="block truncate text-xs text-muted-foreground">{hint}</span>}
+              {debt && <DueLines late={debt.late} next={debt.next} remaining={debt.remaining} className="max-w-none" />}
             </span>
-            {due !== undefined && <span className="shrink-0 font-bold text-red-600">{money(due)}</span>}
+            {debt && <span className="shrink-0 font-bold text-red-600">{money(debt.remaining)}</span>}
           </label>
         );
         return (
           <fieldset className="space-y-2">
             <legend className="mb-2 text-sm font-medium">{t("target")}</legend>
             {debts.map((d) =>
-              option(
-                d.id,
-                `${d.bookingType ? labels(`bookingType.${d.bookingType}`) : finance("umrah")} ${d.reference}`,
-                d.title ?? undefined,
-                d.remaining,
-              ),
+              option(d.id, `${d.bookingType ? labels(`bookingType.${d.bookingType}`) : finance("umrah")} ${d.reference}`, d.title ?? undefined, d),
             )}
             {option(OTHER, t("other"), t("otherHint"))}
             <FieldError errors={[fieldState.error]} />

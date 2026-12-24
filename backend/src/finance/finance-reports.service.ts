@@ -4,7 +4,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { ZERO } from '../common/money.js';
 import { addDays, businessDate, dateOnly } from '../common/dates.js';
+import { byUrgency, dueOf, openPayments, type ExpectedPayment } from '../common/payment-due.js';
+import { expectedPayments } from '../bookings/booking-rules.js';
+import { agencyRules } from '../umrah/umrah-agency.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
+import { bookingPlan } from '../umrah/umrah-view.js';
 import type { FinanceReportQueryDto } from './dto/finance.dto.js';
 import { assertPeriod, balancesOf, COUNTED, periodStart, REFUND_CATEGORY, totalsOf, type OverviewPeriod } from './finance-rules.js';
 
@@ -115,14 +119,17 @@ export class FinanceReportsService {
   }
 
   /**
-   * Every booking with money still due, largest first: general bookings the
-   * caller may see, and Umrah bookings (shared by the agency's branches).
-   * A cheque not cleared yet counts as paid until it bounces.
+   * Every booking with money still due, the most urgent first (byUrgency):
+   * general bookings the caller may see, and Umrah bookings (shared by the
+   * agency's branches). `dates` is what is left to pay on each day, summed up
+   * in `late` and `next`. A cheque not cleared yet counts as paid until it
+   * bounces.
    */
-  async debts(scope: ReadScope, customerId?: string) {
-    const [bookings, umrah] = await Promise.all([
+  async debts(scope: ReadScope, { customerId, bookingId: id }: { customerId?: string; bookingId?: string } = {}) {
+    const [rules, bookings, umrah] = await Promise.all([
+      agencyRules(this.prisma, scope.agencyId),
       this.prisma.generalBooking.findMany({
-        where: { ...scopeWhere(scope), customerId, status: { not: 'cancelled' }, paymentStatus: { not: 'paid' } },
+        where: { ...scopeWhere(scope), id, customerId, status: { not: 'cancelled' }, paymentStatus: { not: 'paid' } },
         select: {
           id: true,
           reference: true,
@@ -133,6 +140,8 @@ export class FinanceReportsService {
           type: true,
           destination: true,
           date: true,
+          payBefore: true,
+          status: true,
           amount: true,
           paidAmount: true,
           paymentMethod: true,
@@ -140,7 +149,7 @@ export class FinanceReportsService {
         },
       }),
       this.prisma.umrahBooking.findMany({
-        where: { agencyId: scope.agencyId, customerId },
+        where: { agencyId: scope.agencyId, id, customerId },
         select: {
           id: true,
           reference: true,
@@ -148,15 +157,20 @@ export class FinanceReportsService {
           paidAmount: true,
           cancellationFees: true,
           paymentMethod: true,
+          createdAt: true,
+          terms: true,
           customer: { select: { name: true, phone: true } },
-          package: { select: { id: true, name: true, departure: true } },
+          package: { select: { id: true, name: true, departure: true, terms: true } },
           pilgrims: { select: { price: true } },
+          instalments: { select: { dueOn: true, amount: true, withBalance: true } },
           ledgerEntries: PENDING_ENTRIES,
         },
       }),
     ]);
+    const today = businessDate();
+    const byDate = (expected: ExpectedPayment[]) => ({ dates: openPayments(expected), ...dueOf(expected, today) });
     return [
-      ...bookings.map(({ amount, type, destination, customer, ledgerEntries, ...b }) => ({
+      ...bookings.map(({ amount, type, destination, customer, ledgerEntries, status, payBefore, ...b }) => ({
         ...b,
         // The booking's own contact number first, then the customer file's.
         phone: b.phone || (customer?.phone ?? null),
@@ -167,11 +181,17 @@ export class FinanceReportsService {
         total: amount,
         remaining: amount.minus(b.paidAmount),
         pendingAmount: sumOf(ledgerEntries),
+        ...byDate(expectedPayments({ status, amount, paidAmount: b.paidAmount, payBefore, date: b.date })),
       })),
-      ...umrah.map(({ customer, package: pkg, pilgrims, cancellationFees, ledgerEntries, ...b }) => {
-        const { total, remaining } = bookingTotals({ pilgrims, cancellationFees, paidAmount: b.paidAmount });
+      ...umrah.map(({ ledgerEntries, ...booking }) => {
+        const { id, reference, customerId, paidAmount, paymentMethod, customer, package: pkg } = booking;
+        const { total, remaining } = bookingTotals(booking);
         return {
-          ...b,
+          id,
+          reference,
+          customerId,
+          paidAmount,
+          paymentMethod,
           kind: 'umrah' as const,
           customerName: customer.name,
           phone: customer.phone,
@@ -182,10 +202,11 @@ export class FinanceReportsService {
           total,
           remaining,
           pendingAmount: sumOf(ledgerEntries),
+          ...byDate(bookingPlan(booking, rules).expected),
         };
       }),
     ]
       .filter((debt) => debt.remaining.gt(0))
-      .sort((x, y) => y.remaining.comparedTo(x.remaining));
+      .sort(byUrgency);
   }
 }

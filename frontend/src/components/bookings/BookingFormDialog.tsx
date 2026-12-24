@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
@@ -16,9 +16,11 @@ import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
-import { bookingSchema, emptyBooking, hasReturnDate, toBookingFormValues, toBookingPayload } from "@/lib/forms/booking";
+import { businessToday, isolated } from "@/lib/format";
+import { bookingSchema, emptyBooking, hasReturnDate, isFullyPaid, toBookingFormValues, toBookingPayload } from "@/lib/forms/booking";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
+import { payBeforeProblem } from "@/lib/payments/due";
 import { BOOKING_KEYS } from "./booking-utils";
 import { BookingAttachment } from "./BookingAttachment";
 
@@ -55,17 +57,23 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const [uploading, setUploading] = useState(false);
   const run = useApiAction();
   // Without the right, the cost is neither shown nor sent (a new booking keeps 0).
-  const seeCost = useCan()("booking.cost");
+  const can = useCan();
+  const seeCost = can("booking.cost");
+  const mayExtend = can("payment.extend");
+  const payRules = useMemo(
+    () => ({ today: businessToday(), before: editing && { payBefore: editing.payBefore ?? "", date: editing.date ?? "" }, mayExtend }),
+    [editing, mayExtend],
+  );
 
   const form = useForm({
-    resolver: zodResolver(bookingSchema),
+    resolver: useMemo(() => zodResolver(bookingSchema(payRules)), [payRules]),
     defaultValues: editing ? toBookingFormValues(editing) : seeCost ? emptyBooking : { ...emptyBooking, cost: "0" },
     mode: "onTouched",
   });
   const { control, setValue, formState } = form;
-  const [type, customerId, customerName, pnr, cost, amount, paidAmount, date, returnDate] = useWatch({
+  const [type, customerId, customerName, pnr, cost, amount, paidAmount, date, returnDate, payBefore] = useWatch({
     control,
-    name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate"],
+    name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate", "payBefore"],
   });
 
   const nights = nightsBetween(date, returnDate);
@@ -218,6 +226,24 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                     />
                   )}
                 </>
+              )}
+              {!isFullyPaid({ amount, paidAmount }) && (
+                <TextField
+                  control={control}
+                  name="payBefore"
+                  label={t("bookings.form.payBefore")}
+                  type="date"
+                  min={payRules.today}
+                  description={
+                    payBeforeProblem({ payBefore, date }, payRules.before, payRules.today) === "afterTrip"
+                      ? mayExtend && <span className="text-orange-700">{t("bookings.form.payBeforeExtended")}</span>
+                      : payBefore
+                        ? undefined
+                        : date
+                          ? t("bookings.form.payBeforeHelp", { date: isolated(date) })
+                          : t("bookings.form.payBeforeNone")
+                  }
+                />
               )}
             </div>
           </FieldSet>

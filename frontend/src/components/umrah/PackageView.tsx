@@ -21,7 +21,7 @@ import { useMoney } from "@/lib/i18n/use-money";
 import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
-import { askedNow } from "@/lib/umrah/instalments";
+import { askedNow } from "@/lib/payments/due";
 import { cn } from "cn";
 import { FollowUp } from "./follow-up/FollowUp";
 import { Manifest, type FilesFilter } from "./Manifest";

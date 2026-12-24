@@ -10,7 +10,7 @@ export default {
     forgotPassword: "Mot de passe oublié",
     resetPassword: "Nouveau mot de passe",
   },
-  money: "{amount} DA",
+  money: "{amount} DA",
   comma: ", ",
   percent: "{value} %",
   close: "Fermer",

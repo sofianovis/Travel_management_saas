@@ -69,7 +69,8 @@ export default {
     dialogTitle: "Dates de paiement de la réservation {reference}",
     paid: "Déjà payé",
     left: "Reste à payer : {amount}",
-    none: "Le programme ne fixe pas de date pour le solde : la réservation sera enregistrée sans dates de paiement.",
+    none: "Le programme ne fixe pas de date pour le solde : tout est à payer au plus tard le jour du départ ({date}).",
+    noDeparture: "Le programme ne fixe ni date pour le solde ni date de départ : la réservation sera enregistrée sans dates de paiement.",
     today: "aujourd’hui",
     set: "Fixer des dates",
     change: "Modifier les dates",
@@ -99,8 +100,6 @@ export default {
   list: {
     refundDue: "À rendre au client : {amount}",
     missing: "Acompte incomplet : {amount} sur {deposit}",
-    next: "Prochain paiement : {amount} le {date}",
-    late: "En retard : {amount} depuis le {date}",
     dates: "Dates de paiement",
     datesLabel: "Dates de paiement de la réservation {reference}",
   },

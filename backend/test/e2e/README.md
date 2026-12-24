@@ -24,6 +24,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |
 | `umrah-flights.e2e-spec.ts` | Flights with their stops; programmes follow the dates of their flight and share its seats, even when two sell the last ones at once; rights, another agency, deletion |
 | `umrah-instalments.e2e-spec.ts` | Payment dates of an Umrah booking: proposed from the terms, settled oldest first, adjusted when the price or the departure changes, and who may go past the last day |
+| `pay-before.e2e-spec.ts` | The last day to pay a flight, hotel, visa or transport booking, who may go past the trip, and what is late or next in the debts list, for these and for Umrah |
 | `files.e2e-spec.ts` | Upload checks, who may read a file, attachment lifecycle, disk cleanup |
 | `platform-admin.e2e-spec.ts` | Activity feed, lookups, agency plan/subscription/status/delete |
 

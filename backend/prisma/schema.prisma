@@ -741,6 +741,8 @@ model GeneralBooking {
   cost             Decimal     @default(0) @db.Decimal(14, 2)
   notes            String?
   paymentMethod    String?
+  /// Last day to pay agreed with the customer; empty: the travel date (phase 2, piece 6).
+  payBefore        DateTime?   @db.Date
   passengers       String?
   attachmentFileId String?     @unique
   attachmentFile   StoredFile? @relation("BookingAttachment", fields: [attachmentFileId], references: [id], onDelete: SetNull)

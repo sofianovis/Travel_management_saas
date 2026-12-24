@@ -1,5 +1,5 @@
 import { addDays, addMonths } from "../format.ts";
-import type { DueSummary, Instalment } from "../api/types";
+import type { Instalment } from "../api/types";
 
 /**
  * Payment dates of an Umrah booking (phase 2, piece 6): what is proposed when
@@ -120,9 +120,3 @@ export function readRows(rows: readonly PaymentRow[], rules: PlanRules) {
 /** What is left of each instalment, oldest first. */
 export const openPayments = (instalments: readonly Instalment[]): PlannedPayment[] =>
   tidy(instalments.map(({ dueOn, amount, paid }) => ({ dueOn, amount: (centimes(amount) - centimes(paid)) / 100 })));
-
-/** What to ask for first: all that is late, or the next payment. Null when nothing has a date. */
-export function askedNow({ late, next }: DueSummary): (PlannedPayment & { late: boolean }) | null {
-  if (late) return { amount: late.amount, dueOn: late.since, late: true };
-  return next && { ...next, late: false };
-}

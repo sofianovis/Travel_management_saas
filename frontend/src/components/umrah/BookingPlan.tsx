@@ -3,6 +3,7 @@
 import { CalendarClock, Undo2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { toRows, type PaymentRow, type PlannedPayment, type PlanRules } from "@/lib/umrah/instalments";
 import { InstalmentsEditor } from "./InstalmentsEditor";
@@ -52,7 +53,7 @@ export function BookingPlan({ proposed, rows, onChange, rules, now, checked }: B
           ))}
         </ol>
       ) : (
-        <p className="text-xs text-muted-foreground">{t("none")}</p>
+        <p className="text-xs text-muted-foreground">{rules.lastDay ? t("none", { date: isolated(rules.lastDay) }) : t("noDeparture")}</p>
       )}
     </section>
   );

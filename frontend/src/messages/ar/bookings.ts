@@ -134,6 +134,12 @@ export default {
     paid: "المبلغ المدفوع الآن (اختياري)",
     paidName: "المبلغ المدفوع",
     fullAmount: "كامل المبلغ",
+    payBefore: "آخر أجل لدفع الباقي",
+    payBeforeHelp: "إن تركته فارغاً، فآخر أجل هو {date}.",
+    payBeforeNone: "دون هذا الأجل ودون تاريخ سفر، لا يظهر الحجز كمتأخر.",
+    payBeforeExtended: "بعد تاريخ السفر: يُكتب ذلك في سجل النشاطات.",
+    payBeforePast: "هذا التاريخ مضى",
+    payBeforeRefused: "هذا بعد تاريخ السفر ({date}). يمكن لمدير منح أجل بعده.",
     notes: "ملاحظات (اختياري)",
     notesHint: "طلبات خاصة...",
     submit: "تسجيل الحجز",
@@ -152,6 +158,7 @@ export default {
     destination: "الوجهة: {value}",
     date: "تاريخ السفر: {value}",
     pnr: "رمز الحجز (PNR): {value}",
+    due: "المتبقي للدفع: {amount}",
     bye: "نتمنى لك رحلة سعيدة!",
   },
   csv: {
@@ -162,6 +169,7 @@ export default {
     price: "السعر",
     paid: "المدفوع",
     due: "المتبقي",
+    payBefore: "آخر أجل للدفع",
     payment: "حالة الدفع",
   },
 } as const;

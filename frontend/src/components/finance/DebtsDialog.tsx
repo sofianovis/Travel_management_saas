@@ -2,35 +2,56 @@
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState } from "react";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { useTranslations } from "use-intl";
 import { MessageCircle, Wallet } from "lucide-react";
+import { DueLines } from "@/components/payments/DueLines";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
+import { useDueMessage } from "@/components/payments/use-due-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableHead } from "@/components/ui/table";
 import { useDebts } from "@/lib/api/queries";
 import type { Debt } from "@/lib/api/types";
-import { whatsappUrl } from "@/lib/format";
+import { businessToday, whatsappUrl } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { askedNow, debtGroups, type DebtFilter } from "@/lib/payments/due";
 import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
 
-/** Every booking with money still due, general and Umrah, with a payment button on each. */
-export function DebtsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+const FILTERS = ["all", "late", "soon"] as const satisfies readonly DebtFilter[];
+
+/** The filter the dashboard asks for in its link; everything otherwise. */
+export const debtFilter = (value: string | null): DebtFilter => FILTERS.find((filter) => filter === value) ?? "all";
+
+/**
+ * Every booking with money still due, general and Umrah, the most urgent
+ * first, with a payment button on each. `startWith`: the filter on when it opens.
+ */
+export function DebtsDialog({ open, startWith, onClose }: { open: boolean; startWith: DebtFilter; onClose: () => void }) {
   const t = useTranslations("finance.debts");
   const money = useMoney();
   const { data: debts, isError } = useDebts(undefined, open);
   const [paying, setPaying] = useState<Debt | null>(null);
-  // Added up in centimes, so decimal amounts add exactly.
-  const total = (debts ?? []).reduce((sum, d) => sum + Math.round(d.remaining * 100), 0) / 100;
+  const [filter, setFilter] = useState(startWith);
+  const groups = debtGroups(debts ?? [], businessToday());
+  const shown = groups[filter];
 
   return (
     <>
       <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr] overflow-hidden sm:max-w-4xl">
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] overflow-hidden sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
-            <DialogDescription>{debts?.length ? t("summary", { count: debts.length, amount: money(total) }) : t("description")}</DialogDescription>
+            <DialogDescription>
+              {shown.debts.length ? t(`summary.${filter}`, { count: shown.debts.length, amount: money(shown.amount) }) : t("description")}
+            </DialogDescription>
           </DialogHeader>
+          <ChoiceButtons
+            label={t("filter")}
+            options={FILTERS.map((value) => ({ value, label: t(`filters.${value}`, { count: groups[value].debts.length }) }))}
+            value={filter}
+            onChange={setFilter}
+          />
           <div className="overflow-y-auto">
             <CardTable>
               <CardTableHeader>
@@ -42,10 +63,10 @@ export function DebtsDialog({ open, onClose }: { open: boolean; onClose: () => v
                 <TableHead className="text-center">{t("actions")}</TableHead>
               </CardTableHeader>
               <CardTableBody>
-                {!debts?.length ? (
-                  <CardTableStatus loading={!debts && !isError} columns={6} rows={3} empty={isError ? t("loadFailed") : t("empty")} />
+                {!shown.debts.length ? (
+                  <CardTableStatus loading={!debts && !isError} columns={6} rows={3} empty={isError ? t("loadFailed") : t(`empty.${filter}`)} />
                 ) : (
-                  debts.map((d) => <DebtRow key={d.id} debt={d} onPay={() => setPaying(d)} />)
+                  shown.debts.map((d) => <DebtRow key={d.id} debt={d} onPay={() => setPaying(d)} />)
                 )}
               </CardTableBody>
             </CardTable>
@@ -63,6 +84,7 @@ export function DebtsDialog({ open, onClose }: { open: boolean; onClose: () => v
             paid: paying.paidAmount,
             pending: paying.pendingAmount,
             due: paying.remaining,
+            asked: askedNow(paying),
             method: paying.paymentMethod,
             endpoint: paymentEndpoint(paying),
           }
@@ -79,11 +101,13 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
   const finance = useTranslations("finance");
   const labels = useTranslations("labels");
   const money = useMoney();
+  const dueLines = useDueMessage();
   const reminder = whatsappUrl(
     d.phone,
     [
       finance("reminder.hello", { name: d.customerName }),
       finance("reminder.due", { reference: d.reference, amount: money(d.remaining) }),
+      ...dueLines(d),
       finance("reminder.bye"),
     ].join("\n"),
   );
@@ -118,8 +142,9 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
         {money(d.paidAmount)}
         {d.pendingAmount > 0 && <p className="text-xs text-orange-700">{finance("pending", { amount: money(d.pendingAmount) })}</p>}
       </CardCell>
-      <CardCell label={t("due")} className="font-bold text-red-600">
-        {money(d.remaining)}
+      <CardCell label={t("due")}>
+        <p className="font-bold text-red-600">{money(d.remaining)}</p>
+        <DueLines late={d.late} next={d.next} remaining={d.remaining} />
       </CardCell>
       <CardCell layout="actions">
         <div className="flex items-center justify-center gap-1">

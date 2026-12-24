@@ -9,7 +9,7 @@ export default {
     forgotPassword: "نسيت كلمة المرور",
     resetPassword: "كلمة مرور جديدة",
   },
-  money: "{amount} دج",
+  money: "{amount} دج",
   comma: "، ",
   percent: "{value}%",
   close: "إغلاق",

@@ -21,6 +21,18 @@ export default {
   allDue: "كل المتبقي",
   late: "المبلغ المتأخر: {amount}",
   next: "دفعة {date}: {amount}",
+  /** Under what is left to pay on a booking. "Whole": nothing else is left. */
+  lines: {
+    late: "متأخر: {amount} منذ <day>{date}</day>",
+    next: "الدفعة القادمة: {amount} في <day>{date}</day>",
+    lateWhole: "متأخر منذ <day>{date}</day>",
+    nextWhole: "آخر أجل للدفع: <day>{date}</day>",
+  },
+  /** In a WhatsApp message to the customer. */
+  message: {
+    late: "مبلغ تأخر دفعه: {amount} (كان أجله {date})",
+    next: "الدفعة القادمة: {amount} في {date} على الأكثر",
+  },
   method: "طريقة الدفع",
   refundMethod: "طريقة الاسترجاع",
   chequeNote: "رقم الشيك والبنك",

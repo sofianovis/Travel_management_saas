@@ -146,7 +146,18 @@ export default {
   },
   debts: {
     title: "متابعة الديون",
-    summary: "حجوزات غير مسددة: {count, number}. مجموع المتبقي: {amount}.",
+    /** By filter: the bookings in it, and what they owe for it. */
+    summary: {
+      all: "حجوزات غير مسددة: {count, number}. مجموع المتبقي: {amount}.",
+      late: "حجوزات متأخرة: {count, number}. المبلغ المتأخر: {amount}.",
+      soon: "حجوزات يحل أجلها خلال 7 أيام: {count, number}. المبلغ المنتظر: {amount}.",
+    },
+    filter: "عرض",
+    filters: {
+      all: "الكل ({count, number})",
+      late: "متأخرة ({count, number})",
+      soon: "خلال 7 أيام ({count, number})",
+    },
     description: "الحجوزات التي لم تُسدد بالكامل.",
     customer: "العميل",
     booking: "الحجز",
@@ -154,7 +165,11 @@ export default {
     paid: "المدفوع",
     due: "المتبقي",
     actions: "الإجراءات",
-    empty: "لا توجد ديون: كل الحجوزات مسددة.",
+    empty: {
+      all: "لا توجد ديون: كل الحجوزات مسددة.",
+      late: "لا توجد دفعات متأخرة.",
+      soon: "لا توجد دفعات يحل أجلها خلال 7 أيام.",
+    },
     loadFailed: "تعذر تحميل الديون.",
     pay: "دفعة",
     payLabel: "تسجيل دفعة على الحجز {reference}",

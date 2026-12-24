@@ -10,8 +10,9 @@ tested on invented programmes only, and the contract's wording still has to be
 compared with a real Umrah contract. Piece 3 is built for the flights; the guides are
 set aside for now. Piece 4 is built: papers and identity (step A), mahram (step B),
 missing documents (step C). Piece 5 is started: the four steps of each pilgrim
-(step A), many pilgrims at once and copy buttons (step B). Piece 6 is started: the
-payment dates of Umrah bookings (step A).
+(step A), many pilgrims at once and copy buttons (step B). Piece 6 is built: the
+payment dates of Umrah bookings (step A), then late and due-soon payments for every
+kind of booking (step B).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -599,7 +600,7 @@ between the deposit and the balance.
 | Step | Content | State |
 |---|---|---|
 | A | Umrah: payments proposed when booking, changed later, on the list, in the WhatsApp message and on the contract | done 2026-12-24 |
-| B | A "pay before" date on the other bookings; late and due soon in the debts list, on the dashboard, in reminders and on receipts | not started |
+| B | A "pay before" date on the other bookings; late and due soon in the debts list, on the dashboard, in reminders and on receipts | done 2026-12-24 |
 
 **What step A does:**
 
@@ -632,7 +633,34 @@ between the deposit and the balance.
 - bookings made before this piece follow their terms: the deposit on the day of booking, the
   rest on the balance date. They can therefore show as late at once.
 
-Step A was checked with invented bookings, in Arabic and French, on computer and phone
+**What step B does:**
+
+- **On flights, hotels, visas and transport:** one "pay before" date, asked only while
+  something is left to pay. Left empty, the last day is the travel date (decision 7c). This
+  also covers the bookings already recorded. With neither date, a booking is never late.
+- **Who may:** everyone, up to the travel date; later needs the same right as for Umrah
+  (decision 7d). The activity log keeps the old and new dates.
+- **The debts list** shows, for every booking, what is late and what comes next. It filters
+  on "late" and "within 7 days", with the number of bookings and the amount for each. The
+  payment window offers the amount due in one click.
+- **The dashboard** has a "payments to follow" panel: how much is late, how much is due
+  within 7 days, and who to call first. Each figure opens the debts list on that filter.
+- **The WhatsApp reminders,** from the debts list and from the bookings list, name the amount
+  and the date.
+- **Receipts:** the booking receipt prints what is left and the last day. The receipt of a
+  payment prints what is left on the booking, date by date, as it stands when printed.
+- **The Excel file** of the bookings has a column with the last day to pay.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- the debts list puts the oldest date first, no longer the largest amount. "Main debts" on
+  the dashboard still goes by amount;
+- "due soon" is today and the next 7 days;
+- a booking with several dates can be both late and due soon; each group counts only its part;
+- an Umrah programme without a balance date asks for everything by the departure day;
+- a late booking can be corrected without touching its date: only a new date is checked.
+
+Both steps were checked with invented bookings, in Arabic and French, on computer and phone
 sizes. **Not checked:** on a real phone, in Safari (iPhone), and on real paper.
 
 ## 7. Rooms by city
@@ -752,6 +780,8 @@ computer, and a push only after your yes.
 | 7 | How are the dates between the deposit and the balance proposed? | **Decided 2026-12-24:** the programme says how many payments, one a month until the balance date; staff can change them | 6 |
 | 7a | Who may change the dates of a booking? | **Decided 2026-12-24:** everyone, up to the balance date; later needs a manager | 6 |
 | 7b | Payment dates for Umrah only? | **Decided 2026-12-24:** for all bookings; one "pay before" date for flights, hotels and visas | 6 |
+| 7c | No "pay before" date: when is a booking late? | **Decided 2026-12-24:** after the travel date (or hotel arrival); never when it has neither | 6 |
+| 7d | May an employee let a customer pay after the trip? | **Decided 2026-12-24:** no, a manager only, as for Umrah | 6 |
 
 ## What we need from you or the pilot agency
 

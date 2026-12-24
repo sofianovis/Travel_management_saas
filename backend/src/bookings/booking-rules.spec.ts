@@ -1,4 +1,5 @@
-import { BOOKING_TYPE_NAMES, isDiscount, paymentStatusOf, periodRange } from './booking-rules.js';
+import { dateOnly } from '../common/dates.js';
+import { BOOKING_TYPE_NAMES, expectedPayments, isDiscount, payBeforeProblem, paymentStatusOf, periodRange } from './booking-rules.js';
 import { BOOKING_TYPES } from './dto/booking.dto.js';
 
 describe('paymentStatusOf', () => {
@@ -11,6 +12,48 @@ describe('paymentStatusOf', () => {
     [0, 0, 'unpaid'],
   ])('price %s, paid %s: %s', (amount, paid, expected) => {
     expect(paymentStatusOf(amount, paid)).toBe(expected);
+  });
+});
+
+describe('expectedPayments', () => {
+  const booking = { status: 'confirmed', amount: 50000, paidAmount: 20000, payBefore: dateOnly('2027-01-10'), date: dateOnly('2027-02-01') };
+  const days = (over: object = {}) => expectedPayments({ ...booking, ...over }).map(({ dueOn, amount, paid }) => `${dueOn} ${paid}/${amount}`);
+
+  it('expects the price before the day agreed, or else the travel date', () => {
+    expect(days()).toEqual(['2027-01-10 20000/50000']);
+    expect(days({ payBefore: null })).toEqual(['2027-02-01 20000/50000']);
+  });
+
+  it('expects nothing without a date, or once cancelled', () => {
+    expect(days({ payBefore: null, date: null })).toEqual([]);
+    expect(days({ status: 'cancelled' })).toEqual([]);
+  });
+});
+
+describe('payBeforeProblem', () => {
+  const TODAY = '2027-01-05';
+  const TRIP = '2027-02-01';
+  const problem = (payBefore: string | null, date: string | null, before: { payBefore: string | null; date: string | null } | null = null) =>
+    payBeforeProblem({ payBefore, date }, before, TODAY);
+
+  it('accepts a day from today up to the trip, or any day to come without a trip date', () => {
+    expect([problem(TODAY, TRIP), problem(TRIP, TRIP), problem('2027-09-01', null), problem(null, TRIP)]).toEqual([null, null, null, null]);
+  });
+
+  it('refuses a past day, and names one after the trip', () => {
+    expect(problem('2027-01-04', TRIP)).toBe('past');
+    expect(problem('2027-02-02', TRIP)).toBe('afterTrip');
+  });
+
+  it('leaves a day already agreed alone', () => {
+    expect(problem('2027-01-02', TRIP, { payBefore: '2027-01-02', date: TRIP })).toBeNull();
+    expect(problem('2027-02-20', TRIP, { payBefore: '2027-02-20', date: TRIP })).toBeNull();
+    expect(problem('2027-02-20', '2027-02-10', { payBefore: '2027-02-20', date: TRIP })).toBeNull();
+  });
+
+  it('notices a trip brought forward before the day agreed', () => {
+    expect(problem('2027-01-25', '2027-01-20', { payBefore: '2027-01-25', date: TRIP })).toBe('afterTrip');
+    expect(problem('2027-01-25', '2027-01-20', { payBefore: '2027-01-25', date: null })).toBe('afterTrip');
   });
 });
 

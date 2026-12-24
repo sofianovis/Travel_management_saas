@@ -149,7 +149,17 @@ export default {
   },
   debts: {
     title: "Suivi des impayés",
-    summary: "Réservations impayées : {count, number}. Total restant à payer : {amount}.",
+    summary: {
+      all: "Réservations impayées : {count, number}. Total restant à payer : {amount}.",
+      late: "Réservations en retard : {count, number}. Montant en retard : {amount}.",
+      soon: "Réservations à payer dans les 7 jours : {count, number}. Montant attendu : {amount}.",
+    },
+    filter: "Afficher",
+    filters: {
+      all: "Tout ({count, number})",
+      late: "En retard ({count, number})",
+      soon: "Dans les 7 jours ({count, number})",
+    },
     description: "Les réservations qui ne sont pas entièrement payées.",
     customer: "Client",
     booking: "Réservation",
@@ -157,7 +167,11 @@ export default {
     paid: "Payé",
     due: "Reste à payer",
     actions: "Actions",
-    empty: "Aucun impayé : toutes les réservations sont soldées.",
+    empty: {
+      all: "Aucun impayé : toutes les réservations sont soldées.",
+      late: "Aucun paiement en retard.",
+      soon: "Aucun paiement attendu dans les 7 jours.",
+    },
     loadFailed: "Impossible de charger les impayés.",
     pay: "Paiement",
     payLabel: "Enregistrer un paiement sur la réservation {reference}",
