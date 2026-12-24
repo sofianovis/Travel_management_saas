@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEmail, IsInt, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
+import { ArrayUnique, IsArray, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, IsUrl, Length, Matches, Max, MaxLength, Min } from 'class-validator';
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
 import {
@@ -16,6 +16,7 @@ import {
 import { stack } from '../../common/validation/stack.js';
 import { later, say, type Text } from '../../common/i18n/language.js';
 import { OptionalTerms, UmrahTermsDto } from '../../umrah/dto/umrah-terms.dto.js';
+import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
 import { MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 
@@ -39,6 +40,17 @@ const OptionalLink = (label: Text) =>
       `${label()} non valide (il doit commencer par https://)`,
     ) }),
     MaxLength(300, { message: MSG.tooLong(300) }),
+  );
+
+const DOCUMENTS_MESSAGE = later('قائمة الوثائق غير صالحة', 'Liste de documents non valide');
+/** What a pilgrim's file must hold; null leaves the list as it is. */
+const OptionalDocuments = () =>
+  stack(
+    Transform(({ value }) => (value === null ? undefined : value)),
+    IsOptional(),
+    IsArray({ message: DOCUMENTS_MESSAGE }),
+    ArrayUnique({ message: DOCUMENTS_MESSAGE }),
+    IsIn(PILGRIM_DOCUMENTS, { each: true, message: DOCUMENTS_MESSAGE }),
   );
 
 /**
@@ -152,4 +164,6 @@ export class UpdateSettingsDto {
   @OptionalRequiredChoice(CANCELLATION_CLAIMS) cancellationClaim?: string;
   /** Umrah: who staff are warned about when no mahram is chosen. */
   @OptionalRequiredChoice(MAHRAM_RULES) mahramRule?: string;
+  /** Umrah: what a pilgrim's file must hold; an empty list follows nothing. */
+  @OptionalDocuments() pilgrimDocuments?: string[];
 }

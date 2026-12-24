@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { UpdateSettingsDto } from './dto/update-settings.dto.js';
 import { later, say, type Text } from '../common/i18n/language.js';
 import { dateOnly } from '../common/dates.js';
+import { PILGRIM_DOCUMENTS } from '../umrah/umrah-documents.js';
 import { normalizeTerms, termsColumn } from '../umrah/umrah-terms.js';
 
 /** Logo metadata returned with the settings; the image comes from GET /files/:id. */
@@ -44,6 +45,7 @@ const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
   cancellationBase: later('أساس نسبة الإلغاء', 'base du pourcentage d’annulation'),
   cancellationClaim: later('المطالبة بالمبلغ الناقص عند الإلغاء', 'réclamation du reste des frais d’annulation'),
   mahramRule: later('التنبيه عند غياب المحرم', 'alerte sans mahram'),
+  pilgrimDocuments: later('وثائق ملف المعتمر', 'documents demandés aux pèlerins'),
 };
 
 /** A setting as text, to tell whether it changed. Both sides come from the database, so JSON keys are in the same order. */
@@ -72,12 +74,14 @@ export class SettingsService {
   /** Upsert: agencies created before settings existed have no row yet. */
   async updateSettings(user: AuthUser, dto: UpdateSettingsDto) {
     const { agencyId } = user;
-    const { logoFileId, licenceExpiry, insuranceExpiry, umrahTerms, ...rest } = dto;
+    const { logoFileId, licenceExpiry, insuranceExpiry, umrahTerms, pilgrimDocuments, ...rest } = dto;
     const fields = {
       ...rest,
       licenceExpiry: dateOnly(licenceExpiry),
       insuranceExpiry: dateOnly(insuranceExpiry),
       umrahTerms: umrahTerms === undefined ? undefined : termsColumn(normalizeTerms(umrahTerms)),
+      // Always in the same order, so the same choice compares equal.
+      pilgrimDocuments: pilgrimDocuments && PILGRIM_DOCUMENTS.filter((document) => pilgrimDocuments.includes(document)),
     };
     const current = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
     const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current?.logoFileId ?? null);

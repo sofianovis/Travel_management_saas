@@ -9,6 +9,7 @@ import { writeBranch } from '../common/auth/scope.js';
 import type { LedgerActor } from '../finance/ledger.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import {
+  BookingContractDto,
   CreatePackageDto,
   CreateUmrahBookingDto,
   ListPackagesQueryDto,
@@ -125,7 +126,13 @@ export class UmrahController {
     return this.bookings.withdraw(bookingId, dto, actorOf(user));
   }
 
-  /** Kind (adult, child, infant), visa, room, bus or price of one pilgrim. */
+  /** Whether the contract of a booking is signed, for everyone on it. Returns them. */
+  @Patch('bookings/:bookingId/contract')
+  signContract(@Param('bookingId') bookingId: string, @Body() dto: BookingContractDto, @CurrentUser() user: AuthUser) {
+    return this.bookings.signContract(bookingId, dto.signed, user);
+  }
+
+  /** Kind (adult, child, infant), visa, room, bus, mahram, papers or price of one pilgrim. */
   @Patch('pilgrims/:pilgrimId')
   updatePilgrim(@Param('pilgrimId') pilgrimId: string, @Body() dto: UpdatePilgrimDto, @CurrentUser() user: AuthUser) {
     return this.bookings.updatePilgrim(pilgrimId, dto, user);

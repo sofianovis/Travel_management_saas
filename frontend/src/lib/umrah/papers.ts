@@ -41,9 +41,12 @@ export type PaperWarning = {
 };
 
 type Papers = Pick<Pilgrim, "passportExpiry" | "passportRenewing" | "passportExpected" | "meningitisDate" | "meningitisType">;
-type Trip = Pick<UmrahPackage, "departure" | "returnDate" | "flight">;
+export type PaperTrip = Pick<UmrahPackage, "departure" | "returnDate" | "flight">;
 
-function passportWarning({ passportExpiry, passportRenewing, passportExpected }: Papers, { departure, returnDate }: Trip): PaperWarning | null {
+export function passportWarning(
+  { passportExpiry, passportRenewing, passportExpected }: Papers,
+  { departure, returnDate }: PaperTrip,
+): PaperWarning | null {
   if (passportRenewing) {
     // The passport on file is about to be replaced: its own dates no longer matter.
     if (!passportExpected) return { kind: "renewing", serious: false };
@@ -56,7 +59,7 @@ function passportWarning({ passportExpiry, passportRenewing, passportExpected }:
   return { kind: expired ? "passportExpired" : "passportSoon", serious: expired };
 }
 
-function vaccineWarning({ meningitisDate, meningitisType }: Papers, { departure, flight }: Trip): PaperWarning | null {
+export function vaccineWarning({ meningitisDate, meningitisType }: Papers, { departure, flight }: PaperTrip): PaperWarning | null {
   const landing = groupLanding(flight) || departure;
   if (!meningitisDate || !landing) return null;
   if (vaccineEnd(meningitisDate, meningitisType) < landing) return { kind: "vaccineExpired", serious: true };
@@ -64,5 +67,5 @@ function vaccineWarning({ meningitisDate, meningitisType }: Papers, { departure,
 }
 
 /** What to tell staff about a pilgrim's papers for this trip. */
-export const paperWarnings = (papers: Papers, trip: Trip) =>
+export const paperWarnings = (papers: Papers, trip: PaperTrip) =>
   [passportWarning(papers, trip), vaccineWarning(papers, trip)].filter((warning) => warning !== null);

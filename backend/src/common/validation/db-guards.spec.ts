@@ -18,6 +18,7 @@ import {
 } from '../../umrah/dto/umrah.dto.js';
 import { ARRIVAL_DAYS, FLIGHT_DIRECTIONS, FLIGHT_SEATS, MAX_LEGS } from '../../umrah/dto/umrah-flight.dto.js';
 import { SEASONS } from '../../umrah/umrah-season.js';
+import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
 import { MAHRAM_RELATIONS, MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
@@ -68,10 +69,11 @@ const EXPECTED: Record<string, readonly string[]> = {
   AgencySettings_cancellationClaim_check: CANCELLATION_CLAIMS,
   // Phase 2, piece 3, step A.
   UmrahFlightLeg_direction_check: FLIGHT_DIRECTIONS,
-  // Phase 2, piece 4, steps A and B.
+  // Phase 2, piece 4.
   Customer_meningitisType_check: MENINGITIS_TYPES,
   AgencySettings_mahramRule_check: MAHRAM_RULES,
   Pilgrim_mahramRelation_check: MAHRAM_RELATIONS,
+  AgencySettings_pilgrimDocuments_check: PILGRIM_DOCUMENTS,
 };
 const TIME_CHECKS = [
   'UmrahPackage_departureTime_check',

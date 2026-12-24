@@ -240,6 +240,9 @@ export default {
     whatsappTitle: "واتساب",
     contractLabel: "طباعة عقد الحجز {reference}",
     contractTitle: "طباعة عقد واحد لكل الحجز",
+    signed: "العقد موقّع",
+    signedSome: "العقد موقّع: {signed, number} من {total, number}",
+    signedLabel: "عقد الحجز {reference} موقّع",
   },
   message: {
     hello: "مرحباً بك {name}،",
@@ -261,7 +264,7 @@ export default {
     useListed: "استعمال سعر البرنامج",
     empty: "لا يوجد معتمرون مسجلون بعد.",
     noMatch: "لا يوجد معتمرون مطابقون.",
-    filter: "التصفية حسب حالة التأشيرة",
+    filter: "تصفية القائمة",
     count: "{status}: {count, number}",
     search: "البحث في المعتمرين",
     searchHint: "الاسم أو رقم الجواز",
@@ -282,6 +285,9 @@ export default {
     contractOf: "طباعة عقد {name}",
     contractTitle: "طباعة العقد",
     withoutMahram: "بدون محرم أو مرافق: {count, number}",
+    files: { complete: "ملفات مكتملة: {count, number}", incomplete: "ملفات ناقصة: {count, number}" },
+    contractChanged: "العقد الموقّع مع {name} لم يعد مطابقاً",
+    signAgain: "يُوقّع من جديد",
     /** What does not suit the dates of the trip (lib/umrah/papers.ts). */
     papers: {
       passportExpired: "ينتهي قبل نهاية الرحلة",
@@ -291,6 +297,8 @@ export default {
       renewingLate: "الجواز الجديد متوقع في <d>{date}</d>، بعد موعد الذهاب",
       vaccineExpired: "لقاح السحايا: مضت عليه أكثر من {years, number} سنوات عند الوصول",
       vaccineRecent: "لقاح السحايا: أقل من 10 أيام قبل الوصول",
+      oldPassportScan: "النسخة أقدم من الجواز الحالي",
+      oldCertificate: "الشهادة أقدم من اللقاح المسجل",
     },
   },
   csv: {
@@ -308,6 +316,7 @@ export default {
     roomNumber: "رقم الغرفة",
     visaStatus: "حالة التأشيرة",
     visaNumber: "رقم التأشيرة",
+    missing: "الوثائق الناقصة",
   },
   rooms: {
     noBed: "بدون سرير",
@@ -405,6 +414,27 @@ export default {
     together: "في الحجز نفسه",
     others: "في حجوزات أخرى",
     choose: "اختر...",
+  },
+  /** What a pilgrim's file must hold (lib/umrah/documents.ts). */
+  documents: {
+    complete: "الملف مكتمل",
+    incomplete: "ملف غير مكتمل",
+    missing: "ينقص: {documents}",
+    count: "الوثائق الناقصة: {count, number} من {total, number}",
+    of: "ملف {name}: {value}",
+    summary: "ملفات مكتملة: {complete, number}، ناقصة: {incomplete, number}",
+    allComplete: "كل الملفات مكتملة",
+    title: "ملف {name}",
+    progress: "الوثائق الجاهزة: {ready, number} من {total, number}",
+    help: "تختار الوكالة هذه الوثائق في الإعدادات. ما ينقص لا يمنع الحجز.",
+    ready: "جاهز",
+    notReady: "ناقص",
+    absent: "غير موجود في الملف",
+    until: "صالح إلى غاية {date}",
+    tickedBy: "{date}، سجّله {name}",
+    fill: "إكمال",
+    fillLabel: "إكمال: {document}",
+    wholeBooking: "موقّع لكل الحجز ({count, number})",
   },
   withdraw: {
     mahram: "تنبيه: {name} محرم أو مرافق لمن يبقى في الرحلة: {names}",

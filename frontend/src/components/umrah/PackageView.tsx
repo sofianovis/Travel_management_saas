@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Download, Edit2, MessageCircle, Printer, UserPlus } from "lucide-react";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { errorMessage } from "@/lib/api/client";
-import { useUmrahPackage } from "@/lib/api/queries";
+import { useAgencySettings, useUmrahPackage } from "@/lib/api/queries";
 import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { tr } from "@/lib/i18n/browser";
 import { isolated } from "@/lib/format";
@@ -19,8 +19,9 @@ import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
+import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
 import { cn } from "cn";
-import { Manifest } from "./Manifest";
+import { Manifest, type FilesFilter } from "./Manifest";
 import { OfferFormDialog } from "./OfferFormDialog";
 import { PackageBookings } from "./PackageBookings";
 import { PackageFormDialog } from "./PackageFormDialog";
@@ -62,9 +63,9 @@ export function PackageView({ id }: { id: string }) {
 }
 
 /** The list of pilgrims as a file; the API may refuse it (the 'list.export' right). */
-async function exportManifest(pkg: UmrahPackageDetail) {
+async function exportManifest(pkg: UmrahPackageDetail, files: ReadonlyMap<string, DocumentCheck[]>) {
   try {
-    await exportManifestCsv(pkg);
+    await exportManifestCsv(pkg, files);
   } catch (error) {
     toast.error(errorMessage(error, tr("umrah.package.exportFailed")));
   }
@@ -94,6 +95,11 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const [paying, setPaying] = useState<UmrahBooking | null>(null);
   const [withdrawing, setWithdrawing] = useState<UmrahBooking | null>(null);
   const [printing, setPrinting] = useState<PrintJob | null>(null);
+  const [tab, setTab] = useState("bookings");
+  const [shownFiles, setShownFiles] = useState<FilesFilter | null>(null);
+  const lists = useRef<HTMLElement>(null);
+  const asked = useAgencySettings().data?.pilgrimDocuments;
+  const files = useMemo(() => packageFiles(pkg, asked), [pkg, asked]);
 
   const money = packageFinance(pkg);
   const can = useCan();
@@ -134,6 +140,14 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             <div className="max-w-56">
               <Occupancy pkg={pkg} />
             </div>
+            <FilesSummary
+              files={files}
+              onShow={(filter) => {
+                setShownFiles(filter);
+                setTab("manifest");
+                lists.current?.scrollIntoView({ behavior: "smooth" });
+              }}
+            />
           </div>
           <div className="flex flex-wrap gap-2">
             <Button onClick={() => setBooking(true)} disabled={blocked !== null} title={blocked ?? undefined}>
@@ -148,7 +162,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               <Printer aria-hidden /> {t("print")}
             </Button>
             {can("list.export") && (
-              <Button variant="outline" disabled={empty} onClick={() => void exportManifest(pkg)}>
+              <Button variant="outline" disabled={empty} onClick={() => void exportManifest(pkg, files)}>
                 <Download aria-hidden /> {t("export")}
               </Button>
             )}
@@ -170,8 +184,8 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
         </dl>
       </section>
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm">
-        <Tabs defaultValue="bookings">
+      <section ref={lists} className="scroll-mt-4 overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm">
+        <Tabs value={tab} onValueChange={setTab}>
           <div className="border-b bg-muted/50 p-4">
             {/* On a phone the tabs take two lines instead of leaving the screen. */}
             <TabsList className="max-sm:flex-wrap max-sm:justify-start max-sm:group-data-horizontal/tabs:h-auto">
@@ -184,13 +198,14 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
           <TabsContent value="bookings">
             <PackageBookings
               pkg={pkg}
+              followContracts={!!asked?.includes("contract")}
               onPay={setPaying}
               onWithdraw={setWithdrawing}
               onContract={(b) => setPrinting({ kind: "contract", booking: b })}
             />
           </TabsContent>
           <TabsContent value="manifest">
-            <Manifest pkg={pkg} onContract={printPilgrimContract} />
+            <Manifest pkg={pkg} files={files} shownFiles={shownFiles} onShowFiles={setShownFiles} onContract={printPilgrimContract} />
           </TabsContent>
           <TabsContent value="rooms">
             <RoomList pilgrims={pkg.pilgrims} />
@@ -251,6 +266,23 @@ function PriceList({ pkg }: { pkg: UmrahPackageDetail }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+/** "Complete files: 32, incomplete: 8". One click lists the incomplete ones. */
+function FilesSummary({ files, onShow }: { files: ReadonlyMap<string, DocumentCheck[]>; onShow: (filter: FilesFilter) => void }) {
+  const t = useTranslations("umrah.documents");
+  if (files.size === 0) return null;
+  const incomplete = [...files.values()].filter((checks) => !isComplete(checks)).length;
+  if (incomplete === 0) return <p className="text-xs font-bold text-green-700">{t("allComplete")}</p>;
+  return (
+    <button
+      type="button"
+      onClick={() => onShow("incomplete")}
+      className="cursor-pointer rounded-sm py-1 text-start text-xs text-orange-700 underline decoration-dotted underline-offset-4 hover:decoration-solid"
+    >
+      {t("summary", { complete: files.size - incomplete, incomplete })}
+    </button>
   );
 }
 

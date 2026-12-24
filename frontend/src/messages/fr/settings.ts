@@ -52,6 +52,13 @@ export default {
     newTerms: "Conditions des nouveaux programmes",
     mahramRule: "Avertir quand aucun mahram n’est choisi",
     mahramRuleHelp: "Affiché dans la liste des pèlerins, sans bloquer la réservation. Un mineur a moins de 19 ans au départ.",
+    documents: {
+      title: "Documents du dossier d’un pèlerin",
+      help: "Ce qui manque s’affiche dans la liste des pèlerins, sans bloquer la réservation. Si rien n’est coché, les dossiers ne sont pas suivis.",
+      contract: "Coché par l’agent quand il le reçoit.",
+      vaccineScan: "Selon les règles de la saison 1447, l’Arabie saoudite ne le demande pas aux voyageurs venant d’Algérie.",
+      parentalConsent: "Pour un mineur qui voyage sans son père ni sa mère. Cochée par l’agent quand il la reçoit.",
+    },
     childAge: "Un enfant a moins de (ans)",
     childAgeHelp: "Un pèlerin plus jeune à la date du retour est proposé comme enfant.",
     terms: "Conditions de l’agence",

@@ -121,6 +121,9 @@ Prisma ignores these database objects, so they live only in migration SQL.
   someone else, always with their relation. A relation alone is allowed: it is what
   `Pilgrim_mahramId_fkey` (`SET NULL`) leaves when the mahram withdraws. Created in
   `20270105000000_mahram`.
+- **`AgencySettings_pilgrimDocuments_check`**: `PILGRIM_DOCUMENTS` in
+  `src/umrah/umrah-documents.ts` (db-guards.spec.ts compares them). Created in
+  `20270106000000_pilgrim_documents`.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.

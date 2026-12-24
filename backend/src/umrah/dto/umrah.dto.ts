@@ -5,6 +5,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsIn,
   IsInt,
   IsObject,
@@ -25,6 +26,7 @@ import {
   OptionalAmount,
   OptionalChoice,
   OptionalDate,
+  OptionalFlag,
   OptionalId,
   OptionalLines,
   OptionalRequiredChoice,
@@ -319,7 +321,6 @@ export class WithdrawPilgrimsDto {
   @OptionalChoice(PAYMENT_METHODS) method?: string | null;
 }
 
-/** `PATCH /umrah/pilgrims/:id`: kind, visa, room, bus or price. Personal details are edited on the customer file. */
 /** Who a pilgrim travels with: always both, so a relation is never left from someone else. */
 export class MahramDto {
   @IsUUID('all', { message: later('المحرم غير صالح', 'Mahram non valide') })
@@ -329,6 +330,13 @@ export class MahramDto {
   relation: string;
 }
 
+/** `PATCH /umrah/bookings/:id/contract`: one contract signed for everyone on the booking, or not any more. */
+export class BookingContractDto {
+  @IsBoolean({ message: MSG.invalidChoice })
+  signed: boolean;
+}
+
+/** `PATCH /umrah/pilgrims/:id`: kind, visa, room, bus, mahram, papers or price. Personal details are edited on the customer file. */
 export class UpdatePilgrimDto {
   @OptionalRequiredChoice(VISA_STATUSES) visaStatus?: string;
   @OptionalText(50) visaNumber?: string | null;
@@ -346,4 +354,8 @@ export class UpdatePilgrimDto {
   @ValidateNested({ message: later('المحرم غير صالح', 'Mahram non valide') })
   @Type(() => MahramDto)
   mahram?: MahramDto | null;
+
+  /** Papers kept in the agency's folder: staff say they hold them. */
+  @OptionalFlag() contractSigned?: boolean;
+  @OptionalFlag() parentalConsent?: boolean;
 }

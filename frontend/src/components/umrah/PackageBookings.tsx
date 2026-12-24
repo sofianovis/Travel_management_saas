@@ -1,11 +1,13 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
+import { useState } from "react";
 import { FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { TableHead } from "@/components/ui/table";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { businessToday, isolated, subtractMoney } from "@/lib/format";
@@ -13,15 +15,19 @@ import { useMoney } from "@/lib/i18n/use-money";
 import { missingDeposit } from "@/lib/umrah/terms";
 import { cn } from "cn";
 import { useBookingMessageUrl } from "./umrah-utils";
+import { useSignContract } from "./use-sign-contract";
 
 /** The package's bookings: who pays, for whom, and what is still due. */
 export function PackageBookings({
   pkg,
+  followContracts,
   onPay,
   onWithdraw,
   onContract,
 }: {
   pkg: UmrahPackageDetail;
+  /** The agency asks for signed contracts: each booking has its tick. */
+  followContracts: boolean;
   onPay: (booking: UmrahBooking) => void;
   onWithdraw: (booking: UmrahBooking) => void;
   /** Prints one contract for everyone on the booking. */
@@ -51,7 +57,8 @@ export function PackageBookings({
           const whatsapp = bookingMessageUrl(b, pkg);
           // Money to give back is not a fee, even while the agency still holds it.
           const fees = subtractMoney(b.cancellationFees, b.refundDue);
-          const names = pkg.pilgrims.filter((p) => p.bookingId === b.id).map((p) => p.name);
+          const pilgrims = pkg.pilgrims.filter((p) => p.bookingId === b.id);
+          const names = pilgrims.map((p) => p.name);
           return (
             <CardRow key={b.id}>
               <CardCell layout="title" className="ps-6">
@@ -78,6 +85,9 @@ export function PackageBookings({
               </CardCell>
               <CardCell label={t("pilgrims")} className="max-w-64 text-xs whitespace-normal text-gray-600">
                 {names.length > 0 ? names.join(common("comma")) : <Badge variant="outline">{t("allLeft")}</Badge>}
+                {followContracts && names.length > 0 && (
+                  <SignedContract booking={b} signed={pilgrims.filter((p) => p.contractSignedAt).length} total={names.length} />
+                )}
               </CardCell>
               <CardCell label={t("total")}>
                 <p className="font-bold text-gray-900">{money(b.total)}</p>
@@ -158,5 +168,28 @@ export function PackageBookings({
         })}
       </CardTableBody>
     </CardTable>
+  );
+}
+
+/** One contract signed for everyone on the booking. When some signed alone, a tick adds the others. */
+function SignedContract({ booking, signed, total }: { booking: UmrahBooking; signed: number; total: number }) {
+  const t = useTranslations("umrah.bookings");
+  const sign = useSignContract(booking.packageId);
+  const [busy, setBusy] = useState(false);
+  const change = async (on: boolean) => {
+    setBusy(true);
+    await sign(booking.id, on);
+    setBusy(false);
+  };
+  return (
+    <label className="mt-1.5 flex w-fit cursor-pointer items-center gap-2 py-1 text-gray-800">
+      <Checkbox
+        checked={signed === total}
+        disabled={busy}
+        onCheckedChange={(on) => void change(on === true)}
+        aria-label={t("signedLabel", { reference: booking.reference })}
+      />
+      {signed > 0 && signed < total ? t("signedSome", { signed, total }) : t("signed")}
+    </label>
   );
 }

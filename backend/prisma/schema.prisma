@@ -100,6 +100,8 @@ model User {
   tasks                UserTask[]
   bookings             GeneralBooking[]     @relation("BookingCreator")
   umrahBookings        UmrahBooking[]       @relation("UmrahBookingCreator")
+  contractsTicked      Pilgrim[]            @relation("ContractSignedBy")
+  consentsTicked       Pilgrim[]            @relation("ParentalConsentBy")
   financeEntries       FinanceTransaction[] @relation("FinanceCreator")
   financeStatusChanges FinanceTransaction[] @relation("FinanceStatusChanger")
 
@@ -222,6 +224,9 @@ model AgencySettings {
   cancellationClaim  String      @default("staying") // staying, always, never
   /// Umrah: who staff are warned about when no mahram is chosen.
   mahramRule         String      @default("women_minors") // women_minors, minors, never
+  /// Umrah: what a pilgrim's file must hold to be complete (PILGRIM_DOCUMENTS
+  /// in src/umrah/umrah-documents.ts; CHECK lists the keys). Empty: not followed.
+  pilgrimDocuments   String[]    @default(["passport", "passport_scan", "passport_validity", "photo", "vaccine", "contract"])
   updatedAt          DateTime    @updatedAt
 }
 
@@ -560,6 +565,15 @@ model Pilgrim {
   /// What the mahram is to this pilgrim (MAHRAM_RELATIONS). A relation without
   /// a mahram: the one chosen has withdrawn.
   mahramRelation String?
+
+  /// Staff hold the contract signed on paper: since when, and who said so.
+  contractSignedAt    DateTime?
+  contractSignedById  String?
+  contractSignedBy    User?     @relation("ContractSignedBy", fields: [contractSignedById], references: [id], onDelete: SetNull)
+  /// The same for the parents' authorisation of a minor who travels without them.
+  parentalConsentAt   DateTime?
+  parentalConsentById String?
+  parentalConsentBy   User?     @relation("ParentalConsentBy", fields: [parentalConsentById], references: [id], onDelete: SetNull)
 
   /// Agreed at booking; later changes of the package's price do not touch it.
   price Decimal @db.Decimal(14, 2)

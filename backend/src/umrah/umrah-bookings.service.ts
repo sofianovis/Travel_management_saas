@@ -24,6 +24,7 @@ import {
   type Traveller,
 } from './umrah-rules.js';
 import { agencyRules } from './umrah-agency.js';
+import { tick } from './umrah-documents.js';
 import { freeOnFlight } from './umrah-flights.js';
 import { lockPackage } from './umrah-seats.js';
 import {
@@ -46,11 +47,13 @@ const BLACKLIST_TAG = 'محظور (Blacklist)';
 const DEFAULT_METHOD = 'Cash';
 const ADULT = 'adult';
 const INCOME_CATEGORY = 'umrah_sales';
+/** Activity log: the papers staff say they hold. */
+const PAPERS_ACTION = 'وثائق معتمر';
 
 const LOCKED_BOOKING = {
   customer: { select: { name: true } },
   package: { select: { name: true, departure: true, terms: true } },
-  pilgrims: { select: { id: true, price: true, customer: { select: { name: true } } } },
+  pilgrims: { select: { id: true, price: true, contractSignedAt: true, customer: { select: { name: true } } } },
 } as const satisfies Prisma.UmrahBookingInclude;
 type LockedBooking = Prisma.UmrahBookingGetPayload<{ include: typeof LOCKED_BOOKING }>;
 type LockedPackage = Awaited<ReturnType<typeof lockPackage>>;
@@ -302,7 +305,26 @@ export class UmrahBookingsService {
     return booking;
   }
 
-  /** Edits a manifest line: kind, visa, room, bus, mahram, or the price agreed. */
+  /**
+   * One contract can be signed for everyone on a booking: ticks those who have
+   * no signed contract yet, or clears them all. Returns everyone on it.
+   */
+  async signContract(id: string, signed: boolean, actor: { userId: string; agencyId: string; branchId: string | null }) {
+    const { reference, changed, pilgrims } = await this.prisma.$transaction(async (tx) => {
+      const booking = await this.lockBooking(tx, id, actor.agencyId);
+      const changed = booking.pilgrims.filter((p) => (p.contractSignedAt !== null) !== signed);
+      await tx.pilgrim.updateMany({
+        where: { id: { in: changed.map((p) => p.id) } },
+        data: { contractSignedAt: signed ? new Date() : null, contractSignedById: signed ? actor.userId : null },
+      });
+      const pilgrims = await tx.pilgrim.findMany({ where: { bookingId: id }, include: PILGRIM_INCLUDE });
+      return { reference: booking.reference, changed, pilgrims };
+    });
+    if (changed.length > 0) this.logContract(actor, signed, changed.map((p) => p.customer.name), reference);
+    return pilgrims.map(pilgrimView);
+  }
+
+  /** Edits a manifest line: kind, visa, room, bus, mahram, papers held, or the price agreed. */
   async updatePilgrim(
     id: string,
     dto: UpdatePilgrimDto,
@@ -310,7 +332,7 @@ export class UmrahBookingsService {
   ) {
     const found = await this.findPilgrim(this.prisma, id, user.agencyId);
     const { childAgeLimit } = await agencyRules(this.prisma, user.agencyId);
-    const { before, pilgrim } = await this.prisma.$transaction(async (tx) => {
+    const { before, signed, consent, pilgrim } = await this.prisma.$transaction(async (tx) => {
       // Two people given the last bed at once must wait for each other.
       const pkg = await lockPackage(tx, found.packageId, user.agencyId);
       const booking = dto.price === undefined ? null : await this.lockBooking(tx, found.bookingId, user.agencyId);
@@ -337,8 +359,12 @@ export class UmrahBookingsService {
         const pilgrims = booking.pilgrims.map((p) => (p.id === id ? { price: dto.price! } : p));
         this.assertPaidWithinTotal(bookingTotals({ ...booking, pilgrims }).remaining);
       }
+      const signed = tick(dto.contractSigned, existing.contractSignedAt, user.userId);
+      const consent = tick(dto.parentalConsent, existing.parentalConsentAt, user.userId);
       return {
         before: existing,
+        signed,
+        consent,
         pilgrim: await tx.pilgrim.update({
           where: { id },
           data: {
@@ -350,6 +376,10 @@ export class UmrahBookingsService {
             busNumber: dto.busNumber,
             mahramId: dto.mahram === null ? null : dto.mahram?.pilgrimId,
             mahramRelation: dto.mahram === null ? null : dto.mahram?.relation,
+            contractSignedAt: signed?.at,
+            contractSignedById: signed?.by,
+            parentalConsentAt: consent?.at,
+            parentalConsentById: consent?.by,
             price: dto.price,
           },
           include: PILGRIM_INCLUDE,
@@ -362,6 +392,14 @@ export class UmrahBookingsService {
           `${pilgrim.customer.name}: من ${before.price} إلى ${pilgrim.price} د.ج`,
           `${pilgrim.customer.name} : de ${before.price} à ${pilgrim.price} DA`,
         ),
+      );
+    }
+    if (signed) this.logContract(user, signed.at !== null, [pilgrim.customer.name]);
+    if (consent) {
+      this.log(user, PAPERS_ACTION, () =>
+        consent.at
+          ? say(`ترخيص الوالدين مستلم: ${pilgrim.customer.name}`, `autorisation parentale reçue : ${pilgrim.customer.name}`)
+          : say(`ترخيص الوالدين غير مستلم: ${pilgrim.customer.name}`, `autorisation parentale non reçue : ${pilgrim.customer.name}`),
       );
     }
     return pilgrimView(pilgrim);
@@ -542,6 +580,13 @@ export class UmrahBookingsService {
       'المبلغ المدفوع يتجاوز ثمن الحجز',
       'Le montant payé dépasse le prix de la réservation',
     ));
+  }
+
+  private logContract(actor: { userId: string; agencyId: string; branchId: string | null }, signed: boolean, names: string[], reference?: string) {
+    this.log(actor, PAPERS_ACTION, () => {
+      const who = [names.join(say('، ', ', ')), reference && `(${reference})`].filter(Boolean).join(' ');
+      return signed ? say(`عقد موقّع: ${who}`, `contrat signé : ${who}`) : say(`عقد غير موقّع: ${who}`, `contrat non signé : ${who}`);
+    });
   }
 
   private log(actor: { userId: string; agencyId: string; branchId: string | null }, action: string, details: LogDetails) {

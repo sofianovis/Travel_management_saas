@@ -1,6 +1,14 @@
 import { z } from "zod";
 import type { AgencySettings, Branch, StaffUser } from "@/lib/api/types";
-import { AGENCY_ASSIGNABLE_ROLES, CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, LICENCE_CATEGORIES, RIGHTS } from "@/lib/api/values";
+import {
+  AGENCY_ASSIGNABLE_ROLES,
+  CANCELLATION_BASES,
+  CANCELLATION_CLAIMS,
+  MAHRAM_RULES,
+  LICENCE_CATEGORIES,
+  PILGRIM_DOCUMENTS,
+  RIGHTS,
+} from "@/lib/api/values";
 import { roleRights } from "@/lib/rights";
 import { tr } from "@/lib/i18n/browser";
 import {
@@ -54,6 +62,7 @@ export const agencySchema = z.object({
   cancellationBase: z.enum(CANCELLATION_BASES),
   cancellationClaim: z.enum(CANCELLATION_CLAIMS),
   mahramRule: z.enum(MAHRAM_RULES),
+  pilgrimDocuments: z.array(z.enum(PILGRIM_DOCUMENTS)),
   whatsapp: optionalPhone,
   workingHours: optionalText(200),
   facebookUrl: optionalLink,
@@ -88,6 +97,7 @@ export const toAgencyValues = (s: AgencySettings): AgencyFormValues => ({
   cancellationBase: s.cancellationBase,
   cancellationClaim: s.cancellationClaim,
   mahramRule: s.mahramRule,
+  pilgrimDocuments: [...s.pilgrimDocuments],
   whatsapp: s.whatsapp ?? "",
   workingHours: s.workingHours ?? "",
   facebookUrl: s.facebookUrl ?? "",

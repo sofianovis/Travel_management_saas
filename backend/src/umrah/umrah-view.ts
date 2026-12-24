@@ -38,8 +38,14 @@ export const PILGRIM_INCLUDE = {
       mahramRelation: true,
       familyId: true,
       familyRelation: true,
+      // Only when each was uploaded: the pictures stay on the customer's file.
+      photoFile: { select: { createdAt: true } },
+      passportFile: { select: { createdAt: true } },
+      meningitisFile: { select: { createdAt: true } },
     },
   },
+  contractSignedBy: { select: { name: true } },
+  parentalConsentBy: { select: { name: true } },
 } as const satisfies Prisma.PilgrimInclude;
 
 export const BOOKING_INCLUDE = {
@@ -57,11 +63,24 @@ type BookingRow = Prisma.UmrahBookingGetPayload<{ include: typeof BOOKING_INCLUD
 /**
  * One flat manifest line. `customer` is spread first: the pilgrim's own columns win.
  * `mahramId` and `mahramRelation` are those of the trip; what the customer's file says is `mahramNote`.
+ * `scans`: when each picture of the file was uploaded, null when it is not there.
  */
-export const pilgrimView = ({ customer: { mahramName, mahramRelation, ...customer }, ...pilgrim }: PilgrimRow) => ({
+export const pilgrimView = ({
+  customer: { mahramName, mahramRelation, photoFile, passportFile, meningitisFile, ...customer },
+  contractSignedBy,
+  parentalConsentBy,
+  ...pilgrim
+}: PilgrimRow) => ({
   ...customer,
   ...pilgrim,
   mahramNote: mahramName ? { name: mahramName, relation: mahramRelation } : null,
+  scans: {
+    photo: photoFile?.createdAt ?? null,
+    passport: passportFile?.createdAt ?? null,
+    vaccine: meningitisFile?.createdAt ?? null,
+  },
+  contractSignedBy: contractSignedBy?.name ?? null,
+  parentalConsentBy: parentalConsentBy?.name ?? null,
 });
 
 /**

@@ -14,6 +14,7 @@ export const ACTION_KEYS = {
   "حجز عمرة": "umrahBooked",
   "انسحاب معتمر": "pilgrimWithdrawn",
   "تعديل سعر معتمر": "pilgrimPriceEdited",
+  "وثائق معتمر": "pilgrimPapers",
   "دخول الدعم الفني": "supportSession",
   "حجز جديد": "bookingCreated",
   "دفعة حجز": "bookingPaid",

@@ -2,7 +2,7 @@
 
 import { Section } from "@/components/data/Section";
 import { useTranslations } from "use-intl";
-import { FormProvider, useForm } from "react-hook-form";
+import { Controller, FormProvider, useForm, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
 import { SelectField } from "@/components/form/SelectField";
@@ -10,12 +10,13 @@ import { TextAreaField } from "@/components/form/TextAreaField";
 import { TextField } from "@/components/form/TextField";
 import { TermsFields } from "@/components/umrah/TermsFields";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
-import type { AgencySettings } from "@/lib/api/types";
-import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, LICENCE_CATEGORIES } from "@/lib/api/values";
+import type { AgencySettings, PilgrimDocument } from "@/lib/api/types";
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, LICENCE_CATEGORIES, PILGRIM_DOCUMENTS } from "@/lib/api/values";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
 import { toTermsPayload } from "@/lib/forms/umrah-terms";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -138,6 +139,7 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
           />
           <TextField control={control} name="childAgeLimit" label={t("childAge")} dir="ltr" inputMode="numeric" description={t("childAgeHelp")} />
         </div>
+        <DocumentsField control={control} />
         <div role="group" aria-label={newTerms} className="border-t p-5">
           <h3 className="mb-4 text-sm font-bold text-gray-800">{newTerms}</h3>
           <FieldGroup>
@@ -185,5 +187,46 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
         </Button>
       </div>
     </form>
+  );
+}
+
+/** What a pilgrim's file must hold to be complete. Nothing ticked: files are not followed. */
+function DocumentsField({ control }: { control: Control<AgencyFormValues> }) {
+  const t = useTranslations("settings.agency.documents");
+  const label = useTranslations("labels.pilgrimDocument");
+  const hints: Partial<Record<PilgrimDocument, string>> = {
+    contract: t("contract"),
+    vaccine_scan: t("vaccineScan"),
+    parental_consent: t("parentalConsent"),
+  };
+  return (
+    <div role="group" aria-label={t("title")} className="border-t p-5">
+      <h3 className="text-sm font-bold text-gray-800">{t("title")}</h3>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">{t("help")}</p>
+      <Controller
+        control={control}
+        name="pilgrimDocuments"
+        render={({ field }) => (
+          <div className="grid gap-3 md:grid-cols-2">
+            {PILGRIM_DOCUMENTS.map((document) => (
+              <label key={document} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={field.value.includes(document)}
+                  onCheckedChange={(on) =>
+                    // Kept in the order of the list, so an unchanged choice compares equal.
+                    field.onChange(PILGRIM_DOCUMENTS.filter((d) => (d === document ? on === true : field.value.includes(d))))
+                  }
+                />
+                <span>
+                  {label(document)}
+                  {hints[document] && <span className="block text-xs text-muted-foreground">{hints[document]}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
+      />
+    </div>
   );
 }

@@ -46,6 +46,7 @@ export type CancellationBase = ValueOf<typeof V.CANCELLATION_BASES>;
 export type CancellationClaim = ValueOf<typeof V.CANCELLATION_CLAIMS>;
 export type MahramRule = ValueOf<typeof V.MAHRAM_RULES>;
 export type MahramRelation = ValueOf<typeof V.MAHRAM_RELATIONS>;
+export type PilgrimDocument = ValueOf<typeof V.PILGRIM_DOCUMENTS>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
 
 /** "YYYY-MM-DD" (a calendar date, no time zone). */
@@ -208,6 +209,8 @@ export interface AgencySettings {
   cancellationClaim: CancellationClaim;
   /** Umrah: who staff are warned about when no mahram is chosen. */
   mahramRule: MahramRule;
+  /** Umrah: what a pilgrim's file must hold to be complete. Empty: not followed. */
+  pilgrimDocuments: PilgrimDocument[];
   updatedAt: Timestamp;
 }
 
@@ -740,6 +743,14 @@ export interface Pilgrim {
   /** Their family on the customers page (lib/family.ts). */
   familyId: string | null;
   familyRelation: string | null;
+  /** When each picture of the customer's file was uploaded; null: not there. */
+  scans: { photo: Timestamp | null; passport: Timestamp | null; vaccine: Timestamp | null };
+  /** Papers kept in the agency's folder: since when staff hold them, and who said so. */
+  contractSignedAt: Timestamp | null;
+  contractSignedBy: string | null;
+  /** The parents' authorisation, for a minor who travels without them. */
+  parentalConsentAt: Timestamp | null;
+  parentalConsentBy: string | null;
   /** Agreed when booking. */
   price: number;
 }

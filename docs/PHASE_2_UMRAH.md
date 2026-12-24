@@ -7,7 +7,9 @@ be tested. Its step D is not started. Piece 2 is built: travellers and prices
 (step A), season, hotels and daily programme (step B), payment terms and
 cancellation steps (step C), then the offer sheet and the contract (step D). It is
 tested on invented programmes only, and the contract's wording still has to be
-compared with a real Umrah contract.
+compared with a real Umrah contract. Piece 3 is built for the flights; the guides are
+set aside for now. Piece 4 is built: papers and identity (step A), mahram (step B),
+missing documents (step C).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -404,7 +406,7 @@ a real phone, and in Safari (iPhone).
 |---|---|---|
 | A | Papers and identity: family names, a relative to call, vaccine, passport being renewed | done 2026-12-24 |
 | B | Mahram: a person on the same trip, and the agency's rule for the warning | done 2026-12-24 |
-| C | Missing documents: the agency's list, "32 complete, 8 incomplete" | next |
+| C | Missing documents: the agency's list, "32 complete, 8 incomplete" | done 2026-12-24 |
 
 **The vaccine rule,** from the Saudi Public Health Authority's document for the 1447
 season, read in full on 2026-12-24 (link at the end). To be checked again for 1448:
@@ -463,6 +465,37 @@ checked:** on paper, on a real phone, and in Safari (iPhone).
 
 **Known limit:** there is no "not needed for this person". A woman who travels in a group
 of women keeps her warning, or the agency chooses "minors only".
+
+**What step C does:**
+
+- **The agency chooses the documents** (Settings, Umrah). Six are asked for at the start:
+  passport number, passport scan, passport valid 6 months, photo, vaccine and signed
+  contract. Two are off at the start: the vaccination certificate, which Saudi Arabia does
+  not ask of travellers from Algeria, and the parents' authorisation. With nothing ticked,
+  files are not followed at all.
+- **Under each passport,** the list names what is missing, or says that the file is
+  complete. A click opens the pilgrim's file: every document, why one does not count, and a
+  button that opens the customer form on the right tab.
+- **Under the seats of the programme,** "complete files: 32, incomplete: 8". One click lists
+  the incomplete ones. The Excel file has a column of missing documents.
+- **The signed contract is a tick** (decision 5d), for one pilgrim or the whole booking. The
+  app keeps who ticked it and when, and the activity log too. When a price, a kind or a room
+  type changes afterwards, a notice says that the signed contract is out of date and
+  offers to remove the tick; it does not remove it by itself.
+- **The parents' authorisation** (decision 5e), when the agency turns it on, is asked only
+  for a minor who travels without the father or the mother.
+- **It never blocks:** people are often registered before their papers arrive.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- a passport scan older than the passport's issue date does not count: it shows the
+  previous passport. The same goes for a certificate older than the vaccine;
+- a passport being renewed makes its number, scan and validity incomplete;
+- the vaccine counts when its date suits the trip, with or without the certificate;
+- once a programme is completed, its files are not followed any more.
+
+Checked with invented people, in Arabic and French, on computer and phone sizes. **Not
+checked:** on a real phone, and in Safari (iPhone).
 
 ## 5. Follow-up and visas
 
@@ -549,8 +582,8 @@ airlines asks for. We found no public model from flyadeal.
   needed one and an older one could register alone. That is one secondary source, about the
   Hajj only, so it is not built in (decision 5c).
 - **A child leaving Algeria without the parents** needs their authorisation, even with a
-  brother or sister, according to two news and visa sites. To be confirmed; it could be one
-  of the documents of step C.
+  brother or sister, according to two news and visa sites. To be confirmed, so it is an
+  option of step C, off at the start (decision 5e).
 - So pieces 2, 4 and 8 follow the Hajj rulebook where it fits (contract content, five
   people at most per room). That is our assumption until we read the Umrah one.
 - **Personal data:** passports and health details fall under the Algerian law on
@@ -593,6 +626,8 @@ computer, and a push only after your yes.
 | 5c | Another choice, "women under 45 and minors"? | Ask the pilot agency which rule it follows for the Umrah | 4 |
 | 5a | Follow the proof of COVID-19 vaccination too? | **Decided 2026-12-24:** not for now | 4 |
 | 5b | Father's and grandfather's names in which alphabet? | **Decided 2026-12-24:** Arabic and Latin, both optional | 4 |
+| 5d | How does the app know a contract is signed? | **Decided 2026-12-24:** staff tick it; the app keeps who and when, the paper stays in the agency's folder | 4 |
+| 5e | Follow the parents' authorisation for a child without father or mother? | **Decided 2026-12-24:** an option of the settings, off at the start | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |
 
 ## What we need from you or the pilot agency

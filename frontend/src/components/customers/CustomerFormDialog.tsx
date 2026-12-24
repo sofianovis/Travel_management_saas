@@ -122,7 +122,8 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
     const payload = toCustomerPayload(values);
     const result = await run(() => (editing ? api.patch(`/customers/${editing.id}`, payload) : api.post("/customers", payload)), {
       success: editing ? t("form.saved") : t("form.created"),
-      invalidate: [queryKeys.customers],
+      // The lists of pilgrims show what is on their customer files.
+      invalidate: [queryKeys.customers, queryKeys.umrah],
       fallback: t("form.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.

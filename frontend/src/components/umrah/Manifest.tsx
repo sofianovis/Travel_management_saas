@@ -1,7 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -18,16 +18,27 @@ import { amountText } from "@/lib/forms/fields";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
+import { usePaperText } from "@/lib/i18n/use-paper-text";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { isComplete, type DocumentCheck } from "@/lib/umrah/documents";
 import { mahramStatus, needsMahram } from "@/lib/umrah/mahram";
-import { paperWarnings, vaccineYears } from "@/lib/umrah/papers";
+import { paperWarnings } from "@/lib/umrah/papers";
 import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { MahramDialog, MahramLine, type MahramChoice } from "./Mahram";
+import { DocumentsLine, PilgrimFileDialog, type PaperTicks } from "./PilgrimFile";
 import { UMRAH_KEYS, VISA_STATUS_STYLE } from "./umrah-utils";
 
-type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "kind" | "roomType" | "roomNumber" | "busNumber" | "price">> & {
-  mahram?: MahramChoice;
+type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "kind" | "roomType" | "roomNumber" | "busNumber" | "price">> &
+  PaperTicks & {
+    mahram?: MahramChoice;
+  };
+
+/** Only the pilgrims whose file is complete, or not. */
+export type FilesFilter = "complete" | "incomplete";
+const FILES_STYLE: Record<FilesFilter, string> = {
+  complete: "border-green-200 bg-green-50 text-green-700",
+  incomplete: "border-orange-200 bg-orange-50 text-orange-700",
 };
 
 /** Checked only while someone is typing, so always in the browser. */
@@ -38,7 +49,20 @@ const priceRule = amountText(() => tr("umrah.rules.price"));
  * field is saved when left (or on Enter); a refused value goes back to the
  * stored one, with the API's reason in a toast.
  */
-export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContract: (pilgrim: Pilgrim) => void }) {
+export function Manifest({
+  pkg,
+  files,
+  shownFiles,
+  onShowFiles,
+  onContract,
+}: {
+  pkg: UmrahPackageDetail;
+  /** The documents of each pilgrim (packageFiles); empty when the agency asks for none. */
+  files: ReadonlyMap<string, DocumentCheck[]>;
+  shownFiles: FilesFilter | null;
+  onShowFiles: (filter: FilesFilter | null) => void;
+  onContract: (pilgrim: Pilgrim) => void;
+}) {
   const t = useTranslations("umrah.manifest");
   const labels = useTranslations("labels");
   const options = useOptions();
@@ -50,6 +74,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
   const [visa, setVisa] = useState<VisaStatus | null>(null);
   const [withoutMahram, setWithoutMahram] = useState(false);
   const [choosingFor, setChoosingFor] = useState<Pilgrim | null>(null);
+  const [fileOf, setFileOf] = useState<string | null>(null);
   const rule = useAgencySettings().data?.mahramRule;
   const statusOf = (pilgrim: Pilgrim) => mahramStatus(pilgrim, pkg, rule);
 
@@ -64,6 +89,17 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
     });
   };
 
+  /** The paper signed says something else now: staff decide whether it has to be signed again. */
+  const askNewContract = (pilgrim: Pilgrim) => {
+    if (!files.get(pilgrim.id)?.some(({ document, state }) => document === "contract" && state === "ready")) return;
+    toast.warning(t("contractChanged", { name: pilgrim.name }), {
+      // Once per pilgrim: a new room is often followed by its new price.
+      id: `contract-${pilgrim.id}`,
+      duration: 15_000,
+      action: { label: t("signAgain"), onClick: () => void save(pilgrim, { contractSigned: false }) },
+    });
+  };
+
   const save = async (pilgrim: Pilgrim, change: PilgrimChange): Promise<boolean> => {
     // A price moves the booking's balance and the activity log, a kind the seats taken; the rest only touches this list and customers' trips.
     const keys = "price" in change || "kind" in change ? UMRAH_KEYS : [[...queryKeys.customers, "detail"]];
@@ -74,14 +110,17 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
         (old) => old && { ...old, pilgrims: old.pilgrims.map((p) => (p.id === pilgrim.id ? result.data : p)) },
       );
       if ("kind" in change || "roomType" in change) offerPrice(result.data);
+      if ("kind" in change || "roomType" in change || "price" in change) askNewContract(result.data);
     }
     return result.ok;
   };
 
   const term = query.trim().toLowerCase();
   const alone = pkg.pilgrims.filter((p) => needsMahram(statusOf(p))).length;
+  const fileState = (p: Pilgrim): FilesFilter => (isComplete(files.get(p.id) ?? []) ? "complete" : "incomplete");
   const shown = pkg.pilgrims.filter(
     (p) =>
+      (!shownFiles || files.size === 0 || fileState(p) === shownFiles) &&
       (!visa || p.visaStatus === visa) &&
       (!withoutMahram || needsMahram(statusOf(p))) &&
       [p.name, p.nameLatin, p.passport].some((value) => value?.toLowerCase().includes(term)),
@@ -121,6 +160,22 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
               {t("withoutMahram", { count: alone })}
             </button>
           )}
+          {files.size > 0 &&
+            (["complete", "incomplete"] as const).map((state) => {
+              const count = pkg.pilgrims.filter((p) => fileState(p) === state).length;
+              if (count === 0 && shownFiles !== state) return null;
+              return (
+                <button
+                  key={state}
+                  type="button"
+                  aria-pressed={shownFiles === state}
+                  onClick={() => onShowFiles(shownFiles === state ? null : state)}
+                  className={cn("rounded-full border px-3 py-1 text-xs font-bold", FILES_STYLE[state], shownFiles === state && "ring-2 ring-ring")}
+                >
+                  {t(`files.${state}`, { count })}
+                </button>
+              );
+            })}
         </div>
         <div className="relative w-full md:w-72">
           <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -169,6 +224,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
                   {p.passport ?? "—"}
                 </p>
                 <PaperWarnings pilgrim={p} trip={pkg} />
+                {files.has(p.id) && <DocumentsLine pilgrim={p} checks={files.get(p.id) ?? []} onOpen={() => setFileOf(p.id)} />}
               </CardCell>
               <CardCell label={t("visa")}>
                 <div className="flex items-center gap-2 @max-3xl/table:flex-wrap @max-3xl/table:justify-end">
@@ -248,26 +304,24 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
         </CardTableBody>
       </CardTable>
       <MahramDialog pilgrim={choosingFor} trip={pkg} onSave={(pilgrim, mahram) => save(pilgrim, { mahram })} onClose={() => setChoosingFor(null)} />
+      <PilgrimFileDialog
+        pilgrim={pkg.pilgrims.find((p) => p.id === fileOf) ?? null}
+        checks={files.get(fileOf ?? "") ?? []}
+        trip={pkg}
+        onTick={save}
+        onClose={() => setFileOf(null)}
+      />
     </div>
   );
 }
 
 /** What does not suit the dates of the trip: red when the trip cannot go ahead like this, orange when it is to follow. */
 function PaperWarnings({ pilgrim, trip }: { pilgrim: Pilgrim; trip: UmrahPackageDetail }) {
-  const t = useTranslations("umrah.manifest.papers");
-  const values = {
-    date: pilgrim.passportExpected ?? "",
-    years: vaccineYears(pilgrim.meningitisType),
-    d: (chunks: ReactNode) => (
-      <bdi dir="ltr" className="whitespace-nowrap">
-        {chunks}
-      </bdi>
-    ),
-  };
+  const paperText = usePaperText();
   return paperWarnings(pilgrim, trip).map(({ kind, serious }) => (
     // Narrow, so a long warning does not push the contract button off the screen.
     <p key={kind} className={cn("max-w-40 text-xs font-bold text-balance whitespace-normal", serious ? "text-red-600" : "text-orange-700")}>
-      {t.rich(kind, values)}
+      {paperText(kind, pilgrim)}
     </p>
   ));
 }

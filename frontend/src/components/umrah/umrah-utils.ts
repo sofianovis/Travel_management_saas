@@ -6,6 +6,7 @@ import { whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isAlgerian } from "@/lib/nationality";
+import type { DocumentCheck } from "@/lib/umrah/documents";
 import { pilgrimCost, takesBed } from "@/lib/umrah/travellers";
 import { seasonParam, type SeasonChoice } from "@/lib/umrah/use-season";
 
@@ -77,8 +78,8 @@ export function groupPhones(pkg: UmrahPackageDetail): string[] {
   return [...new Set(phones.filter((phone): phone is string => !!phone))];
 }
 
-/** Downloads the manifest as CSV, in the order on screen. */
-export async function exportManifestCsv(pkg: UmrahPackageDetail) {
+/** Downloads the manifest as CSV, in the order on screen. `files`: the documents of each pilgrim (packageFiles). */
+export async function exportManifestCsv(pkg: UmrahPackageDetail, files: ReadonlyMap<string, DocumentCheck[]>) {
   const references = new Map(pkg.bookings.map((b) => [b.id, b.reference]));
   const names = new Map(pkg.pilgrims.map((p) => [p.id, p.name]));
   const columns: CsvColumn<Pilgrim>[] = [
@@ -107,6 +108,16 @@ export async function exportManifestCsv(pkg: UmrahPackageDetail) {
     [tr("umrah.csv.visaStatus"), (p) => tr(`labels.visaStatus.${p.visaStatus}`)],
     [tr("umrah.csv.visaNumber"), (p) => p.visaNumber],
   ];
+  if (files.size > 0) {
+    const gaps = (p: Pilgrim) => (files.get(p.id) ?? []).filter(({ state }) => state !== "ready");
+    columns.push([
+      tr("umrah.csv.missing"),
+      (p) =>
+        gaps(p)
+          .map(({ document }) => tr(`labels.pilgrimDocument.${document}`))
+          .join(tr("common.comma")),
+    ]);
+  }
   await recordExport("manifest", pkg.pilgrims.length, pkg.name);
   // Characters Windows refuses in file names are replaced.
   downloadCsv(pkg.pilgrims, columns, `manifest_${pkg.name.replace(/[\s\\/:*?"<>|]+/g, "_")}`);

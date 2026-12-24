@@ -117,5 +117,16 @@ export const MAHRAM_RELATIONS = [
   "guardian",
   "other",
 ] as const;
+/** What a pilgrim's file can be asked to hold; each agency chooses (lib/umrah/documents.ts). */
+export const PILGRIM_DOCUMENTS = [
+  "passport",
+  "passport_scan",
+  "passport_validity",
+  "photo",
+  "vaccine",
+  "vaccine_scan",
+  "contract",
+  "parental_consent",
+] as const;
 
 export const FILE_PURPOSES = ["customer_photo", "customer_passport", "customer_vaccine", "booking_attachment", "agency_logo"] as const;
