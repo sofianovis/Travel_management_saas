@@ -102,6 +102,10 @@ export default {
       photo: "Photo",
       scan: "Appeler le guide",
     },
+    label: {
+      fileName: { luggage: "Étiquettes de bagages {name}", zamzam: "Étiquettes Zamzam {name}" },
+      room: "Ch.",
+    },
     contract: {
       fileName: "Contrat {name}",
       title: "Contrat de voyage pour la Omra",

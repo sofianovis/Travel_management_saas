@@ -1,34 +1,41 @@
 "use client";
 
 import { useState } from "react";
-import { Printer, Search } from "lucide-react";
+import { Printer } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useLetterhead } from "@/components/data/AgencyPrint";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import type { Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
-import { isolated } from "@/lib/format";
+import { BADGE_SIZES, PHOTO_CHOICES, badgesPerPage, showsPhoto, type BadgeSize } from "@/lib/umrah/badges";
 import {
-  BADGE_HOTELS,
-  BADGE_SIZES,
-  badgeHotels,
-  PHOTO_CHOICES,
-  badgesPerPage,
-  guidePhones,
-  showsPhoto,
-  type BadgeSize,
-  type PhotoChoice,
-} from "@/lib/umrah/badges";
+  LABEL_COPIES,
+  LABEL_DEFAULTS,
+  LABEL_KINDS,
+  LABEL_SHEETS,
+  labelPages,
+  labelsPerSheet,
+  type LabelOptions,
+  type LabelSheetSize,
+} from "@/lib/umrah/labels";
 import { Badge, type BadgeOptions } from "./BadgeSheet";
+import { Label } from "./LabelSheet";
+import { MissingNotes } from "./MissingNotes";
+import { PeopleList } from "./PeopleList";
+import type { SheetProps } from "./parts";
+import type { PrintJob } from "./UmrahPrint";
 import { usePhotos } from "./use-photos";
 
-const SIZES = Object.keys(BADGE_SIZES) as BadgeSize[];
+const KINDS = ["badges", ...LABEL_KINDS] as const;
+const BADGES = Object.keys(BADGE_SIZES) as BadgeSize[];
+const SHEETS = Object.keys(LABEL_SHEETS) as LabelSheetSize[];
+/** Makes the previews about as wide as a phone's page. */
+const ZOOM = { large: 0.78, small: 0.95, four: 0.78, eight: 0.78, twentyFour: 1.15 };
 
 /**
  * What can be printed for one pilgrim, some of them or the whole group
- * (phase 2, piece 8). Badges first; labels and lists come next.
+ * (phase 2, piece 8): badges, labels for the luggage and for the Zamzam water.
  */
 export function PrintCentre({
   pkg,
@@ -36,41 +43,40 @@ export function PrintCentre({
   onEditTrip,
 }: {
   pkg: UmrahPackageDetail;
-  onPrint: (people: readonly Pilgrim[], options: BadgeOptions) => void;
+  onPrint: (job: PrintJob) => void;
   /** Left out for those who may not change the programme. */
   onEditTrip?: () => void;
 }) {
   const t = useTranslations("umrah.printing");
   const manifest = useTranslations("umrah.manifest");
-  const [size, setSize] = useState<BadgeSize>("large");
-  const [photos, setPhotos] = useState<PhotoChoice>("everyone");
+  const { settings, logo } = useLetterhead();
+  const [what, setWhat] = useState<(typeof KINDS)[number]>("badges");
+  const [badge, setBadge] = useState<BadgeOptions>({ size: "large", photos: "everyone" });
+  const [labels, setLabels] = useState(LABEL_DEFAULTS);
   /** Null: the whole group, those booked meanwhile included. */
   const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
 
   if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{manifest("empty")}</p>;
 
   const people = ticked ? pkg.pilgrims.filter((p) => ticked.has(p.id)) : pkg.pilgrims;
-  const count = people.length;
-  const options = { size, photos };
+  const count = people.length * (what === "badges" ? 1 : labels[what].copies);
+  const pages = what === "badges" ? Math.ceil(count / badgesPerPage(badge.size)) : labelPages(people, labels[what]).length;
+  const print = () =>
+    onPrint(what === "badges" ? { kind: "badges", people, options: badge } : { kind: "labels", label: what, people, options: labels[what] });
+  const sheet = { pkg, settings, logo, pilgrim: people[0] ?? pkg.pilgrims[0] };
 
   return (
     <div className="grid grid-cols-1 gap-8 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 space-y-6">
-        <div>
-          <h2 className="text-lg font-bold">{t("badges")}</h2>
-          <p className="text-sm text-muted-foreground">{t("badgesHelp")}</p>
+        <div className="space-y-2">
+          <ChoiceButtons label={t("what")} options={KINDS.map((value) => ({ value, label: t(`kinds.${value}`) }))} value={what} onChange={setWhat} />
+          <p className="text-sm text-muted-foreground">{t(`help.${what}`)}</p>
         </div>
-        <Choice label={t("size")}>
-          <ChoiceButtons label={t("size")} options={SIZES.map((value) => ({ value, label: t(`sizes.${value}`) }))} value={size} onChange={setSize} />
-        </Choice>
-        <Choice label={t("photos")}>
-          <ChoiceButtons
-            label={t("photos")}
-            options={PHOTO_CHOICES.map((value) => ({ value, label: t(`photoChoices.${value}`) }))}
-            value={photos}
-            onChange={setPhotos}
-          />
-        </Choice>
+        {what === "badges" ? (
+          <BadgeChoices value={badge} onChange={setBadge} />
+        ) : (
+          <LabelChoices value={labels[what]} onChange={(options) => setLabels({ ...labels, [what]: options })} />
+        )}
         <Choice label={t("who")}>
           <ChoiceButtons
             label={t("who")}
@@ -83,18 +89,102 @@ export function PrintCentre({
           />
           {ticked && <PeopleList pkg={pkg} ticked={ticked} onChange={setTicked} />}
         </Choice>
-        <Missing pkg={pkg} people={people} photos={photos} onEditTrip={onEditTrip} />
+        <MissingNotes what={what} pkg={pkg} settings={settings} people={people} photos={badge.photos} onEditTrip={onEditTrip} />
         <div className="space-y-2">
-          <Button size="lg" disabled={count === 0} onClick={() => onPrint(people, options)} className="max-md:w-full">
-            <Printer aria-hidden /> {t("print", { count })}
+          <Button size="lg" disabled={count === 0} onClick={print} className="max-md:w-full">
+            <Printer aria-hidden /> {t(what === "badges" ? "print" : "printLabels", { count })}
           </Button>
           <p className="text-xs text-muted-foreground">
-            {count > 0 && t("pages", { count: Math.ceil(count / badgesPerPage(size)) })} {t("realSize")}
+            {count > 0 && t("pages", { count: pages })} {t("realSize")} {what !== "badges" && !labels[what].cutLines && t("tryFirst")}
           </p>
         </div>
       </div>
-      <Preview pkg={pkg} pilgrim={people[0] ?? pkg.pilgrims[0]} options={options} />
+      <figure className="space-y-2 justify-self-center lg:w-80">
+        <figcaption className="text-sm font-bold">{t("preview")}</figcaption>
+        <div className="w-fit shadow-md" style={{ zoom: ZOOM[what === "badges" ? badge.size : labels[what].sheet] }}>
+          {what === "badges" ? <BadgePreview {...sheet} {...badge} /> : <Label kind={what} {...sheet} {...labels[what]} />}
+        </div>
+      </figure>
     </div>
+  );
+}
+
+/** The first badge as it will come out, in the language of the page. */
+function BadgePreview(props: SheetProps & BadgeOptions & { pilgrim: Pilgrim }) {
+  const { photos } = usePhotos(showsPhoto(props.pilgrim, props.photos) ? [props.pilgrim] : []);
+  return <Badge {...props} pictures={photos} />;
+}
+
+function BadgeChoices({ value, onChange }: { value: BadgeOptions; onChange: (value: BadgeOptions) => void }) {
+  const t = useTranslations("umrah.printing");
+  return (
+    <>
+      <Choice label={t("size")}>
+        <ChoiceButtons
+          label={t("size")}
+          options={BADGES.map((size) => ({ value: size, label: t(`sizes.${size}`) }))}
+          value={value.size}
+          onChange={(size) => onChange({ ...value, size })}
+        />
+      </Choice>
+      <Choice label={t("photos")}>
+        <ChoiceButtons
+          label={t("photos")}
+          options={PHOTO_CHOICES.map((photos) => ({ value: photos, label: t(`photoChoices.${photos}`) }))}
+          value={value.photos}
+          onChange={(photos) => onChange({ ...value, photos })}
+        />
+      </Choice>
+    </>
+  );
+}
+
+function LabelChoices({ value, onChange }: { value: LabelOptions; onChange: (value: LabelOptions) => void }) {
+  const t = useTranslations("umrah.printing");
+  const most = labelsPerSheet(value.sheet) - 1;
+  return (
+    <>
+      <Choice label={t("sheet")}>
+        <ChoiceButtons
+          label={t("sheet")}
+          options={SHEETS.map((sheet) => ({ value: sheet, label: t(`sheets.${sheet}`) }))}
+          value={value.sheet}
+          onChange={(sheet) => onChange({ ...value, sheet, used: 0 })}
+        />
+      </Choice>
+      <Choice label={t("copies")}>
+        <ChoiceButtons
+          label={t("copies")}
+          options={LABEL_COPIES.map((copies) => ({ value: String(copies), label: String(copies) }))}
+          value={String(value.copies)}
+          onChange={(copies) => onChange({ ...value, copies: Number(copies) })}
+        />
+      </Choice>
+      <Choice label={t("paper")}>
+        <ChoiceButtons
+          label={t("paper")}
+          options={(["stickers", "plain"] as const).map((paper) => ({ value: paper, label: t(`papers.${paper}`) }))}
+          value={value.cutLines ? "plain" : "stickers"}
+          onChange={(paper) => onChange({ ...value, cutLines: paper === "plain", used: 0 })}
+        />
+      </Choice>
+      {!value.cutLines && (
+        <label className="block space-y-2">
+          <span className="block text-sm font-bold">{t("used")}</span>
+          <Input
+            type="number"
+            inputMode="numeric"
+            min={0}
+            max={most}
+            placeholder="0"
+            value={value.used || ""}
+            onChange={(e) => onChange({ ...value, used: Math.min(most, Math.max(0, Math.trunc(Number(e.target.value)) || 0)) })}
+            className="w-24"
+          />
+          <span className="block text-xs text-muted-foreground">{t("usedHelp")}</span>
+        </label>
+      )}
+    </>
   );
 }
 
@@ -107,133 +197,5 @@ function Choice({ label, children }: { label: string; children: React.ReactNode 
       </p>
       {children}
     </div>
-  );
-}
-
-/** Everyone on the programme, found by name, passport or booking. */
-function PeopleList({
-  pkg,
-  ticked,
-  onChange,
-}: {
-  pkg: UmrahPackageDetail;
-  ticked: ReadonlySet<string>;
-  onChange: (ids: ReadonlySet<string>) => void;
-}) {
-  const t = useTranslations("umrah.printing");
-  const manifest = useTranslations("umrah.manifest");
-  const [query, setQuery] = useState("");
-  const references = new Map(pkg.bookings.map((booking) => [booking.id, booking.reference]));
-  const term = query.trim().toLowerCase();
-  const shown = pkg.pilgrims.filter((p) =>
-    [p.name, p.nameLatin, p.passport, references.get(p.bookingId)].some((value) => value?.toLowerCase().includes(term)),
-  );
-  const count = shown.filter((p) => ticked.has(p.id)).length;
-  const all = shown.length > 0 && count === shown.length;
-  const tick = (people: readonly Pilgrim[], on: boolean) => {
-    const next = new Set(ticked);
-    for (const { id } of people)
-      if (on) next.add(id);
-      else next.delete(id);
-    onChange(next);
-  };
-
-  return (
-    <div className="max-w-xl rounded-xl border">
-      <div className="flex flex-col gap-3 border-b p-3 sm:flex-row sm:items-center">
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium whitespace-nowrap sm:min-h-0">
-          <Checkbox
-            checked={all ? true : count > 0 ? "indeterminate" : false}
-            disabled={shown.length === 0}
-            onCheckedChange={() => tick(shown, !all)}
-          />
-          {t("tickShown", { count: shown.length })}
-        </label>
-        <div className="relative flex-1">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("searchHint")}
-            aria-label={manifest("search")}
-            className="ps-9"
-          />
-        </div>
-      </div>
-      <ul className="max-h-80 divide-y overflow-y-auto">
-        {shown.map((p) => (
-          <li key={p.id}>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5 text-sm hover:bg-muted/50">
-              <Checkbox checked={ticked.has(p.id)} onCheckedChange={() => tick([p], !ticked.has(p.id))} />
-              <span className="min-w-0 flex-1 font-medium">{p.name}</span>
-              <bdi className="text-xs text-muted-foreground">{references.get(p.bookingId)}</bdi>
-            </label>
-          </li>
-        ))}
-        {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-muted-foreground">{t("nobodyFound")}</li>}
-      </ul>
-    </div>
-  );
-}
-
-/** What the badges will be printed without. Nothing holds the print back. */
-function Missing({
-  pkg,
-  people,
-  photos,
-  onEditTrip,
-}: {
-  pkg: UmrahPackageDetail;
-  people: readonly Pilgrim[];
-  photos: PhotoChoice;
-  onEditTrip?: () => void;
-}) {
-  const t = useTranslations("umrah.printing.missing");
-  const common = useTranslations("common");
-  const names = (list: readonly Pilgrim[]) => list.map((p) => isolated(p.name)).join(common("comma"));
-  const faceless = people.filter((p) => showsPhoto(p, photos) && !p.photoFileId);
-  const arabicOnly = people.filter((p) => !p.nameLatin);
-  const noPhone = guidePhones(pkg).length === 0;
-  const hotels = badgeHotels(pkg.stays).length;
-  const noHotel = hotels === 0;
-  if (!noPhone && !noHotel && hotels <= BADGE_HOTELS && faceless.length + arabicOnly.length === 0) return null;
-  return (
-    <div className="max-w-xl space-y-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800">
-      {noPhone && <p className="font-bold">{t("guidePhone")}</p>}
-      {noHotel && <p className="font-bold">{t("hotels")}</p>}
-      {hotels > BADGE_HOTELS && <p className="font-bold">{t("moreHotels", { count: BADGE_HOTELS })}</p>}
-      {(noPhone || noHotel) && onEditTrip && (
-        <Button variant="outline" size="sm" onClick={onEditTrip} className="max-md:h-11">
-          {t("fill")}
-        </Button>
-      )}
-      {faceless.length > 0 && (
-        <details>
-          <summary className="cursor-pointer">{t("photo", { count: faceless.length })}</summary>
-          <p className="pt-1 text-xs">{names(faceless)}</p>
-        </details>
-      )}
-      {arabicOnly.length > 0 && (
-        <details>
-          <summary className="cursor-pointer">{t("latin", { count: arabicOnly.length })}</summary>
-          <p className="pt-1 text-xs">{names(arabicOnly)}</p>
-        </details>
-      )}
-    </div>
-  );
-}
-
-/** The first badge as it will come out, in the language of the page. */
-function Preview({ pkg, pilgrim, options }: { pkg: UmrahPackageDetail; pilgrim: Pilgrim; options: BadgeOptions }) {
-  const t = useTranslations("umrah.printing");
-  const { settings, logo } = useLetterhead();
-  const { photos } = usePhotos(showsPhoto(pilgrim, options.photos) ? [pilgrim] : []);
-  return (
-    <figure className="space-y-2 justify-self-center lg:w-80">
-      <figcaption className="text-sm font-bold">{t("preview")}</figcaption>
-      <div className="w-fit shadow-md" style={{ zoom: options.size === "large" ? 0.78 : 0.95 }}>
-        <Badge pilgrim={pilgrim} pkg={pkg} settings={settings} logo={logo} pictures={photos} {...options} />
-      </div>
-    </figure>
   );
 }

@@ -10,12 +10,13 @@ import {
   badgesPerPage,
   fromAbroad,
   guidePhones,
-  nameScale,
+  nameSize,
   pagesOf,
   showsPhoto,
   type BadgeSize,
   type PhotoChoice,
 } from "@/lib/umrah/badges";
+import { BLOCK, Bus, CUT_LINE, CardPage, INK, Line, ONE_LINE, PALE, Phone, mm, pt } from "./cards";
 import type { SheetProps } from "./parts";
 
 /** How staff want their badges. */
@@ -28,43 +29,47 @@ type BadgeProps = SheetProps & BadgeOptions & { pictures: ReadonlyMap<string, st
 /** Read by whoever finds a lost pilgrim, so in both languages whatever that of the badge. */
 const LOST = { ar: "إذا ضللت الطريق فاتصلوا بمرشدي", en: "If I am lost, please call my guide" };
 
-const INK = "#1F2937";
-const PALE = "#4b5563";
-const BLOCK: CSSProperties = { margin: 0, lineHeight: 1.25, overflowWrap: "anywhere" };
-/** Cut at its end when too long. The room below is for the tails of the Arabic letters, which would be cut too. */
-const ONE_LINE: CSSProperties = {
-  ...BLOCK,
-  overflow: "hidden",
-  whiteSpace: "nowrap",
-  textOverflow: "ellipsis",
-  paddingBottom: "0.2em",
-  marginBottom: "-0.2em",
-};
-const mm = (size: number) => `${size}mm`;
-
 /**
  * What a badge looks like in each size; lengths in millimetres, letters in points.
  * The longest names, two lines of phones and all the hotels just fit: count again before making anything larger.
  */
 const LOOKS = {
-  large: { padding: 6, gap: 3, logo: 13, agency: 13, name: 19, latin: 13, photo: [35, 45], qr: 33, text: 11, phone: 15, lost: 10.5 },
-  small: { padding: 3, gap: 1.2, logo: 7, agency: 8, name: 10.5, latin: 7.5, photo: [17, 22], qr: 17, text: 7, phone: 8.5, lost: 6.5 },
+  large: {
+    padding: 6,
+    gap: 3,
+    logo: 13,
+    agency: { max: 13, min: 9 },
+    name: { max: 19, min: 13 },
+    latin: { max: 13, min: 9 },
+    photo: [35, 45],
+    qr: 33,
+    text: 11,
+    phone: 15,
+    lost: 10.5,
+  },
+  small: {
+    padding: 3,
+    gap: 1.2,
+    logo: 7,
+    agency: { max: 8, min: 5.6 },
+    name: { max: 10.5, min: 7.2 },
+    latin: { max: 7.5, min: 5.2 },
+    photo: [17, 22],
+    qr: 17,
+    text: 7,
+    phone: 8.5,
+    lost: 6.5,
+  },
 } as const;
 
 /** A4 pages of badges, to print at their real size and cut along the lines ("sheets" in lib/print-document.ts). */
 export function BadgeSheet({ people, ...badge }: BadgeProps & { people: readonly Pilgrim[] }) {
-  const { width, height, columns } = BADGE_SIZES[badge.size];
   return pagesOf(people, badgesPerPage(badge.size)).map((page) => (
-    <div
-      key={page[0].id}
-      style={{ width: "210mm", height: "297mm", display: "grid", placeContent: "center", breakAfter: "page", overflow: "hidden" }}
-    >
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, ${mm(width)})`, gridAutoRows: mm(height) }}>
-        {page.map((pilgrim) => (
-          <Badge key={pilgrim.id} pilgrim={pilgrim} {...badge} />
-        ))}
-      </div>
-    </div>
+    <CardPage key={page[0].id} {...BADGE_SIZES[badge.size]}>
+      {page.map((pilgrim) => (
+        <Badge key={pilgrim.id} pilgrim={pilgrim} {...badge} />
+      ))}
+    </CardPage>
   ));
 }
 
@@ -79,19 +84,22 @@ export function Badge({ pilgrim, pkg, settings, logo, size, photos, pictures }: 
   // Two numbers with their countries: a little smaller, to share the line.
   const phoneSize = look.phone * (phones.reduce((sum, { number }) => sum + number.length, 0) > 28 ? 0.85 : 1);
 
+  // What the names have for themselves: on the small badge they are beside the code, and the photo if there is one.
+  const photo = showsPhoto(pilgrim, photos);
+  const room = width - 2 * look.padding - (large ? 0 : look.qr + 2 + (photo ? look.photo[0] + 2 : 0));
   const names = (
     <div style={{ textAlign: large ? "center" : "start", minWidth: 0 }}>
-      <p style={{ ...BLOCK, fontWeight: "bold", fontSize: `${look.name * nameScale(pilgrim.name)}pt` }}>
+      <p style={{ ...BLOCK, fontWeight: "bold", fontSize: pt(nameSize(pilgrim.name, look.name, room)) }}>
         <bdi>{pilgrim.name}</bdi>
       </p>
       {pilgrim.nameLatin && (
-        <p style={{ ...BLOCK, fontSize: `${look.latin * nameScale(pilgrim.nameLatin)}pt` }}>
+        <p style={{ ...BLOCK, fontSize: pt(nameSize(pilgrim.nameLatin, look.latin, room)) }}>
           <bdi dir="ltr">{pilgrim.nameLatin}</bdi>
         </p>
       )}
     </div>
   );
-  const picture = showsPhoto(pilgrim, photos) && <Photo src={pictures.get(pilgrim.id)} size={look.photo} label={t("photo")} />;
+  const picture = photo && <Photo src={pictures.get(pilgrim.id)} size={look.photo} label={t("photo")} />;
   const code = phones.length > 0 && (
     <div style={{ flex: "none", textAlign: "center", ...(!large && { width: mm(look.qr) }) }}>
       <QRCodeSVG
@@ -103,21 +111,7 @@ export function Badge({ pilgrim, pkg, settings, logo, size, photos, pictures }: 
       <p style={{ ...BLOCK, marginTop: "0.6mm", fontSize: `${look.text * 0.8}pt`, color: PALE }}>{t("scan")}</p>
     </div>
   );
-  const bus = pilgrim.busNumber && (
-    <p
-      style={{
-        ...BLOCK,
-        flex: "none",
-        border: `0.4mm solid ${INK}`,
-        borderRadius: "1.5mm",
-        padding: "0.6mm 2mm",
-        fontWeight: "bold",
-        fontSize: `${look.agency}pt`,
-      }}
-    >
-      {t("bus", { number: pilgrim.busNumber })}
-    </p>
-  );
+  const bus = pilgrim.busNumber && <Bus size={look.agency.max}>{t("bus", { number: pilgrim.busNumber })}</Bus>;
   const guide = (pkg.guideName || phones.length > 0) && (
     <div style={{ minWidth: 0 }}>
       <Line size={look.text} label={t("guide")} value={pkg.guideName} />
@@ -150,8 +144,7 @@ export function Badge({ pilgrim, pkg, settings, logo, size, photos, pictures }: 
         flexDirection: "column",
         gap: mm(look.gap),
         overflow: "hidden",
-        // Drawn over the neighbour's line: one cut for two badges.
-        outline: "0.2mm dashed #9ca3af",
+        ...CUT_LINE,
         color: INK,
         background: "white",
       }}
@@ -165,7 +158,7 @@ export function Badge({ pilgrim, pkg, settings, logo, size, photos, pictures }: 
           <img src={logo} alt="" style={{ flex: "none", maxHeight: mm(look.logo), maxWidth: mm(look.logo * 1.8), objectFit: "contain" }} />
         )}
         <div style={{ flex: 1, minWidth: 0 }}>
-          <p style={{ ...BLOCK, fontWeight: "bold", fontSize: `${look.agency * nameScale(settings?.agencyName ?? "")}pt` }}>
+          <p style={{ ...BLOCK, fontWeight: "bold", fontSize: pt(nameSize(settings?.agencyName ?? "", look.agency, width * 0.75)) }}>
             <bdi>{settings?.agencyName}</bdi>
           </p>
           <p style={{ ...ONE_LINE, fontSize: `${look.text * 0.9}pt`, color: PALE }}>
@@ -228,22 +221,6 @@ export function Badge({ pilgrim, pkg, settings, logo, size, photos, pictures }: 
     </div>
   );
 }
-
-/** The value is cut in its own direction: the end of an Arabic name, not its beginning, in a French line too. */
-function Line({ label, value, size }: { label: string; value: string | null; size: number }) {
-  return (
-    <p style={{ ...BLOCK, display: "flex", gap: "0.35em", fontSize: `${size}pt` }}>
-      <span style={{ flex: "none", color: PALE }}>{label}</span>
-      <bdi style={{ ...ONE_LINE, minWidth: 0, fontWeight: "bold" }}>{value}</bdi>
-    </p>
-  );
-}
-
-const Phone = ({ number }: { number: string }) => (
-  <bdi dir="ltr" style={{ whiteSpace: "nowrap" }}>
-    {number}
-  </bdi>
-);
 
 /** The face, or an empty frame to stick a photo in. */
 function Photo({ src, size: [width, height], label }: { src: string | undefined; size: readonly [number, number]; label: string }) {

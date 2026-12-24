@@ -14,7 +14,8 @@ missing documents (step C). Piece 5 is started: the four steps of each pilgrim
 payment dates of Umrah bookings (step A), then late and due-soon payments for every
 kind of booking (step B). Piece 7 is built: rooms for each hotel, arranged by hand
 (step A), then the automatic proposal and drag and drop (step B). Piece 8 is started:
-the "Print" tab and the pilgrims' badges (step A).
+the "Print" tab and the pilgrims' badges (step A), then the labels for luggage and
+Zamzam (step B).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -764,7 +765,7 @@ airlines asks for. We found no public model from flyadeal.
 | Step | Content | State |
 |---|---|---|
 | A | The "Print" tab and the badges, in two sizes | done 2026-12-24 |
-| B | Labels for luggage and Zamzam | to do |
+| B | Labels for luggage and Zamzam, on three sizes of sheet | done 2026-12-25 |
 | C | Lists: rooms for each hotel, buses, airport, incomplete files | to do |
 | D | Contract and card on the official models, airline file | waits for the models |
 
@@ -794,8 +795,34 @@ airlines asks for. We found no public model from flyadeal.
 - a hotel the group comes back to is written once;
 - a photo that is not in the shape of an identity photo is cut to it, from the middle.
 
-**To check on paper:** the sizes, with the print window left at 100 %, and the QR code with a
-real phone. They were checked on the PDF and by reading the code back on screen.
+**What step B does:**
+
+- **In the same tab,** staff first choose what to print: badges, luggage labels or Zamzam labels.
+- **Three sheets,** the usual ones in shops: 4 per page (10.5 × 14.8 cm), 8 per page
+  (10.5 × 7.4 cm), 24 per page (7 × 3.7 cm). On plain paper, dotted lines show where to cut.
+- **1 to 5 labels per pilgrim:** the tab proposes 2 for luggage, on 8 per page, and 1 for Zamzam,
+  on 24 per page.
+- **A sheet already started** can be used: staff type how many stickers are gone, counted from
+  the top left, and their places stay empty.
+- **On a luggage label:** the name in Arabic and Latin letters, the bus, up to three hotels with a
+  box for the room, the guide's phone, the agency with its logo and phone, the programme.
+- **The room box** holds the number the hotel gave, if it is typed in the "Rooms" tab. If not, it
+  is empty, to write in by hand.
+- **On a Zamzam label:** "Zamzam water" in Arabic and Latin letters, the name, the bus, the agency
+  and its phone.
+- **Phones have their country code,** the guide's too: a suitcase can also be found in Algiers or
+  on the way.
+- **Before printing,** the tab says what is missing, as for the badges.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- a name is written as large as its length allows; a very long one takes two lines;
+- there is no logo on the smallest label, it would take the place of the hotels;
+- a very long hotel name is cut at its end, never a phone number.
+
+**To check on paper:** the sizes, with the print window left at 100 %, on a real sheet of
+stickers for the labels, and the QR code with a real phone. They were checked on the PDF and by
+reading the code back on screen.
 
 ---
 
@@ -891,6 +918,10 @@ computer, and a push only after your yes.
 | 8b | Are women's photos printed on the badges? | **Decided 2026-12-24:** staff choose: photos for everyone, for men only, or none | 8 |
 | 8c | Which phone numbers are on the badges? | **Decided 2026-12-24:** the guide's Saudi number, which the QR code calls, the guide's Algerian number, then the agency's | 8 |
 | 8d | Is the passport number on the badges? | **Decided 2026-12-24:** no, anyone who finds a badge could read it | 8 |
+| 8e | Which label sheets? | **Decided 2026-12-24:** three usual sizes, staff choose: 4, 8 or 24 per page | 8 |
+| 8f | How many labels per pilgrim? | **Decided 2026-12-24:** staff choose, 1 to 5; 2 for luggage and 1 for Zamzam to start with | 8 |
+| 8g | Which phones are on the luggage label? | **Decided 2026-12-24:** the guide's and the agency's; the pilgrim's own number stays private | 8 |
+| 8h | Is the room number on the luggage label? | **Decided 2026-12-24:** yes, or an empty box when it is not known yet | 8 |
 
 ## What we need from you or the pilot agency
 

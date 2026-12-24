@@ -41,10 +41,11 @@ export interface PhoneLine {
   dial: string;
 }
 const SAUDI = "966";
-/** An Algerian number as it is called from there: "0550 11 22 33" would reach nobody. Any other stays as typed. */
+/** An Algerian or Saudi number as it is called from abroad: "0550 11 22 33" would reach nobody there. Any other stays as typed. */
 export function fromAbroad(phone: string): string {
-  const [, ...groups] = /^213(\d{2,3})(\d\d)(\d\d)(\d\d)$/.exec(internationalPhone(phone)) ?? [];
-  return groups.length ? `+213 ${groups.join(" ")}` : phone;
+  const digits = internationalPhone(phone);
+  const [, ...groups] = /^(213)(\d{2,3})(\d\d)(\d\d)(\d\d)$/.exec(digits) ?? /^(966)(\d\d)(\d{3})(\d{4})$/.exec(digits) ?? [];
+  return groups.length ? `+${groups.join(" ")}` : phone;
 }
 
 /** The guide's numbers, the one used there first: the QR code calls it. */
@@ -59,5 +60,14 @@ export function guidePhones({ guidePhone, guidePhoneSaudi }: Pick<UmrahPackage, 
 export const pagesOf = <T>(items: readonly T[], perPage: number): T[][] =>
   Array.from({ length: Math.ceil(items.length / perPage) }, (_, page) => items.slice(page * perPage, (page + 1) * perPage));
 
-/** Long names are written smaller, to stay on two lines: the share of the usual size. */
-export const nameScale = (name: string) => (name.length <= 22 ? 1 : name.length <= 32 ? 0.85 : 0.7);
+/** The width of a wide letter, in millimetres for each point of its size: measured on "شمس الضحى" and "MOHAMMED WAHIB". */
+const LETTER = { arabic: 0.21, latin: 0.24 };
+
+/**
+ * How large a name is written, in points: as large as `max` when even its widest
+ * letters fit in `width` millimetres, then smaller, down to `min`, from where it takes a second line.
+ */
+export function nameSize(name: string, { max, min }: { max: number; min: number }, width: number): number {
+  const letter = /[\u0600-\u06FF]/.test(name) ? LETTER.arabic : LETTER.latin;
+  return Math.max(min, Math.min(max, Math.round((width / (Math.max(1, name.length) * letter)) * 10) / 10));
+}

@@ -232,11 +232,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             />
           </TabsContent>
           <TabsContent value="print">
-            <PrintCentre
-              pkg={pkg}
-              onPrint={(people, options) => setPrinting({ kind: "badges", people, options })}
-              onEditTrip={manage ? () => setEditing(true) : undefined}
-            />
+            <PrintCentre pkg={pkg} onPrint={setPrinting} onEditTrip={manage ? () => setEditing(true) : undefined} />
           </TabsContent>
         </Tabs>
       </section>

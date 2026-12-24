@@ -98,6 +98,10 @@ export default {
       photo: "الصورة",
       scan: "الاتصال بالمشرف",
     },
+    label: {
+      fileName: { luggage: "ملصقات أمتعة {name}", zamzam: "ملصقات زمزم {name}" },
+      room: "غرفة",
+    },
     contract: {
       fileName: "عقد {name}",
       title: "عقد سفر لأداء العمرة",

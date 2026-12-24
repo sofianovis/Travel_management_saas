@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BADGE_SIZES, badgeHotels, badgesPerPage, fromAbroad, guidePhones, nameScale, pagesOf, showsPhoto } from "./badges.ts";
+import { BADGE_SIZES, badgeHotels, badgesPerPage, fromAbroad, guidePhones, nameSize, pagesOf, showsPhoto } from "./badges.ts";
 
 test("a page of badges fits on an A4 sheet", () => {
   for (const { width, height, columns, rows } of Object.values(BADGE_SIZES)) {
@@ -27,6 +27,7 @@ test("Algerian numbers are written as they are called from abroad", () => {
   assert.equal(fromAbroad("0550112233"), "+213 550 11 22 33");
   assert.equal(fromAbroad("023 45 67 89"), "+213 23 45 67 89");
   assert.equal(fromAbroad("00213 550 112233"), "+213 550 11 22 33");
+  assert.equal(fromAbroad("+966501234567"), "+966 50 123 4567");
   assert.equal(fromAbroad("+33 6 12 34 56 78"), "+33 6 12 34 56 78");
 });
 
@@ -51,6 +52,12 @@ test("pages of a list", () => {
   assert.deepEqual(pagesOf([], 4), []);
 });
 
-test("long names are written smaller", () => {
-  assert.deepEqual(["محمد بن علي", "محمد الأمين عبد القادر بن علي", "Mohamed Lamine Abdelkader Ben Ali Zerrouki"].map(nameScale), [1, 0.85, 0.7]);
+test("the longer the name, the smaller its letters", () => {
+  const size = (name) => nameSize(name, { max: 20, min: 10 }, 60);
+  assert.equal(size("سعاد بن علي"), 20);
+  assert.equal(size("شمس الضحى بن سيدي حسن"), 13.6);
+  // The same length in Latin capitals is wider.
+  assert.equal(size("MOHAMED WAHIB MAHDAWI"), 11.9);
+  assert.equal(size("Mohamed Lamine Abdelkader Ben Ali Zerrouki"), 10);
+  assert.equal(size(""), 20);
 });
