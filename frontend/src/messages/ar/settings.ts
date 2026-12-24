@@ -177,6 +177,7 @@ export default {
     rightNames: {
       priceDiscount: "تخفيض الأسعار (تحت التكلفة أو سعر البرنامج، أو بعد الدفع)",
       depositWaive: "قبول حجز عمرة بأقل من العربون",
+      paymentExtend: "تأجيل الدفع إلى ما بعد آخر أجل",
       moneyRefund: "إرجاع الأموال للعملاء",
       expenseRecord: "تسجيل المصاريف",
       journalAll: "رؤية كل الحركات المالية للفرع",

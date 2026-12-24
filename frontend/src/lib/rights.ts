@@ -24,6 +24,7 @@ export function can(user: { role: Role; rights?: readonly Right[] }, right: Righ
 export const RIGHT_MESSAGE_KEYS = {
   "price.discount": "priceDiscount",
   "deposit.waive": "depositWaive",
+  "payment.extend": "paymentExtend",
   "money.refund": "moneyRefund",
   "expense.record": "expenseRecord",
   "journal.all": "journalAll",

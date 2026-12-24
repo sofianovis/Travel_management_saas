@@ -252,7 +252,8 @@ export default {
     places: "عدد المعتمرين: {value}",
     paid: "المدفوع: {value}",
     due: "المتبقي: {value}",
-    dueBefore: "يُدفع المتبقي في {value} على الأكثر",
+    late: "مبلغ تأخر دفعه: {amount} (كان أجله {date})",
+    next: "الدفعة القادمة: {amount} في {date} على الأكثر",
     bye: "نتمنى لكم عمرة مقبولة!",
   },
   manifest: {

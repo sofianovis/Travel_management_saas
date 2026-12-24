@@ -605,6 +605,8 @@ export interface OfferTerms {
   deposit: PriceShare | null;
   /** The balance is due this many days before the departure. */
   balanceDays: number | null;
+  /** In how many payments the rest is paid after the deposit, one a month until the balance date. Null: in one. */
+  payments: number | null;
   /** From the earliest to the latest. */
   steps: CancellationStep[];
 }
@@ -779,7 +781,20 @@ export interface Pilgrim {
 }
 
 /** Places sold together: one payer, one balance. */
-export interface UmrahBooking {
+/** A payment agreed for a day, and the part of it already paid. */
+export interface Instalment {
+  dueOn: DateOnly;
+  amount: number;
+  paid: number;
+}
+
+/** What should have been paid already and since when, and what comes next. */
+export interface DueSummary {
+  late: { amount: number; since: DateOnly } | null;
+  next: { amount: number; dueOn: DateOnly } | null;
+}
+
+export interface UmrahBooking extends DueSummary {
   id: string;
   /** Number shown to staff and customers, e.g. "U-2026-0001". */
   reference: string;
@@ -817,6 +832,8 @@ export interface UmrahBooking {
   deposit: number;
   /** The last day to pay the balance. */
   balanceDue: DateOnly | null;
+  /** They add up to `total`, oldest first. Empty when nothing gives a date. */
+  instalments: Instalment[];
   /** What the terms keep from each pilgrim (by id) who would withdraw today, and the step that says so. Null when they do not say. */
   withdrawal: { step: CancellationStep | null; fees: Record<string, number> } | null;
   createdAt: Timestamp;

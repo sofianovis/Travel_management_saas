@@ -20,6 +20,8 @@ export const RIGHTS = [
   'price.discount',
   /** Accept an Umrah booking that pays less than the programme's deposit. */
   'deposit.waive',
+  /** Let an Umrah customer pay after the programme's balance date. */
+  'payment.extend',
   /** Give money back: refunds, cancellations and withdrawals with a refund. Within `refundLimit` per day. */
   'money.refund',
   /** Record an expense in the journal. */
@@ -56,6 +58,7 @@ export const ROLE_RIGHTS: Record<typeof Role.BranchManager | typeof Role.Employe
 export const RIGHT_NAMES: Record<Right, Text> = {
   'price.discount': later('تخفيض سعر مدفوع جزئياً أو البيع تحت التكلفة أو تحت سعر البرنامج', 'baisser un prix déjà en partie payé, vendre sous le coût ou sous le prix du programme'),
   'deposit.waive': later('قبول حجز عمرة بأقل من العربون', 'accepter une réservation Omra sans l’acompte complet'),
+  'payment.extend': later('تأجيل الدفع إلى ما بعد آخر أجل', 'accorder un paiement après la date limite'),
   'money.refund': later('إرجاع الأموال (استرجاع، إلغاء، انسحاب)', 'rendre de l’argent (remboursement, annulation, désistement)'),
   'expense.record': later('تسجيل المصاريف', 'enregistrer des dépenses'),
   'journal.all': later('رؤية كل الحركات المالية للفرع', 'voir tout le journal de la succursale'),

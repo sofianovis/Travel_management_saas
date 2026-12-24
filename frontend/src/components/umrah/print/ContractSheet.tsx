@@ -276,8 +276,9 @@ function Services({ pkg }: { pkg: UmrahPackageDetail }) {
 }
 
 /**
- * The price, the deposit and the balance date. What was paid belongs to the
- * booking, so it is left out of the contract of someone who shares one.
+ * The price, the deposit and the payment dates. What was paid and the dates
+ * belong to the booking, so they are left out of the contract of someone who
+ * shares one: it only says the last day to pay.
  */
 function Payment({ booking, pilgrim }: { booking: UmrahBooking; pilgrim?: Pilgrim }) {
   const t = useTranslations("print.umrah.contract");
@@ -287,11 +288,12 @@ function Payment({ booking, pilgrim }: { booking: UmrahBooking; pilgrim?: Pilgri
   const amounts = !pilgrim || booking.places === 1 ? contractAmounts(booking) : null;
   const price = pilgrim?.price ?? contractAmounts(booking).price;
   const deposit = pilgrim ? depositFor(booking.terms, [pilgrim.price]) : booking.deposit;
+  const dates = amounts ? booking.instalments : [];
   const pairs: Array<[string, ReactNode]> = [];
   if (pilgrim) pairs.push([t("roomType"), roomLabel(pilgrim)]);
   pairs.push([t("price"), <b key="price">{money(price)}</b>]);
   if (deposit > 0) pairs.push([t("deposit"), money(deposit)]);
-  if (booking.balanceDue) pairs.push([t("balance"), longDate(booking.balanceDue)]);
+  if (booking.balanceDue && dates.length === 0) pairs.push([t("balance"), longDate(booking.balanceDue)]);
   if (amounts) {
     if (amounts.fees > 0) pairs.push([t("fees"), money(amounts.fees)]);
     pairs.push([
@@ -307,6 +309,15 @@ function Payment({ booking, pilgrim }: { booking: UmrahBooking; pilgrim?: Pilgri
     <>
       <p style={TITLE}>{t("payment")}</p>
       <PairTable rows={pairRows(pairs)} />
+      {dates.length > 0 && (
+        <div style={{ breakInside: "avoid" }}>
+          <p style={TITLE}>{t("schedule")}</p>
+          <GridTable
+            heads={[t("dueOn"), t("dueAmount")]}
+            rows={dates.map(({ dueOn, amount }) => ({ key: dueOn, cells: [longDate(dueOn), money(amount)] }))}
+          />
+        </div>
+      )}
       <AmountInWords label={t("priceInWords")} amount={price} />
     </>
   );

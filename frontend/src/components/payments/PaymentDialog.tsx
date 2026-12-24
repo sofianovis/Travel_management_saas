@@ -17,7 +17,7 @@ import { useApiAction } from "@/lib/api/queries";
 import type { PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { paymentSchema, type PaymentFormValues } from "@/lib/forms/payment";
-import { subtractMoney } from "@/lib/format";
+import { isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 
@@ -34,6 +34,8 @@ export interface PaymentTarget {
   pending: number;
   /** Still to be paid; 0 when nothing more can be received. */
   due: number;
+  /** What to ask for now, when the booking has payment dates: all that is late, or the next payment. */
+  asked?: { amount: number; dueOn: string; late: boolean } | null;
   /** Owed to the customer after a withdrawal; proposed when giving money back. */
   owed?: number;
   /** Method of the last payment: the default for the next one. */
@@ -141,6 +143,8 @@ function MoneyForm({
   });
 
   const method = useWatch({ control, name: "method" });
+  const { asked } = target;
+  const fill = (amount: number) => setValue("amount", String(amount), { shouldDirty: true, shouldValidate: true });
 
   const onSubmit = handleSubmit(async ({ amount, method, note }) => {
     const result = await run(() => api.post(target.endpoint, { direction, amount: Number(amount), method, note }), {
@@ -162,16 +166,17 @@ function MoneyForm({
         autoComplete="off"
         data-autofocus
         addon={
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10"
-            onClick={() => setValue("amount", String(max), { shouldDirty: true, shouldValidate: true })}
-          >
+          <Button type="button" variant="outline" className="h-10" onClick={() => fill(max)}>
             {refund ? t("payments.allPaid") : t("payments.allDue")}
           </Button>
         }
       />
+      {/* The whole rest has its own button. */}
+      {!refund && asked && asked.amount < max && (
+        <Button type="button" variant="outline" size="sm" onClick={() => fill(asked.amount)}>
+          {t(asked.late ? "payments.late" : "payments.next", { amount: money(asked.amount), date: isolated(asked.dueOn) })}
+        </Button>
+      )}
       <SelectField
         control={control}
         name="method"

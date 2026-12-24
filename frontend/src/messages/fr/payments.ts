@@ -21,6 +21,8 @@ export default {
   owed: "À rendre au client après le désistement : {amount}.",
   allPaid: "Tout le payé",
   allDue: "Tout le reste",
+  late: "Montant en retard : {amount}",
+  next: "Paiement du {date} : {amount}",
   method: "Mode de paiement",
   refundMethod: "Mode de remboursement",
   chequeNote: "Numéro du chèque et banque",

@@ -15,6 +15,7 @@ export const PLAN_NAMES = ["basic", "pro", "enterprise"] as const;
 export const RIGHTS = [
   "price.discount",
   "deposit.waive",
+  "payment.extend",
   "money.refund",
   "expense.record",
   "journal.all",
@@ -31,6 +32,7 @@ export const RIGHTS = [
 export const BRANCH_MANAGER_RIGHTS = [
   "price.discount",
   "deposit.waive",
+  "payment.extend",
   "money.refund",
   "expense.record",
   "journal.all",

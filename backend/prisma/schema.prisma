@@ -528,11 +528,29 @@ model UmrahBooking {
 
   pilgrims      Pilgrim[]
   ledgerEntries FinanceTransaction[]
+  instalments   UmrahInstalment[]
 
   @@unique([agencyId, reference])
   @@index([packageId])
   @@index([customerId])
   @@index([createdById])
+}
+
+/// A payment date agreed for a booking (phase 2, piece 6): the lines as agreed,
+/// what was already paid included. How much of each is paid, and what a change
+/// of price does to the last one, is worked out when read
+/// (src/umrah/umrah-instalments.ts). None: the booking follows its terms.
+model UmrahInstalment {
+  id        String       @id @default(uuid())
+  bookingId String
+  booking   UmrahBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  dueOn       DateTime @db.Date
+  amount      Decimal  @db.Decimal(14, 2)
+  /// The last one, when agreed for the programme's balance date: it moves with the departure.
+  withBalance Boolean  @default(false)
+
+  @@unique([bookingId, dueOn])
 }
 
 // ====================================================

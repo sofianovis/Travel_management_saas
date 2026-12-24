@@ -33,6 +33,13 @@ export const daysUntil = (date: string, today = businessToday()) => Math.round((
 /** The day `days` after a "YYYY-MM-DD" date (before it when negative). */
 export const addDays = (date: string, days: number) => new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
 
+/** The same day `months` later (or earlier), or the month's last day when it is shorter: 31 March - 1 month = 28 February. */
+export function addMonths(date: string, months: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
+}
+
 /** A "YYYY-MM-DD" date as it is typed in Algeria: "DD/MM/YYYY". */
 export const dayFirst = (date: string) => date.split("-").reverse().join("/");
 

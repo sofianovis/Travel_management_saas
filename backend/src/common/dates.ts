@@ -52,3 +52,15 @@ export function addDays(day: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+/** The same day `months` later (or earlier), or the month's last day when it is shorter: 31 March - 1 month = 28 February. */
+export function addMonths(day: string, months: number): string {
+  const date = dateOnly(day);
+  const wanted = date.getUTCDate();
+  // From the 1st, so that no month is jumped over.
+  date.setUTCDate(1);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  const lastDay = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(wanted, lastDay));
+  return date.toISOString().slice(0, 10);
+}

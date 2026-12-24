@@ -183,6 +183,7 @@ export default {
     rightNames: {
       priceDiscount: "Baisser un prix (sous le coût ou le prix du programme, ou après un paiement)",
       depositWaive: "Accepter une réservation Omra sans l’acompte complet",
+      paymentExtend: "Accorder un paiement après la date limite",
       moneyRefund: "Rendre de l’argent aux clients",
       expenseRecord: "Enregistrer des dépenses",
       journalAll: "Voir tout le journal de la succursale",

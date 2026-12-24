@@ -3,6 +3,7 @@ import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsObject, IsOptional, Validat
 import { OptionalWhole, RequiredAmount } from '../../common/validation/fields.js';
 import { stack } from '../../common/validation/stack.js';
 import { later } from '../../common/i18n/language.js';
+import { PAYMENT_COUNT } from '../umrah-instalments.js';
 import { BALANCE_DAYS, MAX_STEPS, SHARE_UNITS, STEP_DAYS, type CancellationStep, type Share } from '../umrah-terms.js';
 
 /**
@@ -60,6 +61,13 @@ export class UmrahTermsDto {
     `Échéance du solde : entre ${BALANCE_DAYS.min} et ${BALANCE_DAYS.max} jours avant le départ`,
   ))
   balanceDays?: number | null;
+
+  /** Ignored without `balanceDays`, which dates the last one. */
+  @OptionalWhole(PAYMENT_COUNT, later(
+    `عدد الدفعات بعد العربون يجب أن يكون بين ${PAYMENT_COUNT.min} و ${PAYMENT_COUNT.max}`,
+    `Nombre de paiements après l’acompte : entre ${PAYMENT_COUNT.min} et ${PAYMENT_COUNT.max}`,
+  ))
+  payments?: number | null;
 
   @IsOptional()
   @IsArray({ message: STEPS_MESSAGE })

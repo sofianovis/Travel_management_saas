@@ -49,6 +49,15 @@ export function TermsFields({ departure = null }: { departure?: string | null })
             autoComplete="off"
             description={due ? t("form.balanceDate", { date: isolated(due) }) : t("form.balanceHelp")}
           />
+          <TextField
+            control={control}
+            name="umrahTerms.payments"
+            label={t("form.payments")}
+            inputMode="numeric"
+            dir="ltr"
+            autoComplete="off"
+            description={t("form.paymentsHelp")}
+          />
         </div>
       </FieldSet>
 

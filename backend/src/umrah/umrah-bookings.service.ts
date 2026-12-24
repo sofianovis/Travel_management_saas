@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
 import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { nextReference } from '../common/references.js';
-import { CreateUmrahBookingDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './dto/umrah.dto.js';
+import { CreateUmrahBookingDto, InstalmentsDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './dto/umrah.dto.js';
 import {
   ageOn,
   bookingTotals,
@@ -26,8 +26,10 @@ import {
 import { agencyRules } from './umrah-agency.js';
 import { tick } from './umrah-documents.js';
 import { freeOnFlight } from './umrah-flights.js';
+import { planToStore, propose, type Instalment, type InstalmentState } from './umrah-instalments.js';
 import { lockPackage } from './umrah-seats.js';
 import {
+  balanceDue,
   bookingTerms,
   daysLeft,
   depositFor,
@@ -37,7 +39,7 @@ import {
   withdrawalTerms,
   type CancellationRules,
 } from './umrah-terms.js';
-import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingView, pilgrimView } from './umrah-view.js';
+import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingPlan, bookingView, pilgrimView } from './umrah-view.js';
 import { businessDate, today } from '../common/dates.js';
 import { say } from '../common/i18n/language.js';
 import { assertRight, can, type Right } from '../common/auth/rights.js';
@@ -49,14 +51,23 @@ const ADULT = 'adult';
 const INCOME_CATEGORY = 'umrah_sales';
 /** Activity log: the papers staff say they hold. */
 const PAPERS_ACTION = 'وثائق معتمر';
+/** Activity log: other payment dates or amounts. */
+const PLAN_ACTION = 'تعديل آجال الدفع';
 
 const LOCKED_BOOKING = {
   customer: { select: { name: true } },
   package: { select: { name: true, departure: true, terms: true } },
   pilgrims: { select: { id: true, price: true, contractSignedAt: true, customer: { select: { name: true } } } },
+  instalments: BOOKING_INCLUDE.instalments,
 } as const satisfies Prisma.UmrahBookingInclude;
 type LockedBooking = Prisma.UmrahBookingGetPayload<{ include: typeof LOCKED_BOOKING }>;
 type LockedPackage = Awaited<ReturnType<typeof lockPackage>>;
+const dayOf = (date: Date | null) => date && date.toISOString().slice(0, 10);
+const toInstalment = ({ dueOn, amount }: InstalmentsDto['instalments'][number]): Instalment => ({ dueOn, amount: money(amount) });
+/** What is left of each instalment that is not fully paid. */
+const openLines = (lines: readonly InstalmentState[]): Instalment[] =>
+  lines.filter(({ amount, paid }) => amount.gt(paid)).map(({ dueOn, amount, paid }) => ({ dueOn, amount: amount.minus(paid) }));
+
 /** What a customer file says about a traveller. */
 type Person = { name: string; dateOfBirth: Date | null };
 
@@ -111,7 +122,7 @@ export class UmrahBookingsService {
     const people = await this.loadPeople(actor.agencyId, [dto.customerId, ...dto.pilgrims.map((p) => p.customerId)]);
     const rules = await agencyRules(this.prisma, actor.agencyId);
 
-    const { booking, packageName, discounts, deposit } = await this.prisma.$transaction(async (tx) => {
+    const { booking, packageName, discounts, deposit, extended } = await this.prisma.$transaction(async (tx) => {
       const pkg = await lockPackage(tx, packageId, actor.agencyId);
       if (pkg.status !== 'open') throw new ConflictException(say(
         'هذا البرنامج غير مفتوح للتسجيل',
@@ -142,13 +153,22 @@ export class UmrahBookingsService {
       // Below the programme's price: a discount (phase 1, piece 3).
       if (pilgrims.some((p) => p.listed && p.price.lt(p.listed))) assertRight(actor, 'price.discount');
       const paidAmount = dto.paidAmount ?? 0;
-      this.assertPaidWithinTotal(bookingTotals({ pilgrims, cancellationFees: ZERO, paidAmount }).remaining);
+      const { remaining } = bookingTotals({ pilgrims, cancellationFees: ZERO, paidAmount });
+      this.assertPaidWithinTotal(remaining);
       const terms = bookingTerms(null, pkg.terms, rules);
       const deposit = depositFor(terms, pilgrims.map((p) => p.price));
       if (deposit.gt(paidAmount) && !can(actor, 'deposit.waive')) throw new ForbiddenException(say(
         `العربون المطلوب لهذا الحجز هو ${deposit} د.ج. يمكن لمدير تسجيله بمبلغ أقل.`,
         `L’acompte demandé pour cette réservation est de ${deposit} DA. Un responsable peut l’enregistrer avec un montant inférieur.`,
       ));
+
+      const bookedOn = businessDate();
+      const balance = balanceDue(terms, pkg.departure, bookedOn);
+      const lastDay = balance ?? dayOf(pkg.departure);
+      if (dto.instalments) this.assertPlanAllowed(dto.instalments, { left: remaining, open: [], lastDay, actor });
+      const plan = dto.instalments?.map(toInstalment)
+        ?? propose({ left: remaining, now: less(deposit, paidAmount), count: terms?.payments ?? null, from: bookedOn, until: balance });
+      const paidToday = { dueOn: bookedOn, amount: money(paidAmount), paid: money(paidAmount) };
 
       const created = await tx.umrahBooking.create({
         data: {
@@ -163,6 +183,8 @@ export class UmrahBookingsService {
           terms: termsColumn(terms),
           createdById: actor.userId,
           pilgrims: { create: pilgrims.map(({ listed: _listed, ...p }) => p) },
+          // Nothing to plan once all is paid: the terms date what a higher price would add.
+          instalments: { create: plan.length > 0 ? planToStore([paidToday], plan, balance) : [] },
         },
         include: { customer: { select: { name: true } }, package: { select: { name: true } } },
       });
@@ -171,6 +193,8 @@ export class UmrahBookingsService {
         booking: await this.readBack(tx, created.id, rules),
         packageName: pkg.name,
         deposit,
+        /** Accepted by a manager after the last day. */
+        extended: plan.filter(({ dueOn }) => lastDay !== null && dueOn > lastDay).map(({ dueOn }) => ({ dueOn, lastDay })).at(-1),
         discounts: pilgrims.filter((p) => !p.listed || !p.price.eq(p.listed)),
       };
     });
@@ -192,6 +216,10 @@ export class UmrahBookingsService {
           deposit.gt(booking.paidAmount) && say(
             `العربون غير كامل: ${booking.paidAmount} د.ج من ${deposit}`,
             `Acompte incomplet : ${booking.paidAmount} DA sur ${deposit}`,
+          ),
+          extended && say(
+            `أجل دفع بعد آخر أجل: ${extended.dueOn} بدل ${extended.lastDay}`,
+            `Paiement accordé après la date limite : ${extended.dueOn} au lieu de ${extended.lastDay}`,
           ),
         ].filter(Boolean).join('. ');
       },
@@ -224,6 +252,37 @@ export class UmrahBookingsService {
           : say(`دفعة ${dto.amount} د.ج على حجز العمرة ${about}`, `Paiement de ${dto.amount} DA sur la réservation Omra ${about}`);
       },
     );
+    return booking;
+  }
+
+  /**
+   * Other dates and amounts for what is left to pay. Everyone may, up to the
+   * day the terms ask for the balance (or the departure when they do not say);
+   * later than that needs 'payment.extend' (decided 2026-12-24).
+   */
+  async changeInstalments(id: string, dto: InstalmentsDto, actor: { userId: string; agencyId: string; branchId: string | null; rights: readonly Right[] }) {
+    const rules = await agencyRules(this.prisma, actor.agencyId);
+    const { before, booking } = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockBooking(tx, id, actor.agencyId);
+      const { remaining } = bookingTotals(existing);
+      if (remaining.lte(0)) throw new ConflictException(say('لم يبق شيء للدفع في هذا الحجز', 'Il ne reste rien à payer sur cette réservation'));
+      const { instalments: current, balanceDue: balance } = bookingPlan(existing, rules);
+      const open = openLines(current);
+      this.assertPlanAllowed(dto.instalments, { left: remaining, open, lastDay: balance ?? dayOf(existing.package.departure), actor });
+      const lines = planToStore(current, dto.instalments.map(toInstalment), balance);
+      await tx.umrahInstalment.deleteMany({ where: { bookingId: id } });
+      await tx.umrahInstalment.createMany({ data: lines.map((line) => ({ ...line, bookingId: id })) });
+      return { before: open, booking: await this.readBack(tx, id, rules) };
+    });
+    this.log(actor, PLAN_ACTION, () => {
+      const plan = (lines: Instalment[]) =>
+        lines.length === 0 ? '—' : lines.map(({ dueOn, amount }) => say(`${amount} د.ج في ${dueOn}`, `${amount} DA le ${dueOn}`)).join(say('، ', ', '));
+      const [from, to] = [plan(before), plan(openLines(booking.instalments))];
+      return say(
+        `${booking.reference} (${booking.customer.name}): من [${from}] إلى [${to}]`,
+        `${booking.reference} (${booking.customer.name}) : de [${from}] à [${to}]`,
+      );
+    });
     return booking;
   }
 
@@ -404,6 +463,32 @@ export class UmrahBookingsService {
   }
 
   // ---------------------------------------------------------------------------
+
+  /**
+   * A plan pays exactly what is left, on days to come. A day already agreed
+   * can stay as it is: late, or later than the last day with a manager's word.
+   */
+  private assertPlanAllowed(
+    plan: InstalmentsDto['instalments'],
+    { left, open, lastDay, actor }: { left: Money; open: Instalment[]; lastDay: string | null; actor: { rights: readonly Right[] } },
+  ) {
+    const sum = plan.reduce((total, line) => total.plus(line.amount), ZERO);
+    if (!sum.eq(left)) throw new BadRequestException(say(
+      `مجموع الدفعات يجب أن يساوي الباقي: ${left} د.ج`,
+      `Le total des paiements doit être égal au reste à payer : ${left} DA`,
+    ));
+    const agreed = new Set(open.map((line) => line.dueOn));
+    const now = businessDate();
+    if (plan.some(({ dueOn }) => dueOn < now && !agreed.has(dueOn))) throw new BadRequestException(say(
+      'تاريخ الدفع لا يمكن أن يكون في الماضي',
+      'Une date de paiement ne peut pas être passée',
+    ));
+    if (lastDay === null || can(actor, 'payment.extend')) return;
+    if (plan.some(({ dueOn }) => dueOn > lastDay && !agreed.has(dueOn))) throw new ForbiddenException(say(
+      `آخر أجل للدفع هو ${lastDay}. يمكن لمدير منح أجل بعده.`,
+      `La date limite est le ${lastDay}. Un responsable peut accorder un délai plus long.`,
+    ));
+  }
 
   /**
    * A fee joins the bill only when the payments do not cover it, when the

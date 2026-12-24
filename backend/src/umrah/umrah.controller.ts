@@ -13,6 +13,7 @@ import {
   BookingContractDto,
   CreatePackageDto,
   CreateUmrahBookingDto,
+  InstalmentsDto,
   ListPackagesQueryDto,
   SeasonQueryDto,
   UmrahPaymentDto,
@@ -121,6 +122,12 @@ export class UmrahController {
   @HttpCode(200)
   recordPayment(@Param('bookingId') bookingId: string, @Body() dto: UmrahPaymentDto, @CurrentUser() user: AuthUser) {
     return this.bookings.recordPayment(bookingId, dto, actorOf(user));
+  }
+
+  /** Other dates and amounts for what is left to pay. After the programme's balance date: 'payment.extend'. */
+  @Patch('bookings/:bookingId/instalments')
+  changeInstalments(@Param('bookingId') bookingId: string, @Body() dto: InstalmentsDto, @CurrentUser() user: AuthUser) {
+    return this.bookings.changeInstalments(bookingId, dto, user);
   }
 
   @Post('bookings/:bookingId/withdraw')

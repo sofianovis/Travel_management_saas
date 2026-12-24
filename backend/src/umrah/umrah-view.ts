@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { businessDate } from '../common/dates.js';
 import { ZERO } from '../common/money.js';
 import { bookingTotals } from './umrah-rules.js';
+import { dueOf, scheduleOf } from './umrah-instalments.js';
 import { balanceDue, bookingTerms, daysLeft, depositFor, withdrawalTerms, type CancellationRules } from './umrah-terms.js';
 
 /** What a manifest line and a contract show; personal details come from the pilgrim's own customer file. */
@@ -63,6 +64,7 @@ export const BOOKING_INCLUDE = {
   package: { select: { departure: true, terms: true } },
   pilgrims: { select: { id: true, price: true } },
   ledgerEntries: { where: { status: 'pending' }, select: { amount: true } },
+  instalments: { select: { dueOn: true, amount: true, withBalance: true } },
 } as const satisfies Prisma.UmrahBookingInclude;
 
 type PilgrimRow = Prisma.PilgrimGetPayload<{ include: typeof PILGRIM_INCLUDE }>;
@@ -94,23 +96,46 @@ export const pilgrimView = ({
   steps: Object.fromEntries(steps.map(({ step, changedBy, ...values }) => [step, { ...values, by: changedBy?.name ?? null }])),
 });
 
+/** What the payment dates of a booking are worked out from. */
+type PlannedBooking = Pick<BookingRow, 'terms' | 'paidAmount' | 'cancellationFees' | 'createdAt' | 'instalments'> & {
+  pilgrims: ReadonlyArray<Pick<BookingRow['pilgrims'][number], 'price'>>;
+  package: BookingRow['package'];
+};
+
+/** The terms a booking follows, its deposit, its last day to pay and its instalments (umrah-instalments.ts). */
+export function bookingPlan({ pilgrims, package: { departure, terms: programme }, ...booking }: PlannedBooking, rules: CancellationRules) {
+  const terms = bookingTerms(booking.terms, programme, rules);
+  const deposit = depositFor(terms, pilgrims.map((p) => p.price));
+  const bookedOn = businessDate(booking.createdAt);
+  const balance = balanceDue(terms, departure, bookedOn);
+  const { total } = bookingTotals({ ...booking, pilgrims: [...pilgrims] });
+  return {
+    terms,
+    deposit,
+    balanceDue: balance,
+    instalments: scheduleOf({ stored: booking.instalments, total, paid: booking.paidAmount, deposit, bookedOn, balance }),
+  };
+}
+
 /**
  * A booking with its total, what is still due, how many places it holds, and
  * the part of `paidAmount` the bank has not cleared yet. With the terms it
- * follows: the deposit asked for, the day the balance is due, and what is
- * kept from each pilgrim who would withdraw today (`withdrawal`, null when
- * the terms do not say).
+ * follows: the deposit asked for, the day the balance is due, the
+ * payment dates with what is late and what comes next, and what is kept from
+ * each pilgrim who would withdraw today (`withdrawal`, null when the terms do
+ * not say).
  */
-export const bookingView = ({ pilgrims, ledgerEntries, package: { departure, terms: programme }, ...booking }: BookingRow, rules: CancellationRules) => {
-  const terms = bookingTerms(booking.terms, programme, rules);
+export const bookingView = ({ ledgerEntries, ...row }: BookingRow, rules: CancellationRules) => {
+  const { pilgrims, package: { departure }, ...booking } = row;
+  const plan = bookingPlan(row, rules);
+  const today = businessDate();
   return {
     ...booking,
     ...bookingTotals({ ...booking, pilgrims }),
     places: pilgrims.length,
     pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
-    terms,
-    deposit: depositFor(terms, pilgrims.map((p) => p.price)),
-    balanceDue: balanceDue(terms, departure, businessDate(booking.createdAt)),
-    withdrawal: withdrawalTerms({ ...booking, pilgrims }, terms, daysLeft(departure, businessDate())),
+    ...plan,
+    ...dueOf(plan.instalments, today),
+    withdrawal: withdrawalTerms({ ...booking, pilgrims }, plan.terms, daysLeft(departure, today)),
   };
 };

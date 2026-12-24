@@ -138,7 +138,7 @@ function Flight({ pkg, flight }: { pkg: UmrahPackageDetail; flight: ProgrammeFli
 function Terms({ terms, departure }: { terms: AgreedTerms; departure: string | null }) {
   const t = useTranslations("umrahTerms");
   const text = useTermsText();
-  const { deposit, balanceDays, steps, base, claim } = terms;
+  const { deposit, balanceDays, payments, steps, base, claim } = terms;
   const due = balanceDate(balanceDays, departure);
   return (
     <dl className="grid gap-4 text-sm md:grid-cols-2">
@@ -151,6 +151,7 @@ function Terms({ terms, departure }: { terms: AgreedTerms; departure: string | n
         <dd className="mt-1 font-bold text-gray-900">
           {balanceDays === null ? t("none") : t("balanceDays", { days: balanceDays })}
           {due && <span className="font-normal text-muted-foreground"> · {isolated(due)}</span>}
+          {payments !== null && payments > 1 && <span className="block font-normal text-gray-600">{t("payments", { count: payments })}</span>}
         </dd>
       </div>
       <div className="md:col-span-2">

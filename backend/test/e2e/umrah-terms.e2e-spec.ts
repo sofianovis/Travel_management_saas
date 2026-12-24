@@ -55,7 +55,7 @@ beforeAll(async () => {
 afterAll(() => api?.stop());
 
 describe('the terms of a programme', () => {
-  const terms = { deposit: amount(50000), balanceDays: 30, steps: STEPS };
+  const terms = { deposit: amount(50000), balanceDays: 30, payments: 3, steps: STEPS };
 
   it('an agency has none at first, and its programmes neither', async () => {
     expect((await api.get('/settings', admin.token)).json).toMatchObject({ umrahTerms: null, cancellationBase: 'price', cancellationClaim: 'staying' });
@@ -91,7 +91,7 @@ describe('the terms of a programme', () => {
   it('are refused when they make no sense', async () => {
     const pkg = await newPackage();
     const bad = [
-      { deposit: percent(101) }, { deposit: percent(0) }, { deposit: { unit: 'euro', value: 5 } }, { balanceDays: 400 }, { balanceDays: 1.5 },
+      { deposit: percent(101) }, { deposit: percent(0) }, { deposit: { unit: 'euro', value: 5 } }, { balanceDays: 400 }, { balanceDays: 1.5 }, { balanceDays: 30, payments: 0 }, { balanceDays: 30, payments: 13 },
       { steps: [{ days: 15, ...percent(10) }, { days: 15, ...percent(20) }] }, { steps: [{ days: 0, ...percent(10) }] }, { steps: 'x' }, [], 'x',
     ];
     for (const value of bad) expect((await api.patch(`/umrah/${pkg}`, admin.token, { terms: value })).status, JSON.stringify(value)).toBe(400);

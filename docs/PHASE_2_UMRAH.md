@@ -10,7 +10,8 @@ tested on invented programmes only, and the contract's wording still has to be
 compared with a real Umrah contract. Piece 3 is built for the flights; the guides are
 set aside for now. Piece 4 is built: papers and identity (step A), mahram (step B),
 missing documents (step C). Piece 5 is started: the four steps of each pilgrim
-(step A), many pilgrims at once and copy buttons (step B).
+(step A), many pilgrims at once and copy buttons (step B). Piece 6 is started: the
+payment dates of Umrah bookings (step A).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -583,7 +584,8 @@ real phone, in Safari (iPhone), and by pasting into the real sites.
 
 ## 6. Instalments
 
-**Today:** a customer can pay in several times, but no date is planned.
+**Before this piece:** a customer could pay in several times, but no date was planned
+between the deposit and the balance.
 
 - When booking: deposit, then dates and amounts, proposed from the offer's terms.
 - Payments settle the oldest instalment first. A change of price adjusts the last one.
@@ -591,6 +593,47 @@ real phone, in Safari (iPhone), and by pasting into the real sites.
 - The WhatsApp reminder names the amount and the date. Staff press send; automatic
   sending stays in phase 5.
 - The schedule is printed on the contract and the receipt.
+
+**Built in two steps,** because flights, hotels and visas get a date too (decision 7b):
+
+| Step | Content | State |
+|---|---|---|
+| A | Umrah: payments proposed when booking, changed later, on the list, in the WhatsApp message and on the contract | done 2026-12-24 |
+| B | A "pay before" date on the other bookings; late and due soon in the debts list, on the dashboard, in reminders and on receipts | not started |
+
+**What step A does:**
+
+- **On the programme's terms:** how many payments follow the deposit, 1 to 12 (decision 7).
+  It is also on the offer sheet. Bookings already made keep their terms.
+- **When booking,** the rest is shared into equal parts, one a month, the last one on the
+  balance date. A part of the deposit that is missing is due the same day. Staff can change
+  the number, the dates and the amounts; the last payment always takes the rest, so nobody
+  adds up.
+- **Afterwards,** "Payment dates" in the bookings list changes what is left to pay. What was
+  paid keeps its date.
+- **Who may:** everyone, up to the balance date (or the departure when the terms give none).
+  Later than that needs the new right "accept a payment after the last day", which admins
+  and branch managers have (decision 7a). The activity log keeps the old and new dates.
+- **The bookings list** says what is late and since when, and what comes next. The payment
+  window offers that amount in one click, and the WhatsApp message names it with its date.
+- **The contract** of a booking prints every date and amount. The contract of one pilgrim out
+  of several gives only the last day to pay: the dates belong to the whole booking.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- amounts are proposed in whole thousands of dinars; the last payment takes the difference;
+- no payment is proposed in the week after the booking. When time is short, there are fewer
+  payments than the programme says;
+- a payment is late from the day after its date;
+- a cheque counts as paid until the bank refuses it, as everywhere else in the app;
+- when the departure moves, the last payment follows the new balance date, unless a manager
+  accepted another day. Payments planned after the new date are brought back to it;
+- when a pilgrim withdraws, the last payments are reduced first;
+- bookings made before this piece follow their terms: the deposit on the day of booking, the
+  rest on the balance date. They can therefore show as late at once.
+
+Step A was checked with invented bookings, in Arabic and French, on computer and phone
+sizes. **Not checked:** on a real phone, in Safari (iPhone), and on real paper.
 
 ## 7. Rooms by city
 
@@ -706,6 +749,9 @@ computer, and a push only after your yes.
 | 6a | Which states does a step have? | **Decided 2026-12-24:** the same four for all: to do, sent, done, refused | 5 |
 | 6b | Which steps are followed at the start? | **Decided 2026-12-24:** all four, and each agency turns off those it does not follow | 5 |
 | 6c | Warn when a visa will be older than 30 days on arrival? | **Decided 2026-12-24:** yes, a warning only | 5 |
+| 7 | How are the dates between the deposit and the balance proposed? | **Decided 2026-12-24:** the programme says how many payments, one a month until the balance date; staff can change them | 6 |
+| 7a | Who may change the dates of a booking? | **Decided 2026-12-24:** everyone, up to the balance date; later needs a manager | 6 |
+| 7b | Payment dates for Umrah only? | **Decided 2026-12-24:** for all bookings; one "pay before" date for flights, hotels and visas | 6 |
 
 ## What we need from you or the pilot agency
 

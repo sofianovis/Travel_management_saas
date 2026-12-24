@@ -2,7 +2,7 @@
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
 import { useState } from "react";
-import { FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
+import { CalendarClock, FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Badge } from "@/components/ui/badge";
@@ -13,7 +13,6 @@ import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { businessToday, isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { missingDeposit } from "@/lib/umrah/terms";
-import { cn } from "cn";
 import { useBookingMessageUrl } from "./umrah-utils";
 import { useSignContract } from "./use-sign-contract";
 
@@ -22,6 +21,7 @@ export function PackageBookings({
   pkg,
   followContracts,
   onPay,
+  onDates,
   onWithdraw,
   onContract,
 }: {
@@ -29,6 +29,8 @@ export function PackageBookings({
   /** The agency asks for signed contracts: each booking has its tick. */
   followContracts: boolean;
   onPay: (booking: UmrahBooking) => void;
+  /** The payment dates of what is left to pay. */
+  onDates: (booking: UmrahBooking) => void;
   onWithdraw: (booking: UmrahBooking) => void;
   /** Prints one contract for everyone on the booking. */
   onContract: (booking: UmrahBooking) => void;
@@ -37,7 +39,6 @@ export function PackageBookings({
   const terms = useTranslations("umrahTerms.list");
   const common = useTranslations("common");
   const money = useMoney();
-  const today = businessToday();
   const bookingMessageUrl = useBookingMessageUrl();
   if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
@@ -110,10 +111,17 @@ export function PackageBookings({
               <CardCell label={t("due")}>
                 {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
                 {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{money(b.remaining)}</p>}
-                {b.remaining > 0 && b.balanceDue && (
-                  <p className={cn("mt-0.5 text-xs", b.balanceDue < today ? "font-medium text-red-600" : "text-gray-500")}>
-                    {terms(b.balanceDue < today ? "late" : "due", { date: isolated(b.balanceDue) })}
-                  </p>
+                <PaymentDates booking={b} />
+                {b.remaining > 0 && (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    onClick={() => onDates(b)}
+                    aria-label={terms("datesLabel", { reference: b.reference })}
+                    className="px-0 text-xs text-gray-700"
+                  >
+                    <CalendarClock aria-hidden /> {terms("dates")}
+                  </Button>
                 )}
               </CardCell>
               <CardCell layout="actions">
@@ -168,6 +176,19 @@ export function PackageBookings({
         })}
       </CardTableBody>
     </CardTable>
+  );
+}
+
+/** What is late, and what comes next. */
+function PaymentDates({ booking: { late, next } }: { booking: UmrahBooking }) {
+  const t = useTranslations("umrahTerms.list");
+  const money = useMoney();
+  const wrap = "mt-1 max-w-44 text-xs whitespace-normal @max-3xl/table:max-w-none";
+  return (
+    <>
+      {late && <p className={`${wrap} font-medium text-red-600`}>{t("late", { amount: money(late.amount), date: isolated(late.since) })}</p>}
+      {next && <p className={`${wrap} text-gray-600`}>{t("next", { amount: money(next.amount), date: isolated(next.dueOn) })}</p>}
+    </>
   );
 }
 

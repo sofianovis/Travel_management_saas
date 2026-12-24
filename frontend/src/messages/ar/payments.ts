@@ -19,6 +19,8 @@ export default {
   owed: "يجب إرجاع {amount} للعميل بعد الانسحاب.",
   allPaid: "كل المدفوع",
   allDue: "كل المتبقي",
+  late: "المبلغ المتأخر: {amount}",
+  next: "دفعة {date}: {amount}",
   method: "طريقة الدفع",
   refundMethod: "طريقة الاسترجاع",
   chequeNote: "رقم الشيك والبنك",

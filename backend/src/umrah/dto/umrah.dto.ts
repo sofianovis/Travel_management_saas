@@ -22,7 +22,9 @@ import {
 import { Trim, TrimToUndefined } from '../../common/validation/transforms.js';
 import { PageQueryDto } from '../../common/pagination.js';
 import { MSG } from '../../common/validation/rules.js';
+import { stack } from '../../common/validation/stack.js';
 import {
+  CalendarDate,
   OptionalAmount,
   OptionalChoice,
   OptionalDate,
@@ -39,6 +41,7 @@ import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 import { later } from '../../common/i18n/language.js';
 import { MAHRAM_RELATIONS } from '../umrah-mahram.js';
+import { MAX_INSTALMENTS } from '../umrah-instalments.js';
 import { SEASONS } from '../umrah-season.js';
 import { OptionalTerms, UmrahTermsDto } from './umrah-terms.dto.js';
 
@@ -234,6 +237,30 @@ export class ListPackagesQueryDto extends PageQueryDto {
 // ---------------------------------------------------------------------------
 // Bookings
 
+/** A payment to come: a day and an amount. */
+export class InstalmentDto {
+  @CalendarDate() dueOn: string;
+  @RequiredAmount(later('مبلغ الدفعة', 'Montant du paiement'), { positive: true }) amount: number;
+}
+
+/** What is left to pay, whole: what was already paid is not in it. */
+const PlanOfPayments = () => {
+  const message = later('آجال الدفع غير صالحة', 'Échéances non valides');
+  return stack(
+    IsArray({ message }),
+    ArrayMinSize(1, { message: later('أدخل دفعة واحدة على الأقل', 'Indiquez au moins un paiement') }),
+    ArrayMaxSize(MAX_INSTALMENTS, { message: later(`لا يمكن إدخال أكثر من ${MAX_INSTALMENTS} دفعة`, `Pas plus de ${MAX_INSTALMENTS} paiements`) }),
+    ArrayUnique((line: InstalmentDto | null) => line?.dueOn, { message: later('دفعتان لهما التاريخ نفسه', 'Deux paiements ont la même date') }),
+    ValidateNested({ each: true, message }),
+    Type(() => InstalmentDto),
+  );
+};
+
+/** `PATCH /umrah/bookings/:id/instalments`: the dates and amounts of what is left to pay. */
+export class InstalmentsDto {
+  @PlanOfPayments() instalments: InstalmentDto[];
+}
+
 /** One traveller. Names and passports come from their customer file. */
 export class NewPilgrimDto {
   @IsUUID('all', { message: later('المعتمر غير صالح', 'Pèlerin non valide') })
@@ -272,6 +299,8 @@ export class CreateUmrahBookingDto {
   /** Received now; later payments go to POST /umrah/bookings/:id/payments. */
   @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;
   @OptionalChoice(PAYMENT_METHODS) paymentMethod?: string | null;
+  /** How the rest will be paid; as the programme's terms propose when left out. */
+  @IsOptional() @PlanOfPayments() instalments?: InstalmentDto[];
   @OptionalText(5000) notes?: string | null;
 }
 

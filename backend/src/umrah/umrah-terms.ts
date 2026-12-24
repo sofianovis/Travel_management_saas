@@ -45,6 +45,8 @@ export interface OfferTerms {
   deposit: Share | null;
   /** The balance is due this many days before the departure. */
   balanceDays: number | null;
+  /** In how many payments the rest is paid after the deposit, the last one on the balance date (umrah-instalments.ts). Null: in one. */
+  payments: number | null;
   /** From the earliest to the latest. */
   steps: CancellationStep[];
 }
@@ -68,11 +70,18 @@ export function normalizeTerms(terms: Partial<OfferTerms> | null): OfferTerms | 
     .sort((a, b) => (b.days ?? Infinity) - (a.days ?? Infinity));
   const deposit = terms?.deposit ? { unit: terms.deposit.unit, value: terms.deposit.value } : null;
   const balanceDays = terms?.balanceDays ?? null;
-  return deposit || balanceDays !== null || steps.length > 0 ? { deposit, balanceDays, steps } : null;
+  // Payments are dated from the balance date: without it there is nothing to count.
+  const payments = balanceDays === null ? null : (terms?.payments ?? null);
+  return deposit || balanceDays !== null || steps.length > 0 ? { deposit, balanceDays, payments, steps } : null;
 }
 
-/** Terms as stored; only what `normalizeTerms` and `bookingTerms` return is written, so their shape is known. */
-export const readTerms = (stored: Prisma.JsonValue): OfferTerms | null => stored as unknown as OfferTerms | null;
+/**
+ * Terms as stored; only what `normalizeTerms` and `bookingTerms` return is
+ * written, so their shape is known. Those written before 2027-01-08 have no
+ * `payments`.
+ */
+export const readTerms = <T extends OfferTerms = OfferTerms>(stored: Prisma.JsonValue): T | null =>
+  stored ? { ...(stored as unknown as T), payments: (stored as Partial<OfferTerms>).payments ?? null } : null;
 
 /** Terms as Prisma writes them: a JSON column is emptied with DbNull, not null. */
 export const termsColumn = (terms: OfferTerms | null) => (terms ? (terms as unknown as Prisma.InputJsonObject) : Prisma.DbNull);
@@ -82,7 +91,7 @@ export const termsColumn = (terms: OfferTerms | null) => (terms ? (terms as unkn
  * when it had none yet. Null when neither has any.
  */
 export function bookingTerms(agreed: Prisma.JsonValue, programme: Prisma.JsonValue, rules: CancellationRules): BookingTerms | null {
-  if (agreed) return agreed as unknown as BookingTerms;
+  if (agreed) return readTerms<BookingTerms>(agreed);
   const terms = readTerms(programme);
   return terms && { ...terms, base: rules.base, claim: rules.claim };
 }
@@ -179,10 +188,11 @@ const describeShare = ({ unit, value }: Share) => (unit === 'percent' ? say(`${v
 /** The whole terms in one line; null when there are none. */
 export function describeTerms(terms: OfferTerms | null): string | null {
   if (!terms) return null;
-  const { deposit, balanceDays, steps } = terms;
+  const { deposit, balanceDays, payments, steps } = terms;
   return [
     deposit && say(`العربون ${describeShare(deposit)}`, `acompte ${describeShare(deposit)}`),
     balanceDays !== null && say(`الباقي قبل الذهاب بـ ${balanceDays} يوم`, `solde ${balanceDays} j avant le départ`),
+    payments !== null && payments > 1 && say(`عدد الدفعات بعد العربون: ${payments}`, `paiements après l’acompte : ${payments}`),
     ...steps.map((step) =>
       step.days === null
         ? say(`الانسحاب: يُحتفظ بـ ${describeShare(step)}`, `désistement : ${describeShare(step)} gardés`)

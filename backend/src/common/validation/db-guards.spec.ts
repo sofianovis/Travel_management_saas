@@ -111,6 +111,7 @@ const OTHER_CHECKS = [
   'Customer_passportExpected_check',
   'Pilgrim_mahramId_check',
   'PilgrimStep_date_check',
+  'UmrahInstalment_amount_check',
 ];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */

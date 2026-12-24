@@ -133,6 +133,10 @@ Prisma ignores these database objects, so they live only in migration SQL.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.
+- **`UmrahInstalment_amount_check`**: a payment planned on a booking is more than
+  zero. Created in `20270108000000_umrah_instalments`, which also added the
+  `payment.extend` right to `User_rights_check` and gave it to branch managers
+  whose rights had been chosen one by one.
 - **`User_twoFactor_check`**: two-step sign-in is on (`twoFactorEnabledAt`)
   only with a secret to check the codes against. Created in
   `20261228000000_two_factor_sign_in`, which also ended the platform admin's

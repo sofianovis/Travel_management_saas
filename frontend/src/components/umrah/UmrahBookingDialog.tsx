@@ -22,7 +22,7 @@ import { PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { familyMembersOf } from "@/lib/family";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { sumPrices, toUmrahBookingPayload, umrahBookingSchema, type UmrahBookingFormValues } from "@/lib/forms/umrah";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
@@ -38,8 +38,10 @@ import {
   takesSeat,
   type Traveller,
 } from "@/lib/umrah/travellers";
+import { propose, readRows, type PaymentRow } from "@/lib/umrah/instalments";
 import { balanceDate, depositFor } from "@/lib/umrah/terms";
 import { cn } from "cn";
+import { BookingPlan } from "./BookingPlan";
 import { QuickCustomer } from "./QuickCustomer";
 import { UMRAH_KEYS } from "./umrah-utils";
 
@@ -109,10 +111,21 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
     pkg.terms,
     pilgrims.map((p) => Number(p.price) || 0),
   );
-  const belowDeposit = (Number(paidAmount) || 0) < deposit;
+  const paidNow = Number(paidAmount) || 0;
+  const belowDeposit = paidNow < deposit;
   // The API refuses it too.
   const depositRefused = belowDeposit && !can("deposit.waive");
-  const due = balanceDate(pkg.terms?.balanceDays ?? null, pkg.departure);
+
+  // How the rest will be paid: as the terms propose, until staff type other dates.
+  const today = businessToday();
+  const balance = balanceDate(pkg.terms?.balanceDays ?? null, pkg.departure);
+  const balanceNow = balance !== "" && balance <= today;
+  const lastDay = balance ? (balanceNow ? today : balance) : (pkg.departure ?? "");
+  const rules = { left: subtractMoney(total, paidNow), today, lastDay, agreed: [], mayExtend: can("payment.extend") };
+  const missing = Math.max(subtractMoney(deposit, paidNow), 0);
+  const proposed = propose({ left: rules.left, now: missing, count: pkg.terms?.payments ?? 1, from: today, until: balance && lastDay });
+  const [typedPlan, setTypedPlan] = useState<PaymentRow[] | null>(null);
+  const [planChecked, setPlanChecked] = useState(false);
 
   const [travellerName, setTravellerName] = useState("");
   /** The quick file being typed: for the payer, or for a traveller. */
@@ -163,7 +176,11 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
   };
 
   const onSubmit = handleSubmit(async (values) => {
-    const result = await run(() => api.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, toUmrahBookingPayload(values)), {
+    const plan = typedPlan && rules.left > 0 ? readRows(typedPlan, rules) : null;
+    if (plan && !plan.valid) return setPlanChecked(true);
+    // Left out, the API proposes the dates shown here.
+    const body = { ...toUmrahBookingPayload(values), instalments: plan?.lines };
+    const result = await run(() => api.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, body), {
       invalidate: UMRAH_KEYS,
       fallback: t("saveFailed"),
     });
@@ -358,10 +375,11 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
                 </Button>
               </div>
             )}
-            {due && (Number(paidAmount) || 0) < total && (
-              <p className="text-xs text-muted-foreground">
-                {due <= businessToday() ? terms("balanceNow") : terms("balanceDue", { date: isolated(due) })}
-              </p>
+            {rules.left > 0 && (
+              <>
+                {balanceNow && <p className="text-xs text-muted-foreground">{terms("balanceNow")}</p>}
+                <BookingPlan proposed={proposed} rows={typedPlan} onChange={setTypedPlan} rules={rules} now={missing} checked={planChecked} />
+              </>
             )}
             <TextField control={control} name="notes" label={t("notes")} />
           </FieldSet>

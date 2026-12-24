@@ -241,6 +241,8 @@ function HowToPay({ pkg }: { pkg: UmrahPackageDetail }) {
   const last = balanceDate(balanceDays, pkg.departure);
   const facts: Array<[string, string]> = [];
   if (deposit) facts.push([t("deposit"), text.share(deposit)]);
+  const payments = pkg.terms?.payments ?? 1;
+  if (payments > 1) facts.push([t("payments"), terms("payments", { count: payments })]);
   if (balanceDays !== null) facts.push([t("balance"), last ? t("before", { date: longDate(last) }) : terms("balanceDays", { days: balanceDays })]);
   return (
     <Block title={t("payment")}>

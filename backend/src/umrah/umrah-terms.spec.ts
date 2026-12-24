@@ -23,24 +23,35 @@ const percent = (value: number) => ({ unit: 'percent' as const, value });
 const amount = (value: number) => ({ unit: 'amount' as const, value });
 /** 10 % from the booking, 30 % under 45 days, 50 % under 15 days, everything under 3. */
 const STEPS = [{ days: null, ...percent(10) }, { days: 45, ...percent(30) }, { days: 15, ...percent(50) }, { days: 3, ...percent(100) }];
-const terms = (over: Partial<BookingTerms> = {}): BookingTerms => ({ deposit: null, balanceDays: null, steps: STEPS, base: 'price', claim: 'staying', ...over });
+const terms = (over: Partial<BookingTerms> = {}): BookingTerms => ({ deposit: null, balanceDays: null, payments: null, steps: STEPS, base: 'price', claim: 'staying', ...over });
 const departure = dateOnly('2027-02-20');
 
 describe('terms as they are stored', () => {
   it('orders the steps from the earliest to the latest', () => {
     const stored = normalizeTerms({ steps: [STEPS[2], STEPS[0], STEPS[3], STEPS[1]] });
-    expect(stored).toEqual({ deposit: null, balanceDays: null, steps: STEPS });
+    expect(stored).toEqual({ deposit: null, balanceDays: null, payments: null, steps: STEPS });
   });
 
   it('is null when nothing is in them', () => {
     expect(normalizeTerms(null)).toBeNull();
     expect(normalizeTerms({})).toBeNull();
     expect(normalizeTerms({ deposit: null, balanceDays: null, steps: [] })).toBeNull();
-    expect(normalizeTerms({ balanceDays: 0 })).toEqual({ deposit: null, balanceDays: 0, steps: [] });
+    expect(normalizeTerms({ balanceDays: 0 })).toEqual({ deposit: null, balanceDays: 0, payments: null, steps: [] });
+  });
+
+  it('counts payments only when the last one has a date', () => {
+    expect(normalizeTerms({ balanceDays: 30, payments: 3 })?.payments).toBe(3);
+    expect(normalizeTerms({ deposit: amount(50000), payments: 3 })?.payments).toBeNull();
+    expect(normalizeTerms({ payments: 3 })).toBeNull();
+  });
+
+  it('reads those written before payments were counted', () => {
+    const old = { deposit: null, balanceDays: 30, steps: [], base: 'price', claim: 'never' };
+    expect(bookingTerms(old as never, null, { base: 'paid', claim: 'always' })).toEqual({ ...old, payments: null });
   });
 
   it('a booking keeps its own; without any it follows the programme and the agency of today', () => {
-    const programme: OfferTerms = { deposit: amount(50000), balanceDays: 30, steps: [] };
+    const programme: OfferTerms = { deposit: amount(50000), balanceDays: 30, payments: 3, steps: [] };
     const today = { base: 'paid', claim: 'never' } as const;
     expect(bookingTerms(null, programme as never, today)).toEqual({ ...programme, ...today });
     expect(bookingTerms(terms() as never, programme as never, today)).toEqual(terms());
@@ -175,6 +186,8 @@ describe('terms sent to the API', () => {
 
   it('refuses days out of bounds, a deposit of nothing and an unknown unit', () => {
     expect(problems({ balanceDays: 366 })).not.toEqual([]);
+    expect(problems({ balanceDays: 30, payments: 0 })).not.toEqual([]);
+    expect(problems({ balanceDays: 30, payments: 13 })).not.toEqual([]);
     expect(problems({ steps: [{ days: 0, ...percent(10) }] })).not.toEqual([]);
     expect(problems({ deposit: percent(0) })).not.toEqual([]);
     expect(problems({ deposit: { unit: 'euro', value: 10 } })).not.toEqual([]);
@@ -183,8 +196,8 @@ describe('terms sent to the API', () => {
 });
 
 it('puts the terms in words for the activity log', () => {
-  expect(describeTerms({ deposit: amount(50000), balanceDays: 30, steps: STEPS.slice(0, 2) })).toBe(
-    'العربون 50000 د.ج، الباقي قبل الذهاب بـ 30 يوم، الانسحاب: يُحتفظ بـ 10%، أقل من 45 يوم: يُحتفظ بـ 30%',
+  expect(describeTerms({ deposit: amount(50000), balanceDays: 30, payments: 3, steps: STEPS.slice(0, 2) })).toBe(
+    'العربون 50000 د.ج، الباقي قبل الذهاب بـ 30 يوم، عدد الدفعات بعد العربون: 3، الانسحاب: يُحتفظ بـ 10%، أقل من 45 يوم: يُحتفظ بـ 30%',
   );
   expect(describeTerms(null)).toBeNull();
 });

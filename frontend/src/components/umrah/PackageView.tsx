@@ -21,10 +21,12 @@ import { useMoney } from "@/lib/i18n/use-money";
 import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
+import { askedNow } from "@/lib/umrah/instalments";
 import { cn } from "cn";
 import { FollowUp } from "./follow-up/FollowUp";
 import { Manifest, type FilesFilter } from "./Manifest";
 import { OfferFormDialog } from "./OfferFormDialog";
+import { InstalmentsDialog } from "./InstalmentsDialog";
 import { PackageBookings } from "./PackageBookings";
 import { PackageFormDialog } from "./PackageFormDialog";
 import { PackageOffer } from "./PackageOffer";
@@ -91,6 +93,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
   const [editingTerms, setEditingTerms] = useState(false);
   const [booking, setBooking] = useState(false);
   const [paying, setPaying] = useState<UmrahBooking | null>(null);
+  const [dating, setDating] = useState<UmrahBooking | null>(null);
   const [withdrawing, setWithdrawing] = useState<UmrahBooking | null>(null);
   const [printing, setPrinting] = useState<PrintJob | null>(null);
   const [tab, setTab] = useState("bookings");
@@ -201,6 +204,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               pkg={pkg}
               followContracts={!!asked?.includes("contract")}
               onPay={setPaying}
+              onDates={setDating}
               onWithdraw={setWithdrawing}
               onContract={(b) => setPrinting({ kind: "contract", booking: b })}
             />
@@ -242,6 +246,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             paid: paying.paidAmount,
             pending: paying.pendingAmount,
             due: paying.remaining,
+            asked: askedNow(paying),
             owed: paying.refundDue,
             method: paying.paymentMethod,
             endpoint: `/umrah/bookings/${paying.id}/payments`,
@@ -250,6 +255,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
         invalidate={UMRAH_KEYS}
         onClose={() => setPaying(null)}
       />
+      <InstalmentsDialog booking={dating} departure={pkg.departure} onClose={() => setDating(null)} />
       <WithdrawDialog booking={withdrawing} pilgrims={pkg.pilgrims} onClose={() => setWithdrawing(null)} />
       {printing && <UmrahPrint job={printing} pkg={pkg} onDone={() => setPrinting(null)} />}
     </>
