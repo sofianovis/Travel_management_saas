@@ -220,6 +220,8 @@ model AgencySettings {
   cancellationBase   String      @default("price") // price, paid
   /// Who still owes the part of a cancellation fee that payments do not cover.
   cancellationClaim  String      @default("staying") // staying, always, never
+  /// Umrah: who staff are warned about when no mahram is chosen.
+  mahramRule         String      @default("women_minors") // women_minors, minors, never
   updatedAt          DateTime    @updatedAt
 }
 
@@ -551,12 +553,21 @@ model Pilgrim {
   roomNumber String?
   busNumber  String?
 
+  /// The person they travel with, on the same package (checked by the API).
+  mahramId       String?
+  mahram         Pilgrim?  @relation("Mahram", fields: [mahramId], references: [id], onDelete: SetNull)
+  accompanies    Pilgrim[] @relation("Mahram")
+  /// What the mahram is to this pilgrim (MAHRAM_RELATIONS). A relation without
+  /// a mahram: the one chosen has withdrawn.
+  mahramRelation String?
+
   /// Agreed at booking; later changes of the package's price do not touch it.
   price Decimal @db.Decimal(14, 2)
 
   @@index([packageId])
   @@index([bookingId])
   @@index([customerId])
+  @@index([mahramId])
 }
 
 // ====================================================

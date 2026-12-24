@@ -115,6 +115,12 @@ Prisma ignores these database objects, so they live only in migration SQL.
   which also added `customer_vaccine` to `StoredFile_purpose_check`. A new link to
   `StoredFile` must also be added to `LINKS` and `sweepOrphans` in
   `src/files/files.service.ts`: files without a link are deleted after a day.
+- **`Pilgrim_mahramRelation_check`**, **`AgencySettings_mahramRule_check`**:
+  `MAHRAM_RELATIONS` and `MAHRAM_RULES` in `src/umrah/umrah-mahram.ts`
+  (db-guards.spec.ts compares them). **`Pilgrim_mahramId_check`**: a mahram is
+  someone else, always with their relation. A relation alone is allowed: it is what
+  `Pilgrim_mahramId_fkey` (`SET NULL`) leaves when the mahram withdraws. Created in
+  `20270105000000_mahram`.
 - **`UmrahBooking_refundDue_check`**: the money still to give back after a
   withdrawal is a part of the money kept (`cancellationFees`), never more.
   Created in `20270102000100_umrah_refund_due`.

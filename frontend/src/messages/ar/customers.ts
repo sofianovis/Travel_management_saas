@@ -136,6 +136,8 @@ export default {
     health: "المحرم والحالة الصحية",
     mahram: "اسم المحرم",
     mahramHint: "الاسم الكامل للمحرم...",
+    genderUnknown: "غير مسجل",
+    mahramTrip: "في برنامج عمرة، يُختار المحرم من قائمة المعتمرين.",
     mahramRelation: "صلة القرابة",
     mahramRelationHint: "زوج، أب، أخ...",
     blood: "الزمرة الدموية",

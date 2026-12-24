@@ -4,12 +4,14 @@ import { AgencyTerms, AmountInWords, Letterhead } from "@/components/data/Agency
 import type { AgreedTerms, Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { businessToday, isolated } from "@/lib/format";
 import { useLongDate } from "@/lib/i18n/use-long-date";
+import { useMahramText } from "@/lib/i18n/use-mahram-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { useTermsText } from "@/lib/i18n/use-terms-text";
 import { contractAmounts, fullAddress } from "@/lib/umrah/contract";
+import { mahramWord } from "@/lib/umrah/mahram";
 import { dateOfDay, stayEnd } from "@/lib/umrah/offer";
 import { depositFor } from "@/lib/umrah/terms";
 import { FlightTable } from "./FlightTable";
@@ -62,7 +64,7 @@ export function ContractSheet({ pkg, booking, pilgrim, settings, logo }: SheetPr
         )}
       </p>
       {pilgrim ? (
-        <PilgrimParty pilgrim={pilgrim} />
+        <PilgrimParty pilgrim={pilgrim} pkg={pkg} />
       ) : (
         <PayerParty booking={booking} pilgrims={pkg.pilgrims.filter((p) => p.bookingId === booking.id)} />
       )}
@@ -91,13 +93,15 @@ export function ContractSheet({ pkg, booking, pilgrim, settings, logo }: SheetPr
   );
 }
 
-/** One pilgrim: identity, passport and contacts. */
-function PilgrimParty({ pilgrim }: { pilgrim: Pilgrim }) {
+/** One pilgrim: identity, passport, contacts and who they travel with. */
+function PilgrimParty({ pilgrim, pkg }: { pilgrim: Pilgrim; pkg: UmrahPackageDetail }) {
   const t = useTranslations("print.umrah.contract");
   const common = useTranslations("print.umrah");
   const labels = useTranslations("labels");
+  const mahramWords = useTranslations("umrah.mahram");
   const stored = useStoredLabels();
   const longDate = useLongDate();
+  const mahram = useMahramText()(pilgrim, pkg.pilgrims);
   const { dateOfBirth, passportIssue, passportExpiry } = pilgrim;
   const relative = [pilgrim.contactName, pilgrim.contactPhone].filter((part) => part !== null);
   const validity =
@@ -121,6 +125,7 @@ function PilgrimParty({ pilgrim }: { pilgrim: Pilgrim }) {
             [t("phone"), <Typed key="phone">{pilgrim.phone}</Typed>],
             [t("relative"), relative.length === 0 ? "—" : relative.map(isolated).join(" · ")],
             ...(pilgrim.profession ? [[t("profession"), <Typed key="profession">{pilgrim.profession}</Typed>] satisfies [string, ReactNode]] : []),
+            ...(mahram ? [[mahramWords(`${mahramWord(pilgrim, pkg)}.person`), mahram] satisfies [string, ReactNode]] : []),
           ]),
           [t("address"), <Typed key="address">{fullAddress(pilgrim)}</Typed>, "", ""],
         ]}

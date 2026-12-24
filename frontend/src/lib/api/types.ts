@@ -44,6 +44,8 @@ export type StayMeals = ValueOf<typeof V.STAY_MEALS>;
 export type ShareUnit = ValueOf<typeof V.SHARE_UNITS>;
 export type CancellationBase = ValueOf<typeof V.CANCELLATION_BASES>;
 export type CancellationClaim = ValueOf<typeof V.CANCELLATION_CLAIMS>;
+export type MahramRule = ValueOf<typeof V.MAHRAM_RULES>;
+export type MahramRelation = ValueOf<typeof V.MAHRAM_RELATIONS>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
 
 /** "YYYY-MM-DD" (a calendar date, no time zone). */
@@ -204,6 +206,8 @@ export interface AgencySettings {
   cancellationBase: CancellationBase;
   /** Who still owes the part of a cancellation fee that payments do not cover. */
   cancellationClaim: CancellationClaim;
+  /** Umrah: who staff are warned about when no mahram is chosen. */
+  mahramRule: MahramRule;
   updatedAt: Timestamp;
 }
 
@@ -727,6 +731,15 @@ export interface Pilgrim {
   roomType: RoomType;
   roomNumber: string | null;
   busNumber: string | null;
+  /** The person they travel with, on the same programme. */
+  mahramId: string | null;
+  /** What the mahram is to them; without `mahramId`, the one chosen has withdrawn. */
+  mahramRelation: MahramRelation | null;
+  /** The mahram typed on the customer's file, in free text. */
+  mahramNote: { name: string; relation: string | null } | null;
+  /** Their family on the customers page (lib/family.ts). */
+  familyId: string | null;
+  familyRelation: string | null;
   /** Agreed when booking. */
   price: number;
 }

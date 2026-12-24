@@ -43,6 +43,7 @@ const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
   umrahTerms: later('شروط العمرة', 'conditions Omra'),
   cancellationBase: later('أساس نسبة الإلغاء', 'base du pourcentage d’annulation'),
   cancellationClaim: later('المطالبة بالمبلغ الناقص عند الإلغاء', 'réclamation du reste des frais d’annulation'),
+  mahramRule: later('التنبيه عند غياب المحرم', 'alerte sans mahram'),
 };
 
 /** A setting as text, to tell whether it changed. Both sides come from the database, so JSON keys are in the same order. */

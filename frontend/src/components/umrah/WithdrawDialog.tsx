@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { AgreedTerms, Pilgrim, UmrahBooking } from "@/lib/api/types";
-import { subtractMoney } from "@/lib/format";
+import { isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
+import { leftWithoutMahram } from "@/lib/umrah/mahram";
 import { isClaimable } from "@/lib/umrah/terms";
 import { WithdrawalTerms, useWithdrawalTerms, type AppliedTerms, type Settlement } from "./WithdrawalTerms";
 import { UMRAH_KEYS } from "./umrah-utils";
@@ -21,19 +22,30 @@ import { UMRAH_KEYS } from "./umrah-utils";
  * terms say what the agency keeps. Without terms, money paid beyond the price
  * of those who stay is refunded or kept, as staff decide.
  */
-export function WithdrawDialog({ booking, pilgrims, onClose }: { booking: UmrahBooking | null; pilgrims: Pilgrim[]; onClose: () => void }) {
+export function WithdrawDialog({
+  booking,
+  pilgrims,
+  onClose,
+}: {
+  booking: UmrahBooking | null;
+  /** Everyone on the programme: some may travel with a person of this booking. */
+  pilgrims: Pilgrim[];
+  onClose: () => void;
+}) {
   return (
     <Dialog open={booking !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
-        {booking && <Withdraw key={booking.id} booking={booking} pilgrims={pilgrims.filter((p) => p.bookingId === booking.id)} onDone={onClose} />}
+        {booking && <Withdraw key={booking.id} booking={booking} everyone={pilgrims} onDone={onClose} />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Withdraw({ booking, pilgrims, onDone }: { booking: UmrahBooking; pilgrims: Pilgrim[]; onDone: () => void }) {
+function Withdraw({ booking, everyone, onDone }: { booking: UmrahBooking; everyone: Pilgrim[]; onDone: () => void }) {
   const t = useTranslations("umrah.withdraw");
+  const common = useTranslations("common");
   const money = useMoney();
+  const pilgrims = everyone.filter((p) => p.bookingId === booking.id);
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(new Set(pilgrims.length === 1 ? [pilgrims[0].id] : []));
   const left = pilgrims.filter((p) => leaving.has(p.id));
 
@@ -76,6 +88,11 @@ function Withdraw({ booking, pilgrims, onDone }: { booking: UmrahBooking; pilgri
           </li>
         ))}
       </ul>
+      {leftWithoutMahram(left, everyone).map(({ mahram, staying }) => (
+        <p key={mahram.id} role="status" className="rounded-xl border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
+          {t("mahram", { name: isolated(mahram.name), names: staying.map((p) => isolated(p.name)).join(common("comma")) })}
+        </p>
+      ))}
 
       {applied && terms ? (
         <SettleByTerms key={key} {...settle} applied={applied} claim={terms.claim} someoneStays={left.length < pilgrims.length} />

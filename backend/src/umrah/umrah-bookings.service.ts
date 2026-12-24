@@ -234,7 +234,7 @@ export class UmrahBookingsService {
    */
   async withdraw(id: string, dto: WithdrawPilgrimsDto, actor: LedgerActor) {
     const rules = await agencyRules(this.prisma, actor.agencyId);
-    const { booking, names, agreed, added, later } = await this.prisma.$transaction(async (tx) => {
+    const { booking, names, alone, agreed, added, later } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockBooking(tx, id, actor.agencyId);
       const leaving = existing.pilgrims.filter((p) => dto.pilgrimIds.includes(p.id));
       if (leaving.length !== dto.pilgrimIds.length) throw new NotFoundException(say(
@@ -270,9 +270,15 @@ export class UmrahBookingsService {
       ));
       if (added.gt(0)) this.assertCanBeAdded(added, { refund: givenBack, refundable, leaving, claimable });
 
+      // Those who travelled with them, in any booking: the database clears the link and keeps the relation, as a trace.
+      const alone = await tx.pilgrim.findMany({
+        where: { mahramId: { in: dto.pilgrimIds }, id: { notIn: dto.pilgrimIds } },
+        select: { customer: { select: { name: true } } },
+      });
       await tx.pilgrim.deleteMany({ where: { id: { in: dto.pilgrimIds }, bookingId: id } });
       const method = dto.method ?? existing.paymentMethod;
       return {
+        alone: alone.map((p) => p.customer.name),
         booking: await this.settle(tx, actor, existing, rules, settleWithdrawal(staying, { refund: dto.refundAmount, added, later }), method),
         names: leaving.map((p) => p.customer.name),
         agreed,
@@ -286,6 +292,7 @@ export class UmrahBookingsService {
           `انسحاب ${names.join('، ')} من حجز العمرة ${booking.reference}، المسترجع: ${dto.refundAmount} د.ج`,
           `Désistement sur la réservation Omra ${booking.reference} : ${names.join(', ')}, remboursé : ${dto.refundAmount} DA`,
         ),
+        alone.length > 0 && say(`بقي دون محرم: ${alone.join('، ')}`, `sans mahram à présent : ${alone.join(', ')}`),
         added.gt(0) && say(`أضيف إلى الفاتورة: ${added} د.ج`, `ajouté à la facture : ${added} DA`),
         later.gt(0) && say(`يبقى للاسترجاع: ${later} د.ج`, `reste à rendre : ${later} DA`),
         agreed && !agreed.refund.eq(later.plus(dto.refundAmount)) && say(`حسب الشروط يُسترجع: ${agreed.refund} د.ج`, `selon les conditions, à rembourser : ${agreed.refund} DA`),
@@ -295,7 +302,7 @@ export class UmrahBookingsService {
     return booking;
   }
 
-  /** Edits a manifest line: kind, visa, room, bus, or the price agreed. */
+  /** Edits a manifest line: kind, visa, room, bus, mahram, or the price agreed. */
   async updatePilgrim(
     id: string,
     dto: UpdatePilgrimDto,
@@ -321,6 +328,7 @@ export class UmrahBookingsService {
       const roomNumber = dto.roomNumber !== undefined ? dto.roomNumber : sameBed ? undefined : null;
       // Those who sleep in their family's bed can be put in any room.
       if (roomNumber && takesBed(kind)) await this.assertBedFree(tx, existing.packageId, id, roomType as RoomType, roomNumber);
+      if (dto.mahram) await this.assertOnSameTrip(tx, existing, dto.mahram.pilgrimId);
       if (booking) {
         // A discount (phase 1, piece 3): lowered below the programme's price, or once money was paid.
         const price = money(dto.price!);
@@ -340,6 +348,8 @@ export class UmrahBookingsService {
             roomType: dto.roomType,
             roomNumber,
             busNumber: dto.busNumber,
+            mahramId: dto.mahram === null ? null : dto.mahram?.pilgrimId,
+            mahramRelation: dto.mahram === null ? null : dto.mahram?.relation,
             price: dto.price,
           },
           include: PILGRIM_INCLUDE,
@@ -443,6 +453,17 @@ export class UmrahBookingsService {
     if (inRoom.length >= ROOM_CAPACITY[roomType]) throw new ConflictException(say(
       `الغرفة ${roomNumber} ممتلئة (${inRoom.length} أسرّة)`,
       `La chambre ${roomNumber} est complète (lits : ${inRoom.length})`,
+    ));
+  }
+
+  /** A mahram travels on the same programme. Their line is held until the link is saved: they cannot withdraw in between. */
+  private async assertOnSameTrip(tx: Prisma.TransactionClient, pilgrim: { id: string; packageId: string }, mahramId: string) {
+    const found = await tx.$queryRaw<unknown[]>`
+      SELECT "id" FROM "Pilgrim"
+      WHERE "id" = ${mahramId} AND "packageId" = ${pilgrim.packageId} AND "id" <> ${pilgrim.id} FOR KEY SHARE`;
+    if (found.length === 0) throw new BadRequestException(say(
+      'المحرم يجب أن يكون شخصاً آخر مسجلاً في هذا البرنامج',
+      'Le mahram doit être une autre personne inscrite à ce programme',
     ));
   }
 

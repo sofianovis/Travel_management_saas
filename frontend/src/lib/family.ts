@@ -1,4 +1,4 @@
-import type { Customer, CustomerSummary } from "./api/types";
+import type { Customer, CustomerSummary, Gender } from "./api/types";
 
 /** Stored as they are; shown through useStoredLabels(). */
 export const FAMILY_RELATIONS = ["زوجة", "زوج", "ابن", "ابنة", "أب", "أم", "أخ", "أخت", "قريب"] as const;
@@ -17,6 +17,18 @@ export const RELATION_KEYS = {
   أخت: "sister",
   قريب: "relative",
 } as const satisfies Record<(typeof FAMILY_RELATIONS)[number] | typeof FAMILY_HEAD, string>;
+
+/** The sex a relation tells; none for "relative". */
+export const RELATION_GENDER: Partial<Record<string, Gender>> = {
+  زوجة: "female",
+  زوج: "male",
+  ابن: "male",
+  ابنة: "female",
+  أب: "male",
+  أم: "female",
+  أخ: "male",
+  أخت: "female",
+};
 
 /**
  * A family is the customers sharing one `familyId`: the id of the customer

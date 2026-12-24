@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { AgencySettings } from "@/lib/api/types";
-import { CANCELLATION_BASES, CANCELLATION_CLAIMS, LICENCE_CATEGORIES } from "@/lib/api/values";
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, LICENCE_CATEGORIES } from "@/lib/api/values";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
 import { toTermsPayload } from "@/lib/forms/umrah-terms";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -128,6 +128,13 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
             label={t("cancellationClaim")}
             options={options("cancellationClaim", CANCELLATION_CLAIMS)}
             description={t("cancellationClaimHelp")}
+          />
+          <SelectField
+            control={control}
+            name="mahramRule"
+            label={t("mahramRule")}
+            options={options("mahramRule", MAHRAM_RULES)}
+            description={t("mahramRuleHelp")}
           />
           <TextField control={control} name="childAgeLimit" label={t("childAge")} dir="ltr" inputMode="numeric" description={t("childAgeHelp")} />
         </div>

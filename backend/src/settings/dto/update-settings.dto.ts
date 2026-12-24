@@ -16,6 +16,7 @@ import {
 import { stack } from '../../common/validation/stack.js';
 import { later, say, type Text } from '../../common/i18n/language.js';
 import { OptionalTerms, UmrahTermsDto } from '../../umrah/dto/umrah-terms.dto.js';
+import { MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
 
 /** Categories of a travel agency licence (Ministry of Tourism). Same list as the DB CHECK and the page. */
@@ -149,4 +150,6 @@ export class UpdateSettingsDto {
   /** What a cancellation percentage is taken from, and who owes the part payments do not cover. */
   @OptionalRequiredChoice(CANCELLATION_BASES) cancellationBase?: string;
   @OptionalRequiredChoice(CANCELLATION_CLAIMS) cancellationClaim?: string;
+  /** Umrah: who staff are warned about when no mahram is chosen. */
+  @OptionalRequiredChoice(MAHRAM_RULES) mahramRule?: string;
 }

@@ -12,7 +12,9 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { Customer } from "@/lib/api/types";
-import { FAMILY_HEAD, FAMILY_RELATIONS, familyKey } from "@/lib/family";
+import { GENDERS } from "@/lib/api/values";
+import { FAMILY_HEAD, FAMILY_RELATIONS, familyKey, RELATION_GENDER } from "@/lib/family";
+import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { quickCustomerSchema, type QuickCustomerValues } from "@/lib/forms/umrah";
 
@@ -33,12 +35,13 @@ export function QuickCustomer({
   const t = useTranslations("umrah.quick");
   const common = useTranslations("common");
   const duplicate = useTranslations("customers.duplicate");
+  const options = useOptions();
   const stored = useStoredLabels();
   const relations = FAMILY_RELATIONS.map((value) => ({ value, label: stored.relation(value) }));
   const run = useApiAction();
-  const { control, handleSubmit, formState } = useForm<QuickCustomerValues>({
+  const { control, handleSubmit, formState, setValue } = useForm<QuickCustomerValues>({
     resolver: zodResolver(quickCustomerSchema),
-    defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", familyRelation: "قريب" },
+    defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", gender: "", familyRelation: "قريب" },
   });
   const passport = useWatch({ control, name: "passport" });
 
@@ -77,7 +80,19 @@ export function QuickCustomer({
         <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" placeholder="055..." autoComplete="off" />
         <TextField control={control} name="passport" label={t("passport")} dir="ltr" autoComplete="off" />
         <TextField control={control} name="dateOfBirth" label={t("birth")} type="date" />
-        {payer && <SelectField control={control} name="familyRelation" label={t("relation")} options={relations} />}
+        {payer && (
+          <SelectField
+            control={control}
+            name="familyRelation"
+            label={t("relation")}
+            options={relations}
+            onChange={(relation) => {
+              const gender = RELATION_GENDER[relation];
+              if (gender) setValue("gender", gender);
+            }}
+          />
+        )}
+        <SelectField control={control} name="gender" label={t("gender")} options={options("gender", GENDERS)} emptyLabel={t("genderUnknown")} />
       </div>
       <DuplicateWarning passport={passport} except={null} actionLabel={duplicate("use")} onAction={(holder) => void chooseExisting(holder)} />
       <div className="flex gap-2">

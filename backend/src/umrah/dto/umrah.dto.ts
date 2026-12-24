@@ -7,6 +7,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -35,6 +36,7 @@ import {
 import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 import { later } from '../../common/i18n/language.js';
+import { MAHRAM_RELATIONS } from '../umrah-mahram.js';
 import { SEASONS } from '../umrah-season.js';
 import { OptionalTerms, UmrahTermsDto } from './umrah-terms.dto.js';
 
@@ -318,6 +320,15 @@ export class WithdrawPilgrimsDto {
 }
 
 /** `PATCH /umrah/pilgrims/:id`: kind, visa, room, bus or price. Personal details are edited on the customer file. */
+/** Who a pilgrim travels with: always both, so a relation is never left from someone else. */
+export class MahramDto {
+  @IsUUID('all', { message: later('المحرم غير صالح', 'Mahram non valide') })
+  pilgrimId: string;
+
+  @IsIn(MAHRAM_RELATIONS, { message: later('يرجى اختيار صلة القرابة', 'Choisissez le lien de parenté') })
+  relation: string;
+}
+
 export class UpdatePilgrimDto {
   @OptionalRequiredChoice(VISA_STATUSES) visaStatus?: string;
   @OptionalText(50) visaNumber?: string | null;
@@ -328,4 +339,11 @@ export class UpdatePilgrimDto {
   @OptionalText(20) roomNumber?: string | null;
   @OptionalText(20) busNumber?: string | null;
   @OptionalAmount(later('سعر المعتمر', 'Prix du pèlerin')) price?: number;
+
+  /** Null: none, and no trace of one who withdrew. */
+  @IsOptional()
+  @IsObject({ message: later('المحرم غير صالح', 'Mahram non valide') })
+  @ValidateNested({ message: later('المحرم غير صالح', 'Mahram non valide') })
+  @Type(() => MahramDto)
+  mahram?: MahramDto | null;
 }

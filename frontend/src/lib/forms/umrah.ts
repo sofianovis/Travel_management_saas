@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FlightLegs, UmrahPackage } from "@/lib/api/types";
-import { PACKAGE_STATUSES, PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS } from "@/lib/api/values";
+import { GENDERS, PACKAGE_STATUSES, PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
 import { tripOf } from "@/lib/umrah/flight";
 import { stayProblems, type StayDates } from "@/lib/umrah/offer";
@@ -214,6 +214,8 @@ export const quickCustomerSchema = z.object({
   phone: optionalPhone,
   passport: optionalText(30),
   dateOfBirth: optionalDate,
+  /** "" when it is not known. */
+  gender: z.enum(["", ...GENDERS]),
   familyRelation: z.string(),
 });
 export type QuickCustomerValues = z.input<typeof quickCustomerSchema>;

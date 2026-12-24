@@ -50,6 +50,8 @@ export default {
     cancellationClaim: "Si le client a payé moins que les frais d’annulation",
     cancellationClaimHelp: "Exemple : 100000 DA de frais et 60000 DA payés. Le reste est de 40000 DA.",
     newTerms: "Conditions des nouveaux programmes",
+    mahramRule: "Avertir quand aucun mahram n’est choisi",
+    mahramRuleHelp: "Affiché dans la liste des pèlerins, sans bloquer la réservation. Un mineur a moins de 19 ans au départ.",
     childAge: "Un enfant a moins de (ans)",
     childAgeHelp: "Un pèlerin plus jeune à la date du retour est proposé comme enfant.",
     terms: "Conditions de l’agence",

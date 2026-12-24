@@ -37,7 +37,8 @@ export const customerSchema = z.object({
   lastName: requiredText(() => tr("customers.form.lastNameRule"), { max: 100 }),
   firstNameLatin: optionalText(100),
   lastNameLatin: optionalText(100),
-  gender: z.enum(GENDERS),
+  /** "" when it is not on file. */
+  gender: z.enum(["", ...GENDERS]),
   phone: requiredPhone,
   whatsapp: optionalPhone,
   email: optionalEmail,
@@ -136,7 +137,7 @@ export function toCustomerFormValues(customer: Customer): CustomerFormValues {
     lastName: customer.lastName ?? last,
     firstNameLatin: customer.firstNameLatin ?? firstLatin,
     lastNameLatin: customer.lastNameLatin ?? lastLatin,
-    gender: customer.gender ?? "male",
+    gender: customer.gender ?? "",
     phone: customer.phone ?? "",
     whatsapp: customer.whatsapp ?? "",
     email: customer.email ?? "",

@@ -386,7 +386,7 @@ a real phone, and in Safari (iPhone).
 
 ## 4. Pilgrim file
 
-**Today:** the mahram is free text, and nobody sees who has an incomplete file.
+**Before this piece:** the mahram was free text, and nobody saw who had an incomplete file.
 
 - **Mahram** linked to a real person on the same trip, with the relationship.
 - **More identity fields:** father, grandfather, profession, commune.
@@ -403,8 +403,8 @@ a real phone, and in Safari (iPhone).
 | Step | Content | State |
 |---|---|---|
 | A | Papers and identity: family names, a relative to call, vaccine, passport being renewed | done 2026-12-24 |
-| B | Mahram: a person on the same trip, and the agency's rule for the warning | next |
-| C | Missing documents: the agency's list, "32 complete, 8 incomplete" | after B |
+| B | Mahram: a person on the same trip, and the agency's rule for the warning | done 2026-12-24 |
+| C | Missing documents: the agency's list, "32 complete, 8 incomplete" | next |
 
 **The vaccine rule,** from the Saudi Public Health Authority's document for the 1447
 season, read in full on 2026-12-24 (link at the end). To be checked again for 1448:
@@ -437,6 +437,32 @@ season, read in full on 2026-12-24 (link at the end). To be checked again for 14
 
 Checked with invented people, in Arabic and French, on computer and phone sizes. **Not
 checked:** on paper, on a real phone, and in Safari (iPhone).
+
+**What step B does:**
+
+- **The mahram is chosen on the trip,** not on the customer's file: a woman may travel with
+  her husband this year and her son the next. Staff pick someone registered on the same
+  programme, even in another booking, and say what he is to her.
+- **It proposes, staff confirm.** The name already typed on the customer's file, the family
+  links, or the only man of the booking fill the form; nothing is linked by itself. The
+  typed name stays visible under the pilgrim until a person is chosen.
+- **A minor needs a responsible adult,** man or woman. A minor is under 19 on the day of
+  departure, the Algerian age of majority (Civil Code, article 40).
+- **The rule is the agency's** (Settings, Umrah): warn for women and minors, for minors
+  only, or never. Every agency starts with the first. It never blocks a booking.
+- **The list** shows who has nobody, with a button that lists only them.
+- **When the mahram withdraws,** the withdrawal window names those who depended on him
+  before it is confirmed, the list then shows them in red whatever the rule, and the
+  activity log keeps their names.
+- **The sex of a customer** decides who needs a mahram. The short form of a new booking now
+  asks for it, and a file without one says "not recorded" instead of showing "male".
+- The mahram is printed on the contract and the passenger list, and added to the Excel file.
+
+Checked with invented people, in Arabic and French, on computer and phone sizes. **Not
+checked:** on paper, on a real phone, and in Safari (iPhone).
+
+**Known limit:** there is no "not needed for this person". A woman who travels in a group
+of women keeps her warning, or the agency chooses "minors only".
 
 ## 5. Follow-up and visas
 
@@ -518,6 +544,13 @@ airlines asks for. We found no public model from flyadeal.
 - ONPO's public page on Umrah asks for a passport valid 6 months, a signed contract,
   vaccinations and a pilgrim badge. It says nothing on the mahram, rooms, insurance
   or the content of the contract, and it still refers to season 1447.
+- **Mahram:** ONPO's two Hajj rulebooks for agencies (1447 and 1448) say nothing about the
+  mahram, women or minors. A travel site says that for the Hajj of 1447 a woman under 45
+  needed one and an older one could register alone. That is one secondary source, about the
+  Hajj only, so it is not built in (decision 5c).
+- **A child leaving Algeria without the parents** needs their authorisation, even with a
+  brother or sister, according to two news and visa sites. To be confirmed; it could be one
+  of the documents of step C.
 - So pieces 2, 4 and 8 follow the Hajj rulebook where it fits (contract content, five
   people at most per room). That is our assumption until we read the Umrah one.
 - **Personal data:** passports and health details fall under the Algerian law on
@@ -528,6 +561,12 @@ Sources, read on 2026-12-22: https://onpo.dz/?p=7253,
 https://onpo.dz/?page_id=3061, https://onpo.dz/?page_id=3073. Read on 2026-12-24, for the
 vaccines of the 1447 season (no edition for 1448 was found):
 https://www.moh.gov.sa/en/HealthAwareness/Pilgrims-Health/Documents/Health-Regulations-Umrah-EN.pdf
+For the mahram and minors, also on 2026-12-24: the two Hajj rulebooks,
+https://onpo.dz/wp-content/uploads/2026/07/دفتر-شروط-تنظيم-الحج-للوكالات-لموسم-1448هـ-2027م-.pdf and
+https://onpo.dz/my_local_site/wp-content/uploads/2025/11/دفتر-شروط-تنظيم-نشاط-الحج-للموسم-1447هـ-2026م.pdf;
+secondary: https://rahhal.wego.com/blog/,
+https://www.algerie360.com/autorisation-parentale-algerie-enfant-mineur/ and
+https://www.visa-algerie.com/voyage-enfants-en-algerie-la-police-des-frontieres-rappelle-les-conditions
 
 ## How each piece is delivered
 
@@ -551,6 +590,7 @@ computer, and a push only after your yes.
 | 4 | Can one programme have two different flights? | **Decided 2026-12-23:** no, make two programmes. Add it when an agency asks | 3 |
 | 4a | Can several programmes travel on the same flight? | **Decided 2026-12-23:** yes, and they share its seats | 3 |
 | 5 | A woman or a minor without a mahram: warn or refuse? | **Decided 2026-12-24:** never refuse; each agency chooses in its settings whether to be warned for women and minors, for minors only, or never. We found no written rule | 4 |
+| 5c | Another choice, "women under 45 and minors"? | Ask the pilot agency which rule it follows for the Umrah | 4 |
 | 5a | Follow the proof of COVID-19 vaccination too? | **Decided 2026-12-24:** not for now | 4 |
 | 5b | Father's and grandfather's names in which alphabet? | **Decided 2026-12-24:** Arabic and Latin, both optional | 4 |
 | 6 | Which visa steps do you really follow? "At the embassy" may not suit the electronic Umrah visa | Ask the pilot agency | 5 |

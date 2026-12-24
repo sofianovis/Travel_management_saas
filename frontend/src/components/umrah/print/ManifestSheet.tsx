@@ -3,9 +3,11 @@ import { useTranslations } from "use-intl";
 import { Letterhead } from "@/components/data/AgencyPrint";
 import type { UmrahPackageDetail } from "@/lib/api/types";
 import { isolated } from "@/lib/format";
+import { useMahramText } from "@/lib/i18n/use-mahram-text";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { mahramWord } from "@/lib/umrah/mahram";
 import { stayEnd } from "@/lib/umrah/offer";
 import { FlightTable } from "./FlightTable";
 import { CELL, CENTER, dateTime, HEAD, pairRows, PairTable, PersonName, Signatures, TABLE, type PairRow, type SheetProps } from "./parts";
@@ -35,6 +37,8 @@ function useStayRows(): (pkg: UmrahPackageDetail) => PairRow[] {
 /** The list of travellers, for the airport and the guide. */
 export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
   const t = useTranslations("print.umrah");
+  const mahramWords = useTranslations("umrah.mahram");
+  const mahramText = useMahramText();
   const roomLabel = useRoomLabel();
   const stored = useStoredLabels();
   const stayRows = useStayRows();
@@ -75,20 +79,26 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
           </tr>
         </thead>
         <tbody>
-          {pkg.pilgrims.map((p, i) => (
-            <tr key={p.id} style={{ breakInside: "avoid" }}>
-              <td style={CENTER}>{i + 1}</td>
-              <td style={{ ...CELL, fontWeight: "bold" }}>
-                <PersonName person={p} />
-              </td>
-              <td style={CENTER}>{p.dateOfBirth ?? "—"}</td>
-              <td style={CENTER}>{stored.nationality(p.nationality) ?? "—"}</td>
-              <td style={CENTER}>{p.passport ?? "—"}</td>
-              <td style={CENTER}>{p.visaNumber ?? "—"}</td>
-              <td style={CENTER}>{[roomLabel(p), p.roomNumber].filter(Boolean).join(" ")}</td>
-              <td style={CENTER}>{p.busNumber ?? "—"}</td>
-            </tr>
-          ))}
+          {pkg.pilgrims.map((p, i) => {
+            const mahram = mahramText(p, pkg.pilgrims);
+            return (
+              <tr key={p.id} style={{ breakInside: "avoid" }}>
+                <td style={CENTER}>{i + 1}</td>
+                <td style={{ ...CELL, fontWeight: "bold" }}>
+                  <PersonName person={p} />
+                  {mahram && (
+                    <div style={{ fontSize: 11, fontWeight: "normal" }}>{mahramWords(`${mahramWord(p, pkg)}.chosen`, { name: mahram })}</div>
+                  )}
+                </td>
+                <td style={CENTER}>{p.dateOfBirth ?? "—"}</td>
+                <td style={CENTER}>{stored.nationality(p.nationality) ?? "—"}</td>
+                <td style={CENTER}>{p.passport ?? "—"}</td>
+                <td style={CENTER}>{p.visaNumber ?? "—"}</td>
+                <td style={CENTER}>{[roomLabel(p), p.roomNumber].filter(Boolean).join(" ")}</td>
+                <td style={CENTER}>{p.busNumber ?? "—"}</td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
       <Signatures first={t("agencySign")} second={t("guide")} />

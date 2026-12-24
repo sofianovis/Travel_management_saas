@@ -16,6 +16,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 | `profits.e2e-spec.ts` | The profit report: sales and costs of the bookings made in a period by service, programme, employee or branch; cancelled bookings (fee kept against what the supplier kept); bookings without a cost named; other income, expenses and supplier payments; branch scope and the right |
 | `customer-duplicates.e2e-spec.ts` | One customer per passport and national number in an agency, whatever the spelling; the check while typing; the database refuses too |
 | `pilgrim-papers.e2e-spec.ts` | Family names, a relative to call, a passport being renewed, the meningitis vaccine and its certificate: on the customer file, in an import and on the programme's list |
+| `mahram.e2e-spec.ts` | The mahram of a pilgrim: someone on the same programme, the trace left when they withdraw, and the rule each agency chooses |
 | `records.e2e-spec.ts` | Create/update/delete contracts of customers, bookings, finance entries and settings |
 | `shifts.e2e-spec.ts` | Till open/close rules and expected-cash maths |
 | `umrah.e2e-spec.ts` | Server prices, capacity, blacklist, refunds, package close and delete rules |

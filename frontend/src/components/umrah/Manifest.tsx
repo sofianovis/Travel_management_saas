@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
-import { queryKeys, umrahPackageKey, useApiAction } from "@/lib/api/queries";
+import { queryKeys, umrahPackageKey, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { Pilgrim, UmrahPackageDetail, VisaStatus } from "@/lib/api/types";
 import { PILGRIM_KINDS, ROOM_TYPES, VISA_STATUSES } from "@/lib/api/values";
 import { amountText } from "@/lib/forms/fields";
@@ -19,18 +19,22 @@ import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { mahramStatus, needsMahram } from "@/lib/umrah/mahram";
 import { paperWarnings, vaccineYears } from "@/lib/umrah/papers";
 import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
+import { MahramDialog, MahramLine, type MahramChoice } from "./Mahram";
 import { UMRAH_KEYS, VISA_STATUS_STYLE } from "./umrah-utils";
 
-type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "kind" | "roomType" | "roomNumber" | "busNumber" | "price">>;
+type PilgrimChange = Partial<Pick<Pilgrim, "visaStatus" | "visaNumber" | "kind" | "roomType" | "roomNumber" | "busNumber" | "price">> & {
+  mahram?: MahramChoice;
+};
 
 /** Checked only while someone is typing, so always in the browser. */
 const priceRule = amountText(() => tr("umrah.rules.price"));
 
 /**
- * The travellers with their kind, visa, room, bus and price, edited in place. Each
+ * The travellers with their kind, mahram, visa, room, bus and price, edited in place. Each
  * field is saved when left (or on Enter); a refused value goes back to the
  * stored one, with the API's reason in a toast.
  */
@@ -44,6 +48,10 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
   const money = useMoney();
   const [query, setQuery] = useState("");
   const [visa, setVisa] = useState<VisaStatus | null>(null);
+  const [withoutMahram, setWithoutMahram] = useState(false);
+  const [choosingFor, setChoosingFor] = useState<Pilgrim | null>(null);
+  const rule = useAgencySettings().data?.mahramRule;
+  const statusOf = (pilgrim: Pilgrim) => mahramStatus(pilgrim, pkg, rule);
 
   /** Another kind or room keeps the price agreed: staff are told the programme's, and can take it. */
   const offerPrice = (pilgrim: Pilgrim) => {
@@ -71,8 +79,12 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
   };
 
   const term = query.trim().toLowerCase();
+  const alone = pkg.pilgrims.filter((p) => needsMahram(statusOf(p))).length;
   const shown = pkg.pilgrims.filter(
-    (p) => (!visa || p.visaStatus === visa) && [p.name, p.nameLatin, p.passport].some((value) => value?.toLowerCase().includes(term)),
+    (p) =>
+      (!visa || p.visaStatus === visa) &&
+      (!withoutMahram || needsMahram(statusOf(p))) &&
+      [p.name, p.nameLatin, p.passport].some((value) => value?.toLowerCase().includes(term)),
   );
 
   if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
@@ -96,6 +108,19 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
               </button>
             );
           })}
+          {(alone > 0 || withoutMahram) && (
+            <button
+              type="button"
+              aria-pressed={withoutMahram}
+              onClick={() => setWithoutMahram(!withoutMahram)}
+              className={cn(
+                "rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700",
+                withoutMahram && "ring-2 ring-ring",
+              )}
+            >
+              {t("withoutMahram", { count: alone })}
+            </button>
+          )}
         </div>
         <div className="relative w-full md:w-72">
           <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -137,6 +162,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
                     p.kind === "adult" ? "text-muted-foreground" : "border-blue-200 bg-blue-50 font-bold text-blue-800",
                   )}
                 />
+                <MahramLine pilgrim={p} status={statusOf(p)} trip={pkg} onChoose={() => setChoosingFor(p)} />
               </CardCell>
               <CardCell label={t("passport")}>
                 <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
@@ -221,6 +247,7 @@ export function Manifest({ pkg, onContract }: { pkg: UmrahPackageDetail; onContr
           ))}
         </CardTableBody>
       </CardTable>
+      <MahramDialog pilgrim={choosingFor} trip={pkg} onSave={(pilgrim, mahram) => save(pilgrim, { mahram })} onClose={() => setChoosingFor(null)} />
     </div>
   );
 }

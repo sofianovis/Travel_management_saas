@@ -97,5 +97,25 @@ export const STAY_MEALS = ["none", "breakfast", "half_board", "full_board"] as c
 export const SHARE_UNITS = ["percent", "amount"] as const;
 export const CANCELLATION_BASES = ["price", "paid"] as const;
 export const CANCELLATION_CLAIMS = ["staying", "always", "never"] as const;
+/** For whom an agency is warned when no mahram is chosen, and what a mahram is to the pilgrim (lib/umrah/mahram.ts). */
+export const MAHRAM_RULES = ["women_minors", "minors", "never"] as const;
+export const MAHRAM_RELATIONS = [
+  "husband",
+  "father",
+  "son",
+  "brother",
+  "grandfather",
+  "grandson",
+  "uncle",
+  "nephew",
+  "father_in_law",
+  "son_in_law",
+  "mother",
+  "grandmother",
+  "sister",
+  "aunt",
+  "guardian",
+  "other",
+] as const;
 
 export const FILE_PURPOSES = ["customer_photo", "customer_passport", "customer_vaccine", "booking_attachment", "agency_logo"] as const;

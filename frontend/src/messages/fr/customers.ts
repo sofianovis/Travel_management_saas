@@ -138,6 +138,8 @@ export default {
     health: "Mahram et santé",
     mahram: "Nom du mahram",
     mahramHint: "Nom complet du mahram…",
+    genderUnknown: "Non renseigné",
+    mahramTrip: "Dans un programme Omra, le mahram se choisit dans la liste des pèlerins.",
     mahramRelation: "Lien de parenté",
     mahramRelationHint: "Époux, père, frère…",
     blood: "Groupe sanguin",

@@ -33,6 +33,11 @@ export const PILGRIM_INCLUDE = {
       address: true,
       commune: true,
       wilaya: true,
+      // What staff know before a mahram is chosen on the trip: the name typed on the file, and the family.
+      mahramName: true,
+      mahramRelation: true,
+      familyId: true,
+      familyRelation: true,
     },
   },
 } as const satisfies Prisma.PilgrimInclude;
@@ -49,8 +54,15 @@ export const BOOKING_INCLUDE = {
 type PilgrimRow = Prisma.PilgrimGetPayload<{ include: typeof PILGRIM_INCLUDE }>;
 type BookingRow = Prisma.UmrahBookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;
 
-/** One flat manifest line. `customer` is spread first: the pilgrim's own columns win. */
-export const pilgrimView = ({ customer, ...pilgrim }: PilgrimRow) => ({ ...customer, ...pilgrim });
+/**
+ * One flat manifest line. `customer` is spread first: the pilgrim's own columns win.
+ * `mahramId` and `mahramRelation` are those of the trip; what the customer's file says is `mahramNote`.
+ */
+export const pilgrimView = ({ customer: { mahramName, mahramRelation, ...customer }, ...pilgrim }: PilgrimRow) => ({
+  ...customer,
+  ...pilgrim,
+  mahramNote: mahramName ? { name: mahramName, relation: mahramRelation } : null,
+});
 
 /**
  * A booking with its total, what is still due, how many places it holds, and

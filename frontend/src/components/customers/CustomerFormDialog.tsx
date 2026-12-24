@@ -211,7 +211,13 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                   <SelectField control={control} name="type" label={t("form.type")} options={options("customerType", CUSTOMER_TYPES)} />
                   <TextField control={control} name="firstName" label={t("form.firstName")} placeholder={t("form.firstNameHint")} />
                   <TextField control={control} name="lastName" label={t("form.lastName")} placeholder={t("form.lastNameHint")} />
-                  <SelectField control={control} name="gender" label={t("form.gender")} options={options("gender", GENDERS)} />
+                  <SelectField
+                    control={control}
+                    name="gender"
+                    label={t("form.gender")}
+                    options={options("gender", GENDERS)}
+                    emptyLabel={t("form.genderUnknown")}
+                  />
                   <TextField
                     control={control}
                     name="firstNameLatin"

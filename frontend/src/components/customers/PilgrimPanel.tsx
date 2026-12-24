@@ -90,7 +90,7 @@ export function PilgrimPanel({ control }: { control: Control<CustomerFormValues>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {gender === "female" && (
             <>
-              <TextField control={control} name="mahramName" label={t("mahram")} placeholder={t("mahramHint")} />
+              <TextField control={control} name="mahramName" label={t("mahram")} placeholder={t("mahramHint")} description={t("mahramTrip")} />
               <TextField control={control} name="mahramRelation" label={t("mahramRelation")} placeholder={t("mahramRelationHint")} />
             </>
           )}

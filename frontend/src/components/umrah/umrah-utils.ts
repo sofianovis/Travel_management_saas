@@ -80,6 +80,7 @@ export function groupPhones(pkg: UmrahPackageDetail): string[] {
 /** Downloads the manifest as CSV, in the order on screen. */
 export async function exportManifestCsv(pkg: UmrahPackageDetail) {
   const references = new Map(pkg.bookings.map((b) => [b.id, b.reference]));
+  const names = new Map(pkg.pilgrims.map((p) => [p.id, p.name]));
   const columns: CsvColumn<Pilgrim>[] = [
     [tr("umrah.bookings.reference"), (p) => references.get(p.bookingId) ?? null],
     [tr("umrah.csv.name"), (p) => p.name],
@@ -97,6 +98,8 @@ export async function exportManifestCsv(pkg: UmrahPackageDetail) {
     [tr("customers.csv.vaccine"), (p) => p.meningitisDate],
     [tr("customers.csv.contactName"), (p) => p.contactName],
     [tr("customers.csv.contactPhone"), (p) => p.contactPhone],
+    [tr("umrah.csv.mahram"), (p) => (p.mahramId ? (names.get(p.mahramId) ?? null) : null)],
+    [tr("umrah.csv.mahramRelation"), (p) => (p.mahramId && p.mahramRelation ? tr(`labels.mahramRelation.${p.mahramRelation}`) : null)],
     [tr("umrah.csv.kind"), (p) => tr(`labels.pilgrimKind.${p.kind}`)],
     [tr("umrah.csv.roomType"), (p) => (takesBed(p.kind) ? tr(`labels.roomType.${p.roomType}`) : null)],
     [tr("umrah.csv.roomNumber"), (p) => p.roomNumber],
