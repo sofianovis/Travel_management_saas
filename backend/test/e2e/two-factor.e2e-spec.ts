@@ -5,7 +5,7 @@
  * the platform admin. Codes are computed here the way a phone app does.
  */
 import { base32Decode, hotp, totpStep } from '../../src/auth/two-factor/totp.js';
-import { Api, PASSWORD, refreshCookieOf, Session, startApi } from './support/api.js';
+import { Api, PASSWORD, refreshCookieOf, Session, eventually, startApi } from './support/api.js';
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Waiting for the next 30-second code can take that long. */
@@ -52,7 +52,7 @@ async function turnOn(session: Session) {
 
 /** Waits for an entry of the activity log (written in the background), and returns it. */
 async function logged(session: Session, action: string) {
-  return vi.waitFor(async () => {
+  return eventually(async () => {
     const items: { action: string; details: string }[] = (await api.get('/activity', session.token)).json.items;
     const entry = items.find((item) => item.action === action);
     expect(entry).toBeDefined();
@@ -127,7 +127,8 @@ describe('signing in', () => {
     const second = await api.login(employee.user.email);
     expect((await api.post('/auth/login/code', null, { ticket: second.json.ticket, code })).status).toBe(400);
     // An altered ticket: start again from the password.
-    const altered = `${second.json.ticket.slice(0, -3)}abc`;
+    const [header, claims, signature] = second.json.ticket.split('.');
+    const altered = [header, claims, (signature[0] === 'A' ? 'B' : 'A') + signature.slice(1)].join('.');
     const refused = await api.post('/auth/login/code', null, { ticket: altered, code: await nextCode(secret) });
     expect(refused.status).toBe(401);
     expect(refused.json.message).toContain('كلمة المرور');

@@ -3,7 +3,7 @@
  * a relative to call, a passport being renewed, the meningitis vaccine and its
  * certificate, on the customer file and on the programme's list.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n');
 
@@ -100,7 +100,7 @@ describe('the vaccination certificate', () => {
     const abandoned = await upload(a);
     await api.db.query(`UPDATE "StoredFile" SET "createdAt" = now() - interval '2 days' WHERE id = ANY($1)`, [[second, abandoned]]);
     await upload(a);
-    await vi.waitFor(async () => expect(await rowExists(abandoned)).toBe(false), { timeout: 5000 });
+    await eventually(async () => expect(await rowExists(abandoned)).toBe(false));
     expect(await rowExists(second)).toBe(true);
 
     expect((await api.del(`/customers/${json.id}`, a.token)).status).toBe(200);

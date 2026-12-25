@@ -3,7 +3,7 @@
  * programmes travel on it, follow its dates and share its seats, even when
  * two of them sell the last ones at the same moment.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -142,8 +142,10 @@ describe('a programme on a flight', () => {
     expect((await api.patch(`/umrah/${pkg}`, a.token, { status: 'closed' })).status).toBe(200);
     expect((await api.patch(`/umrah/${pkg}`, a.token, { status: 'open', stays: [{ city: 'makkah', arrival: '2027-02-22', nights: 7 }] })).status).toBe(200);
     expect((await flightOf(flight)).programmes[0].problem).toBeNull();
-    const log = (await api.get('/activity', a.token)).json.items.find((e: { action: string }) => e.action === 'تعديل رحلة جوية');
-    expect(log.details).toContain('2027-02-22 10:00-16:00');
+    await eventually(async () => {
+      const log = (await api.get('/activity', a.token)).json.items.find((e: { action: string }) => e.action === 'تعديل رحلة جوية');
+      expect(log?.details).toContain('2027-02-22 10:00-16:00');
+    });
   });
 
   it('keeps the flight while a programme uses it, and the dates once it leaves', async () => {

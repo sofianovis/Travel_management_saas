@@ -116,7 +116,7 @@ describe('POST /auth/refresh', () => {
 
   it('refuses an expired token', async () => {
     const { cookie, user } = await signIn();
-    await api.db.query(`UPDATE "RefreshToken" SET "expiresAt" = now() - interval '1 second' WHERE "userId" = $1`, [user.id]);
+    await api.db.query(`UPDATE "RefreshToken" SET "expiresAt" = '2020-01-01' WHERE "userId" = $1`, [user.id]);
     expect((await api.cookieCall('/auth/refresh', cookie)).status).toBe(401);
   });
 

@@ -4,7 +4,7 @@
  * what a withdrawal gives back or adds to the bill, and who may decide
  * otherwise.
  */
-import { Api, Session, businessToday, ledgerFor, netOf, startApi } from './support/api.js';
+import { Api, Session, businessToday, eventually, ledgerFor, netOf, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -82,10 +82,11 @@ describe('the terms of a programme', () => {
     expect((await detail(pkg)).terms).toMatchObject({ deposit: percent(30), balanceDays: null, steps: [] });
     await api.patch(`/umrah/${pkg}`, admin.token, { terms: null });
     expect((await detail(pkg)).terms).toBeNull();
-    await new Promise((r) => setTimeout(r, 300)); // activity is written after the response
-    const entries = (await api.get('/activity', admin.token)).json.items.filter((e: { action: string }) => e.action === 'تعديل شروط برنامج');
-    expect(entries).toHaveLength(2);
-    expect(entries.map((e: { details: string }) => e.details).join()).toContain('العربون 50000 د.ج');
+    await eventually(async () => {
+      const entries = (await api.get('/activity', admin.token)).json.items.filter((e: { action: string }) => e.action === 'تعديل شروط برنامج');
+      expect(entries).toHaveLength(2);
+      expect(entries.map((e: { details: string }) => e.details).join()).toContain('العربون 50000 د.ج');
+    });
   });
 
   it('are refused when they make no sense', async () => {
@@ -123,9 +124,10 @@ describe('the deposit and the balance', () => {
     const less = await book(pkg, 2, 0, manager);
     expect(less.status).toBe(201);
     expect(less.json).toMatchObject({ deposit: 120000, paidAmount: 0, balanceDue: inDays(30) });
-    await new Promise((r) => setTimeout(r, 300));
-    const log = (await api.get('/activity', admin.token)).json.items.find((e: { details: string }) => e.details.includes(less.json.reference));
-    expect(log.details).toContain('العربون غير كامل: 0 د.ج من 120000');
+    await eventually(async () => {
+      const log = (await api.get('/activity', admin.token)).json.items.find((e: { details: string }) => e.details.includes(less.json.reference));
+      expect(log?.details).toContain('العربون غير كامل: 0 د.ج من 120000');
+    });
   });
 
   it('follows the travellers: one who leaves takes their share away', async () => {
@@ -246,12 +248,13 @@ describe('a withdrawal', () => {
     expect((await attempt({ refundAmount: 10000, addedFee: 5000 })).status).toBe(400);
     expect((await attempt({ refundAmount: 0, addedFee: 150001 })).status).toBe(400); // 200 000 - 50 000 already paid
     expect((await attempt({ refundAmount: 50000 })).json).toMatchObject({ cancellationFees: 0, paidAmount: 200000, remaining: 0 });
-    await new Promise((r) => setTimeout(r, 300));
-    const log = (await api.get('/activity', admin.token)).json.items.find(
-      (e: { action: string; details: string }) => e.action === 'انسحاب معتمر' && e.details.includes(reference),
-    );
-    expect(log.details).toContain('المسترجع: 50000 د.ج');
-    expect(log.details).toContain('حسب الشروط يُسترجع: 0 د.ج');
-    expect(log.details).toContain('حسب الشروط يُضاف: 50000 د.ج');
+    await eventually(async () => {
+      const log = (await api.get('/activity', admin.token)).json.items.find(
+        (e: { action: string; details: string }) => e.action === 'انسحاب معتمر' && e.details.includes(reference),
+      );
+      expect(log?.details).toContain('المسترجع: 50000 د.ج');
+      expect(log.details).toContain('حسب الشروط يُسترجع: 0 د.ج');
+      expect(log.details).toContain('حسب الشروط يُضاف: 50000 د.ج');
+    });
   });
 });

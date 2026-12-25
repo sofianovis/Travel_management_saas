@@ -2,7 +2,7 @@
  * The mahram of a pilgrim (phase 2, piece 4, step B): someone on the same
  * programme, what is left when they withdraw, and the agency's own rule.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -83,7 +83,7 @@ describe('the mahram of a pilgrim', () => {
     // The relation without a person: they had one, who withdrew.
     expect(left.find((p) => p.id === wife)).toMatchObject({ mahramId: null, mahramRelation: 'husband' });
     expect(left.find((p) => p.id === sister)).toMatchObject({ mahramId: null, mahramRelation: 'brother' });
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const { rows } = await api.db.query(`SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = 'انسحاب معتمر' ORDER BY "createdAt" DESC LIMIT 1`, [a.user.agencyId]);
       expect(rows[0]?.details).toMatch(/بقي دون محرم: (أمينة، سعاد|سعاد، أمينة)/);
     });

@@ -4,7 +4,7 @@
  * staff up to the balance date and by a manager after it.
  */
 import { addMonths } from '../../src/common/dates.js';
-import { Api, Session, businessToday, startApi } from './support/api.js';
+import { Api, Session, businessToday, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -86,7 +86,7 @@ describe('when booking', () => {
     expect((await book(pkg, { instalments: [{ dueOn: inDays(71), amount: 210000 }] }, employee)).status).toBe(403);
     const extended = await book(pkg, { instalments: [{ dueOn: inDays(71), amount: 210000 }] }, manager);
     expect(extended.status).toBe(201);
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const log = (await api.get('/activity', admin.token)).json.items.find((e: { details: string }) => e.details.includes(extended.json.reference));
       expect(log.details).toContain(`أجل دفع بعد آخر أجل: ${inDays(71)} بدل ${BALANCE}`);
     });
@@ -140,7 +140,7 @@ describe('changing the dates', () => {
     // Once accepted, an employee can change the other line and leave this one.
     expect((await plan(id, [{ dueOn: inDays(40), amount: 150000 }, later[1]])).status).toBe(200);
 
-    await vi.waitFor(async () => {
+    await eventually(async () => {
       const entries = (await api.get('/activity', admin.token)).json.items.filter(
         (e: { action: string; details: string }) => e.action === 'تعديل آجال الدفع' && e.details.includes(reference),
       );

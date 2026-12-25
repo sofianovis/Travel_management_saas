@@ -3,7 +3,7 @@
  * or rewrite the money journal, and new prices, costs and descriptions are
  * recorded in the activity log with the old value, in both languages.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -60,7 +60,7 @@ describe('old and new values in the activity log', () => {
   /** The newest sentence recorded for an action, in both languages. */
   const logged = async (action: string) => {
     const find = async (language: string) => (await ask(language)).find((entry) => entry.action === action)?.details;
-    await vi.waitFor(async () => expect(await find('ar')).toBeDefined());
+    await eventually(async () => expect(await find('ar')).toBeDefined());
     return { ar: await find('ar'), fr: await find('fr') };
   };
 

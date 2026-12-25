@@ -3,7 +3,7 @@
  * rooms, and a pilgrim one place at most in each. What is proposed is tested
  * in src/umrah/umrah-room-proposal.spec.ts.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -41,8 +41,12 @@ const move = (stay: string, roomId: string | null, pilgrimIds: string[]) => api.
 const change = (stay: string, room: string, body: object) => api.patch(`/umrah/stays/${stay}/rooms/${room}`, a.token, body);
 /** People by room, in the order of the rooms. */
 const inside = (rooms: Room[]) => rooms.map(({ pilgrimIds }) => [...pilgrimIds].sort());
-const logs = async () =>
-  (await api.db.query('SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = $2 ORDER BY "createdAt"', [a.user.agencyId, 'غرف العمرة'])).rows.map(({ details }) => details as string);
+/** What the activity log says about the rooms of the programmes with this name: a test that counts the entries gives its programme its own name. */
+const logs = async (programme: string) =>
+  (await api.db.query('SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = $2 ORDER BY "createdAt"', [a.user.agencyId, 'غرف العمرة'])).rows
+    .map(({ details }) => details as string)
+    .filter((details) => details.endsWith(` - ${programme}`));
+const rename = async (pkg: string, name: string) => expect((await api.patch(`/umrah/${pkg}`, a.token, { name })).status).toBe(200);
 
 beforeAll(async () => {
   api = await startApi();
@@ -167,10 +171,10 @@ describe('the proposal', () => {
   });
 
   it('starts a hotel again when asked to, and says so in the log', async () => {
-    const { madinah, ids } = await trip([['رجل أول', 'male']], [['رجل ثان', 'male']]);
+    const { pkg, madinah, ids } = await trip([['رجل أول', 'male']], [['رجل ثان', 'male']]);
+    await rename(pkg, 'عمرة الإعادة');
     const [first] = (await add(madinah, 'double', [ids['رجل أول']])).json as Room[];
     await add(madinah, 'triple', [ids['رجل ثان']]);
-    const before = (await logs()).length;
     // Both have a room, not the one they paid for: nobody is moved.
     expect((await propose(madinah)).json).toHaveLength(2);
 
@@ -179,7 +183,7 @@ describe('the proposal', () => {
     expect(again.json[0].id).not.toBe(first.id);
     expect(inside(again.json)).toEqual([[ids['رجل أول'], ids['رجل ثان']].sort()]);
     // Only what was removed is recorded.
-    await vi.waitFor(async () => expect((await logs()).slice(before)).toEqual(['حُذفت الغرف (2) وأُعيد التوزيع الآلي: المدينة المنورة - عمرة الغرف']));
+    await eventually(async () => expect(await logs('عمرة الإعادة')).toEqual(['حُذفت الغرف (2) وأُعيد التوزيع الآلي: المدينة المنورة - عمرة الإعادة']));
     expect((await api.post(`/umrah/stays/${madinah}/proposal`, a.token, { again: 'yes' })).status).toBe(400);
   });
 
@@ -214,14 +218,15 @@ describe('from one hotel to the next', () => {
   });
 
   it('starts again; only what is lost goes to the activity log', async () => {
-    const before = (await logs()).length;
-    const { madinah, ids } = await trip([['نزيل', 'male']]);
+    const { pkg, madinah, ids } = await trip([['نزيل', 'male']]);
+    await rename(pkg, 'عمرة الحذف');
     const clear = () => api.del(`/umrah/stays/${madinah}/rooms`, a.token);
     expect((await clear()).json).toEqual([]);
     await add(madinah, 'quad', [ids['نزيل']]);
     expect((await clear()).json).toEqual([]);
-    await vi.waitFor(async () => expect((await logs()).slice(before)).toEqual(['حُذفت كل الغرف (1): المدينة المنورة - عمرة الغرف']));
-    expect(await logs()).toContain('استُبدلت الغرف (2) بنسخة من فندق آخر: مكة المكرمة - عمرة الغرف');
+    await eventually(async () => expect(await logs('عمرة الحذف')).toEqual(['حُذفت كل الغرف (1): المدينة المنورة - عمرة الحذف']));
+    // The copy of the test above.
+    await eventually(async () => expect(await logs('عمرة الغرف')).toContain('استُبدلت الغرف (2) بنسخة من فندق آخر: مكة المكرمة - عمرة الغرف'));
   });
 });
 

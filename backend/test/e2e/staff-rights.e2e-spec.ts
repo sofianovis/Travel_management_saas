@@ -4,7 +4,7 @@
  * the most they may give back in a day. The API checks every right on every
  * request, from the database: a change applies without signing in again.
  */
-import { Api, Session, businessToday as today, startApi } from './support/api.js';
+import { Api, Session, businessToday as today, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -87,13 +87,14 @@ describe('choosing rights on the staff screen', () => {
     const manager = await api.addStaff(admin, 'branch_manager', branchId);
     expect((await api.patch(`/settings/users/${manager.user.id}`, manager.token, { rights: ['record.delete'] })).status).toBe(403);
     await employeeWith(['money.refund', 'expense.record'], 3000);
-    await new Promise((done) => setTimeout(done, 200)); // the log is written without waiting
-    const { rows } = await api.db.query(`SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = 'تعديل موظف' ORDER BY "createdAt" DESC LIMIT 1`, [
-      admin.user.agencyId,
-    ]);
-    expect(rows[0].details).toContain('+ إرجاع الأموال');
-    expect(rows[0].details).toContain('− رؤية تكلفة الحجز');
-    expect(rows[0].details).toContain('3000');
+    await eventually(async () => {
+      const { rows } = await api.db.query(`SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = 'تعديل موظف' ORDER BY "createdAt" DESC LIMIT 1`, [
+        admin.user.agencyId,
+      ]);
+      expect(rows[0]?.details).toContain('+ إرجاع الأموال');
+      expect(rows[0].details).toContain('− رؤية تكلفة الحجز');
+      expect(rows[0].details).toContain('3000');
+    });
   });
 });
 
@@ -291,9 +292,11 @@ describe('the money journal, report, deletes, activity log and exports', () => {
     await setRights(person, { rights: ['list.export'] });
     expect((await exported()).status).toBe(204);
     expect((await api.post('/activity/exports', person.token, { list: 'everything', rows: 1 })).status).toBe(400);
-    await new Promise((done) => setTimeout(done, 200)); // the log is written without waiting
-    const { rows } = await api.db.query(`SELECT details, "detailsFr" FROM "ActivityLog" WHERE "userId" = $1 AND action = 'تصدير قائمة'`, [person.user.id]);
-    expect(rows).toHaveLength(1);
+    const rows = await eventually(async () => {
+      const found = await api.db.query(`SELECT details, "detailsFr" FROM "ActivityLog" WHERE "userId" = $1 AND action = 'تصدير قائمة'`, [person.user.id]);
+      expect(found.rows).toHaveLength(1);
+      return found.rows;
+    });
     expect(rows[0].details).toBe('قائمة المعتمرين (عمرة رمضان): 12 سطر');
     expect(rows[0].detailsFr).toBe('la liste des pèlerins (عمرة رمضان)\u00a0: 12 lignes');
   });

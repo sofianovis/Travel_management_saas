@@ -3,7 +3,7 @@
  * insurance, Nusuk and the visa, and the steps an agency chooses to follow.
  */
 import { businessDate, addDays } from '../../src/common/dates.js';
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -63,7 +63,7 @@ describe('one step of one pilgrim', () => {
     expect(sent.status).toBe(200);
     expect(sent.json).toHaveLength(1);
     expect(sent.json[0]).toMatchObject({ id: pilgrim, name: 'أمينة', steps: { visa: { state: 'sent', number: null, date: TODAY, by: a.user.name } } });
-    await vi.waitFor(async () => expect(await lastLog(a)).toBe('التأشيرة (مُرسل): أمينة - عمرة المتابعة'));
+    await eventually(async () => expect(await lastLog(a)).toBe('التأشيرة (مُرسل): أمينة - عمرة المتابعة'));
 
     // The day of issue, and the number, as written on the visa.
     const done = await change(a, pkg, { step: 'visa', pilgrimIds: [pilgrim], state: 'done', number: ' V-1 ', date: LAST_WEEK });
@@ -103,7 +103,7 @@ describe('many pilgrims at once', () => {
     expect(steps.get(ids[0])).toMatchObject({ number: 'P-0', date: LAST_WEEK });
     expect(ids.slice(1).map((id) => steps.get(id)!.date)).toEqual(Array(6).fill(TODAY));
     // Only those who moved, counted beyond five.
-    await vi.waitFor(async () => expect(await lastLog(a)).toBe('التأمين (تم): عدد المعتمرين 6 - عمرة المتابعة'));
+    await eventually(async () => expect(await lastLog(a)).toBe('التأمين (تم): عدد المعتمرين 6 - عمرة المتابعة'));
   });
 
   it('changes nobody when one is not on the programme', async () => {

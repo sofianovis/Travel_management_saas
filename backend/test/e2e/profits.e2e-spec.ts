@@ -5,7 +5,7 @@
  * income in, the agency's expenses out, supplier payments shown but not
  * taken (their cost is already in the bookings).
  */
-import { Api, Session, businessToday as today, startApi } from './support/api.js';
+import { Api, Session, businessToday as today, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -80,11 +80,12 @@ describe('cancelling a booking says what it really cost', () => {
     const res = await cancel(sold.id, { refundAmount: 6000, method: 'Cash', supplierKept: 3000 });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(res.json).toMatchObject({ status: 'cancelled', paidAmount: 4000, cost: 3000 });
-    await new Promise((done) => setTimeout(done, 200)); // the log is written without waiting
-    const { rows } = await api.db.query(`SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = 'إلغاء حجز' ORDER BY "createdAt" DESC LIMIT 1`, [
-      admin.user.agencyId,
-    ]);
-    expect(rows[0].details).toContain('احتفظ المورد بـ 3000');
+    await eventually(async () => {
+      const { rows } = await api.db.query(`SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = 'إلغاء حجز' ORDER BY "createdAt" DESC LIMIT 1`, [
+        admin.user.agencyId,
+      ]);
+      expect(rows[0]?.details).toContain('احتفظ المورد بـ 3000');
+    });
   });
 
   it('left out: a booking still pending costs nothing, a confirmed one keeps its cost', async () => {

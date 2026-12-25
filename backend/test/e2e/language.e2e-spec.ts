@@ -2,7 +2,7 @@
  * The API answers in the language of the page that asks (roadmap step 16):
  * refusals, the activity log and the notes of automatic payments.
  */
-import { startApi, type Api, type Session } from './support/api.js';
+import { eventually, startApi, type Api, type Session } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -55,7 +55,7 @@ it('each colleague reads the log and automatic notes in their own language', asy
   // supplier kept (nothing: the booking was still pending).
   expect((await ask('POST', `/bookings/${booking.id}/cancel`, 'ar', { refundAmount: 900 })).status).toBe(200);
   const details = async (language: string) => (await ask('GET', '/activity?page=1&pageSize=5', language)).json.items[0];
-  await vi.waitFor(async () => expect((await details('ar')).action).toBe('إلغاء حجز'));
+  await eventually(async () => expect((await details('ar')).action).toBe('إلغاء حجز'));
   expect((await details('fr')).details).toBe(`Réservation ${booking.reference} annulée (Amine), remboursé\u00a0: 900 DA, retenu par le fournisseur\u00a0: 0 DA`);
   expect((await details('ar')).details).toBe(`تم إلغاء الحجز ${booking.reference} (Amine)، المسترجع: 900 د.ج، احتفظ المورد بـ 0 د.ج`);
   expect(await details('fr')).not.toHaveProperty('detailsFr');

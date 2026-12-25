@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { inject } from 'vitest';
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 const PDF = Buffer.from('%PDF-1.7\n1 0 obj << >> endobj\ntrailer << >>\n%%EOF\n');
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 1)]);
@@ -159,8 +159,9 @@ describe('agency logo, cleanup and agency delete', () => {
     const orphan = (await upload(emp1.token, 'customer_passport', PDF, 'abandoned.pdf')).json;
     await api.db.query(`UPDATE "StoredFile" SET "createdAt" = now() - interval '2 days' WHERE id = $1`, [orphan.id]);
     await upload(emp1.token, 'customer_photo', JPEG, 'trigger.jpg');
-    await vi.waitFor(async () => expect(await rowExists(orphan.id)).toBe(false), { timeout: 5000 });
-    expect(onDisk(admin.user.agencyId, orphan.id)).toBe(false);
+    await eventually(async () => expect(await rowExists(orphan.id)).toBe(false));
+    // The row goes first, then the file.
+    await eventually(() => expect(onDisk(admin.user.agencyId, orphan.id)).toBe(false));
   });
 
   it("removes an agency's folder when the agency is deleted", async () => {

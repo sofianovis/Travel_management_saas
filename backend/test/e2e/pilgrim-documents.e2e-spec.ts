@@ -2,7 +2,7 @@
  * Missing documents (phase 2, piece 4, step C): what the list of pilgrims
  * says of their papers, the ones staff tick, and the agency's own list.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let a: Session;
@@ -52,9 +52,9 @@ describe('the papers staff tick', () => {
     expect((await api.patch(`/umrah/pilgrims/${pilgrim}`, a.token, { busNumber: '1', contractSigned: null })).json.contractSignedAt).toBe(since);
 
     expect((await api.patch(`/umrah/pilgrims/${pilgrim}`, a.token, { parentalConsent: true })).json).toMatchObject({ parentalConsentBy: a.user.name, contractSignedAt: since });
-    await vi.waitFor(async () => expect(await lastLog(a, 'وثائق معتمر')).toBe('ترخيص الوالدين مستلم: أمينة'));
+    await eventually(async () => expect(await lastLog(a, 'وثائق معتمر')).toBe('ترخيص الوالدين مستلم: أمينة'));
     expect((await api.patch(`/umrah/pilgrims/${pilgrim}`, a.token, { contractSigned: false })).json).toMatchObject({ contractSignedAt: null, contractSignedBy: null });
-    await vi.waitFor(async () => expect(await lastLog(a, 'وثائق معتمر')).toBe('عقد غير موقّع: أمينة'));
+    await eventually(async () => expect(await lastLog(a, 'وثائق معتمر')).toBe('عقد غير موقّع: أمينة'));
     expect((await api.patch(`/umrah/pilgrims/${pilgrim}`, a.token, { contractSigned: 'yes' })).status).toBe(400);
   });
 
@@ -69,7 +69,7 @@ describe('the papers staff tick', () => {
     expect((all.json as Line[]).every((p) => p.contractSignedAt && p.contractSignedBy === a.user.name)).toBe(true);
     // Who had signed before keeps that day; only the two others are in the log.
     expect((await list(a, pkg)).find((p) => p.id === first)!.contractSignedAt).toBe(since);
-    await vi.waitFor(async () => expect(await lastLog(a, 'وثائق معتمر')).toMatch(/^عقد موقّع: (أمينة، لينة|لينة، أمينة) \(U-\d{4}-\d{4}\)$/));
+    await eventually(async () => expect(await lastLog(a, 'وثائق معتمر')).toMatch(/^عقد موقّع: (أمينة، لينة|لينة، أمينة) \(U-\d{4}-\d{4}\)$/));
     expect((await list(a, other.pkg))[0].contractSignedAt).toBeNull();
 
     const none = await api.patch(`/umrah/bookings/${booking}/contract`, a.token, { signed: false });

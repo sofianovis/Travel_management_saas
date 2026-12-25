@@ -13,6 +13,8 @@ export default defineConfig({
     root: './',
     include: ['test/e2e/**/*.e2e-spec.ts'],
     globalSetup: ['test/e2e/support/global-setup.ts'],
+    // Before each file: never starts one in the last minute of the day.
+    setupFiles: ['test/e2e/support/within-one-day.ts'],
     fileParallelism: false,
     // Each test makes several HTTP round trips; bcrypt alone takes ~100 ms.
     testTimeout: 30_000,

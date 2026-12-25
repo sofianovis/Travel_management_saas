@@ -3,7 +3,7 @@
  * late or comes next in the debts list, for these and for Umrah (phase 2,
  * piece 6, step B).
  */
-import { Api, Session, businessToday, startApi } from './support/api.js';
+import { Api, Session, businessToday, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -53,7 +53,7 @@ describe('the last day to pay', () => {
     expect(refused.status).toBe(403);
     expect(refused.json.message).toContain(TRIP);
     const { reference } = await booked({ payBefore: inDays(90) }, manager);
-    await vi.waitFor(async () => expect((await logOf(reference, 'حجز جديد'))[0]).toContain(`أجل الدفع ${inDays(90)} بعد تاريخ السفر ${TRIP}`));
+    await eventually(async () => expect((await logOf(reference, 'حجز جديد'))[0]).toContain(`أجل الدفع ${inDays(90)} بعد تاريخ السفر ${TRIP}`));
   });
 
   it('can be changed, with a trace; what a manager accepted stays when something else changes', async () => {
@@ -63,7 +63,7 @@ describe('the last day to pay', () => {
     expect((await edit(id, { payBefore: inDays(75) }, manager)).status).toBe(200);
     // The form sends every field back.
     expect((await edit(id, { payBefore: inDays(75), date: TRIP, notes: 'ملاحظة' })).status).toBe(200);
-    await vi.waitFor(async () => expect((await logOf(reference, 'تعديل آجال الدفع')).sort()).toEqual([
+    await eventually(async () => expect((await logOf(reference, 'تعديل آجال الدفع')).sort()).toEqual([
       `${reference} (زبون): آخر أجل للدفع ${inDays(20)} (كان ${TRIP})`,
       `${reference} (زبون): آخر أجل للدفع ${inDays(75)} (كان ${inDays(20)})`,
     ].sort()));

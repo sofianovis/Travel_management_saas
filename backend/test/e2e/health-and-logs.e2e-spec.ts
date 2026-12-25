@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { inject } from 'vitest';
-import { startApi, type Api, type Session } from './support/api.js';
+import { eventually, startApi, type Api, type Session } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -11,15 +11,13 @@ beforeAll(async () => {
 });
 afterAll(() => api?.stop());
 
-/** The JSON log lines written for one request. */
-async function linesOf(requestId: string): Promise<Record<string, unknown>[]> {
-  // The line is written when the response closes, just after the client has it.
-  await new Promise((r) => setTimeout(r, 100));
-  return api.output
-    .split('\n')
-    .filter((line) => line.startsWith('{') && line.includes(requestId))
-    .map((line) => JSON.parse(line) as Record<string, unknown>);
-}
+/** The JSON log lines of one request. They are written when the response closes, just after the client has it. */
+const linesOf = (requestId: string): Promise<Record<string, unknown>[]> =>
+  eventually(() => {
+    const lines = api.output.split('\n').filter((line) => line.startsWith('{') && line.includes(requestId));
+    expect(lines).not.toHaveLength(0);
+    return lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+  });
 
 describe('health checks', () => {
   it('are public and report the database and the files folder', async () => {
@@ -60,6 +58,8 @@ describe('request log', () => {
 });
 
 describe('make-platform-admin', () => {
+  /** Starting a program takes a second or two, ten times that on a busy machine. */
+  const SLOW = 90_000;
   const run = (...args: string[]) =>
     execFileSync(process.execPath, ['dist/cli/make-platform-admin.js', ...args], {
       cwd: resolve(import.meta.dirname, '../..'),
@@ -73,9 +73,9 @@ describe('make-platform-admin', () => {
     expect(run(admin.user.email.toUpperCase())).toContain('is now a platform admin');
     expect((await api.get('/system-admin/agencies', admin.token)).status).toBe(200);
     expect(run(admin.user.email)).toContain('already');
-  });
+  }, SLOW);
 
   it('refuses an unknown email', () => {
     expect(() => run('nobody@example.invalid')).toThrow(/No account uses/);
-  });
+  }, SLOW);
 });

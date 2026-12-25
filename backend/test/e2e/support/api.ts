@@ -10,7 +10,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
-import { inject } from 'vitest';
+import { inject, vi } from 'vitest';
 
 const BACKEND_DIR = resolve(import.meta.dirname, '../../..');
 export const PASSWORD = 'longenough';
@@ -212,6 +212,14 @@ export function forgeToken(claims: Record<string, unknown>): string {
 export function claimsOf(token: string): Record<string, any> {
   return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString());
 }
+
+/**
+ * Repeats a check until it passes, for 5 seconds at most, and returns its
+ * result. For what the API still does after it has answered: activity log,
+ * clean-up of files, emails, request log. A fixed pause before a single check
+ * is too short the day the machine is busy.
+ */
+export const eventually = <T>(check: () => T | Promise<T>): Promise<T> => vi.waitFor(check, { timeout: 5_000 });
 
 /** Today's date in Algiers, as the API dates payments ("YYYY-MM-DD"). */
 export const businessToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date());

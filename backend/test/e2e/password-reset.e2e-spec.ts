@@ -6,7 +6,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Api, PASSWORD, refreshCookieOf, Session, startApi, uniqueTag } from './support/api.js';
+import { Api, PASSWORD, refreshCookieOf, Session, eventually, startApi, uniqueTag } from './support/api.js';
 
 const APP_URL = 'http://app.test';
 const outbox = mkdtempSync(join(tmpdir(), 'elnouzalaa-mail-'));
@@ -39,7 +39,7 @@ const mailbox = (address: string): Sent[] =>
 
 /** Waits for the n-th email to an address: emails leave after the answer. */
 const nthEmail = (address: string, n: number) =>
-  vi.waitFor(() => {
+  eventually(() => {
     const emails = mailbox(address);
     expect(emails.length).toBeGreaterThanOrEqual(n);
     return emails[n - 1];
@@ -107,7 +107,7 @@ it('the link sets a new password once, ends every sign-in, is logged, and a noti
   expect(notice.subject).toBe('Mot de passe changé – Plateforme Elnouzalaa');
   expect(notice.text).not.toContain('reset-password');
 
-  await vi.waitFor(async () => {
+  await eventually(async () => {
     const items: { action: string; userId: string }[] = (await api.get('/activity', admin.token)).json.items;
     expect(items.some((item) => item.action === 'إعادة تعيين كلمة المرور' && item.userId === person.user.id)).toBe(true);
   });
@@ -122,7 +122,7 @@ it('a new request replaces the earlier link, and a link expires', async () => {
 
   expect((await confirm(first, 'a-new-password')).status).toBe(400);
 
-  await api.db.query(`UPDATE "PasswordResetToken" SET "expiresAt" = now() - interval '1 minute' WHERE "userId" = $1`, [person.user.id]);
+  await api.db.query(`UPDATE "PasswordResetToken" SET "expiresAt" = '2020-01-01' WHERE "userId" = $1`, [person.user.id]);
   expect((await confirm(second, 'a-new-password')).status).toBe(400);
   expect((await api.login(person.user.email, PASSWORD)).status).toBe(200);
 });

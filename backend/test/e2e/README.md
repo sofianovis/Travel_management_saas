@@ -54,6 +54,12 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
   `@example.invalid` emails) through the public sign-up, so tests never
   depend on existing data.
 - Uploaded files go to a temporary folder that is deleted at the end.
+- What the API still does after it has answered (activity log, clean-up of
+  files, emails, request log) is checked with `eventually`, never after a
+  fixed pause: a pause is too short the day the machine is busy.
+- No file starts in the last minute of the day in Algeria
+  (`support/within-one-day.ts`): it would compare dates from before and after
+  midnight.
 - `support/api.ts` holds the helpers: `api.post/patch/del/get`,
   `registerAgency`, `addStaff`, `addBranch`, `makePlatformAdmin` (the only
   thing done directly in SQL, since the API rightly offers no way to do it),

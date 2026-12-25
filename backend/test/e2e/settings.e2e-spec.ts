@@ -2,7 +2,7 @@
  * Settings (roadmap step 14): agency details, closing branches, staff
  * accounts, changing one's own password and the activity log.
  */
-import { Api, PASSWORD, refreshCookieOf, Session, startApi, uniqueTag } from './support/api.js';
+import { Api, PASSWORD, refreshCookieOf, Session, eventually, startApi, uniqueTag } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -52,7 +52,7 @@ describe('agency details', () => {
     };
     expect((await api.patch('/settings', admin.token, licence)).json).toMatchObject(licence);
     expect((await api.get('/settings', admin.token)).json).toMatchObject(licence);
-    await vi.waitFor(async () => expect((await activity()).items[0].details).toContain('رقم الرخصة'));
+    await eventually(async () => expect((await activity()).items[0].details).toContain('رقم الرخصة'));
 
     for (const bad of [{ licenceCategory: 'C' }, { licenceExpiry: '2027-02-30' }, { insuranceExpiry: '15/02/2027' }, { licenceNumber: 'x'.repeat(51) }]) {
       expect((await api.patch('/settings', admin.token, bad)).status, JSON.stringify(bad)).toBe(400);
@@ -67,7 +67,7 @@ describe('agency details', () => {
 
   it('logs which details changed, not unchanged ones', async () => {
     await api.patch('/settings', admin.token, { rib: RIB, bankName: 'بنك الاختبار', monthlyTarget: 5000000 });
-    await vi.waitFor(async () => expect((await activity()).items[0].details).toBe('رقم الحساب البنكي'));
+    await eventually(async () => expect((await activity()).items[0].details).toBe('رقم الحساب البنكي'));
   });
 });
 
@@ -234,7 +234,7 @@ describe('activity log', () => {
     const tag = uniqueTag();
     const emp = await api.addStaff(admin, 'employee', main);
     for (const n of [1, 2, 3]) await api.post('/bookings', emp.token, { customerName: `${tag} ${n}`, type: 'flight', amount: 1 });
-    await vi.waitFor(async () => expect((await activity(`?search=${tag}`)).total).toBe(3));
+    await eventually(async () => expect((await activity(`?search=${tag}`)).total).toBe(3));
 
     const first = await activity(`?userId=${emp.user.id}&pageSize=2`);
     expect(first).toMatchObject({ total: 3, page: 1, pageSize: 2 });

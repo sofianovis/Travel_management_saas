@@ -5,7 +5,7 @@
  * entered twice, and only people with the 'list.import' right may do it.
  */
 import { readFileSync } from 'node:fs';
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -88,13 +88,13 @@ describe('saving the lines', () => {
   });
 
   it('writes one line in the activity log for the whole list', async () => {
-    const entries = async () =>
-      (await api.get('/activity?pageSize=50', admin.token)).json.items.filter((e: { action: string }) => e.action === 'استيراد عملاء');
-    const before = (await entries()).length;
-    await save(manager, [{ name: 'أول' }, { name: 'ثان' }, { name: '' }]);
-    // Written without waiting: give it a moment.
-    await vi.waitFor(async () => expect(await entries()).toHaveLength(before + 1), { timeout: 5000, interval: 200 });
-    expect((await entries())[0].details).toContain('ملف Excel: 2');
+    // By the agency that has imported nobody yet: the entry of an earlier import could still be on its way.
+    await save(other, [{ name: 'أول' }, { name: 'ثان' }, { name: '' }]);
+    await eventually(async () => {
+      const entries = (await api.get('/activity?pageSize=50', other.token)).json.items.filter((e: { action: string }) => e.action === 'استيراد عملاء');
+      expect(entries).toHaveLength(1);
+      expect(entries[0].details).toContain('ملف Excel: 2');
+    });
   });
 
   it('refuses a list that is empty, too long, not a list, or from nowhere', async () => {

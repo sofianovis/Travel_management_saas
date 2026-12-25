@@ -4,7 +4,7 @@
  * staff without a branch see nothing branch-scoped, and admin-only or
  * platform-only areas stay closed.
  */
-import { Api, Session, startApi } from './support/api.js';
+import { Api, Session, eventually, startApi } from './support/api.js';
 
 let api: Api;
 let admin: Session;
@@ -101,13 +101,15 @@ describe('staff without a branch', () => {
 describe('activity and shifts', () => {
   it('the activity log: admins pick a branch, branch managers read their own, employees need the right', async () => {
     expect((await api.get('/activity', emp1.token)).status).toBe(403);
-    await new Promise((r) => setTimeout(r, 300)); // activity is written after the response
-    const own = (await api.get(`/activity?branchId=${b2}`, mgr1.token)).json.items as Array<{ branchId: string }>;
-    expect(own.length).toBeGreaterThan(0);
-    expect(own.every((e) => e.branchId === mgr1.user.branchId)).toBe(true);
-    const feed = (await api.get(`/activity?branchId=${b2}`, admin.token)).json.items as Array<{ branchId: string }>;
-    expect(feed.length).toBeGreaterThan(0);
-    expect(feed.every((e) => e.branchId === b2)).toBe(true);
+    /** The branches of the entries someone sees when asking for the second branch. */
+    const seenBy = (session: Session) =>
+      eventually(async () => {
+        const entries = (await api.get(`/activity?branchId=${b2}`, session.token)).json.items as Array<{ branchId: string }>;
+        expect(entries).not.toHaveLength(0);
+        return [...new Set(entries.map((e) => e.branchId))];
+      });
+    expect(await seenBy(mgr1)).toEqual([mgr1.user.branchId]);
+    expect(await seenBy(admin)).toEqual([b2]);
   });
 
   it('staff see only the till shifts of their branch', async () => {
