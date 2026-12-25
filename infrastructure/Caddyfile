@@ -1,0 +1,41 @@
+# The front door: serves HTTPS, sends /api/* to the API and the rest to the
+# website. With a domain name as SITE_ADDRESS, Caddy obtains and renews the
+# certificate by itself and redirects http to https. ":80" is plain http,
+# for localhost.
+#
+# Client addresses: Caddy replaces any X-Forwarded-For sent by a visitor with
+# the real address, so the sign-in limits cannot be dodged with a fake one.
+#
+# No access log here on purpose: it would record search queries, which contain
+# customer names. The API logs each request without them.
+{
+	admin off
+}
+
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	# Uploads are at most 5 MB; the API checks the exact limit.
+	request_body {
+		max_size 10MB
+	}
+
+	# Takes /api off the path: the browser's /api/auth/login is the API's /auth/login.
+	handle_path /api/* {
+		reverse_proxy backend:4000
+	}
+
+	handle {
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy strict-origin-when-cross-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+			Content-Security-Policy "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+			# Ignored by browsers over plain http.
+			Strict-Transport-Security "max-age=31536000"
+			-Server
+		}
+		reverse_proxy frontend:3000
+	}
+}

@@ -1,0 +1,155 @@
+# The whole platform in containers: on localhost now, on the VPS later.
+# See infrastructure/README.md. Settings come from infrastructure/.env.
+#
+# Separate from the development docker-compose.yml: its own project name,
+# network and volumes, so the two never share a database.
+name: elnouzalaa-prod
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  # Never let logs fill the disk: 5 files of 10 MB per container.
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+# For our own code: no privileges beyond running a program.
+x-locked-down: &locked-down
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-database: &database
+  POSTGRES_USER: elnouzalaa
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run infrastructure/setup.sh first}
+  POSTGRES_DB: elnouzalaa
+
+x-backend-env: &backend-env
+  DATABASE_URL: postgresql://elnouzalaa:${POSTGRES_PASSWORD}@db:5432/elnouzalaa?schema=public
+  JWT_SECRET: ${JWT_SECRET:?Run infrastructure/setup.sh first}
+  TWO_FACTOR_KEY: ${TWO_FACTOR_KEY:?Run infrastructure/setup.sh first}
+  # Email ("forgot password"): off while SMTP_URL is empty (README.md).
+  SMTP_URL: ${SMTP_URL:-}
+  MAIL_FROM: ${MAIL_FROM:-}
+  APP_URL: ${APP_URL:-}
+  # Exactly one proxy (Caddy) stands in front, and nothing else can reach the
+  # API: the client address it reports is the one the sign-in limits use.
+  TRUST_PROXY: "1"
+
+services:
+  # The only service reachable from outside.
+  proxy:
+    <<: *service
+    image: caddy:2-alpine
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8444}:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # HTTPS certificates: kept, or every restart would ask for new ones.
+      - caddy_data:/data
+    networks: [web]
+    depends_on:
+      backend: { condition: service_healthy }
+      frontend: { condition: service_healthy }
+
+  frontend:
+    <<: [*service, *locked-down]
+    build: ../frontend
+    image: elnouzalaa-frontend:${VERSION:-latest}
+    networks: [web]
+
+  # One instance only: the sign-in limits are counted in its memory.
+  backend:
+    <<: [*service, *locked-down]
+    build: ../backend
+    image: elnouzalaa-backend:${VERSION:-latest}
+    environment: *backend-env
+    volumes:
+      - files:/data/files
+    networks: [web, data]
+    # Time to finish the requests under way when a new version replaces it.
+    stop_grace_period: 30s
+    depends_on:
+      db: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  # Applies pending migrations, then stops. The API starts only if it succeeds.
+  migrate:
+    <<: [*service, *locked-down]
+    restart: "no"
+    image: elnouzalaa-backend:${VERSION:-latest}
+    build: ../backend
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment: *backend-env
+    healthcheck: { disable: true }
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+  # No published port: only the containers on the data network reach it.
+  db:
+    <<: *service
+    image: postgres:15-alpine
+    environment: *database
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [data]
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Every night: the database and the uploaded files, together.
+  backup:
+    <<: *service
+    image: postgres:15-alpine
+    entrypoint: ["sh", "/scripts/backup.sh"]
+    command: ["daily"]
+    environment: &backup-env
+      <<: *database
+      TZ: Africa/Algiers
+      BACKUP_TIME: ${BACKUP_TIME:-02:30}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup:/scripts:ro
+      - files:/data/files:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+    healthcheck:
+      # Unhealthy when the newest backup is older than 26 hours.
+      test: ["CMD-SHELL", "find /backups -mindepth 1 -maxdepth 1 -name '20*' -mmin -1560 | grep -q ."]
+      interval: 5m
+      timeout: 10s
+      start_period: 5m
+
+  # Started by hand only: `docker compose run --rm restore <backup name>`.
+  restore:
+    image: postgres:15-alpine
+    profiles: [tools]
+    init: true
+    entrypoint: ["sh", "/scripts/restore.sh"]
+    environment: *backup-env
+    volumes:
+      - ./backup:/scripts:ro
+      - files:/data/files
+      - ${BACKUP_DIR:-./backups}:/backups:ro
+    networks: [data]
+    depends_on:
+      db: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  files:
+  caddy_data:
+
+networks:
+  web:
+  # No route to the internet: the database can neither be reached nor call out.
+  data:
+    internal: true

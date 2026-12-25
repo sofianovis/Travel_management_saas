@@ -1,29 +1,53 @@
-version: '3.8'
+# Local development services (PostgreSQL, Redis, and the Mailpit test mailbox).
+# Credentials come from the root `.env` file (see `.env.example`); compose
+# reads it automatically and refuses to start if a required value is missing.
+#
+# Note: POSTGRES_* values are only applied when the data volume is created
+# for the first time. Changing them later does not change an existing database.
 
 services:
   db:
     image: postgres:15-alpine
     container_name: elnouzalaa_postgres
-    restart: always
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: root
-      POSTGRES_PASSWORD: rootpassword
-      POSTGRES_DB: elnouzalaa_db
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-elnouzalaa_db}
     ports:
-      - "5432:5432"
+      # Bound to localhost only: the database is not reachable from the network.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
     networks:
       - elnouzalaa_network
 
   cache:
     image: redis:7-alpine
     container_name: elnouzalaa_redis
-    restart: always
+    restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redisdata:/data
+    networks:
+      - elnouzalaa_network
+
+  # Test mailbox: catches every email the API sends from this computer
+  # (password reset links) and shows it at http://localhost:8025. Nothing
+  # leaves the computer. The API sends to it with SMTP_URL=smtp://localhost:1025.
+  mail:
+    image: axllent/mailpit:v1.34.1
+    container_name: elnouzalaa_mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_WEB_PORT:-8025}:8025"
     networks:
       - elnouzalaa_network
 

@@ -1,35 +1,125 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
+/*
+ * `dark:` classes apply only under a `.dark` ancestor, which the app never
+ * sets. Without this, Tailwind would follow the OS dark mode and restyle
+ * the shadcn components while the rest of the app stays light.
+ */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Brand tokens (docs/PROJECT_CONTEXT.md): bold red for main actions,
+ * gray-800 for text, white cards on a light gray page.
+ * The names follow shadcn/ui, so components in src/components/ui pick them up.
+ */
 :root {
-  --background: #f3f4f6; /* Gray-100 للمساحات السلبية */
-  --foreground: #1F2937; /* Gray-800 للنصوص */
-  
-  /* ألوان الهوية البصرية للوكالة */
-  --primary: #DC2626; 
-  --primary-hover: #b91c1c;
-  
-  /* ألوان القائمة الجانبية */
-  --sidebar-bg: #1F2937;
+  --background: #f3f4f6; /* gray-100: page background */
+  --foreground: #1f2937; /* gray-800: text */
+
+  --card: #ffffff;
+  --card-foreground: #1f2937;
+  --popover: #ffffff;
+  --popover-foreground: #1f2937;
+
+  --primary: #dc2626; /* red-600: main actions */
+  --primary-hover: #b91c1c; /* red-700 */
+  --primary-foreground: #ffffff;
+
+  --secondary: #f3f4f6; /* gray-100 */
+  --secondary-foreground: #1f2937;
+  --muted: #f9fafb; /* gray-50 */
+  --muted-foreground: #636b78; /* between gray-500 and 600: readable (4.5:1) on the gray page too */
+  --accent: #f3f4f6;
+  --accent-foreground: #1f2937;
+  --destructive: #b91c1c; /* red-700: readable on its own light tint */
+
+  --border: #e5e7eb; /* gray-200 */
+  --input: #e5e7eb;
+  --ring: #dc2626;
+  --radius: 0.75rem;
+
+  /* App sidebar (components/shell/Sidebar.tsx) */
+  --sidebar-bg: #1f2937;
   --sidebar-text: #ffffff;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-sidebar-bg: var(--sidebar-bg);
   --color-sidebar-text: var(--sidebar-text);
-  
+
+  /* Cairo, loaded in app/layout.tsx; Arabic and Latin. */
   --font-sans: var(--font-cairo), Arial, sans-serif;
+  --font-heading: var(--font-sans);
   --font-mono: monospace;
+
+  /* The rounded-* sizes stay Tailwind's defaults on purpose: the existing
+     pages use them heavily, and shadcn's remap would change them all. */
 }
 
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* People who asked their system for less motion get none. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
 
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
-  direction: rtl; /* اتجاه الكتابة من اليمين لليسار للغة العربية */
+/*
+ * Phone numbers, references and dates are always written left to right
+ * (dir="ltr"), but line up with the text around them: "page" start and end
+ * follow the direction of the page, not that of the number.
+ */
+:root {
+  --page-start: right;
+  --page-end: left;
+}
+:root[dir="ltr"] {
+  --page-start: left;
+  --page-end: right;
+}
+@utility text-page-start {
+  text-align: var(--page-start);
+}
+@utility text-page-end {
+  text-align: var(--page-end);
 }

@@ -1,0 +1,277 @@
+"use client";
+
+import { Section } from "@/components/data/Section";
+import { useTranslations } from "use-intl";
+import { Controller, FormProvider, useForm, type Control } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Save } from "lucide-react";
+import { SelectField } from "@/components/form/SelectField";
+import { TextAreaField } from "@/components/form/TextAreaField";
+import { TextField } from "@/components/form/TextField";
+import { TermsFields } from "@/components/umrah/TermsFields";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { FieldGroup } from "@/components/ui/field";
+import { Skeleton } from "@/components/ui/skeleton";
+import { api } from "@/lib/api/client";
+import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
+import type { AgencySettings } from "@/lib/api/types";
+import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, FOLLOW_UP_STEPS, LICENCE_CATEGORIES, PILGRIM_DOCUMENTS } from "@/lib/api/values";
+import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
+import { toTermsPayload } from "@/lib/forms/umrah-terms";
+import { useOptions } from "@/lib/i18n/use-options";
+import { EXPIRY_NOTICE_DAYS } from "@/lib/licence";
+import { LogoField } from "./LogoField";
+
+/** The agency's details, printed on receipts and contracts. */
+export function AgencyPanel() {
+  const { data } = useAgencySettings();
+  if (!data) return <Skeleton className="h-96 w-full rounded-2xl" />;
+  return <AgencyForm settings={data} />;
+}
+
+const GRID = "grid grid-cols-1 items-start gap-4 p-5 md:grid-cols-2";
+/** Licence on one row, insurance on the next. */
+const GRID3 = "grid grid-cols-1 items-start gap-4 p-5 md:grid-cols-3";
+
+function AgencyForm({ settings }: { settings: AgencySettings }) {
+  const t = useTranslations("settings.agency");
+  const labels = useTranslations("labels");
+  const newTerms = t("newTerms");
+  const options = useOptions();
+  const run = useApiAction();
+  const form = useForm<AgencyFormValues>({
+    resolver: zodResolver(agencySchema),
+    defaultValues: toAgencyValues(settings),
+    mode: "onTouched",
+  });
+  const { control, handleSubmit, formState, reset } = form;
+  const { dirtyFields, isDirty, isSubmitting } = formState;
+
+  const onSubmit = handleSubmit(async (values) => {
+    // Only what changed, so two admins editing different fields don't undo each other.
+    const body = { ...values, umrahTerms: toTermsPayload(values.umrahTerms) };
+    const changed = Object.fromEntries(Object.entries(body).filter(([key]) => dirtyFields[key as keyof AgencyFormValues]));
+    const result = await run(() => api.patch<AgencySettings>("/settings", changed), {
+      success: t("saved"),
+      invalidate: [queryKeys.settings, queryKeys.activity],
+    });
+    if (result.ok) reset(toAgencyValues(result.data));
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-5">
+      <Section title={t("basics")} description={t("basicsHelp")}>
+        <div className="grid grid-cols-1 items-start gap-5 p-5 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:col-span-2">
+            <TextField control={control} name="agencyName" label={t("name")} maxLength={120} />
+            <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" maxLength={20} />
+            <TextField control={control} name="email" label={t("email")} type="email" dir="ltr" maxLength={254} />
+            <TextField control={control} name="address" label={t("address")} maxLength={300} />
+          </div>
+          <LogoField control={control} />
+        </div>
+      </Section>
+
+      <Section title={t("registration")} description={t("registrationHelp")}>
+        <div className={GRID}>
+          <TextField control={control} name="rc" label={t("rc")} dir="ltr" maxLength={50} />
+          <TextField control={control} name="nif" label={t("nif")} dir="ltr" maxLength={50} />
+          <TextField control={control} name="nis" label={t("nis")} dir="ltr" maxLength={50} />
+          <TextField control={control} name="nai" label={t("nai")} dir="ltr" maxLength={50} />
+        </div>
+      </Section>
+
+      <Section title={t("licence")} description={t("licenceHelp", { days: String(EXPIRY_NOTICE_DAYS) })}>
+        <div className={GRID3}>
+          <TextField control={control} name="licenceNumber" label={t("licenceNumber")} dir="ltr" maxLength={50} />
+          <SelectField
+            control={control}
+            name="licenceCategory"
+            label={t("licenceCategory")}
+            emptyLabel={t("notSet")}
+            options={LICENCE_CATEGORIES.map((value) => ({ value, label: labels(`licenceCategory.${value}`) }))}
+          />
+          <TextField control={control} name="licenceExpiry" label={t("licenceExpiry")} type="date" />
+          <TextField control={control} name="insuranceCompany" label={t("insuranceCompany")} maxLength={120} />
+          <TextField control={control} name="insurancePolicy" label={t("insurancePolicy")} dir="ltr" maxLength={50} />
+          <TextField control={control} name="insuranceExpiry" label={t("insuranceExpiry")} type="date" />
+        </div>
+      </Section>
+
+      <Section title={t("bank")} description={t("bankHelp")}>
+        <div className={GRID}>
+          <TextField control={control} name="bankName" label={t("bankName")} placeholder={t("bankHint")} maxLength={120} />
+          <TextField control={control} name="rib" label={t("rib")} dir="ltr" inputMode="numeric" maxLength={30} description={t("ribHelp")} />
+          <TextField control={control} name="monthlyTarget" label={t("target")} dir="ltr" inputMode="decimal" description={t("targetHelp")} />
+        </div>
+      </Section>
+
+      <Section title={t("terms")} description={t("termsHelp")}>
+        <div className="space-y-4 p-5">
+          <TextAreaField control={control} name="bookingTerms" label={t("bookingTerms")} maxLength={3000} className="min-h-28" />
+          <TextAreaField control={control} name="cancellationPolicy" label={t("cancellation")} maxLength={3000} className="min-h-28" />
+        </div>
+      </Section>
+
+      <Section title={t("umrah")} description={t("umrahHelp")}>
+        <div className={GRID}>
+          <SelectField
+            control={control}
+            name="cancellationBase"
+            label={t("cancellationBase")}
+            options={options("cancellationBase", CANCELLATION_BASES)}
+            description={t("cancellationBaseHelp")}
+          />
+          <SelectField
+            control={control}
+            name="cancellationClaim"
+            label={t("cancellationClaim")}
+            options={options("cancellationClaim", CANCELLATION_CLAIMS)}
+            description={t("cancellationClaimHelp")}
+          />
+          <SelectField
+            control={control}
+            name="mahramRule"
+            label={t("mahramRule")}
+            options={options("mahramRule", MAHRAM_RULES)}
+            description={t("mahramRuleHelp")}
+          />
+          <TextField control={control} name="childAgeLimit" label={t("childAge")} dir="ltr" inputMode="numeric" description={t("childAgeHelp")} />
+        </div>
+        <DocumentsField control={control} />
+        <StepsField control={control} />
+        <div role="group" aria-label={newTerms} className="border-t p-5">
+          <h3 className="mb-4 text-sm font-bold text-gray-800">{newTerms}</h3>
+          <FieldGroup>
+            <FormProvider {...form}>
+              <TermsFields />
+            </FormProvider>
+          </FieldGroup>
+        </div>
+      </Section>
+
+      <Section title={t("contact")} description={t("contactHelp")}>
+        <div className={GRID}>
+          <TextField control={control} name="whatsapp" label={t("whatsapp")} type="tel" dir="ltr" placeholder="+213..." maxLength={20} />
+          <TextField control={control} name="workingHours" label={t("hours")} placeholder={t("hoursHint")} maxLength={200} />
+          <TextField
+            control={control}
+            name="facebookUrl"
+            label={t("facebook")}
+            type="url"
+            dir="ltr"
+            placeholder="https://facebook.com/..."
+            maxLength={300}
+          />
+          <TextField
+            control={control}
+            name="instagramUrl"
+            label={t("instagram")}
+            type="url"
+            dir="ltr"
+            placeholder="https://instagram.com/..."
+            maxLength={300}
+          />
+        </div>
+      </Section>
+
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-gray-100 bg-card/95 p-4 shadow-sm backdrop-blur">
+        {isDirty && <p className="text-sm text-muted-foreground">{t("unsaved")}</p>}
+        {isDirty && (
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => reset()}>
+            {t("undo")}
+          </Button>
+        )}
+        <Button type="submit" disabled={!isDirty || isSubmitting}>
+          {isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <Save aria-hidden />} {t("save")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** What a pilgrim's file must hold to be complete. Nothing ticked: files are not followed. */
+function DocumentsField({ control }: { control: Control<AgencyFormValues> }) {
+  const t = useTranslations("settings.agency.documents");
+  const label = useTranslations("labels.pilgrimDocument");
+  return (
+    <ChecklistField
+      control={control}
+      name="pilgrimDocuments"
+      title={t("title")}
+      help={t("help")}
+      values={PILGRIM_DOCUMENTS}
+      label={label}
+      hints={{ contract: t("contract"), vaccine_scan: t("vaccineScan"), parental_consent: t("parentalConsent") }}
+    />
+  );
+}
+
+/** The steps followed for each pilgrim. Nothing ticked: programmes have no follow-up. */
+function StepsField({ control }: { control: Control<AgencyFormValues> }) {
+  const t = useTranslations("settings.agency.steps");
+  const label = useTranslations("labels.followUpStep");
+  return (
+    <ChecklistField
+      control={control}
+      name="followUpSteps"
+      title={t("title")}
+      help={t("help")}
+      values={FOLLOW_UP_STEPS}
+      label={label}
+      hints={{ onpo: t("onpo"), insurance: t("insurance"), nusuk: t("nusuk") }}
+    />
+  );
+}
+
+/** Some, all or none of a fixed list. */
+function ChecklistField<T extends string>({
+  control,
+  name,
+  title,
+  help,
+  values,
+  label,
+  hints,
+}: {
+  control: Control<AgencyFormValues>;
+  name: "pilgrimDocuments" | "followUpSteps";
+  title: string;
+  help: string;
+  values: readonly T[];
+  label: (value: T) => string;
+  hints: Partial<Record<T, string>>;
+}) {
+  return (
+    <div role="group" aria-label={title} className="border-t p-5">
+      <h3 className="text-sm font-bold text-gray-800">{title}</h3>
+      <p className="mt-1 mb-4 text-sm text-muted-foreground">{help}</p>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => {
+          const chosen: readonly string[] = field.value;
+          return (
+            <div className="grid gap-3 md:grid-cols-2">
+              {values.map((value) => (
+                <label key={value} className="flex cursor-pointer items-start gap-2.5 text-sm">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={chosen.includes(value)}
+                    // Kept in the order of the list, so an unchanged choice compares equal.
+                    onCheckedChange={(on) => field.onChange(values.filter((v) => (v === value ? on === true : chosen.includes(v))))}
+                  />
+                  <span>
+                    {label(value)}
+                    {hints[value] && <span className="block text-xs text-muted-foreground">{hints[value]}</span>}
+                  </span>
+                </label>
+              ))}
+            </div>
+          );
+        }}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,306 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { CheckCircle, Loader2 } from "lucide-react";
+import { useLocale, useTranslations } from "use-intl";
+import { CustomerPicker } from "@/components/form/CustomerPicker";
+import { SelectField } from "@/components/form/SelectField";
+import { useCan } from "@/components/shell/SessionContext";
+import { TextField } from "@/components/form/TextField";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { api } from "@/lib/api/client";
+import { useApiAction } from "@/lib/api/queries";
+import type { Booking } from "@/lib/api/types";
+import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
+import { businessToday, isolated } from "@/lib/format";
+import { bookingSchema, emptyBooking, hasReturnDate, isFullyPaid, toBookingFormValues, toBookingPayload } from "@/lib/forms/booking";
+import { useMoney } from "@/lib/i18n/use-money";
+import { useOptions } from "@/lib/i18n/use-options";
+import { payBeforeProblem } from "@/lib/payments/due";
+import { BOOKING_KEYS } from "./booking-utils";
+import { BookingAttachment } from "./BookingAttachment";
+
+export type BookingFormTarget = { kind: "create" } | { kind: "edit"; booking: Booking };
+
+/** Creates or edits a booking. Payments of an existing booking have their own dialog. */
+export function BookingFormDialog({ target, onClose }: { target: BookingFormTarget | null; onClose: () => void }) {
+  return (
+    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        // A click outside must not discard typed data.
+        onInteractOutside={(e) => e.preventDefault()}
+        // Escape closes the customer suggestions first, then the dialog.
+        onEscapeKeyDown={(e) => {
+          if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
+        }}
+        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+      >
+        {/* Keyed so every opening starts from that booking's saved values. */}
+        {target && <BookingForm key={target.kind === "edit" ? target.booking.id : "new"} target={target} onDone={onClose} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+const UPPER = (value: string) => value.toUpperCase();
+
+function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: () => void }) {
+  const t = useTranslations();
+  const money = useMoney();
+  const options = useOptions();
+  const editing = target.kind === "edit" ? target.booking : null;
+  const cancelled = editing?.status === "cancelled";
+  const [uploading, setUploading] = useState(false);
+  const run = useApiAction();
+  // Without the right, the cost is neither shown nor sent (a new booking keeps 0).
+  const can = useCan();
+  const seeCost = can("booking.cost");
+  const mayExtend = can("payment.extend");
+  const payRules = useMemo(
+    () => ({ today: businessToday(), before: editing && { payBefore: editing.payBefore ?? "", date: editing.date ?? "" }, mayExtend }),
+    [editing, mayExtend],
+  );
+
+  const form = useForm({
+    resolver: useMemo(() => zodResolver(bookingSchema(payRules)), [payRules]),
+    defaultValues: editing ? toBookingFormValues(editing) : seeCost ? emptyBooking : { ...emptyBooking, cost: "0" },
+    mode: "onTouched",
+  });
+  const { control, setValue, formState } = form;
+  const [type, customerId, customerName, pnr, cost, amount, paidAmount, date, returnDate, payBefore] = useWatch({
+    control,
+    name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate", "payBefore"],
+  });
+
+  const nights = nightsBetween(date, returnDate);
+
+  // A new booking with a PNR is confirmed, until staff choose the status themselves.
+  const statusTouched = formState.dirtyFields.status && formState.touchedFields.status;
+  const hasPnr = pnr.trim() !== "";
+  useEffect(() => {
+    if (!editing && !statusTouched) setValue("status", hasPnr ? "confirmed" : "pending");
+  }, [editing, statusTouched, hasPnr, setValue]);
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    const payload = toBookingPayload(values, editing !== null, seeCost);
+    const result = await run(() => (editing ? api.patch(`/bookings/${editing.id}`, payload) : api.post<Booking>("/bookings", payload)), {
+      success: editing ? t("bookings.messages.saved") : t("bookings.messages.created"),
+      invalidate: BOOKING_KEYS,
+      fallback: t("bookings.messages.saveFailed"),
+    });
+    // On a refusal the dialog stays open with what was typed.
+    if (result.ok) onDone();
+  });
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
+        <DialogTitle className="text-xl font-bold">
+          {editing ? t("bookings.form.edit", { reference: editing.reference }) : t("bookings.form.create")}
+        </DialogTitle>
+        <DialogDescription className="text-xs">{t("bookings.form.description")}</DialogDescription>
+      </DialogHeader>
+
+      <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
+        <FieldGroup>
+          <FieldSet>
+            <FieldLegend>{t("bookings.form.customer")}</FieldLegend>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="md:col-span-2">
+                <CustomerPicker
+                  label={t("bookings.form.customer")}
+                  name={customerName}
+                  linked={customerId !== ""}
+                  error={formState.errors.customerName}
+                  onNameChange={(name) => setValue("customerName", name, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
+                  onPick={(customer) => {
+                    setValue("customerId", customer.id, { shouldDirty: true });
+                    setValue("customerName", customer.name, { shouldDirty: true, shouldValidate: true });
+                    setValue("phone", customer.phone ?? "", { shouldDirty: true, shouldValidate: true });
+                  }}
+                  onUnlink={() => setValue("customerId", "", { shouldDirty: true })}
+                />
+              </div>
+              <TextField
+                control={control}
+                name="phone"
+                label={t("bookings.form.phone")}
+                type="tel"
+                dir="ltr"
+                placeholder="055..."
+                autoComplete="off"
+              />
+            </div>
+          </FieldSet>
+
+          <FieldSet>
+            <FieldLegend>{t("bookings.form.details")}</FieldLegend>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <SelectField control={control} name="type" label={t("bookings.form.type")} options={options("bookingType", BOOKING_TYPES)} />
+              <TextField
+                control={control}
+                name="destination"
+                label={type === "hotel" ? t("bookings.form.hotel") : t("bookings.form.destination")}
+                placeholder={t("bookings.form.destinationHint")}
+              />
+              <TextField control={control} name="provider" label={t("bookings.form.provider")} placeholder={t("bookings.form.providerHint")} />
+              <TextField
+                control={control}
+                name="date"
+                label={type === "hotel" ? t("bookings.form.arrival") : t("bookings.form.travelDate")}
+                type="date"
+              />
+              {hasReturnDate(type) && (
+                <TextField
+                  control={control}
+                  name="returnDate"
+                  label={type === "hotel" ? t("bookings.form.checkout") : t("bookings.form.returnDate")}
+                  type="date"
+                  min={date || undefined}
+                  description={type === "hotel" && nights ? t("bookings.form.nights", { count: nights }) : undefined}
+                />
+              )}
+              <TextField control={control} name="pnr" label={t("bookings.form.pnr")} dir="ltr" placeholder="X7B9K" normalize={UPPER} />
+              <SelectField
+                control={control}
+                name="status"
+                label={t("bookings.form.status")}
+                options={options("bookingStatus", OPEN_BOOKING_STATUSES)}
+                emptyLabel={cancelled ? t("labels.bookingStatus.cancelled") : undefined}
+                description={cancelled ? t("bookings.form.reopen") : undefined}
+              />
+              <TextField
+                control={control}
+                name="passengers"
+                label={t("bookings.form.passengers")}
+                placeholder={t("bookings.form.passengersHint")}
+                className="md:col-span-2"
+              />
+            </div>
+          </FieldSet>
+
+          <FieldSet>
+            <FieldLegend>{t("bookings.form.money")}</FieldLegend>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {seeCost && <TextField control={control} name="cost" label={t("bookings.form.cost")} inputMode="decimal" dir="ltr" placeholder="0" />}
+              <TextField
+                control={control}
+                name="amount"
+                label={t("bookings.form.amount")}
+                inputMode="decimal"
+                dir="ltr"
+                placeholder="0"
+                description={editing && editing.paidAmount > 0 ? t("bookings.form.paidSoFar", { amount: money(editing.paidAmount) }) : undefined}
+              />
+              {seeCost && <Profit cost={cost} amount={amount} />}
+              {!editing && (
+                <>
+                  <TextField
+                    control={control}
+                    name="paidAmount"
+                    label={t("bookings.form.paid")}
+                    inputMode="decimal"
+                    dir="ltr"
+                    placeholder="0"
+                    addon={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-10"
+                        onClick={() => setValue("paidAmount", amount, { shouldDirty: true, shouldValidate: true })}
+                      >
+                        {t("bookings.form.fullAmount")}
+                      </Button>
+                    }
+                  />
+                  {Number(paidAmount) > 0 && (
+                    <SelectField
+                      control={control}
+                      name="paymentMethod"
+                      label={t("payments.method")}
+                      options={options("paymentMethod", PAYMENT_METHODS)}
+                    />
+                  )}
+                </>
+              )}
+              {!isFullyPaid({ amount, paidAmount }) && (
+                <TextField
+                  control={control}
+                  name="payBefore"
+                  label={t("bookings.form.payBefore")}
+                  type="date"
+                  min={payRules.today}
+                  description={
+                    payBeforeProblem({ payBefore, date }, payRules.before, payRules.today) === "afterTrip"
+                      ? mayExtend && <span className="text-orange-700">{t("bookings.form.payBeforeExtended")}</span>
+                      : payBefore
+                        ? undefined
+                        : date
+                          ? t("bookings.form.payBeforeHelp", { date: isolated(date) })
+                          : t("bookings.form.payBeforeNone")
+                  }
+                />
+              )}
+            </div>
+          </FieldSet>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <BookingAttachment
+              initial={editing?.attachmentFile ?? null}
+              onChange={(fileId) => setValue("attachmentFileId", fileId, { shouldDirty: true })}
+              onUploadingChange={setUploading}
+            />
+            <TextField control={control} name="notes" label={t("bookings.form.notes")} placeholder={t("bookings.form.notesHint")} />
+          </div>
+        </FieldGroup>
+      </div>
+
+      <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
+        <Button type="button" variant="outline" onClick={onDone}>
+          {t("common.cancel")}
+        </Button>
+        <Button type="submit" disabled={formState.isSubmitting || uploading}>
+          {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
+          {editing ? t("common.saveChanges") : t("bookings.form.submit")}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** Nights between check-in and check-out; undefined until both are valid. */
+function nightsBetween(from: string, to: string): number | undefined {
+  const nights = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
+  return nights > 0 ? nights : undefined;
+}
+
+/** Expected profit under the two prices; red when selling below cost. */
+function Profit({ cost, amount }: { cost: string; amount: string }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const money = useMoney();
+  const price = Number(amount);
+  const profit = price - Number(cost);
+  if (cost.trim() === "" || !(price > 0) || Number.isNaN(profit)) return <div className="hidden md:block" />;
+  return (
+    <div
+      className={
+        profit < 0
+          ? "self-end rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-red-700"
+          : "self-end rounded-lg border border-green-100 bg-green-50 px-3 py-2 text-green-700"
+      }
+    >
+      <p className="text-xs">{profit < 0 ? t("bookings.form.loss") : t("bookings.form.profit")}</p>
+      <p className="font-bold">
+        {money(Math.abs(profit))}{" "}
+        <span className="text-xs font-normal">
+          ({t("common.percent", { value: ((profit / price) * 100).toLocaleString(locale, { maximumFractionDigits: 1 }) })})
+        </span>
+      </p>
+    </div>
+  );
+}

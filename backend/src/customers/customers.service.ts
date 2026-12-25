@@ -1,47 +1,370 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { CreateCustomerDto, ListCustomersQueryDto, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
+import { pageArgs, type Page } from '../common/pagination.js';
+import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+import { dateOnly } from '../common/dates.js';
+import { bookingTotals } from '../umrah/umrah-rules.js';
+import { say, type Text } from '../common/i18n/language.js';
+import { DOCUMENT_NUMBER_PATTERN, normalizeDocumentNumber } from '../common/validation/fields.js';
+
+/** File metadata returned with a customer; the bytes come from GET /files/:id. */
+const CUSTOMER_FILES = {
+  photoFile: { select: FILE_SUMMARY },
+  passportFile: { select: FILE_SUMMARY },
+  meningitisFile: { select: FILE_SUMMARY },
+} as const;
+
+/**
+ * The light fields other pages need to pick or name a customer (bookings,
+ * finance, umrah, dashboard, navbar search): no files, notes or history.
+ * Each page moves to search-as-you-type pickers when it is split (step 14).
+ */
+const CUSTOMER_SUMMARY = {
+  id: true,
+  name: true,
+  nameLatin: true,
+  phone: true,
+  passport: true,
+  dateOfBirth: true, // an Umrah booking proposes "child" or "infant" from it
+  type: true,
+  tags: true,
+  familyId: true,
+  familyRelation: true,
+  joined: true,
+} as const satisfies Prisma.CustomerSelect;
+
+/**
+ * The numbers that identify a person. In one agency each belongs to one
+ * customer only (unique indexes `Customer_agencyId_passport_key` and
+ * `Customer_agencyId_nin_key`); customers without them are still accepted.
+ */
+const DOCUMENT_FIELDS = ['passport', 'nin'] as const;
+type DocumentField = (typeof DOCUMENT_FIELDS)[number];
+/** Cleaned numbers from a DTO: `undefined` or null means "not given", so not checked. */
+type DocumentNumbers = Partial<Record<DocumentField, string | null>>;
+const DOCUMENT_LABELS: Record<DocumentField, Text> = { passport: PASSPORT_LABEL, nin: NIN_LABEL };
+
+/** The customer already holding a number. */
+export type DocumentHolder = { id: string; name: string };
+
+/**
+ * The refusal of a number another customer holds. Besides the message, the
+ * body names that customer (`duplicate`), so the page can open their file.
+ */
+function duplicateRefusal(field: DocumentField, value: string, holder: DocumentHolder) {
+  const label = DOCUMENT_LABELS[field];
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    message: say(
+      `${label()} ${value} مسجل في ملف العميل ${holder.name}`,
+      `${label()} ${value} figure déjà dans la fiche de ${holder.name}`,
+    ),
+    duplicate: { field, ...holder },
+  });
+}
+
+/** A passport expiring within this many days counts as "expiring soon". */
+export const PASSPORT_WARNING_DAYS = 180;
 
 @Injectable()
 export class CustomersService {
-  constructor(private prisma: PrismaService) {}
+  private readonly logger = new Logger(CustomersService.name);
 
-  create(data: any, agencyId: string, branchId: string) {
-    return this.prisma.customer.create({ 
-      data: { ...data, agencyId, branchId } 
-    });
+  constructor(
+    private prisma: PrismaService,
+    private activityService: ActivityService,
+    private filesService: FilesService,
+  ) {}
+
+  async create(dto: CreateCustomerDto, agencyId: string, branchId: string | null, userId: string) {
+    const customer = await this.save(dto, agencyId, branchId);
+    this.activityService
+      .logAction(userId, agencyId, branchId, 'عميل جديد', () => say(`تمت إضافة العميل ${customer.name}`, `Client ajouté : ${customer.name}`))
+      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
+    return customer;
   }
 
-  findAll(agencyId: string, branchId?: string) {
-    const where: any = { agencyId };
-    if (branchId) where.branchId = branchId;
-    
+  /** Creates a customer without a line in the activity log: an import writes one line for the whole list. */
+  async save(dto: CreateCustomerDto, agencyId: string, branchId: string | null) {
+    await this.refuseDuplicates(agencyId, dto, null);
+    const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, null);
+    const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, null);
+    const vaccine = await this.filesService.prepareLink(agencyId, 'customer_vaccine', dto.meningitisFileId, null);
+    return this.duplicateSafe(agencyId, dto, null, () =>
+      this.prisma.customer.create({
+        // branchId records the creating user's branch (information only:
+        // customers are shared agency-wide).
+        data: {
+          ...this.toData(dto),
+          name: dto.name,
+          agencyId,
+          branchId,
+          photoFileId: photo.value,
+          passportFileId: passport.value,
+          meningitisFileId: vaccine.value,
+        },
+        include: CUSTOMER_FILES,
+      }),
+    );
+  }
+
+  /** One page of the agency's customers, newest first, filtered by search and type. */
+  async findPage(agencyId: string, query: ListCustomersQueryDto): Promise<Page<unknown>> {
+    const where: Prisma.CustomerWhereInput = { agencyId, ...(query.type ? { type: query.type } : {}) };
+    if (query.search) {
+      const contains = { contains: query.search, mode: 'insensitive' as const };
+      where.OR = (['name', 'nameLatin', 'phone', 'whatsapp', 'email', 'passport', 'nin'] as const).map((field) => ({
+        [field]: contains,
+      }));
+      // Numbers are stored clean: "ab 12-34" also finds AB1234.
+      const number = normalizeDocumentNumber(query.search);
+      if (number && number !== query.search && DOCUMENT_NUMBER_PATTERN.test(number)) {
+        where.OR.push({ passport: { contains: number } }, { nin: { contains: number } });
+      }
+    }
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.customer.findMany({
+        where,
+        include: CUSTOMER_FILES,
+        // id breaks ties, so rows never move between pages.
+        orderBy: [{ joined: 'desc' }, { id: 'asc' }],
+        ...pageArgs(query),
+      }),
+      this.prisma.customer.count({ where }),
+    ]);
+    return { items, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /** Every customer of the agency, light fields only, by name. */
+  findSummary(agencyId: string) {
     return this.prisma.customer.findMany({
-      where,
-      include: { financeTransactions: true },
-      orderBy: { joined: 'desc' }
+      where: { agencyId },
+      select: CUSTOMER_SUMMARY,
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
     });
   }
 
-  findOne(id: string, agencyId: string, branchId?: string) {
-    const where: any = { id, agencyId };
-    if (branchId) where.branchId = branchId;
-
-    return this.prisma.customer.findFirst({ 
-      where,
-      include: { financeTransactions: true },
-    });
+  /** The numbers on top of the customers page, counted by the database. */
+  async stats(agencyId: string, today = new Date()) {
+    const soon = new Date(today);
+    soon.setUTCDate(soon.getUTCDate() + PASSPORT_WARNING_DAYS);
+    const [total, byType, passportsExpiring] = await this.prisma.$transaction([
+      this.prisma.customer.count({ where: { agencyId } }),
+      this.prisma.customer.groupBy({ by: ['type'], where: { agencyId }, orderBy: { type: 'asc' }, _count: { _all: true } }),
+      this.prisma.customer.count({ where: { agencyId, passportExpiry: { gte: dateOnly(today.toISOString().slice(0, 10)), lte: soon } } }),
+    ]);
+    const countOf = (type: string) => {
+      const row = byType.find((r) => r.type === type);
+      return row && typeof row._count === 'object' ? (row._count._all ?? 0) : 0;
+    };
+    return { total, vip: countOf('VIP'), corporate: countOf('Corporate'), passportsExpiring };
   }
 
-  update(id: string, data: any, agencyId: string) {
-    return this.prisma.customer.updateMany({
+  /**
+   * Who already holds this passport or national number in the agency, for
+   * the form to warn while typing. `except` is the customer being edited.
+   */
+  async findMatches(agencyId: string, numbers: DocumentNumbers, except: string | null | undefined) {
+    const holders: Record<DocumentField, DocumentHolder | null> = { passport: null, nin: null };
+    for (const field of DOCUMENT_FIELDS) {
+      const value = numbers[field];
+      if (!value) continue;
+      holders[field] = await this.prisma.customer.findFirst({
+        where: { agencyId, [field]: value, ...(except ? { id: { not: except } } : {}) },
+        select: { id: true, name: true },
+      });
+    }
+    return holders;
+  }
+
+  /**
+   * One customer with their own history: payments (newest first), the Umrah
+   * trips they travel on (`pilgrims`, whoever pays) and the Umrah bookings
+   * they pay for (`umrahBookings`, with their balance).
+   */
+  async findOne(id: string, agencyId: string) {
+    const customer = await this.prisma.customer.findFirst({
       where: { id, agencyId },
-      data,
+      include: {
+        ...CUSTOMER_FILES,
+        financeTransactions: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
+        pilgrims: {
+          select: {
+            id: true,
+            kind: true,
+            roomType: true,
+            steps: { where: { step: 'visa' }, select: { state: true } },
+            package: { select: { id: true, name: true, departure: true, returnDate: true, status: true } },
+          },
+          orderBy: [{ package: { departure: { sort: 'desc', nulls: 'last' } } }, { id: 'asc' }],
+        },
+        umrahBookings: {
+          select: {
+            id: true,
+            reference: true,
+            paidAmount: true,
+            cancellationFees: true,
+            package: { select: { id: true, name: true } },
+            pilgrims: { select: { price: true } },
+          },
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        },
+      },
     });
+    if (!customer) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
+    return {
+      ...customer,
+      // Null: not started.
+      pilgrims: customer.pilgrims.map(({ steps: [visa], ...trip }) => ({ ...trip, visa: visa?.state ?? null })),
+      umrahBookings: customer.umrahBookings.map(({ pilgrims, ...booking }) => ({
+        ...booking,
+        places: pilgrims.length,
+        ...bookingTotals({ ...booking, pilgrims }),
+      })),
+    };
   }
 
-  remove(id: string, agencyId: string) {
-    return this.prisma.customer.deleteMany({
-      where: { id, agencyId },
+  async update(id: string, dto: UpdateCustomerDto, agencyId: string) {
+    const existing = await this.findStored(id, agencyId);
+    await this.refuseDuplicates(agencyId, dto, id);
+    const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, existing.photoFileId);
+    const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, existing.passportFileId);
+    const vaccine = await this.filesService.prepareLink(agencyId, 'customer_vaccine', dto.meningitisFileId, existing.meningitisFileId);
+    const customer = await this.duplicateSafe(agencyId, dto, id, () =>
+      this.prisma.customer.update({
+        where: { id },
+        data: {
+          ...this.toData(dto, existing.passportRenewing),
+          name: dto.name,
+          photoFileId: photo.value,
+          passportFileId: passport.value,
+          meningitisFileId: vaccine.value,
+        },
+        include: CUSTOMER_FILES,
+      }),
+    );
+    await this.filesService.discard([photo.replaced, passport.replaced, vaccine.replaced]);
+    return customer;
+  }
+
+  /**
+   * Deletes a customer who has no history. One with bookings, payments or
+   * Umrah places is refused (409), so money and travel records always keep
+   * their customer (decided in step 14).
+   */
+  async remove(id: string, agencyId: string) {
+    const existing = await this.findStored(id, agencyId);
+    const history = await this.prisma.customer.findUnique({
+      where: { id },
+      select: { _count: { select: { generalBookings: true, financeTransactions: true, pilgrims: true, umrahBookings: true } } },
     });
+    const counts = history?._count;
+    if (counts && counts.generalBookings + counts.financeTransactions + counts.pilgrims + counts.umrahBookings > 0) {
+      throw new ConflictException(
+        say(
+          `لا يمكن حذف العميل لأن له سجلاً (حجوزات: ${counts.generalBookings}، مدفوعات: ${counts.financeTransactions}، رحلات عمرة: ${counts.pilgrims}، حجوزات عمرة: ${counts.umrahBookings})`,
+          `Impossible de supprimer ce client : il a un historique (réservations : ${counts.generalBookings}, paiements : ${counts.financeTransactions}, voyages Omra : ${counts.pilgrims}, réservations Omra : ${counts.umrahBookings})`,
+        ),
+      );
+    }
+    const deleted = await this.prisma.customer.delete({ where: { id } });
+    // Passport and vaccine scans are personal data: they go with the customer.
+    await this.filesService.discard([existing.photoFileId, existing.passportFileId, existing.meningitisFileId]);
+    return deleted;
+  }
+
+  // ---------------------------------------------------------------------------
+
+  /** Refuses (409, naming the holder) a passport or national number another customer of the agency holds. */
+  private async refuseDuplicates(agencyId: string, numbers: DocumentNumbers, except: string | null) {
+    const holders = await this.findMatches(agencyId, numbers, except);
+    for (const field of DOCUMENT_FIELDS) {
+      const holder = holders[field];
+      if (holder) throw duplicateRefusal(field, numbers[field]!, holder);
+    }
+  }
+
+  /**
+   * Runs a write that the check above already allowed. If another save took
+   * the same number in between, the unique index refuses it (P2002): the
+   * check then names the new holder, instead of an error 500.
+   */
+  private async duplicateSafe<T>(agencyId: string, numbers: DocumentNumbers, except: string | null, write: () => Promise<T>) {
+    try {
+      return await write();
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        await this.refuseDuplicates(agencyId, numbers, except);
+      }
+      throw error;
+    }
+  }
+
+  /** What a change starts from: file links and the renewal mark. 404 if not in this agency (also for other agencies' ids). */
+  private async findStored(id: string, agencyId: string) {
+    const found = await this.prisma.customer.findFirst({
+      where: { id, agencyId },
+      select: { photoFileId: true, passportFileId: true, meningitisFileId: true, passportRenewing: true },
+    });
+    if (!found) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
+    return found;
+  }
+
+  /**
+   * Maps a validated DTO to Prisma data. Every column is listed explicitly,
+   * so a field added to the DTO by mistake can never reach the database.
+   * `undefined` values are ignored by Prisma (field left unchanged).
+   * `wasRenewing`: the passport's renewal mark before this change.
+   */
+  private toData(dto: UpdateCustomerDto, wasRenewing = false) {
+    const renewing = dto.passportRenewing ?? wasRenewing;
+    return {
+      nameLatin: dto.nameLatin,
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      firstNameLatin: dto.firstNameLatin,
+      lastNameLatin: dto.lastNameLatin,
+      fatherName: dto.fatherName,
+      fatherNameLatin: dto.fatherNameLatin,
+      grandfatherName: dto.grandfatherName,
+      grandfatherNameLatin: dto.grandfatherNameLatin,
+      profession: dto.profession,
+      phone: dto.phone,
+      whatsapp: dto.whatsapp,
+      email: dto.email,
+      contactName: dto.contactName,
+      contactPhone: dto.contactPhone,
+      type: dto.type,
+      tags: dto.tags,
+      gender: dto.gender,
+      address: dto.address,
+      commune: dto.commune,
+      wilaya: dto.wilaya,
+      bloodType: dto.bloodType,
+      nationality: dto.nationality,
+      dateOfBirth: dateOnly(dto.dateOfBirth),
+      placeOfBirth: dto.placeOfBirth,
+      nin: dto.nin,
+      passport: dto.passport,
+      passportIssue: dateOnly(dto.passportIssue),
+      passportExpiry: dateOnly(dto.passportExpiry),
+      passportRenewing: dto.passportRenewing,
+      // The day the new passport is expected goes with the mark.
+      passportExpected: renewing ? dateOnly(dto.passportExpected) : null,
+      mahramName: dto.mahramName,
+      mahramRelation: dto.mahramRelation,
+      meningitisDate: dateOnly(dto.meningitisDate),
+      meningitisType: dto.meningitisType,
+      healthIssues: dto.healthIssues,
+      notes: dto.notes,
+      familyId: dto.familyId,
+      familyRelation: dto.familyRelation,
+      // Plain objects for the JSON column (not class instances).
+      followUps: dto.followUps?.map(({ id, text, date, isDone }) => ({ id, text, date, isDone })),
+    } satisfies Prisma.CustomerUpdateInput;
   }
 }

@@ -1,0 +1,421 @@
+"use client";
+
+/**
+ * Shared reads through TanStack Query: each list is fetched once and
+ * cached for every page and component that needs it (the navbar search,
+ * the dashboard and the pages read the same customers, bookings...).
+ * After a change, invalidate the lists it affects (see `useInvalidate`).
+ *
+ * The admin's branch filter is applied by apiFetch; changing it reloads
+ * the page, so it is not part of the keys.
+ */
+import { keepPreviousData, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import { useCallback } from "react";
+import { toast } from "sonner";
+import { api, errorMessage } from "./client";
+import type {
+  ActivityEntry,
+  AgencySettings,
+  AgencySummary,
+  Airline,
+  Airport,
+  Booking,
+  BookingDateField,
+  BookingPaymentStatus,
+  BookingPeriod,
+  BookingSort,
+  BookingStats,
+  BookingStatus,
+  BookingSummary,
+  BookingType,
+  BranchRow,
+  CurrentShift,
+  Customer,
+  CustomerDetail,
+  CustomerMatch,
+  CustomerStats,
+  CustomerSummary,
+  CustomerType,
+  Debt,
+  FinanceOverview,
+  FinanceReport,
+  FinanceStats,
+  LedgerEntry,
+  OverviewPeriod,
+  PaymentMethod,
+  TransactionSort,
+  TransactionStatus,
+  TransactionType,
+  Hotel,
+  Page,
+  ProfitGroup,
+  ProfitReport,
+  ShiftSummary,
+  StaffUser,
+  TwoFactorStatus,
+  UserTask,
+  PackageSort,
+  PackageStatus,
+  UmrahBookingSummary,
+  UmrahFlight,
+  UmrahPackage,
+  UmrahPackageDetail,
+  UmrahPackageSummary,
+  UmrahStats,
+} from "./types";
+
+export const queryKeys = {
+  settings: ["settings"],
+  branches: ["settings", "branches"],
+  staff: ["settings", "users"],
+  /** Root of every customer query: invalidating it refreshes all of them. */
+  customers: ["customers"],
+  customerSummary: ["customers", "summary"],
+  customerStats: ["customers", "stats"],
+  /** Root of every booking query. */
+  bookings: ["bookings"],
+  bookingSummary: ["bookings", "summary"],
+  bookingStats: ["bookings", "stats"],
+  /** Root of every ledger query. */
+  finance: ["finance"],
+  financeStats: ["finance", "stats"],
+  /** Root of every Umrah query. */
+  umrah: ["umrah"],
+  umrahSummary: ["umrah", "summary"],
+  umrahBookings: ["umrah", "bookings"],
+  umrahStats: ["umrah", "stats"],
+  currentShift: ["shifts", "current"],
+  shifts: ["shifts", "history"],
+  activity: ["activity"],
+  airlines: ["lookups", "airlines"],
+  hotels: ["lookups", "hotels"],
+  airports: ["lookups", "airports"],
+  agencies: ["system-admin", "agencies"],
+  tasks: ["tasks"],
+  twoFactor: ["auth", "two-factor"],
+} as const satisfies Record<string, QueryKey>;
+
+/**
+ * Lists a money change touches: a booking or Umrah payment writes to the
+ * ledger, which the finance page, the open shift and the dashboard read.
+ */
+export const MONEY_KEYS: QueryKey[] = [queryKeys.finance, queryKeys.currentShift, queryKeys.shifts, queryKeys.activity];
+
+export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: unknown };
+
+export interface ActionOptions {
+  /** Toast shown on success. */
+  success?: string;
+  /** Lists to refetch on success. */
+  invalidate?: QueryKey[];
+  /** Error toast when the API gives no message. */
+  fallback?: string;
+}
+
+/**
+ * Runs a change against the API and reports it: a toast with the API's
+ * message on failure, an optional success toast, and the affected
+ * lists refetched. Returns whether it worked, and the API's reply.
+ */
+export function useApiAction() {
+  const invalidate = useInvalidate();
+  return useCallback(
+    async <T,>(action: () => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> => {
+      try {
+        const data = await action();
+        if (options.success) toast.success(options.success);
+        if (options.invalidate?.length) void invalidate(...options.invalidate);
+        return { ok: true, data };
+      } catch (error) {
+        toast.error(errorMessage(error, options.fallback));
+        return { ok: false, error };
+      }
+    },
+    [invalidate],
+  );
+}
+
+/** Returns a function that marks the given lists stale (they refetch where shown). */
+export function useInvalidate() {
+  const client = useQueryClient();
+  return useCallback(
+    (...keys: QueryKey[]) => Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey }))),
+    [client],
+  );
+}
+
+const list = <T,>(path: string) => () => api.get<T[]>(path);
+
+/** Roles the API lets manage agency settings, branches and staff (its @AdminOnly). */
+export const isAgencyAdmin = (user: { role: string } | null | undefined) => user?.role === "admin" || user?.role === "superadmin";
+
+export const useAgencySettings = () =>
+  useQuery({ queryKey: queryKeys.settings, queryFn: () => api.get<AgencySettings>("/settings") });
+
+export const useBranches = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.branches, queryFn: list<BranchRow>("/settings/branches"), enabled });
+
+/** The signed-in user's two-step sign-in (Settings > My account). */
+export const useTwoFactorStatus = () =>
+  useQuery({ queryKey: queryKeys.twoFactor, queryFn: () => api.get<TwoFactorStatus>("/auth/two-factor") });
+
+/** Active accounts, then former staff (`isActive: false`). */
+export const useStaff = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.staff, queryFn: list<StaffUser>("/settings/users"), enabled });
+
+/** Filters of the customers table; they also live in the page URL. */
+export interface CustomerListParams {
+  page: number;
+  search: string;
+  type: CustomerType | "";
+}
+
+/** One page of the customers table. The previous page stays on screen while the next loads. */
+export const useCustomerPage = (params: CustomerListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "page", params],
+    queryFn: ({ signal }) =>
+      api.get<Page<Customer>>("/customers", { query: { page: params.page, search: params.search, type: params.type }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/**
+ * Every customer with light fields, for the pickers and name lookups of the
+ * other pages until each moves to search-as-you-type (step 14).
+ */
+export const useCustomerSummary = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.customerSummary, queryFn: list<CustomerSummary>("/customers/summary"), enabled });
+
+export const useCustomerStats = () =>
+  useQuery({ queryKey: queryKeys.customerStats, queryFn: () => api.get<CustomerStats>("/customers/stats") });
+
+/** One customer with their payments and trips; idle while `id` is null. */
+export const useCustomer = (id: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "detail", id],
+    queryFn: () => api.get<CustomerDetail>(`/customers/${id}`),
+    enabled: id !== null,
+  });
+
+/**
+ * Who already holds this passport or national number in the agency, for the
+ * forms to warn before saving; `except` is the customer being edited. The API
+ * cleans the numbers as it does on save, and refuses such a number anyway.
+ */
+export const useCustomerMatch = (passport: string, nin: string, except: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "match", passport, nin, except],
+    queryFn: ({ signal }) => api.get<CustomerMatch>("/customers/match", { query: { passport, nin, except }, signal }),
+    enabled: passport !== "" || nin !== "",
+  });
+
+/** Suggestions while typing a customer's name, phone or passport; idle under two characters. */
+export const useCustomerSearch = (search: string) =>
+  useQuery({
+    queryKey: [...queryKeys.customers, "search", search],
+    queryFn: ({ signal }) => api.get<Page<Customer>>("/customers", { query: { search, pageSize: 8 }, signal }),
+    enabled: search.length >= 2,
+    placeholderData: keepPreviousData,
+  });
+
+/** Filters of the bookings table; they also live in the page URL. "" means "all". */
+export interface BookingListParams {
+  page: number;
+  search: string;
+  type: BookingType | "";
+  status: BookingStatus | "";
+  paymentStatus: BookingPaymentStatus | "";
+  period: BookingPeriod | "";
+  /** The date `period` looks at. */
+  dateField: BookingDateField;
+  sort: BookingSort;
+  direction: "asc" | "desc";
+}
+
+/** One page of the bookings table. The previous page stays on screen while the next loads. */
+export const useBookingPage = (params: BookingListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.bookings, "page", params],
+    queryFn: ({ signal }) => api.get<Page<Booking>>("/bookings", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Every booking with light fields, for the dashboard and the navbar search. */
+export const useBookingSummary = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.bookingSummary, queryFn: list<BookingSummary>("/bookings/summary"), enabled });
+
+export const useBookingStats = () =>
+  useQuery({ queryKey: queryKeys.bookingStats, queryFn: () => api.get<BookingStats>("/bookings/stats") });
+
+/** Filters of the ledger table; they also live in the page URL. "" means "all". */
+export interface FinanceListParams {
+  page: number;
+  search: string;
+  type: TransactionType | "";
+  status: TransactionStatus | "";
+  method: PaymentMethod | "";
+  /** Voucher dates, both included. */
+  from: string;
+  to: string;
+  sort: TransactionSort;
+  direction: "asc" | "desc";
+}
+
+/** One page of the ledger. The previous page stays on screen while the next loads. */
+export const useFinancePage = (params: FinanceListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "page", params],
+    queryFn: ({ signal }) => api.get<Page<LedgerEntry>>("/finance", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** The first entries matching a text, for the navbar search. */
+export const useFinanceSearch = (search: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "search", search],
+    queryFn: ({ signal }) => api.get<Page<LedgerEntry>>("/finance", { query: { search, pageSize: 5 }, signal }),
+    enabled,
+  });
+
+export const useFinanceStats = () =>
+  useQuery({ queryKey: queryKeys.financeStats, queryFn: () => api.get<FinanceStats>("/finance/stats") });
+
+/** The dashboard's money. */
+export const useFinanceOverview = (period: OverviewPeriod) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "overview", period],
+    queryFn: () => api.get<FinanceOverview>("/finance/overview", { query: { period } }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Money in and out between two days (the 'profit.view' right). */
+export const useFinanceReport = (from: string, to: string, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "report", from, to],
+    queryFn: () => api.get<FinanceReport>("/finance/report", { query: { from, to } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+
+/** The profit report of a period (phase 1, piece 4). */
+export const useProfitReport = (from: string, to: string, groupBy: ProfitGroup, enabled: boolean) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "profits", from, to, groupBy],
+    queryFn: () => api.get<ProfitReport>("/finance/profits", { query: { from, to, groupBy } }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+
+/** Bookings with money still due: everyone's, or one customer's. */
+export const useDebts = (customerId?: string, enabled = true) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "debts", customerId ?? "all"],
+    queryFn: () => api.get<Debt[]>("/finance/debts", { query: { customerId } }),
+    enabled,
+  });
+
+/** What is still due on one booking, general or Umrah; null once it is paid. */
+export const useBookingDebt = (bookingId: string | null) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "debt", bookingId],
+    queryFn: async () => (await api.get<Debt[]>("/finance/debts", { query: { bookingId: bookingId ?? undefined } }))[0] ?? null,
+    enabled: bookingId !== null,
+  });
+
+/** Filters of the Umrah packages table; they also live in the page URL. "" means "all". */
+export interface PackageListParams {
+  page: number;
+  search: string;
+  /** Hijri year. */
+  season: number | "";
+  status: PackageStatus | "";
+  sort: PackageSort;
+  direction: "asc" | "desc";
+}
+
+/** One page of the packages table. The previous page stays on screen while the next loads. */
+export const useUmrahPage = (params: PackageListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.umrah, "page", params],
+    queryFn: ({ signal }) => api.get<Page<UmrahPackage>>("/umrah", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** One package with its bookings and manifest. */
+export const umrahPackageKey = (id: string) => [...queryKeys.umrah, "detail", id];
+export const useUmrahPackage = (id: string) =>
+  useQuery({ queryKey: umrahPackageKey(id), queryFn: () => api.get<UmrahPackageDetail>(`/umrah/${encodeURIComponent(id)}`) });
+
+/** Every package with light fields, for the dashboard and the navbar search. */
+export const useUmrahSummary = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.umrahSummary, queryFn: list<UmrahPackageSummary>("/umrah/summary"), enabled });
+
+/** Every Umrah booking with its balance, for debts, the dashboard and the navbar search. */
+export const useUmrahBookings = (enabled = true) =>
+  useQuery({ queryKey: queryKeys.umrahBookings, queryFn: list<UmrahBookingSummary>("/umrah/bookings"), enabled });
+
+/** The numbers on top of the Umrah page, for one season or ("") all of them. */
+export const useUmrahStats = (season: number | "") =>
+  useQuery({
+    queryKey: [...queryKeys.umrahStats, season],
+    queryFn: () => api.get<UmrahStats>("/umrah/stats", { query: { season } }),
+  });
+
+/** The flights in the order they leave: those of a season, or those still to come on a day (`from`). */
+export const useUmrahFlights = (query: { season?: number | ""; from?: string }) =>
+  useQuery({
+    queryKey: [...queryKeys.umrah, "flights", query],
+    queryFn: () => api.get<UmrahFlight[]>("/umrah/flights", { query }),
+  });
+
+/** The seasons the agency has packages or flights in, latest first. */
+export const useUmrahSeasons = () => useQuery({ queryKey: [...queryKeys.umrah, "seasons"], queryFn: list<number>("/umrah/seasons") });
+
+/** The caller's open till shift, or null. */
+export const useCurrentShift = (enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.currentShift,
+    // No open shift: the API answers with an empty body (null), and a query must not resolve to undefined.
+    queryFn: async () => (await api.get<CurrentShift | null>("/shifts/current")) ?? null,
+    enabled,
+  });
+
+/** One page of the shift history. */
+export const useShifts = (page: number) =>
+  useQuery({
+    queryKey: [...queryKeys.shifts, page],
+    queryFn: () => api.get<Page<ShiftSummary>>("/shifts", { query: { page, pageSize: 10 } }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Filters of the activity log; they also live in the page URL. */
+export interface ActivityListParams {
+  page: number;
+  search: string;
+  userId: string;
+  from: string;
+  to: string;
+}
+
+/** One page of the agency's activity log (admins). */
+export const useActivityPage = (params: ActivityListParams) =>
+  useQuery({
+    queryKey: [...queryKeys.activity, "page", params],
+    queryFn: ({ signal }) => api.get<Page<ActivityEntry>>("/activity", { query: { ...params }, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Reference lists change rarely: kept fresh for 10 minutes. */
+const REFERENCE_STALE = 10 * 60_000;
+export const useAirlines = () =>
+  useQuery({ queryKey: queryKeys.airlines, queryFn: list<Airline>("/lookups/airlines"), staleTime: REFERENCE_STALE });
+export const useHotels = () =>
+  useQuery({ queryKey: queryKeys.hotels, queryFn: list<Hotel>("/lookups/hotels"), staleTime: REFERENCE_STALE });
+export const useAirports = () =>
+  useQuery({ queryKey: queryKeys.airports, queryFn: list<Airport>("/lookups/airports"), staleTime: REFERENCE_STALE });
+
+export const useAgencies = () =>
+  useQuery({ queryKey: queryKeys.agencies, queryFn: list<AgencySummary>("/system-admin/agencies") });
+
+/** The signed-in user's own quick tasks: what is left first, newest first. */
+export const useTasks = () => useQuery({ queryKey: queryKeys.tasks, queryFn: list<UserTask>("/tasks") });
