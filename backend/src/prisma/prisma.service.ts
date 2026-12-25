@@ -9,7 +9,10 @@ const { Pool } = pg;
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
   constructor() {
-    const pool = new Pool({ connectionString: env().DATABASE_URL });
+    // Idle connections do not keep a finished program open: the commands of
+    // src/cli stayed 10 seconds after their work, the time the pool keeps such a
+    // connection. The API does not depend on it: its HTTP server keeps it running.
+    const pool = new Pool({ connectionString: env().DATABASE_URL, allowExitOnIdle: true });
     const adapter = new PrismaPg(pool);
     super({ adapter });
   }

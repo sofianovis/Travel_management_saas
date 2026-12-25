@@ -11,6 +11,7 @@
  * compare them. The Arabic name, the place of birth and the issue date are
  * not in these lines at all.
  */
+import { businessDate } from '../common/dates.js';
 
 /**
  * How far a value can be trusted.
@@ -170,12 +171,17 @@ function name(text: string, complete: boolean): ReadValue {
   return { value: value || null, trust: value && complete ? 'compare' : 'doubtful' };
 }
 
-/** The line has two digits for the year: the most recent birth year that is not in the future. */
-const birthYear = (today: Date) => (year: number) => (2000 + year > today.getUTCFullYear() ? 1900 + year : 2000 + year);
+/**
+ * The line has two digits for the year: the most recent birth date that is not
+ * in the future. The day counts, not the year alone: on 25 December 2026,
+ * "261228" is someone born in 1926 who will soon be a hundred.
+ */
+const birthYear = (today: Date) => (year: number, monthAndDay: string) =>
+  `${2000 + year}-${monthAndDay}` > businessDate(today) ? 1900 + year : 2000 + year;
 
-function date(text: string, verified: boolean, fullYear: (year: number) => number): ReadValue {
-  const [year, month, day] = [text.slice(0, 2), text.slice(2, 4), text.slice(4, 6)];
-  const value = `${fullYear(Number(year))}-${month}-${day}`;
+function date(text: string, verified: boolean, fullYear: (year: number, monthAndDay: string) => number): ReadValue {
+  const monthAndDay = `${text.slice(2, 4)}-${text.slice(4, 6)}`;
+  const value = `${fullYear(Number(text.slice(0, 2)), monthAndDay)}-${monthAndDay}`;
   // "850231" has the right shape but is no day.
   const real = /^\d{6}$/.test(text) && new Date(`${value}T00:00:00Z`).toJSON()?.startsWith(value);
   return real ? { value, trust: verified ? 'verified' : 'doubtful' } : { value: null, trust: 'doubtful' };

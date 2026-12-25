@@ -6,7 +6,7 @@ import { tripOf } from "@/lib/umrah/flight";
 import { stayProblems, type StayDates } from "@/lib/umrah/offer";
 import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
-import { amountText, optionalDate, optionalPhone, optionalText, requiredText, wholeText, type FieldLabel } from "./fields";
+import { amountText, optionalDate, optionalPastDate, optionalPhone, optionalText, requiredText, wholeText, type FieldLabel } from "./fields";
 
 /** The API's limits (backend: umrah.dto.ts). */
 const MAX_CAPACITY = 10_000;
@@ -219,7 +219,7 @@ export const quickCustomerSchema = z.object({
   name: requiredText(() => tr("umrah.rules.fullName"), { max: 200 }),
   phone: optionalPhone,
   passport: optionalText(30),
-  dateOfBirth: optionalDate,
+  dateOfBirth: optionalPastDate,
   /** "" when it is not known. */
   gender: z.enum(["", ...GENDERS]),
   familyRelation: z.string(),

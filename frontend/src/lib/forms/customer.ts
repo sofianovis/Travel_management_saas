@@ -45,7 +45,7 @@ export const customerSchema = z.object({
   address: optionalText(300),
   commune: optionalText(100),
   wilaya: optionalText(100),
-  dateOfBirth: optionalDate,
+  dateOfBirth: optionalPastDate,
   placeOfBirth: optionalText(100),
   nationality: optionalText(50),
   nin: optionalText(30),

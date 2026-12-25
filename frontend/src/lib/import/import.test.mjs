@@ -22,6 +22,9 @@ test("dates: the ways agencies write them", () => {
   // Two digits: a passport is of this century, a birth is in the past.
   assert.equal(read("passportExpiry", "05/03/31").value, "2031-03-05");
   assert.equal(read("dateOfBirth", "05/03/31").value, "1931-03-05");
+  // The day counts too: born today, or a hundred tomorrow.
+  assert.equal(read("dateOfBirth", "22/12/26").value, "2026-12-22");
+  assert.equal(read("dateOfBirth", "23/12/26").value, "1926-12-23");
 });
 
 test("dates: what is not certain is never guessed", () => {

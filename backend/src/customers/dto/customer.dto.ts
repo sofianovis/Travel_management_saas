@@ -126,7 +126,7 @@ export class CreateCustomerDto {
   @OptionalText(100) wilaya?: string | null;
   @OptionalChoice(BLOOD_TYPES) bloodType?: string | null;
   @OptionalText(50) nationality?: string | null;
-  @OptionalDate() dateOfBirth?: string | null;
+  @OptionalPastDate(later('تاريخ الميلاد', 'Date de naissance')) dateOfBirth?: string | null;
   @OptionalText(100) placeOfBirth?: string | null;
   /**
    * National identification number, stored without spaces or dashes; one

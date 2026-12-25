@@ -16,6 +16,7 @@ import { GENDERS } from "@/lib/api/values";
 import { FAMILY_HEAD, FAMILY_RELATIONS, familyKey, RELATION_GENDER } from "@/lib/family";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { businessToday } from "@/lib/format";
 import { quickCustomerSchema, type QuickCustomerValues } from "@/lib/forms/umrah";
 
 /**
@@ -79,7 +80,7 @@ export function QuickCustomer({
         <TextField control={control} name="name" label={t("name")} autoComplete="off" autoFocus />
         <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" placeholder="055..." autoComplete="off" />
         <TextField control={control} name="passport" label={t("passport")} dir="ltr" autoComplete="off" />
-        <TextField control={control} name="dateOfBirth" label={t("birth")} type="date" />
+        <TextField control={control} name="dateOfBirth" label={t("birth")} type="date" max={businessToday()} />
         {payer && (
           <SelectField
             control={control}

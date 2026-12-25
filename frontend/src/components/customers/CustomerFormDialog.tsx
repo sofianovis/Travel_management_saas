@@ -26,7 +26,7 @@ import {
   toCustomerPayload,
   type CustomerFormValues,
 } from "@/lib/forms/customer";
-import { formatDateTime } from "@/lib/format";
+import { businessToday, formatDateTime } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { cn } from "cn";
@@ -87,6 +87,8 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const stored = useStoredLabels();
   const editing = target.kind === "edit" ? target.customer : null;
   const [tab, setTab] = useState<Tab>(target.kind === "edit" ? (target.tab ?? "profile") : "profile");
+  // A company's travel fields are hidden, except once their birth date has blocked a save: the reason must be seen.
+  const [travelToFix, setTravelToFix] = useState(false);
   const run = useApiAction();
   // Fresh copy for the family panel: links change familyId outside this form.
   const { data: fresh } = useCustomer(editing?.id ?? null);
@@ -110,6 +112,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
     form.setValue("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag], { shouldDirty: true });
 
   const onInvalid = (errors: FieldErrors<CustomerFormValues>) => {
+    if (errors.dateOfBirth) setTravelToFix(true);
     setTab(tabOf(Object.keys(errors)[0]));
     toast.error(t("form.fixFields"));
   };
@@ -269,11 +272,11 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                 </div>
               </FieldSet>
 
-              {type !== "Corporate" && (
+              {(type !== "Corporate" || travelToFix) && (
                 <FieldSet>
                   <FieldLegend>{t("form.travel")}</FieldLegend>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                    <TextField control={control} name="dateOfBirth" label={t("form.birthDate")} type="date" />
+                    <TextField control={control} name="dateOfBirth" label={t("form.birthDate")} type="date" max={businessToday()} />
                     <TextField control={control} name="placeOfBirth" label={t("form.birthPlace")} />
                     <TextField control={control} name="nationality" label={t("form.nationality")} />
                     <TextField control={control} name="nin" label={t("form.nin")} dir="ltr" />

@@ -40,8 +40,14 @@ describe('the values of a passport', () => {
   });
 
   it('puts a birth in the past: this century, or the last one', () => {
-    expect(readMrz(lines({ birth: '260101' }), TODAY)!.dateOfBirth.value).toBe('2026-01-01');
-    expect(readMrz(lines({ birth: '270101' }), TODAY)!.dateOfBirth.value).toBe('1927-01-01');
+    const birth = (printed: string, today = TODAY) => readMrz(lines({ birth: printed }), today)!.dateOfBirth;
+    expect(birth('260101').value).toBe('2026-01-01');
+    expect(birth('270101').value).toBe('1927-01-01');
+    // The day counts too: a baby born today, or someone who will be a hundred tomorrow.
+    expect(birth('261222')).toEqual({ value: '2026-12-22', trust: 'verified' });
+    expect(birth('261223')).toEqual({ value: '1926-12-23', trust: 'verified' });
+    // "Today" is the day in Algeria: already the 23rd at 23:30 UTC.
+    expect(birth('261223', new Date('2026-12-22T23:30:00Z')).value).toBe('2026-12-23');
   });
 });
 

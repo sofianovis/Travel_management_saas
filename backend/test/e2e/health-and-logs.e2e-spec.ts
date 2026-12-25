@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { resolve } from 'node:path';
 import { inject } from 'vitest';
 import { eventually, startApi, type Api, type Session } from './support/api.js';
@@ -58,22 +58,37 @@ describe('request log', () => {
 });
 
 describe('make-platform-admin', () => {
+  /** What the program printed, how it ended, and how many ms it stayed open after its last word. */
   const run = (...args: string[]) =>
-    execFileSync(process.execPath, ['dist/cli/make-platform-admin.js', ...args], {
-      cwd: resolve(import.meta.dirname, '../..'),
-      env: { ...process.env, DATABASE_URL: inject('e2e').databaseUrl, JWT_SECRET: inject('e2e').jwtSecret },
-      encoding: 'utf8',
-      stdio: 'pipe',
+    new Promise<{ printed: string; code: number | null; stayedOpen: number }>((done, fail) => {
+      const program = spawn(process.execPath, ['dist/cli/make-platform-admin.js', ...args], {
+        cwd: resolve(import.meta.dirname, '../..'),
+        env: { ...process.env, DATABASE_URL: inject('e2e').databaseUrl, JWT_SECRET: inject('e2e').jwtSecret },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let printed = '';
+      let lastWord = Date.now();
+      for (const output of [program.stdout, program.stderr]) {
+        output.on('data', (chunk) => {
+          printed += String(chunk);
+          lastWord = Date.now();
+        });
+      }
+      program.once('error', fail);
+      program.once('close', (code) => done({ printed, code, stayedOpen: Date.now() - lastWord }));
     });
 
   it('promotes an existing account, which then reaches the platform pages', async () => {
     expect((await api.get('/system-admin/agencies', admin.token)).status).toBe(403);
-    expect(run(admin.user.email.toUpperCase())).toContain('is now a platform admin');
+    const promoted = await run(admin.user.email.toUpperCase());
+    expect(promoted).toMatchObject({ code: 0, printed: expect.stringContaining('is now a platform admin') });
+    // It gives the terminal back at once: idle database connections stay open for 10 seconds.
+    expect(promoted.stayedOpen).toBeLessThan(5_000);
     expect((await api.get('/system-admin/agencies', admin.token)).status).toBe(200);
-    expect(run(admin.user.email)).toContain('already');
+    expect(await run(admin.user.email)).toMatchObject({ code: 0, printed: expect.stringContaining('already') });
   });
 
-  it('refuses an unknown email', () => {
-    expect(() => run('nobody@example.invalid')).toThrow(/No account uses/);
+  it('refuses an unknown email', async () => {
+    expect(await run('nobody@example.invalid')).toMatchObject({ code: 1, printed: expect.stringContaining('No account uses') });
   });
 });

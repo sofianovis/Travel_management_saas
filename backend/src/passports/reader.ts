@@ -46,8 +46,8 @@ export async function openTextReader(): Promise<TextReader> {
   return reader;
 }
 
-/** The passport's data, or null when the photo shows no readable passport. */
-export async function readPassport(reader: TextReader, photo: Uint8Array): Promise<PhotoReading | null> {
+/** The passport's data, or null when the photo shows no readable passport. `today` settles the century of the birth date. */
+export async function readPassport(reader: TextReader, photo: Uint8Array, today = new Date()): Promise<PhotoReading | null> {
   // Turned as its own orientation mark says; a transparent picture gets a white page.
   const upright = await toGrey(sharp(photo, { limitInputPixels: MAX_PIXELS }).rotate().flatten({ background: '#fff' }));
   const sideways = await toGrey(fromGrey(upright).rotate(90));
@@ -76,7 +76,7 @@ export async function readPassport(reader: TextReader, photo: Uint8Array): Promi
     }
     if (best && best.score >= 3) break;
   }
-  const reading = best && readMrz(best.lines);
+  const reading = best && readMrz(best.lines, today);
   return reading && { reading, turn: best!.turn };
 }
 

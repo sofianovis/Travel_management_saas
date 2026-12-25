@@ -8,6 +8,8 @@ import type { PhotoReading } from './mrz.js';
 import { openTextReader, readPassport } from './reader.js';
 
 const photo = (name: string) => readFileSync(new URL(`../../test/fixtures/passports/${name}`, import.meta.url));
+/** The line of a passport has two digits for the year of birth: which century depends on the day it is read. */
+const TODAY = new Date('2026-12-22T12:00:00Z');
 const values = (photo: PhotoReading | null) => photo && Object.fromEntries(Object.entries(photo.reading).map(([key, { value }]) => [key, value]));
 
 describe('reading a photo', () => {
@@ -21,7 +23,7 @@ describe('reading a photo', () => {
     ['on-its-side.jpg', ['TOUATI', 'ABDELKADER', '979411168', '1988-08-21', '2028-03-07', 'male'], 270],
     ['upside-down.jpg', ['BENALI', 'MOHAMMED EL AMINE', '303857029', '1980-01-21', '2035-02-10', 'male'], 180],
   ])('%s', async (name, [lastNameLatin, firstNameLatin, passport, dateOfBirth, passportExpiry, gender], turn) => {
-    const result = await readPassport(reader, photo(name));
+    const result = await readPassport(reader, photo(name), TODAY);
     expect(values(result)).toEqual({ lastNameLatin, firstNameLatin, passport, nationality: 'DZA', dateOfBirth, passportExpiry, gender });
     const { passport: number, dateOfBirth: birth, passportExpiry: expiry } = result!.reading;
     expect([number.trust, birth.trust, expiry.trust]).toEqual(['verified', 'verified', 'verified']);

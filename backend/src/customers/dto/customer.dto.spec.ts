@@ -1,5 +1,4 @@
 import { ArgumentMetadata, BadRequestException } from '@nestjs/common';
-import { addDays, businessDate } from '../../common/dates.js';
 import { createValidationPipe } from '../../common/validation/validation.pipe.js';
 import { CreateCustomerDto, CustomerMatchQueryDto, UpdateCustomerDto } from './customer.dto.js';
 
@@ -16,6 +15,8 @@ async function errorsOf(dto: new () => unknown, payload: unknown) {
   }
   throw new Error('expected validation to fail');
 }
+
+afterEach(() => vi.useRealTimers());
 
 /** Exactly what the customers page sends for a new customer with a blank form. */
 const pagePayload = {
@@ -93,13 +94,17 @@ describe('CreateCustomerDto', () => {
     expect(errors.find((e) => e.field === 'passport')?.message).toContain('رقم الجواز');
   });
 
-  it('takes a vaccine given today or before, not one planned', async () => {
-    const today = businessDate();
-    await expect(validate(CreateCustomerDto, { ...pagePayload, meningitisDate: today })).resolves.toMatchObject({ meningitisDate: today });
-    for (const wrong of [addDays(today, 1), '2026-02-31']) {
-      const errors = await errorsOf(CreateCustomerDto, { ...pagePayload, meningitisDate: wrong });
-      expect(errors.map((e) => e.field), wrong).toEqual(['meningitisDate']);
-    }
+  it.each([
+    ['dateOfBirth', 'تاريخ الميلاد لا يمكن أن يكون في المستقبل'],
+    ['meningitisDate', 'تاريخ التلقيح لا يمكن أن يكون في المستقبل'],
+  ])('%s: today at the latest, in Algeria', async (field, future) => {
+    // 23:30 UTC: the 26th has already begun in Algeria.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-25T23:30:00Z') });
+    await expect(validate(CreateCustomerDto, { ...pagePayload, [field]: '2026-12-26' })).resolves.toMatchObject({ [field]: '2026-12-26' });
+    expect(await errorsOf(CreateCustomerDto, { ...pagePayload, [field]: '2026-12-27' })).toEqual([{ field, message: future }]);
+    expect(await errorsOf(UpdateCustomerDto, { [field]: '2062-05-17' })).toEqual([{ field, message: future }]);
+    // One message for a day that does not exist.
+    expect((await errorsOf(CreateCustomerDto, { ...pagePayload, [field]: '2026-02-31' })).map((e) => e.field)).toEqual([field]);
   });
 
   it('reads the renewal mark as yes or no only', async () => {

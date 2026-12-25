@@ -60,9 +60,9 @@ const MONTHS = [
   "decembre dec ديسمبر december",
 ].map((names) => names.split(" "));
 
-/** Two digits: a birth date is in the past, a passport is of this century. */
-const fullYear = (field: ImportField, year: number, today: string) =>
-  field === "dateOfBirth" && 2000 + year > Number(today.slice(0, 4)) ? 1900 + year : 2000 + year;
+/** Two digits: a birth date is not in the future (the day counts, not the year alone), a passport is of this century. */
+const fullYear = (field: ImportField, year: number, monthAndDay: string, today: string) =>
+  field === "dateOfBirth" && `${2000 + year}-${monthAndDay}` > today ? 1900 + year : 2000 + year;
 
 /**
  * A date written the Algerian way: day, month, year. "01/21/1980" (month first)
@@ -78,7 +78,7 @@ function readDateText(field: ImportField, raw: string, today: string): { value: 
     [year, month, day] = match.slice(1).map(Number);
   } else if ((match = /^(\d{1,2})[-/. ]+(\d{1,2})[-/. ]+(\d{4}|\d{2})$/.exec(text))) {
     [day, month] = [Number(match[1]), Number(match[2])];
-    year = match[3].length === 2 ? fullYear(field, Number(match[3]), today) : Number(match[3]);
+    year = match[3].length === 2 ? fullYear(field, Number(match[3]), `${pad(month)}-${pad(day)}`, today) : Number(match[3]);
   } else if ((match = /^(\d{1,2})(?:er)?[ -]+([^\d ]+)[ -]+(\d{4})$/u.exec(text))) {
     const name = wordKey(match[2]);
     [day, month, year] = [Number(match[1]), MONTHS.findIndex((names) => names.includes(name)) + 1, Number(match[3])];
