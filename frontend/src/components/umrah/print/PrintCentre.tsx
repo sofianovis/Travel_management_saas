@@ -18,24 +18,33 @@ import {
   labelsPerSheet,
   type LabelOptions,
   type LabelSheetSize,
+  type LabelKind,
 } from "@/lib/umrah/labels";
+import { LIST_DEFAULTS, LIST_KINDS, type ListKind } from "@/lib/umrah/lists";
 import { Badge, type BadgeOptions } from "./BadgeSheet";
+import { Choice } from "./Choice";
 import { Label } from "./LabelSheet";
+import { ListPanel } from "./ListPanel";
 import { MissingNotes } from "./MissingNotes";
 import { PeopleList } from "./PeopleList";
 import type { SheetProps } from "./parts";
 import type { PrintJob } from "./UmrahPrint";
 import { usePhotos } from "./use-photos";
 
-const KINDS = ["badges", ...LABEL_KINDS] as const;
+type CardKind = "badges" | LabelKind;
+type Kind = CardKind | ListKind;
+/** Two rows of buttons: what is cut or stuck, for each pilgrim, and the lists of the whole group. */
+const KINDS: Record<"cards" | "lists", readonly Kind[]> = { cards: ["badges", ...LABEL_KINDS], lists: LIST_KINDS };
+const isList = (kind: Kind): kind is ListKind => (LIST_KINDS as readonly Kind[]).includes(kind);
 const BADGES = Object.keys(BADGE_SIZES) as BadgeSize[];
 const SHEETS = Object.keys(LABEL_SHEETS) as LabelSheetSize[];
 /** Makes the previews about as wide as a phone's page. */
 const ZOOM = { large: 0.78, small: 0.95, four: 0.78, eight: 0.78, twentyFour: 1.15 };
 
 /**
- * What can be printed for one pilgrim, some of them or the whole group
- * (phase 2, piece 8): badges, labels for the luggage and for the Zamzam water.
+ * What can be printed for a group (phase 2, piece 8): badges, labels for the
+ * luggage and for the Zamzam water, for all or some of the pilgrims; and the
+ * lists for the hotels, the buses, the airport and the office.
  */
 export function PrintCentre({
   pkg,
@@ -50,32 +59,101 @@ export function PrintCentre({
   const t = useTranslations("umrah.printing");
   const manifest = useTranslations("umrah.manifest");
   const { settings, logo } = useLetterhead();
-  const [what, setWhat] = useState<(typeof KINDS)[number]>("badges");
+  const [what, setWhat] = useState<Kind>("badges");
   const [badge, setBadge] = useState<BadgeOptions>({ size: "large", photos: "everyone" });
   const [labels, setLabels] = useState(LABEL_DEFAULTS);
+  const [lists, setLists] = useState(LIST_DEFAULTS);
   /** Null: the whole group, those booked meanwhile included. */
   const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
 
   if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{manifest("empty")}</p>;
 
+  const sheet = { pkg, settings, logo };
+  return (
+    <div className="grid grid-cols-1 gap-8 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0 space-y-4 lg:col-span-2">
+        <h2 className="font-bold">{t("what")}</h2>
+        {(["cards", "lists"] as const).map((group) => (
+          <div key={group} className="space-y-1">
+            <p aria-hidden className="text-xs text-muted-foreground">
+              {t(`groups.${group}`)}
+            </p>
+            <ChoiceButtons
+              label={t(`groups.${group}`)}
+              options={KINDS[group].map((value) => ({ value, label: t(`kinds.${value}`) }))}
+              value={what}
+              onChange={setWhat}
+            />
+          </div>
+        ))}
+        <p className="text-sm text-muted-foreground">{t(`help.${what}`)}</p>
+      </div>
+      {isList(what) ? (
+        <ListPanel
+          list={what}
+          options={lists}
+          onChange={setLists}
+          onPrint={(options) => onPrint({ kind: "list", list: what, options })}
+          onEditTrip={onEditTrip}
+          {...sheet}
+        />
+      ) : (
+        <CardPanel
+          what={what}
+          badge={badge}
+          onBadge={setBadge}
+          labels={labels}
+          onLabels={setLabels}
+          ticked={ticked}
+          onTick={setTicked}
+          onPrint={onPrint}
+          onEditTrip={onEditTrip}
+          {...sheet}
+        />
+      )}
+    </div>
+  );
+}
+
+/** Badges or labels: their size, whose, what they will lack, and the first one as it will come out. */
+function CardPanel({
+  what,
+  badge,
+  onBadge,
+  labels,
+  onLabels,
+  ticked,
+  onTick,
+  onPrint,
+  onEditTrip,
+  ...sheet
+}: SheetProps & {
+  what: CardKind;
+  badge: BadgeOptions;
+  onBadge: (options: BadgeOptions) => void;
+  labels: Record<LabelKind, LabelOptions>;
+  onLabels: (options: Record<LabelKind, LabelOptions>) => void;
+  ticked: ReadonlySet<string> | null;
+  onTick: (ids: ReadonlySet<string> | null) => void;
+  onPrint: (job: PrintJob) => void;
+  onEditTrip?: () => void;
+}) {
+  const t = useTranslations("umrah.printing");
+  const { pkg, settings } = sheet;
   const people = ticked ? pkg.pilgrims.filter((p) => ticked.has(p.id)) : pkg.pilgrims;
+  const pilgrim = people[0] ?? pkg.pilgrims[0];
   const count = people.length * (what === "badges" ? 1 : labels[what].copies);
   const pages = what === "badges" ? Math.ceil(count / badgesPerPage(badge.size)) : labelPages(people, labels[what]).length;
   const print = () =>
     onPrint(what === "badges" ? { kind: "badges", people, options: badge } : { kind: "labels", label: what, people, options: labels[what] });
-  const sheet = { pkg, settings, logo, pilgrim: people[0] ?? pkg.pilgrims[0] };
 
   return (
-    <div className="grid grid-cols-1 gap-8 p-4 md:p-6 lg:grid-cols-[minmax(0,1fr)_auto]">
+    <>
       <div className="min-w-0 space-y-6">
-        <div className="space-y-2">
-          <ChoiceButtons label={t("what")} options={KINDS.map((value) => ({ value, label: t(`kinds.${value}`) }))} value={what} onChange={setWhat} />
-          <p className="text-sm text-muted-foreground">{t(`help.${what}`)}</p>
-        </div>
         {what === "badges" ? (
-          <BadgeChoices value={badge} onChange={setBadge} />
+          <BadgeChoices value={badge} onChange={onBadge} />
         ) : (
-          <LabelChoices value={labels[what]} onChange={(options) => setLabels({ ...labels, [what]: options })} />
+          <LabelChoices value={labels[what]} onChange={(options) => onLabels({ ...labels, [what]: options })} />
         )}
         <Choice label={t("who")}>
           <ChoiceButtons
@@ -85,9 +163,9 @@ export function PrintCentre({
               { value: "some", label: t("some") },
             ]}
             value={ticked ? "some" : "all"}
-            onChange={(value) => setTicked(value === "all" ? null : (ticked ?? new Set()))}
+            onChange={(value) => onTick(value === "all" ? null : (ticked ?? new Set()))}
           />
-          {ticked && <PeopleList pkg={pkg} ticked={ticked} onChange={setTicked} />}
+          {ticked && <PeopleList pkg={pkg} ticked={ticked} onChange={onTick} />}
         </Choice>
         <MissingNotes what={what} pkg={pkg} settings={settings} people={people} photos={badge.photos} onEditTrip={onEditTrip} />
         <div className="space-y-2">
@@ -102,10 +180,14 @@ export function PrintCentre({
       <figure className="space-y-2 justify-self-center lg:w-80">
         <figcaption className="text-sm font-bold">{t("preview")}</figcaption>
         <div className="w-fit shadow-md" style={{ zoom: ZOOM[what === "badges" ? badge.size : labels[what].sheet] }}>
-          {what === "badges" ? <BadgePreview {...sheet} {...badge} /> : <Label kind={what} {...sheet} {...labels[what]} />}
+          {what === "badges" ? (
+            <BadgePreview pilgrim={pilgrim} {...sheet} {...badge} />
+          ) : (
+            <Label kind={what} pilgrim={pilgrim} {...sheet} {...labels[what]} />
+          )}
         </div>
       </figure>
-    </div>
+    </>
   );
 }
 
@@ -185,17 +267,5 @@ function LabelChoices({ value, onChange }: { value: LabelOptions; onChange: (val
         </label>
       )}
     </>
-  );
-}
-
-function Choice({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-2">
-      {/* The buttons carry this name themselves. */}
-      <p aria-hidden className="text-sm font-bold">
-        {label}
-      </p>
-      {children}
-    </div>
   );
 }

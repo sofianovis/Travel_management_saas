@@ -49,10 +49,13 @@ function openSheets(element: HTMLElement, title: string) {
 /**
  * The margins are not the page's (`@page`), because browsers print the date
  * and the address in those. They are the head and foot of a table, which are
- * repeated on every page.
+ * repeated on every page. Parts marked `data-page` each start on a new page
+ * (a list for each hotel): each is a table of its own, because browsers do not
+ * all start a page inside one.
  */
 function openPrintWindow(element: HTMLElement, title: string, onePage: boolean) {
   const margin = onePage ? "1cm" : "1.6cm";
+  const parts = Array.from(element.querySelectorAll(":scope > [data-page]"), (part) => part.outerHTML);
   printIn(
     title,
     `<!doctype html>
@@ -63,14 +66,19 @@ function openPrintWindow(element: HTMLElement, title: string, onePage: boolean) 
           body { margin: 0; ${FONT} -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           .sheet { width: ${onePage ? `${PAGE.width}px` : "100%"}; table-layout: fixed; border-collapse: collapse; }
           .sheet > * > tr > td { height: ${margin}; padding: 0 ${margin}; }
+          .sheet + .sheet { break-before: page; }
         </style>
       </head>
       <body>
-        <table class="sheet">
+        ${(parts.length > 0 ? parts : [element.innerHTML])
+          .map(
+            (part) => `<table class="sheet">
           <thead><tr><td></td></tr></thead>
-          <tbody><tr><td><div class="content">${element.innerHTML}</div></td></tr></tbody>
+          <tbody><tr><td><div class="content">${part}</div></td></tr></tbody>
           <tfoot><tr><td></td></tr></tfoot>
-        </table>
+        </table>`,
+          )
+          .join("")}
       </body>
     </html>`,
     onePage ? fitOnePage : undefined,

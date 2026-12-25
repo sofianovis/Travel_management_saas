@@ -4,24 +4,27 @@ import { useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import type { LabelKind, LabelOptions } from "@/lib/umrah/labels";
+import type { ListKind, ListOptions } from "@/lib/umrah/lists";
 import { BadgePrint } from "./BadgePrint";
 import type { BadgeOptions } from "./BadgeSheet";
 import { ContractSheet } from "./ContractSheet";
 import { LabelSheet } from "./LabelSheet";
+import { ListSheet } from "./lists/ListSheet";
 import { ManifestSheet } from "./ManifestSheet";
 import { OfferSheet } from "./OfferSheet";
 
 /**
  * What to print: the whole manifest; a contract, for one pilgrim or (without
  * `pilgrim`) for everyone on the booking; the offer, on paper or as a picture;
- * or the badges or labels of these people.
+ * the badges or labels of these people; or a list of the whole group.
  */
 export type PrintJob =
   | { kind: "manifest" }
   | { kind: "contract"; booking: UmrahBooking; pilgrim?: Pilgrim }
   | { kind: "offer"; picture: boolean }
   | { kind: "badges"; people: readonly Pilgrim[]; options: BadgeOptions }
-  | { kind: "labels"; label: LabelKind; people: readonly Pilgrim[]; options: LabelOptions };
+  | { kind: "labels"; label: LabelKind; people: readonly Pilgrim[]; options: LabelOptions }
+  | { kind: "list"; list: ListKind; options: ListOptions };
 
 /** Prints one of a package's documents, then calls `onDone`. Their styles are inline (see PrintSheet). */
 export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPackageDetail; onDone: () => void }) {
@@ -49,6 +52,15 @@ export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPack
       return (
         <PrintSheet title={(t) => t(`print.umrah.label.fileName.${label}`, { name: pkg.name })} output="sheets" ready={ready} onDone={onDone}>
           <LabelSheet kind={label} people={people} {...options} pkg={pkg} {...agency} />
+        </PrintSheet>
+      );
+    }
+    case "list": {
+      const { list, options } = job;
+      const hotel = list === "hotels" && pkg.stays.find(({ id }) => id === options.stayId)?.hotel;
+      return (
+        <PrintSheet title={(t) => t(`print.umrah.list.${list}.fileName`, { name: hotel || pkg.name })} ready={ready} onDone={onDone}>
+          <ListSheet list={list} options={options} pkg={pkg} {...agency} />
         </PrintSheet>
       );
     }

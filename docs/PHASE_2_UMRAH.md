@@ -14,8 +14,9 @@ missing documents (step C). Piece 5 is started: the four steps of each pilgrim
 payment dates of Umrah bookings (step A), then late and due-soon payments for every
 kind of booking (step B). Piece 7 is built: rooms for each hotel, arranged by hand
 (step A), then the automatic proposal and drag and drop (step B). Piece 8 is started:
-the "Print" tab and the pilgrims' badges (step A), then the labels for luggage and
-Zamzam (step B).
+the "Print" tab and the pilgrims' badges (step A), the labels for luggage and Zamzam
+(step B), then the lists for the hotels, the buses, the airport and incomplete files
+(step C).
 Part of [PRODUCT_PLAN_2027.md](PRODUCT_PLAN_2027.md); phase 1 is in
 [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
 
@@ -766,7 +767,7 @@ airlines asks for. We found no public model from flyadeal.
 |---|---|---|
 | A | The "Print" tab and the badges, in two sizes | done 2026-12-24 |
 | B | Labels for luggage and Zamzam, on three sizes of sheet | done 2026-12-25 |
-| C | Lists: rooms for each hotel, buses, airport, incomplete files | to do |
+| C | Lists: rooms for each hotel, buses, airport, incomplete files | done 2026-12-25 |
 | D | Contract and card on the official models, airline file | waits for the models |
 
 **What step A does:**
@@ -819,6 +820,37 @@ airlines asks for. We found no public model from flyadeal.
 - a name is written as large as its length allows; a very long one takes two lines;
 - there is no logo on the smallest label, it would take the place of the hotels;
 - a very long hotel name is cut at its end, never a phone number.
+
+**What step C does:**
+
+- **In the same tab,** a second row of buttons: four lists, each for the whole group. They print in
+  Arabic or French, with the agency's header and the day and time of printing, since a list
+  changes until the departure.
+- **Rooms for each hotel,** for the reception: the hotel, the dates, the meals, how many rooms of
+  each type, then who sleeps in each room. All the hotels, each on a new page, or one of them.
+  Staff choose whether the passport number and the nationality are printed. A room is never cut
+  between two pages; an unknown room number is left empty, to write in by hand; those without a
+  room are at the end.
+- **Buses,** for the guide: each bus on a new page, with the passengers, their phone and six empty
+  columns for the roll calls. Without a phone of their own, the number is that of the person who
+  booked, with the name. Those without a bus have a page apart; if no bus is typed, there is one
+  list.
+- **Airport,** for the day of departure: the flight, then the families together with a box
+  "Present", the passport and the visa number.
+- **Incomplete files,** for the agency: for each booking, the papers missing or unsuitable, the
+  steps not finished, the mahram missing, what is left to pay and since when it is late. Only
+  what the agency follows in its settings is counted. When nothing is missing, the tab says so.
+- **Before printing,** the tab says who has no room, bus, phone, passport or visa number, and
+  shows the top of the first page.
+
+**Choices made while building it,** to correct if an agency disagrees:
+
+- on the airport and incomplete lists, each family is under the name and phone of the person who
+  booked, to call those who are late;
+- everyone on the staff may print the four lists, the amounts left to pay included: they already
+  see them on the programme's page;
+- for a finished programme, the incomplete files only count what is left to pay;
+- a booking of more than 8 people may be cut between two pages, a smaller one never is.
 
 **To check on paper:** the sizes, with the print window left at 100 %, on a real sheet of
 stickers for the labels, and the QR code with a real phone. They were checked on the PDF and by
@@ -922,6 +954,10 @@ computer, and a push only after your yes.
 | 8f | How many labels per pilgrim? | **Decided 2026-12-24:** staff choose, 1 to 5; 2 for luggage and 1 for Zamzam to start with | 8 |
 | 8g | Which phones are on the luggage label? | **Decided 2026-12-24:** the guide's and the agency's; the pilgrim's own number stays private | 8 |
 | 8h | Is the room number on the luggage label? | **Decided 2026-12-24:** yes, or an empty box when it is not known yet | 8 |
+| 8i | Are the passport numbers on the list for the hotel? | **Decided 2026-12-25:** staff choose, yes at the start | 8 |
+| 8j | Are the pilgrims' phones on the bus list? | **Decided 2026-12-25:** yes, with empty boxes for the roll calls | 8 |
+| 8k | What is ticked on the airport list? | **Decided 2026-12-25:** only who is present | 8 |
+| 8l | What makes a file incomplete? | **Decided 2026-12-25:** papers, steps not finished, money still to pay, mahram missing; not the room or the bus | 8 |
 
 ## What we need from you or the pilot agency
 
