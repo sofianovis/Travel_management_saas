@@ -196,7 +196,7 @@ describe('on any group', () => {
         expect(rooms.length).toBe(Math.ceil(beds / ROOM_CAPACITY[type as RoomType]));
       }
     }
-  });
+  }, 20_000); // 150 groups: a second or two, more on a busy machine
 
   it('gives the same rooms each time, and nothing more once they are accepted', () => {
     const people = crowd(random(7));

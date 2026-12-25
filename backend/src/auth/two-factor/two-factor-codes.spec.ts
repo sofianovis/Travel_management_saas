@@ -68,8 +68,15 @@ describe('stored secrets', () => {
     expect(sealSecret(secret, key)).not.toBe(sealed); // a new IV each time
     expect(openSecret(sealed, key)).toEqual(secret);
 
-    const altered = `${sealed.slice(0, -2)}${sealed.endsWith('A') ? 'B' : 'A'}${sealed.slice(-1)}`;
-    expect(() => openSecret(altered, key)).toThrow();
+    // One bit changed at the start of the iv, of the tag and of the ciphertext. Changing a
+    // character of the text instead could, by chance, put back the one already there.
+    for (const at of [0, 12, 28]) {
+      const bytes = Buffer.from(sealed.slice(3), 'base64url');
+      bytes.writeUInt8(bytes.readUInt8(at) ^ 1, at);
+      const altered = `v1.${bytes.toString('base64url')}`;
+      expect(altered).not.toBe(sealed);
+      expect(() => openSecret(altered, key)).toThrow();
+    }
     expect(() => openSecret(sealed, deriveKey('other'.repeat(10), 'secret'))).toThrow();
     expect(() => openSecret(`v2.${sealed.slice(3)}`, key)).toThrow(/format/);
   });

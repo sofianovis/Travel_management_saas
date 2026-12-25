@@ -1,10 +1,20 @@
 import { ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { ActivityController } from '../../activity/activity.controller.js';
+import { BookingsController } from '../../bookings/bookings.controller.js';
+import { CustomerImportController } from '../../customers/customer-import.controller.js';
+import { CustomersController } from '../../customers/customers.controller.js';
+import { FinanceController } from '../../finance/finance.controller.js';
+import { BranchesController } from '../../settings/branches.controller.js';
+import { SettingsController } from '../../settings/settings.controller.js';
+import { StaffController } from '../../settings/staff.controller.js';
+import { UmrahController } from '../../umrah/umrah.controller.js';
 import { AdminOnly, Public, SystemAdminOnly } from './access.decorators.js';
 import { RolesGuard } from './guards.js';
 import { readScope, scopeWhere, writeBranch } from './scope.js';
 import type { AuthUser } from './auth-user.js';
 import { effectiveRights, RIGHTS, type Right } from './rights.js';
+import { rolesGuardAllows } from './testing.js';
 
 /** A signed-in user with their role's default rights, as JwtStrategy builds it. */
 const user = (role: AuthUser['role'], branchId: string | null = 'b-own', isSystemAdmin = false): AuthUser => ({
@@ -85,13 +95,9 @@ describe('scope', () => {
 });
 
 describe('rights on routes (phase 1, piece 3)', () => {
-  // Imported here so the test fails if a controller loses its @Needs.
-  it('deleting a record and voiding an entry: admins, or staff given the right', async () => {
-    const { BookingsController } = await import('../../bookings/bookings.controller.js');
-    const { FinanceController } = await import('../../finance/finance.controller.js');
-    const { CustomersController } = await import('../../customers/customers.controller.js');
-    const { UmrahController } = await import('../../umrah/umrah.controller.js');
-    const { rolesGuardAllows } = await import('./testing.js');
+  // On the real controllers, so that a test fails if one loses its @Needs. They are imported at
+  // the top of the file: loading them takes seconds, which would count against a test's time limit.
+  it('deleting a record and voiding an entry: admins, or staff given the right', () => {
     const deletes: [new (...args: never[]) => object, string][] = [
       [BookingsController, 'remove'], [FinanceController, 'void'], [CustomersController, 'remove'],
       [UmrahController, 'remove'],
@@ -106,12 +112,7 @@ describe('rights on routes (phase 1, piece 3)', () => {
     expect(rolesGuardAllows(FinanceController, 'void', employeeWith('record.delete'))).toBe(false);
   });
 
-  it('Umrah programmes, the finance report, the activity log and imports follow their rights', async () => {
-    const { FinanceController } = await import('../../finance/finance.controller.js');
-    const { UmrahController } = await import('../../umrah/umrah.controller.js');
-    const { ActivityController } = await import('../../activity/activity.controller.js');
-    const { CustomerImportController } = await import('../../customers/customer-import.controller.js');
-    const { rolesGuardAllows } = await import('./testing.js');
+  it('Umrah programmes, the finance report, the activity log and imports follow their rights', () => {
     const routes: [new (...args: never[]) => object, string, Right][] = [
       [UmrahController, 'create', 'umrah.manage'], [UmrahController, 'update', 'umrah.manage'],
       [FinanceController, 'report', 'profit.view'],
@@ -127,11 +128,7 @@ describe('rights on routes (phase 1, piece 3)', () => {
     }
   });
 
-  it('agency details, branches and staff accounts stay the admins\' alone', async () => {
-    const { rolesGuardAllows } = await import('./testing.js');
-    const { SettingsController } = await import('../../settings/settings.controller.js');
-    const { BranchesController } = await import('../../settings/branches.controller.js');
-    const { StaffController } = await import('../../settings/staff.controller.js');
+  it('agency details, branches and staff accounts stay the admins\' alone', () => {
     const adminOnly: [new (...args: never[]) => object, string[]][] = [
       [SettingsController, ['updateSettings']],
       [BranchesController, ['findAll', 'create', 'update', 'close', 'reopen', 'remove']],
@@ -146,9 +143,7 @@ describe('rights on routes (phase 1, piece 3)', () => {
     }
   });
 
-  it('daily work needs no right', async () => {
-    const { UmrahController } = await import('../../umrah/umrah.controller.js');
-    const { rolesGuardAllows } = await import('./testing.js');
+  it('daily work needs no right', () => {
     // Booking, taking money and withdrawing a pilgrim are daily work: staff keep them.
     for (const method of ['book', 'recordPayment', 'withdraw', 'updatePilgrim']) {
       expect(rolesGuardAllows(UmrahController, method, user('employee'))).toBe(true);
