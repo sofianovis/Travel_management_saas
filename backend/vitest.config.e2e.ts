@@ -13,11 +13,13 @@ export default defineConfig({
     root: './',
     include: ['test/e2e/**/*.e2e-spec.ts'],
     globalSetup: ['test/e2e/support/global-setup.ts'],
-    // Before each file: never starts one in the last minute of the day.
+    // Before each file: never starts one in the last two minutes of the day.
     setupFiles: ['test/e2e/support/within-one-day.ts'],
     fileParallelism: false,
-    // Each test makes several HTTP round trips; bcrypt alone takes ~100 ms.
-    testTimeout: 30_000,
-    hookTimeout: 60_000,
+    // Many times what a test takes (a few seconds at most, 30 when it waits for the
+    // next sign-in code), so that a busy machine does not fail one. Only a real
+    // hang reaches these limits.
+    testTimeout: 120_000,
+    hookTimeout: 180_000,
   },
 });

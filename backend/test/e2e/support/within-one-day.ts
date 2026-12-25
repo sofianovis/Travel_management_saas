@@ -3,12 +3,13 @@
  *
  * The tests compare the API's "today" with dates chosen a few seconds earlier.
  * When midnight in Algeria fell in between, they failed although the API was
- * right. So a file that would start in the last minute of the day starts just
- * after midnight instead: none of the files that use dates lasts that long.
+ * right. So a file that would start in the last two minutes of the day starts
+ * just after midnight instead. The slowest one measured needed 17 seconds from
+ * its start to its last date.
  */
 import { addDays, businessDate, businessDayStart } from '../../../src/common/dates.js';
 
-const LONGEST_FILE = 60_000;
+const LONGEST_FILE = 120_000;
 
 const left = businessDayStart(addDays(businessDate(), 1)).getTime() - Date.now();
 if (left < LONGEST_FILE) {

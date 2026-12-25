@@ -58,8 +58,6 @@ describe('request log', () => {
 });
 
 describe('make-platform-admin', () => {
-  /** Starting a program takes a second or two, ten times that on a busy machine. */
-  const SLOW = 90_000;
   const run = (...args: string[]) =>
     execFileSync(process.execPath, ['dist/cli/make-platform-admin.js', ...args], {
       cwd: resolve(import.meta.dirname, '../..'),
@@ -73,9 +71,9 @@ describe('make-platform-admin', () => {
     expect(run(admin.user.email.toUpperCase())).toContain('is now a platform admin');
     expect((await api.get('/system-admin/agencies', admin.token)).status).toBe(200);
     expect(run(admin.user.email)).toContain('already');
-  }, SLOW);
+  });
 
   it('refuses an unknown email', () => {
     expect(() => run('nobody@example.invalid')).toThrow(/No account uses/);
-  }, SLOW);
+  });
 });

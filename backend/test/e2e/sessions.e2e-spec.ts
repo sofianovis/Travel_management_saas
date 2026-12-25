@@ -3,7 +3,7 @@
  * refresh token in an httpOnly cookie, theft detection, sign-out and
  * revocation on password change or deactivation.
  */
-import { Api, claimsOf, PASSWORD, refreshCookieOf, Session, startApi, uniqueTag } from './support/api.js';
+import { Api, claimsOf, PASSWORD, refreshCookieOf, secondsAgo, Session, startApi, uniqueTag } from './support/api.js';
 
 /** Short grace so the reuse test does not wait 30 s. */
 const GRACE_SECONDS = 2;
@@ -116,7 +116,7 @@ describe('POST /auth/refresh', () => {
 
   it('refuses an expired token', async () => {
     const { cookie, user } = await signIn();
-    await api.db.query(`UPDATE "RefreshToken" SET "expiresAt" = '2020-01-01' WHERE "userId" = $1`, [user.id]);
+    await api.db.query(`UPDATE "RefreshToken" SET "expiresAt" = $2 WHERE "userId" = $1`, [user.id, secondsAgo(1)]);
     expect((await api.cookieCall('/auth/refresh', cookie)).status).toBe(401);
   });
 

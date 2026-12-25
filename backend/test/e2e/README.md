@@ -57,7 +57,7 @@ They cover the rules where a bug would leak or lose data: sign-in, agency
 - What the API still does after it has answered (activity log, clean-up of
   files, emails, request log) is checked with `eventually`, never after a
   fixed pause: a pause is too short the day the machine is busy.
-- No file starts in the last minute of the day in Algeria
+- No file starts in the last two minutes of the day in Algeria
   (`support/within-one-day.ts`): it would compare dates from before and after
   midnight.
 - `support/api.ts` holds the helpers: `api.post/patch/del/get`,

@@ -8,8 +8,6 @@ import { base32Decode, hotp, totpStep } from '../../src/auth/two-factor/totp.js'
 import { Api, PASSWORD, refreshCookieOf, Session, eventually, startApi } from './support/api.js';
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-/** Waiting for the next 30-second code can take that long. */
-const SLOW = 75_000;
 
 let api: Api;
 let admin: Session;
@@ -50,11 +48,11 @@ async function turnOn(session: Session) {
   return { secret: setup.json.secret as string, recoveryCodes: enabled.json.recoveryCodes as string[] };
 }
 
-/** Waits for an entry of the activity log (written in the background), and returns it. */
-async function logged(session: Session, action: string) {
+/** Waits for an entry of the activity log (written in the background) that says these words, and returns it. */
+async function logged(session: Session, action: string, words = '') {
   return eventually(async () => {
     const items: { action: string; details: string }[] = (await api.get('/activity', session.token)).json.items;
-    const entry = items.find((item) => item.action === action);
+    const entry = items.find((item) => item.action === action && item.details.includes(words));
     expect(entry).toBeDefined();
     return entry!;
   });
@@ -99,7 +97,7 @@ describe('turning it on (account page)', () => {
     for (const path of ['/auth/me', '/auth/two-factor', '/settings/users']) {
       expect(JSON.stringify((await api.get(path, admin.token)).json)).not.toMatch(/twoFactorSecret|v1\.|codeHash/);
     }
-  }, SLOW);
+  });
 });
 
 describe('signing in', () => {
@@ -132,7 +130,7 @@ describe('signing in', () => {
     const refused = await api.post('/auth/login/code', null, { ticket: altered, code: await nextCode(secret) });
     expect(refused.status).toBe(401);
     expect(refused.json.message).toContain('كلمة المرور');
-  }, SLOW);
+  });
 
   it('codes: 5 tries per 15 minutes per account, then 429', async () => {
     const employee = await api.addStaff(admin, 'employee', admin.user.branchId);
@@ -142,7 +140,7 @@ describe('signing in', () => {
     for (let i = 0; i < 5; i++) statuses.push((await api.post('/auth/login/code', null, { ticket: json.ticket, code: wrongCode(secret) })).status);
     expect(statuses).toEqual([400, 400, 400, 400, 400]);
     expect((await api.post('/auth/login/code', null, { ticket: json.ticket, code: await nextCode(secret) })).status).toBe(429);
-  }, SLOW);
+  });
 });
 
 describe('recovery codes', () => {
@@ -167,7 +165,7 @@ describe('recovery codes', () => {
     // An unused old code no longer works; a new one does.
     expect((await api.post('/auth/login/code', null, { ticket: again.json.ticket, code: recoveryCodes[1] })).status).toBe(400);
     expect((await api.post('/auth/login/code', null, { ticket: again.json.ticket, code: renewed.json.recoveryCodes[0] })).status).toBe(200);
-  }, SLOW);
+  });
 });
 
 describe('turning it off', () => {
@@ -183,7 +181,7 @@ describe('turning it off', () => {
     const stored = await api.db.query(`SELECT "twoFactorSecret" FROM "User" WHERE id = $1`, [employee.user.id]);
     expect(stored.rows[0].twoFactorSecret).toBeNull();
     expect((await api.login(employee.user.email)).json.access_token).toBeTruthy();
-  }, SLOW);
+  });
 
   it('by an admin of the agency, for a lost phone: their sign-ins end; logged', async () => {
     const employee = await api.addStaff(admin, 'employee', admin.user.branchId);
@@ -203,8 +201,9 @@ describe('turning it off', () => {
     const open = await api.db.query(`SELECT count(*)::int AS n FROM "RefreshToken" WHERE "userId" = $1 AND "revokedAt" IS NULL`, [employee.user.id]);
     expect(open.rows[0].n).toBe(0);
     expect((await api.login(employee.user.email)).json.access_token).toBeTruthy();
-    await logged(admin, 'إيقاف التحقق بخطوتين');
-  }, SLOW);
+    // The admin's own entry: the one of the test above says the person did it.
+    await logged(admin, 'إيقاف التحقق بخطوتين', 'لحساب موظف');
+  });
 });
 
 describe('the platform admin', () => {
@@ -232,7 +231,7 @@ describe('the platform admin', () => {
 
     expect((await api.get('/auth/two-factor', platform.token)).json).toMatchObject({ enabled: true, required: true });
     expect((await api.login(registered.user.email)).json.twoFactor).toBe('code');
-  }, SLOW);
+  });
 
   it('resets an agency admin who lost phone and recovery codes; logged in that agency; support cannot change it', async () => {
     const locked = await api.registerAgency('locked');
@@ -255,5 +254,5 @@ describe('the platform admin', () => {
 
     expect((await logged(locked, 'إيقاف التحقق بخطوتين')).details).toContain(platform.user.email);
     expect((await api.login(locked.user.email)).json.access_token).toBeTruthy();
-  }, SLOW);
+  });
 });

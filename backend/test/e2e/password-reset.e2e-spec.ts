@@ -6,7 +6,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Api, PASSWORD, refreshCookieOf, Session, eventually, startApi, uniqueTag } from './support/api.js';
+import { Api, PASSWORD, refreshCookieOf, secondsAgo, Session, eventually, startApi, uniqueTag } from './support/api.js';
 
 const APP_URL = 'http://app.test';
 const outbox = mkdtempSync(join(tmpdir(), 'elnouzalaa-mail-'));
@@ -122,7 +122,7 @@ it('a new request replaces the earlier link, and a link expires', async () => {
 
   expect((await confirm(first, 'a-new-password')).status).toBe(400);
 
-  await api.db.query(`UPDATE "PasswordResetToken" SET "expiresAt" = '2020-01-01' WHERE "userId" = $1`, [person.user.id]);
+  await api.db.query(`UPDATE "PasswordResetToken" SET "expiresAt" = $2 WHERE "userId" = $1`, [person.user.id, secondsAgo(60)]);
   expect((await confirm(second, 'a-new-password')).status).toBe(400);
   expect((await api.login(person.user.email, PASSWORD)).status).toBe(200);
 });

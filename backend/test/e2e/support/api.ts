@@ -75,7 +75,8 @@ export class Api {
     const api = new Api(`http://127.0.0.1:${port}`, child);
     await api.db.connect();
 
-    const deadline = Date.now() + 30_000;
+    // A few seconds in practice; shorter than hookTimeout, so that this error and its log are what one sees.
+    const deadline = Date.now() + 90_000;
     while (Date.now() < deadline) {
       if (child.exitCode !== null) break;
       try {
@@ -220,6 +221,13 @@ export function claimsOf(token: string): Record<string, any> {
  * is too short the day the machine is busy.
  */
 export const eventually = <T>(check: () => T | Promise<T>): Promise<T> => vi.waitFor(check, { timeout: 5_000 });
+
+/**
+ * A moment that has just passed, as the API stores it: UTC, in a column without
+ * a time zone. By this machine's clock, which is also the API's; the database's
+ * now() would be wrong as soon as its time zone is not UTC.
+ */
+export const secondsAgo = (seconds: number) => new Date(Date.now() - seconds * 1000).toISOString();
 
 /** Today's date in Algiers, as the API dates payments ("YYYY-MM-DD"). */
 export const businessToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers' }).format(new Date());
