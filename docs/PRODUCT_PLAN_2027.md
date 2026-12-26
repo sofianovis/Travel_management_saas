@@ -99,6 +99,9 @@ two are probably close, but that is an assumption.
 
 ## 4. Updated phases
 
+The screens were audited on 2026-12-26: [UI_AUDIT_2026-12.md](UI_AUDIT_2026-12.md) proposes
+seven pieces of work, not started. Its piece 4 would bring forward item 7 of phase 3.
+
 ### Phase 1: control (short)
 
 Detailed plan: [PHASE_1_CONTROL.md](PHASE_1_CONTROL.md).
