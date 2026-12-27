@@ -10,8 +10,9 @@ import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAirlines, useAirports, useApiAction } from "@/lib/api/queries";
 import type { FlightDirection, UmrahFlight } from "@/lib/api/types";
@@ -40,11 +41,7 @@ export function FlightFormDialog({
   const text = useFlightText();
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        // A click outside must not discard typed data.
-        onInteractOutside={(e) => e.preventDefault()}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
-      >
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         {target?.kind === "edit" && (
           <Latest
             key={target.flight.id}
@@ -76,6 +73,7 @@ function FlightForm({ target, onDone, onSaved }: { target: FlightFormTarget; onD
     defaultValues: target.kind === "edit" ? toFlightFormValues(target.flight) : { ...emptyFlight, ...target.trip },
     mode: "onTouched",
   });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   // One date corrected can settle the planes after it: after a refusal they are all checked again.
   const typed = useWatch({ control, name: ["outbound", "return"] });
@@ -151,9 +149,7 @@ function FlightForm({ target, onDone, onSaved }: { target: FlightFormTarget; onD
       </datalist>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {editing ? common("saveChanges") : t("submit")}
@@ -262,6 +258,7 @@ function LegRow({
         <TextField
           control={control}
           name={name("origin")}
+          required={index === 0}
           label={t("form.origin")}
           list={lists.airports}
           autoComplete="off"
@@ -272,12 +269,13 @@ function LegRow({
         <TextField
           control={control}
           name={name("destination")}
+          required
           label={t("form.destination")}
           list={lists.airports}
           autoComplete="off"
           className="md:col-span-2"
         />
-        <TextField control={control} name={name("date")} label={t("form.date")} type="date" />
+        <TextField control={control} name={name("date")} required label={t("form.date")} type="date" />
         <TextField control={control} name={name("departureTime")} label={t("form.departureTime")} type="time" />
         <TextField control={control} name={name("arrivalTime")} label={t("form.arrivalTime")} type="time" />
         <SelectField

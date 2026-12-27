@@ -16,6 +16,7 @@ import { runSave, type Save } from "../saving/save";
 import { newAsker } from "../saving/questions";
 import { tr } from "../i18n/browser";
 import { api, ApiError, errorMessage } from "./client";
+import { useKept } from "./reading";
 import type {
   ActivityEntry,
   AgencySettings,
@@ -116,9 +117,9 @@ export const MONEY_KEYS: QueryKey[] = [
 /**
  * `over`: the window that saved can close. Saved, or left unsure by someone who
  * will look in the list. Never true once that window is gone: closing would then
- * close another one, opened since.
+ * close another one, opened since. `reason`: why it was refused, already said in a toast.
  */
-export type ActionResult<T> = { ok: true; over: boolean; data: T } | { ok: false; over: boolean };
+export type ActionResult<T> = { ok: true; over: boolean; data: T } | { ok: false; over: boolean; reason?: string };
 
 export interface ActionOptions {
   /** Toast shown on success. */
@@ -174,11 +175,12 @@ export function useApiAction() {
         case "failed": {
           const { error } = outcome;
           const unsure = error instanceof ApiError && error.unsure;
-          if (unsure) toast.warning(tr("common.saving.checkFirst"), LONG_TOAST);
-          else toast.error(errorMessage(error, options.fallback));
+          const reason = unsure ? tr("common.saving.checkFirst") : errorMessage(error, options.fallback);
+          if (unsure) toast.warning(reason, LONG_TOAST);
+          else toast.error(reason);
           // What is on screen may be older than what refused it.
           if (unsure || (error instanceof ApiError && error.status === 409)) refresh();
-          return { ok: false, over: false };
+          return { ok: false, over: false, reason };
         }
       }
     },
@@ -223,12 +225,14 @@ export interface CustomerListParams {
 
 /** One page of the customers table. The previous page stays on screen while the next loads. */
 export const useCustomerPage = (params: CustomerListParams) =>
-  useQuery({
-    queryKey: [...queryKeys.customers, "page", params],
-    queryFn: ({ signal }) =>
-      api.get<Page<Customer>>("/customers", { query: { page: params.page, search: params.search, type: params.type }, signal }),
-    placeholderData: keepPreviousData,
-  });
+  useKept(
+    useQuery({
+      queryKey: [...queryKeys.customers, "page", params],
+      queryFn: ({ signal }) =>
+        api.get<Page<Customer>>("/customers", { query: { page: params.page, search: params.search, type: params.type }, signal }),
+      placeholderData: keepPreviousData,
+    }),
+  );
 
 /**
  * Every customer with light fields, for the pickers and name lookups of the
@@ -287,11 +291,13 @@ export interface BookingListParams {
 
 /** One page of the bookings table. The previous page stays on screen while the next loads. */
 export const useBookingPage = (params: BookingListParams) =>
-  useQuery({
-    queryKey: [...queryKeys.bookings, "page", params],
-    queryFn: ({ signal }) => api.get<Page<Booking>>("/bookings", { query: { ...params }, signal }),
-    placeholderData: keepPreviousData,
-  });
+  useKept(
+    useQuery({
+      queryKey: [...queryKeys.bookings, "page", params],
+      queryFn: ({ signal }) => api.get<Page<Booking>>("/bookings", { query: { ...params }, signal }),
+      placeholderData: keepPreviousData,
+    }),
+  );
 
 /** Every booking with light fields, for the dashboard and the navbar search. */
 export const useBookingSummary = (enabled = true) =>
@@ -316,11 +322,13 @@ export interface FinanceListParams {
 
 /** One page of the ledger. The previous page stays on screen while the next loads. */
 export const useFinancePage = (params: FinanceListParams) =>
-  useQuery({
-    queryKey: [...queryKeys.finance, "page", params],
-    queryFn: ({ signal }) => api.get<Page<LedgerEntry>>("/finance", { query: { ...params }, signal }),
-    placeholderData: keepPreviousData,
-  });
+  useKept(
+    useQuery({
+      queryKey: [...queryKeys.finance, "page", params],
+      queryFn: ({ signal }) => api.get<Page<LedgerEntry>>("/finance", { query: { ...params }, signal }),
+      placeholderData: keepPreviousData,
+    }),
+  );
 
 /** The first entries matching a text, for the navbar search. */
 export const useFinanceSearch = (search: string, enabled: boolean) =>
@@ -399,11 +407,13 @@ export interface PackageListParams {
 
 /** One page of the packages table. The previous page stays on screen while the next loads. */
 export const useUmrahPage = (params: PackageListParams) =>
-  useQuery({
-    queryKey: [...queryKeys.umrah, "page", params],
-    queryFn: ({ signal }) => api.get<Page<UmrahPackage>>("/umrah", { query: { ...params }, signal }),
-    placeholderData: keepPreviousData,
-  });
+  useKept(
+    useQuery({
+      queryKey: [...queryKeys.umrah, "page", params],
+      queryFn: ({ signal }) => api.get<Page<UmrahPackage>>("/umrah", { query: { ...params }, signal }),
+      placeholderData: keepPreviousData,
+    }),
+  );
 
 /** One package with its bookings and manifest. */
 export const umrahPackageKey = (id: string) => [...queryKeys.umrah, "detail", id];
@@ -454,11 +464,13 @@ export const useShift = (id: string) =>
 
 /** One page of the shift history. */
 export const useShifts = (page: number) =>
-  useQuery({
-    queryKey: [...queryKeys.shifts, page],
-    queryFn: () => api.get<Page<ShiftSummary>>("/shifts", { query: { page, pageSize: 10 } }),
-    placeholderData: keepPreviousData,
-  });
+  useKept(
+    useQuery({
+      queryKey: [...queryKeys.shifts, page],
+      queryFn: () => api.get<Page<ShiftSummary>>("/shifts", { query: { page, pageSize: 10 } }),
+      placeholderData: keepPreviousData,
+    }),
+  );
 
 /** Filters of the activity log; they also live in the page URL. */
 export interface ActivityListParams {
@@ -471,11 +483,13 @@ export interface ActivityListParams {
 
 /** One page of the agency's activity log (admins). */
 export const useActivityPage = (params: ActivityListParams) =>
-  useQuery({
-    queryKey: [...queryKeys.activity, "page", params],
-    queryFn: ({ signal }) => api.get<Page<ActivityEntry>>("/activity", { query: { ...params }, signal }),
-    placeholderData: keepPreviousData,
-  });
+  useKept(
+    useQuery({
+      queryKey: [...queryKeys.activity, "page", params],
+      queryFn: ({ signal }) => api.get<Page<ActivityEntry>>("/activity", { query: { ...params }, signal }),
+      placeholderData: keepPreviousData,
+    }),
+  );
 
 /** Reference lists change rarely: kept fresh for 10 minutes. */
 const REFERENCE_STALE = 10 * 60_000;

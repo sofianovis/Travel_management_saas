@@ -81,6 +81,7 @@ export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacit
 export function PackageTable({
   packages,
   loading,
+  failed,
   sort,
   onSort,
   empty,
@@ -88,6 +89,7 @@ export function PackageTable({
 }: {
   packages: UmrahPackage[];
   loading: boolean;
+  failed: boolean;
   sort: Pick<PackageListParams, "sort" | "direction">;
   onSort: (sort: PackageSort) => void;
   /** Shown when nothing matches. */
@@ -110,7 +112,7 @@ export function PackageTable({
       </CardTableHeader>
       <CardTableBody>
         {packages.length === 0 ? (
-          <CardTableStatus loading={loading} columns={COLUMNS} rows={4} empty={empty} />
+          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={4} empty={empty} />
         ) : (
           packages.map((pkg) => <PackageRow key={pkg.id} pkg={pkg} loading={loading} {...actions} />)
         )}

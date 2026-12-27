@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Pilgrim } from "@/lib/api/types";
 import { showsPhoto } from "@/lib/umrah/badges";
 import { BadgeSheet, type BadgeOptions } from "./BadgeSheet";
@@ -21,7 +21,6 @@ export function BadgePrint({
   ...sheet
 }: SheetProps & { people: readonly Pilgrim[]; options: BadgeOptions; ready: boolean; onDone: () => void }) {
   const t = useTranslations("umrah.printing");
-  const common = useTranslations("common");
   const pictures = usePhotos(people.filter((p) => showsPhoto(p, options.photos)));
 
   /** Staff were told that photos are missing, and print all the same. */
@@ -40,9 +39,7 @@ export function BadgePrint({
           </DialogHeader>
           <progress value={pictures.count} max={pictures.total || 1} aria-label={t("preparing")} className="h-2 w-full accent-primary" />
           <DialogFooter>
-            <Button variant="outline" onClick={onDone}>
-              {common("cancel")}
-            </Button>
+            <DialogCancel />
             {failed > 0 && <Button onClick={() => setAnyway(true)}>{t("printAnyway")}</Button>}
           </DialogFooter>
         </DialogContent>

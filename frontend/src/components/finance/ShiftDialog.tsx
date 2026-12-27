@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "use-intl";
 import { CheckCircle, Loader2, Printer } from "lucide-react";
 import { Pagination } from "@/components/data/Pagination";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { TextField } from "@/components/form/TextField";
 import { OpenTillForm } from "@/components/payments/OpenTill";
 import { useCan } from "@/components/shell/SessionContext";
@@ -26,6 +27,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTyped } from "@/components/ui/window-guard";
 import { MONEY_KEYS, useApiAction, useCurrentShift, useShifts } from "@/lib/api/queries";
 import type { ShiftDetail, ShiftEntry } from "@/lib/api/types";
 import { closeTillSchema, type CloseTillValues } from "@/lib/forms/finance";
@@ -76,12 +78,13 @@ function Gap({ value }: { value: number }) {
 
 function Current() {
   const t = useTranslations("finance.shift");
-  const { data: shift, isPending, isError } = useCurrentShift();
+  const { data: shift, isPending } = useCurrentShift();
   // Just closed: stays on screen to be printed and signed.
   const [closed, setClosed] = useState<ShiftDetail | null>(null);
   if (closed) return <ClosedShift shift={closed} onNew={() => setClosed(null)} />;
   if (isPending) return <Skeleton className="h-40 w-full" />;
-  if (isError) return <p className="py-8 text-center text-muted-foreground">{t("loadFailed")}</p>;
+  // A later read that fails leaves the till on screen, with what is being typed to close it.
+  if (shift === undefined) return <ReadFailed>{t("loadFailed")}</ReadFailed>;
   if (shift) return <OpenShift key={shift.id} shift={shift} onClosed={setClosed} />;
   return (
     <div className="mx-auto max-w-sm space-y-4 rounded-xl border border-dashed p-6">
@@ -141,10 +144,11 @@ function CloseTill({ shift, onClosed }: { shift: ShiftDetail; onClosed: (shift: 
   const run = useApiAction();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const { control, handleSubmit, getValues } = useForm<CloseTillValues>({
+  const { control, handleSubmit, getValues, formState } = useForm<CloseTillValues>({
     resolver: zodResolver(closeTillSchema(shift.expectedCash)),
     defaultValues: { cash: "", reason: "" },
   });
+  useTyped(formState.isDirty, busy);
   const [cash, reason] = useWatch({ control, name: ["cash", "reason"] });
   const counted = cash.trim() === "" || !(Number(cash) >= 0) ? null : Number(cash);
   const gap = counted === null ? null : subtractMoney(counted, shift.expectedCash);
@@ -165,9 +169,9 @@ function CloseTill({ shift, onClosed }: { shift: ShiftDetail; onClosed: (shift: 
   return (
     <>
       <form onSubmit={handleSubmit(() => setAsking(true))} noValidate className="space-y-3 rounded-xl bg-muted p-4">
-        <TextField control={control} name="cash" label={t("countedLabel")} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
+        <TextField control={control} name="cash" required label={t("countedLabel")} amount="words" />
         {gap !== null && gap !== 0 && (
-          <TextField control={control} name="reason" label={t("reason")} placeholder={t("reasonHint")} maxLength={500} autoComplete="off" />
+          <TextField control={control} name="reason" required label={t("reason")} placeholder={t("reasonHint")} maxLength={500} autoComplete="off" />
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm" aria-live="polite">
@@ -314,7 +318,7 @@ function History() {
   const [page, setPage] = useState(1);
   const [printing, setPrinting] = useState<string | null>(null);
   const { data, isFetching, isError } = useShifts(page);
-  if (isError) return <p className="py-8 text-center text-muted-foreground">{t("historyFailed")}</p>;
+  if (isError && !data) return <ReadFailed>{t("historyFailed")}</ReadFailed>;
   if (!data) return <Skeleton className="h-40 w-full" />;
   if (data.total === 0) return <p className="py-8 text-center text-muted-foreground">{t("noHistory")}</p>;
 

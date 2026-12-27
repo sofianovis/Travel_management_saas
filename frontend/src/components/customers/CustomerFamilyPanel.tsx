@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Link as LinkIcon, MinusCircle, Plus, Search, Users2 } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -19,7 +20,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
   const stored = useStoredLabels();
   const run = useApiAction();
   const names = { familyId: { label: useTranslations("customers.form")("tabs.family"), text: null } };
-  const { data: everyone = [] } = useCustomerSummary();
+  const { data: everyone = [], error } = useCustomerSummary();
   const [query, setQuery] = useState("");
   const [relation, setRelation] = useState<string>(FAMILY_RELATIONS[0]);
   const key = familyKey(customer);
@@ -49,6 +50,8 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
       success: t("unlinked", { name: member.name }),
       invalidate: [queryKeys.customers],
     });
+
+  if (error && everyone.length === 0) return <ReadFailed error={error} />;
 
   return (
     <div className="space-y-6">

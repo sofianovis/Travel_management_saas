@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
 import { Download, HandCoins, Landmark, PieChart, Plus, TrendingUp, Vault } from "lucide-react";
 import { toast } from "sonner";
@@ -14,8 +14,8 @@ import { useFinancePage, type FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { PAYMENT_METHODS, TRANSACTION_SORTS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
-import { DATE_ONLY_PATTERN } from "@/lib/forms/rules";
-import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isUsableDay } from "@/lib/forms/typed";
+import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { DebtsDialog, debtFilter } from "./DebtsDialog";
 import { EditEntryDialog, SettleEntryDialog, VoidEntryDialog } from "./EntryDialogs";
 import { exportFinanceCsv } from "./finance-utils";
@@ -28,13 +28,11 @@ import { TransactionTable } from "./TransactionTable";
 import { VoucherPrint } from "./VoucherPrint";
 
 const NO_FILTERS = { search: "", type: "", status: "", method: "", from: "", to: "" } as const;
-const dayFrom = (value: string | null) => (value && DATE_ONLY_PATTERN.test(value) ? value : "");
+const dayFrom = (value: string | null) => (value && isUsableDay(value) ? value : "");
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [FinanceListParams, (next: Partial<FinanceListParams>) => void] {
   const url = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
 
   const params: FinanceListParams = {
     page: pageFrom(url.get("page")),
@@ -57,8 +55,7 @@ function useListParams(): [FinanceListParams, (next: Partial<FinanceListParams>)
     if (p.sort !== "date") qs.set("sort", p.sort);
     if (p.direction !== "desc") qs.set("dir", p.direction);
     if (p.page > 1) qs.set("page", String(p.page));
-    const query = qs.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    replaceQuery(qs);
   };
 
   return [params, update];
@@ -74,7 +71,7 @@ export function FinanceView() {
   const search = useSearchParams();
   const open = search.get("open");
   const [params, setParams] = useListParams();
-  const { data, isFetching, isPending } = useFinancePage(params);
+  const { data, isFetching, isPending, isError } = useFinancePage(params);
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
@@ -154,6 +151,7 @@ export function FinanceView() {
         <TransactionTable
           entries={data?.items ?? []}
           loading={isPending || isFetching}
+          failed={isError}
           sort={params}
           onSort={sortBy}
           onSettle={(entry) => setDialog({ kind: "settle", entry })}

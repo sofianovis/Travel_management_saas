@@ -11,6 +11,7 @@ import { TextField } from "@/components/form/TextField";
 import { CashNotice } from "@/components/payments/CashNotice";
 import { useCan } from "@/components/shell/SessionContext";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useTyped } from "@/components/ui/window-guard";
 import type { AgreedTerms, CancellationStep, PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { amountText } from "@/lib/forms/fields";
@@ -59,10 +60,11 @@ export function useWithdrawalTerms(withdrawal: Withdrawal, applied: AppliedTerms
   // The customer is not there, or the amount is over what this person may refund in a day.
   const [payLater, setPayLater] = useState(false);
   const max = mostKept(withdrawal);
-  const { control, handleSubmit, getValues } = useForm<KeptValues>({
+  const { control, handleSubmit, getValues, formState } = useForm<KeptValues>({
     resolver: zodResolver(keptSchema(max, t("tooMuch", { amount: money(max) }))),
     defaultValues: { amount: "", method: lastMethod ?? "Cash" },
   });
+  useTyped(formState.isDirty);
   const typed = Number(useWatch({ control, name: "amount" }));
   const other = choice === "other";
   const settled = settleFee(withdrawal, other ? Math.min(typed > 0 ? typed : 0, max) : applied.fee);
@@ -113,9 +115,7 @@ export function WithdrawalTerms({
           <span className="block text-xs text-muted-foreground">{rule}</span>
         </p>
       )}
-      {choice === "other" && (
-        <TextField control={control} name="amount" label={t("keptField")} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
-      )}
+      {choice === "other" && <TextField control={control} name="amount" required label={t("keptField")} amount="words" />}
 
       <dl className="space-y-1 rounded-lg bg-muted p-3 text-sm" aria-live="polite">
         <Line label={t("kept")} value={money(settled.kept)} />

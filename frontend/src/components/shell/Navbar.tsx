@@ -7,6 +7,8 @@ import { useTranslations } from "use-intl";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getServerSessionSnapshot, getSessionSnapshot, signOut, stopImpersonation, subscribeSession, type SessionUser } from "@/lib/session";
+import { backButton } from "@/lib/back-button";
+import { askToLeave } from "@/lib/use-back-button";
 import { BranchFilter } from "./BranchFilter";
 import { GlobalSearch } from "./GlobalSearch";
 
@@ -28,15 +30,18 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const session = useSyncExternalStore(subscribeSession, getSessionSnapshot, getServerSessionSnapshot);
   const supportSession = (session.status === "signedIn" && session.support) || !!user.impersonated;
 
-  const handleLogout = async () => {
-    await signOut();
-    router.replace("/login");
-  };
+  // Text not saved on the page is asked about first.
+  const handleLogout = () =>
+    askToLeave(async () => {
+      await signOut();
+      backButton().leave(() => router.replace("/login"));
+    });
 
-  const handleStopSupport = async () => {
-    await stopImpersonation();
-    router.replace("/system-admin");
-  };
+  const handleStopSupport = () =>
+    askToLeave(async () => {
+      await stopImpersonation();
+      backButton().leave(() => router.replace("/system-admin"));
+    });
 
   return (
     <header className="relative z-40 mb-6 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm md:mb-8 md:p-4 print:hidden">

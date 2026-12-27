@@ -15,12 +15,14 @@ import { CustomerTypeBadge, passportState } from "./customer-utils";
 export function CustomerTable({
   customers,
   loading,
+  failed,
   onView,
   onEdit,
   onDelete,
 }: {
   customers: Customer[];
   loading: boolean;
+  failed: boolean;
   onView: (customer: Customer) => void;
   onEdit: (customer: Customer) => void;
   /** Left out for users who may not delete (the 'record.delete' right). */
@@ -42,7 +44,7 @@ export function CustomerTable({
       </CardTableHeader>
       <CardTableBody>
         {customers.length === 0 ? (
-          <CardTableStatus loading={loading} columns={6} rows={6} empty={column("empty")} />
+          <CardTableStatus loading={loading} failed={failed} columns={6} rows={6} empty={column("empty")} />
         ) : (
           customers.map((c) => {
             const corporate = c.type === "Corporate";

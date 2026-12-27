@@ -1,6 +1,7 @@
-import { IsBoolean, IsIn, Matches, ValidateIf } from 'class-validator';
+import { IsBoolean, IsIn, ValidateIf } from 'class-validator';
 import { TrimLower, TrimToNull } from '../../common/validation/transforms.js';
-import { DATE_ONLY_PATTERN, MSG } from '../../common/validation/rules.js';
+import { CalendarDate } from '../../common/validation/fields.js';
+import { MSG } from '../../common/validation/rules.js';
 import { later } from '../../common/i18n/language.js';
 
 /**
@@ -26,6 +27,6 @@ export class AgencyPlanDto {
 export class AgencySubscriptionDto {
   @TrimToNull()
   @ValidateIf((dto: AgencySubscriptionDto) => dto.subscriptionEnd !== null)
-  @Matches(DATE_ONLY_PATTERN, { message: MSG.date })
+  @CalendarDate()
   subscriptionEnd: string | null;
 }

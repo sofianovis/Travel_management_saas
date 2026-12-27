@@ -20,7 +20,7 @@ export function StaffPanel() {
   const t = useTranslations("settings.staff");
   const common = useTranslations("common");
   const me = useSessionUser();
-  const { data: staff, isPending } = useStaff();
+  const { data: staff, isPending, isError } = useStaff();
   useBranches(); // loaded by the time a dialog offers them
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const close = () => setDialog(null);
@@ -87,7 +87,7 @@ export function StaffPanel() {
           </Button>
         }
       >
-        <StaffTable users={active} loading={isPending} actions={activeActions} />
+        <StaffTable users={active} loading={isPending} failed={isError && !staff} actions={activeActions} />
       </Section>
 
       {former.length > 0 && (
@@ -104,7 +104,17 @@ export function StaffPanel() {
   );
 }
 
-function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; loading?: boolean; actions: (user: StaffUser) => ReactNode }) {
+function StaffTable({
+  users,
+  loading = false,
+  failed = false,
+  actions,
+}: {
+  users: StaffUser[];
+  loading?: boolean;
+  failed?: boolean;
+  actions: (user: StaffUser) => ReactNode;
+}) {
   const t = useTranslations("settings.staff");
   const labels = useTranslations("labels");
   const me = useSessionUser();
@@ -117,7 +127,7 @@ function StaffTable({ users, loading = false, actions }: { users: StaffUser[]; l
         <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
       <CardTableBody>
-        {loading && <CardTableStatus loading columns={4} rows={1} empty={null} />}
+        {(loading || failed) && <CardTableStatus loading={loading} failed={failed} columns={4} rows={1} empty={null} />}
         {users.map((user) => (
           <CardRow key={user.id}>
             <CardCell layout="title" className="ps-6">

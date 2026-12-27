@@ -5,13 +5,15 @@ import { usePathname, useRouter } from "next/navigation";
 import { Loader2, RefreshCw, WifiOff } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { api, type SessionUser } from "@/lib/api";
+import { backButton } from "@/lib/back-button";
 import { followAccountLanguage } from "@/lib/i18n/choice";
 import { getServerSessionSnapshot, getSessionSnapshot, loginUrl, restoreSession, subscribeSession, updateSessionUser } from "@/lib/session";
-import { SessionContext } from "./SessionContext";
 import { MAIN_ID } from "@/components/ui/use-return-focus";
+import { SessionContext } from "./SessionContext";
 import { MenuDrawer } from "./MenuDrawer";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
+import { ReadingBanner } from "./ReadingBanner";
 
 /** Pages only platform admins may open. */
 const PLATFORM_PATHS = ["/system-admin"];
@@ -48,12 +50,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   // 1: restore the session once per page load.
   useEffect(() => {
     void restoreSession();
+    // Takes away what a window left in the browser's history before the page was loaded again.
+    backButton();
   }, []);
 
   // 1 and 3: redirect once the session is known.
   useEffect(() => {
-    if (session.status === "signedOut") router.replace(loginUrl(window.location.pathname + window.location.search));
-    else if (forbidden) router.replace("/");
+    if (session.status === "signedOut") {
+      const login = loginUrl(window.location.pathname + window.location.search);
+      // Whatever window was open lets go of the Back button first.
+      backButton().leave(() => router.replace(login));
+    } else if (forbidden) router.replace("/");
   }, [session.status, forbidden, router]);
 
   // 2: refresh the user once per visit (not on every page change), and back on the tab.
@@ -88,10 +95,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (userId) void followAccountLanguage();
   }, [userId]);
 
-  // The drawer belongs to the page it was opened on, so navigating closes it.
-  const [drawerPath, setDrawerPath] = useState<string | null>(null);
-  const drawerOpen = drawerPath === pathname;
-  const closeDrawer = () => setDrawerPath(null);
+  // Going to another page closes the drawer, for good: Back must not open it again.
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerPath, setDrawerPath] = useState(pathname);
+  if (drawerPath !== pathname) {
+    setDrawerPath(pathname);
+    setDrawerOpen(false);
+  }
 
   if (session.status === "unavailable") {
     return (
@@ -124,6 +134,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* First stop for the keyboard: past the menu, straight to the page. */}
         <a
           href={`#${MAIN_ID}`}
+          // Without the browser's own jump, which adds an entry to its history and looks like a press on Back.
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById(MAIN_ID)?.focus();
+          }}
           className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-primary focus:shadow-lg"
         >
           {t("skipToContent")}
@@ -133,11 +148,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <aside aria-label={t("sidebar")} className="sticky top-0 hidden h-screen shrink-0 md:block print:hidden">
           <Sidebar user={user} className="flex h-full" />
         </aside>
-        <MenuDrawer user={user} open={drawerOpen} onClose={closeDrawer} />
+        <MenuDrawer user={user} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
         <div className="min-w-0 flex-1 p-4 md:p-8 print:p-0">
-          <Navbar user={user} drawerOpen={drawerOpen} onMenuClick={() => setDrawerPath(pathname)} />
+          <Navbar user={user} drawerOpen={drawerOpen} onMenuClick={() => setDrawerOpen(true)} />
           <main id={MAIN_ID} tabIndex={-1} className="outline-none">
+            <ReadingBanner />
             {children}
           </main>
         </div>

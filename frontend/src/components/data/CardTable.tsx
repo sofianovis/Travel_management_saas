@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "cn";
 import { FilterSelect } from "./FilterSelect";
+import { ReadFailed } from "./ReadFailed";
 
 /*
  * A table that turns into cards where it has no room for its columns: each
@@ -87,14 +88,26 @@ export function CardCell({ label, layout = "field", className, children, ...prop
   );
 }
 
-/** The body of a table without rows: placeholders while loading, else the `empty` message. */
-export function CardTableStatus({ loading, empty, columns, rows = 5 }: { loading: boolean; empty: ReactNode; columns: number; rows?: number }) {
+/** The body of a table without rows: placeholders while loading, else the `empty` message; `failed`: it could not be read. */
+export function CardTableStatus({
+  loading,
+  failed = false,
+  empty,
+  columns,
+  rows = 5,
+}: {
+  loading: boolean;
+  failed?: boolean;
+  empty: ReactNode;
+  columns: number;
+  rows?: number;
+}) {
   const full = "@max-3xl/table:col-span-full @max-3xl/table:block";
   if (!loading) {
     return (
       <TableRow className={full}>
         <TableCell colSpan={columns} className={cn("py-12 text-center whitespace-normal text-muted-foreground", full)}>
-          {empty}
+          {failed ? <ReadFailed className="py-0" /> : empty}
         </TableCell>
       </TableRow>
     );

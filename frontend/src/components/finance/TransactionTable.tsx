@@ -26,12 +26,14 @@ export interface TransactionActions {
 export function TransactionTable({
   entries,
   loading,
+  failed,
   sort,
   onSort,
   ...actions
 }: {
   entries: LedgerEntry[];
   loading: boolean;
+  failed: boolean;
   sort: Pick<FinanceListParams, "sort" | "direction">;
   onSort: (sort: TransactionSort) => void;
 } & TransactionActions) {
@@ -53,7 +55,7 @@ export function TransactionTable({
       </CardTableHeader>
       <CardTableBody>
         {entries.length === 0 ? (
-          <CardTableStatus loading={loading} columns={COLUMNS} rows={5} empty={t("empty")} />
+          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={5} empty={t("empty")} />
         ) : (
           entries.map((entry) => <EntryRow key={entry.id} entry={entry} loading={loading} {...actions} />)
         )}

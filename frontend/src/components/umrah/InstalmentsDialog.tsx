@@ -6,7 +6,8 @@ import { useTranslations } from "use-intl";
 import { useCan } from "@/components/shell/SessionContext";
 import { Latest } from "@/components/form/Latest";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
@@ -33,7 +34,7 @@ export function InstalmentsDialog({ booking, departure, onClose }: InstalmentsDi
   const t = useTranslations("umrahTerms.plan");
   return (
     <Dialog open={booking !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent onInteractOutside={(event) => event.preventDefault()} className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
         {booking && (
           <Latest key={booking.id} title={t("dialogTitle", { reference: booking.reference })} read={() => readBooking(booking)}>
             {(latest) => <Dates booking={latest} departure={departure} onDone={onClose} />}
@@ -46,7 +47,6 @@ export function InstalmentsDialog({ booking, departure, onClose }: InstalmentsDi
 
 function Dates({ booking, departure, onDone }: { booking: UmrahBooking; departure: string | null; onDone: () => void }) {
   const t = useTranslations("umrahTerms.plan");
-  const common = useTranslations("common");
   const money = useMoney();
   const run = useApiAction();
   const mayExtend = useCan()("payment.extend");
@@ -54,6 +54,7 @@ function Dates({ booking, departure, onDone }: { booking: UmrahBooking; departur
   const [rows, setRows] = useState(() => toRows(open));
   const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
+  useTyped(JSON.stringify(rows) !== JSON.stringify(toRows(open)), busy);
   const rules = {
     left: booking.remaining,
     today: businessToday(),
@@ -109,9 +110,7 @@ function Dates({ booking, departure, onDone }: { booking: UmrahBooking; departur
       <p className="text-xs text-muted-foreground">{t("help")}</p>
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="button" onClick={() => void save()} disabled={busy}>
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {t("save")}

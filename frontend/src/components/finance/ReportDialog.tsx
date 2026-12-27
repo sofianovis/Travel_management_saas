@@ -5,13 +5,14 @@ import { useTranslations } from "use-intl";
 import { Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFinanceReport } from "@/lib/api/queries";
 import type { FinanceReport, TransactionType } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
+import { DateFilter } from "@/components/data/DateFilter";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { reportPeriods } from "./finance-utils";
 import { ReportPrint } from "./ReportPrint";
 
@@ -46,12 +47,8 @@ function Report() {
             {t(p.key)}
           </Button>
         ))}
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          {finance("filters.from")} <Input type="date" value={from} onChange={(e) => setPeriod({ from: e.target.value, to })} className="h-8 w-36" />
-        </label>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground">
-          {finance("filters.to")} <Input type="date" value={to} onChange={(e) => setPeriod({ from, to: e.target.value })} className="h-8 w-36" />
-        </label>
+        <DateFilter label={finance("filters.from")} value={from} onChange={(day) => setPeriod({ from: day, to })} />
+        <DateFilter label={finance("filters.to")} value={to} onChange={(day) => setPeriod({ from, to: day })} />
         <Button size="sm" variant="outline" className="ms-auto" disabled={!data || !valid || isFetching} onClick={() => setPrinting(true)}>
           <Printer aria-hidden /> {t("print")}
         </Button>
@@ -61,8 +58,8 @@ function Report() {
         <p role="alert" className="py-8 text-center text-sm text-destructive">
           {t("invalid")}
         </p>
-      ) : isError ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">{t("loadFailed")}</p>
+      ) : isError && !data ? (
+        <ReadFailed>{t("loadFailed")}</ReadFailed>
       ) : !data ? (
         <Skeleton className="h-48 w-full" />
       ) : (

@@ -7,6 +7,10 @@ import { Direction } from "radix-ui";
 import { cn } from "cn";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { westernDigits } from "@/lib/forms/typed";
+import { AmountInput, AmountRead } from "./AmountInput";
+import { DateInput, DateRead } from "./DateInput";
+import { RequiredMark } from "./RequiredMark";
 
 type InputProps = Omit<ComponentProps<typeof Input>, "name" | "value" | "defaultValue" | "onChange" | "onBlur" | "id">;
 
@@ -23,12 +27,22 @@ export type TextFieldProps<T extends FieldValues> = InputProps & {
   addon?: ReactNode;
   /** Keeps the label for screen readers only (rows of a list, whose meaning is clear on screen). */
   hideLabel?: boolean;
+  /**
+   * Money: typed as people write it, and repeated under the field in figures
+   * and in words ("figures": in figures only, where fields stand close together).
+   * "share": a number read the same way, but which may be a percentage.
+   */
+  amount?: "words" | "figures" | "share";
+  /** Marks the label. The form's schema does the checking. */
+  required?: boolean;
 };
 
 /**
  * One labelled text input bound to a react-hook-form field, with its
  * validation message underneath. The label, input and message are linked
  * for screen readers (htmlFor, aria-invalid, role="alert").
+ *
+ * `type="date"` repeats the date in words under the field.
  *
  * The icon sits where the page's lines start (right in Arabic, left in
  * French), also for inputs whose own text runs left to right (email, password).
@@ -42,46 +56,68 @@ export function TextField<T extends FieldValues>({
   normalize,
   addon,
   hideLabel = false,
+  amount,
+  required,
   className,
   ...inputProps
 }: TextFieldProps<T>) {
   const id = useId();
   const direction = Direction.useDirection();
+  const isDate = inputProps.type === "date";
+  // An Arabic keyboard also types numbers.
+  const isNumber = inputProps.type === "tel" || inputProps.inputMode === "numeric";
+  const read = (text: string) => {
+    const typed = isNumber ? westernDigits(text) : text;
+    return normalize ? normalize(typed) : typed;
+  };
 
   return (
     <Controller
       control={control}
       name={name}
-      render={({ field, fieldState }) => (
-        <Field data-invalid={fieldState.invalid} className={className}>
-          <FieldLabel htmlFor={id} className={hideLabel ? "sr-only" : undefined}>
-            {label}
-          </FieldLabel>
-          {/* With an addon, the row follows the input's direction, so an
+      render={({ field, fieldState }) => {
+        const value: string = field.value ?? "";
+        const input = {
+          ...inputProps,
+          id,
+          name: field.name,
+          ref: field.ref,
+          value,
+          onBlur: field.onBlur,
+          "aria-invalid": fieldState.invalid,
+          "aria-required": required,
+          className: cn(Icon && (direction === "rtl" ? "pr-10" : "pl-10")),
+        };
+        return (
+          <Field data-invalid={fieldState.invalid} className={className}>
+            <FieldLabel htmlFor={id} className={hideLabel ? "sr-only" : undefined}>
+              {label}
+              {required && <RequiredMark />}
+            </FieldLabel>
+            {/* With an addon, the row follows the input's direction, so an
               address reads "agency-name .elnouzalaa.com" left to right. */}
-          <div className="flex items-stretch gap-2" dir={addon ? inputProps.dir : undefined}>
-            <div className="relative flex-1">
-              {Icon && (
-                <Icon aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
-              )}
-              <Input
-                {...inputProps}
-                id={id}
-                name={field.name}
-                ref={field.ref}
-                value={field.value ?? ""}
-                onBlur={field.onBlur}
-                onChange={(event) => field.onChange(normalize ? normalize(event.target.value) : event.target.value)}
-                aria-invalid={fieldState.invalid}
-                className={cn(Icon && (direction === "rtl" ? "pr-10" : "pl-10"))}
-              />
+            <div className="flex items-stretch gap-2" dir={addon ? inputProps.dir : undefined}>
+              <div className="relative flex-1">
+                {Icon && (
+                  <Icon aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-[18px] -translate-y-1/2 text-muted-foreground" />
+                )}
+                {amount ? (
+                  <AmountInput {...input} onChange={field.onChange} />
+                ) : isDate ? (
+                  <DateInput {...input} onChange={field.onChange} />
+                ) : (
+                  <Input {...input} onChange={(event) => field.onChange(read(event.target.value))} />
+                )}
+              </div>
+              {addon}
             </div>
-            {addon}
-          </div>
-          {description && <FieldDescription>{description}</FieldDescription>}
-          <FieldError errors={[fieldState.error]} />
-        </Field>
-      )}
+            {!fieldState.invalid && amount && amount !== "share" && <AmountRead value={value} words={amount === "words"} />}
+            {!fieldState.invalid && isDate && <DateRead value={value} />}
+            {description && <FieldDescription>{description}</FieldDescription>}
+            <FieldError errors={[fieldState.error]} />
+          </Field>
+        );
+      }}
     />
   );
 }

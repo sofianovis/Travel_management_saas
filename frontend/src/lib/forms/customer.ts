@@ -2,7 +2,10 @@ import { z } from "zod";
 import type { Customer } from "@/lib/api/types";
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS, MENINGITIS_TYPES } from "@/lib/api/values";
 import { tr } from "../i18n/browser";
-import { optionalDate, optionalEmail, optionalPastDate, optionalPhone, optionalText, requiredPhone, requiredText } from "./fields";
+import { businessToday } from "../format";
+import { ageOn } from "../umrah/travellers";
+import { optionalDate, optionalEmail, optionalPastDate, optionalPhone, optionalText, requiredText } from "./fields";
+import { isUsableDay } from "./typed";
 
 /**
  * Tags the agency uses on customers, stored as they are and shown through
@@ -31,7 +34,7 @@ export type FollowUpValue = z.infer<typeof followUp>;
  * full `name` (Arabic) and `nameLatin`, built from the first and last names
  * on save (`toCustomerPayload`).
  */
-export const customerSchema = z.object({
+const fields = z.object({
   type: z.enum(CUSTOMER_TYPES),
   firstName: requiredText(() => tr("customers.form.firstNameRule"), { max: 100 }),
   lastName: requiredText(() => tr("customers.form.lastNameRule"), { max: 100 }),
@@ -39,7 +42,7 @@ export const customerSchema = z.object({
   lastNameLatin: optionalText(100),
   /** "" when it is not on file. */
   gender: z.enum(["", ...GENDERS]),
-  phone: requiredPhone,
+  phone: optionalPhone,
   whatsapp: optionalPhone,
   email: optionalEmail,
   address: optionalText(300),
@@ -75,7 +78,21 @@ export const customerSchema = z.object({
   followUps: z.array(followUp).max(200),
 });
 
-export type CustomerFormValues = z.input<typeof customerSchema>;
+export type CustomerFormValues = z.input<typeof fields>;
+
+/** A child has no phone of their own; everyone else is asked for one. `childAgeLimit` is the agency's (Settings). */
+export const needsPhone = (dateOfBirth: string, childAgeLimit: number) => {
+  const age = isUsableDay(dateOfBirth) ? ageOn(dateOfBirth, businessToday()) : null;
+  return age === null || age >= childAgeLimit;
+};
+
+export const customerSchema = (childAgeLimit: number) =>
+  fields.refine(({ phone, dateOfBirth }) => phone !== "" || !needsPhone(dateOfBirth, childAgeLimit), {
+    path: ["phone"],
+    error: () => tr("validation.phoneRequired"),
+    // Said together with what is wrong in the other fields, not after them.
+    when: () => true,
+  });
 
 export const emptyCustomer: CustomerFormValues = {
   type: "Regular",
@@ -83,7 +100,8 @@ export const emptyCustomer: CustomerFormValues = {
   lastName: "",
   firstNameLatin: "",
   lastNameLatin: "",
-  gender: "male",
+  // Never guessed: a woman filed as a man would get no mahram warning.
+  gender: "",
   phone: "",
   whatsapp: "",
   email: "",
@@ -184,7 +202,7 @@ export const TOGETHER = [
 ] as const;
 
 /** The request body: the API turns "" into null and builds nothing itself. */
-export function toCustomerPayload(values: z.input<typeof customerSchema>) {
+export function toCustomerPayload(values: CustomerFormValues) {
   return {
     ...values,
     name: `${values.firstName} ${values.lastName}`.trim(),

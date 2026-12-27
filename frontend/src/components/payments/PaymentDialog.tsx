@@ -12,9 +12,10 @@ import { TextField } from "@/components/form/TextField";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { useTyped } from "@/components/ui/window-guard";
 import { useApiAction, useBookingPayments } from "@/lib/api/queries";
 import type { BookingPayments, PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
@@ -179,6 +180,7 @@ function MoneyForm({
     ),
     defaultValues: { amount: proposed > 0 ? String(proposed) : "", method: target.method ?? "Cash", note: "", alreadyCounted: false },
   });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   const [method, ticked] = useWatch({ control, name: ["method", "alreadyCounted"] });
   const cash = method === "Cash";
@@ -201,11 +203,9 @@ function MoneyForm({
       <TextField
         control={control}
         name="amount"
+        required
         label={refund ? t("payments.refundAmount") : t("payments.receivedAmount")}
-        inputMode="decimal"
-        dir="ltr"
-        placeholder="0"
-        autoComplete="off"
+        amount="words"
         data-autofocus
         addon={
           <Button type="button" variant="outline" className="h-10" onClick={() => fill(max)}>
@@ -254,9 +254,7 @@ function MoneyForm({
           : t(cash && !alreadyCounted && till.state === "open" ? "payments.helpTill" : "payments.help")}
       </p>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t("common.cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" variant={refund ? "destructive" : "default"} disabled={formState.isSubmitting}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
           {refund ? t("payments.submitRefund") : t("payments.submit")}

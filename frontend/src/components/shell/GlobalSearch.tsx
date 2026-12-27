@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
-import { useRouter } from "next/navigation";
 import { CreditCard, Plane, Search, Ticket, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { cn } from "cn";
+import { useGoTo } from "@/lib/use-back-button";
 import { MIN_SEARCH_LENGTH, useGlobalSearch, type SearchKind, type SearchResult } from "./use-global-search";
 
 const KINDS: Record<SearchKind, { icon: LucideIcon; tone: string }> = {
@@ -23,7 +23,7 @@ const KINDS: Record<SearchKind, { icon: LucideIcon; tone: string }> = {
 export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean; onNavigate?: () => void }) {
   const t = useTranslations("shell.search");
   const id = useId();
-  const router = useRouter();
+  const goTo = useGoTo();
   const [query, setQuery] = useState("");
   const [term, setTerm] = useState(""); // the query, once typing pauses
   const [open, setOpen] = useState(false);
@@ -35,7 +35,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
     return () => clearTimeout(timer);
   }, [query]);
 
-  const { results, pending } = useGlobalSearch(term);
+  const { results, pending, failed } = useGlobalSearch(term);
   const shown = open && term.length >= MIN_SEARCH_LENGTH;
   const active = choice.term === term && choice.index < results.length ? choice.index : -1;
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -43,7 +43,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
   const go = (result: SearchResult) => {
     setOpen(false);
     setQuery("");
-    router.push(result.url);
+    goTo(result.url);
     onNavigate?.();
   };
 
@@ -62,7 +62,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
     e.preventDefault();
   };
 
-  const status = !shown ? "" : pending ? t("searching") : results.length === 0 ? t("none", { term }) : "";
+  const status = !shown ? "" : pending ? t("searching") : failed ? t("failed") : results.length === 0 ? t("none", { term }) : "";
 
   return (
     <div

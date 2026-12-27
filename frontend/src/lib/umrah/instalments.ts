@@ -1,4 +1,5 @@
 import { addDays, addMonths } from "../format.ts";
+import { isUsableDay } from "../forms/typed.ts";
 import type { Instalment } from "../api/types";
 
 /**
@@ -99,7 +100,7 @@ export function readRows(rows: readonly PaymentRow[], rules: PlanRules) {
   const typed = rows.slice(0, -1).map(({ amount }) => (/^\d+(\.\d{1,2})?$/.test(amount.trim()) ? centimes(Number(amount)) : 0));
   const rest = centimes(left) - typed.reduce((sum, amount) => sum + amount, 0);
   const problems = rows.map(({ dueOn }, i): RowProblem | null => {
-    if (!dueOn) return "date";
+    if (!isUsableDay(dueOn)) return "date";
     if (dueOn < today && !agreed.includes(dueOn)) return "past";
     if (rows.findIndex((row) => row.dueOn === dueOn) < i) return "sameDay";
     if (!mayExtend && isPastLastDay(dueOn, rules)) return "tooLate";

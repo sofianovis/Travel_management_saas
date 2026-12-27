@@ -7,8 +7,9 @@ import { useTranslations } from "use-intl";
 import { z } from "zod";
 import { Latest } from "@/components/form/Latest";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { UmrahPackageDetail } from "@/lib/api/types";
@@ -23,11 +24,7 @@ export function TermsFormDialog({ pkg, open, onClose }: { pkg: UmrahPackageDetai
   const t = useTranslations("umrahTerms.form");
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <DialogContent
-        // A click outside must not discard typed data.
-        onInteractOutside={(e) => e.preventDefault()}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
-      >
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         {open && (
           <Latest title={t("title")} read={() => api.get<UmrahPackageDetail>(`/umrah/${pkg.id}`)}>
             {(latest) => <TermsForm pkg={latest} onDone={onClose} />}
@@ -43,6 +40,7 @@ function TermsForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => voi
   const common = useTranslations("common");
   const run = useApiAction();
   const form = useForm<WithTerms>({ resolver: zodResolver(schema), defaultValues: { umrahTerms: toTermsValues(pkg.terms) }, mode: "onTouched" });
+  useTyped(form.formState.isDirty, form.formState.isSubmitting);
   const { isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async ({ umrahTerms }) => {
@@ -73,9 +71,7 @@ function TermsForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => voi
       </div>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" disabled={isSubmitting}>
           {isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {common("saveChanges")}

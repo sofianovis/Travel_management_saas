@@ -2,18 +2,19 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowRight, FileSpreadsheet, FileUp, ScanLine } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ImportSource } from "@/lib/api/types";
-import { oneOf } from "@/lib/list-params";
+import { oneOf, replaceQuery } from "@/lib/list-params";
+import { LeaveGuard } from "@/components/form/LeaveGuard";
 import { CustomerFormDialog, type CustomerFormTarget } from "../CustomerFormDialog";
 import { CustomerProfileDialog } from "../CustomerProfileDialog";
 import { ExcelImport } from "./ExcelImport";
-import { LeaveGuard } from "./LeaveGuard";
+import { LoseLinesDialog } from "./LoseLinesDialog";
 import { PassportImport } from "./PassportImport";
 import { useExcelList } from "./use-excel-list";
 import { usePassportBatch } from "./use-passport-batch";
@@ -45,8 +46,6 @@ export function ImportView() {
 
 function Imports() {
   const t = useTranslations("imports");
-  const router = useRouter();
-  const pathname = usePathname();
   const source = oneOf(useSearchParams().get("from"), SOURCES, "passports");
   // Both live here, so going from one tab to the other loses nothing.
   const passports = usePassportBatch();
@@ -56,7 +55,7 @@ function Imports() {
 
   return (
     <>
-      <Tabs value={source} onValueChange={(next) => router.replace(`${pathname}?from=${next}`, { scroll: false })}>
+      <Tabs value={source} onValueChange={(next) => replaceQuery({ from: next })}>
         <TabsList className="mb-4 max-w-full group-data-horizontal/tabs:h-11">
           <TabsTrigger value="passports" className="px-4">
             <ScanLine aria-hidden /> {t("tabs.passports")}
@@ -73,7 +72,7 @@ function Imports() {
         </TabsContent>
       </Tabs>
 
-      <LeaveGuard active={passports.unsaved || excel.unsaved} />
+      <LeaveGuard active={passports.unsaved || excel.unsaved} Question={LoseLinesDialog} />
       <CustomerProfileDialog
         customerId={viewing}
         onClose={() => setViewing(null)}

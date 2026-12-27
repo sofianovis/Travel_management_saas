@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Cell, type CellSaved } from "@/components/form/Cell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableHead } from "@/components/ui/table";
 import type { FollowUpStep, Pilgrim, StepState, UmrahPackageDetail } from "@/lib/api/types";
@@ -11,12 +12,12 @@ import { businessToday } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
 import { stepOf, visaEndsTooSoon } from "@/lib/umrah/steps";
 import { cn } from "cn";
-import { Cell, Choice } from "../PilgrimFields";
+import { Choice } from "../PilgrimFields";
 import { STEP_STATE_STYLE } from "../umrah-utils";
 import type { StepChange } from "./use-change-step";
 
-/** Changes one step of one pilgrim. Resolves to false when refused. */
-export type SaveStep = (pilgrim: Pilgrim, step: FollowUpStep, change: StepChange) => Promise<boolean>;
+/** Changes one step of one pilgrim. */
+export type SaveStep = (pilgrim: Pilgrim, step: FollowUpStep, change: StepChange) => Promise<CellSaved>;
 
 /** The pilgrims ticked, to change their step together. */
 export interface Ticks {
@@ -205,6 +206,7 @@ export function AllSteps({ pkg, followed, save, ...list }: ListProps & { followe
 /** One step, to type its numbers and dates down the whole group. */
 export function OneStep({ pkg, step, save, ...list }: ListProps & { step: FollowUpStep }) {
   const t = useTranslations("umrah.followUp");
+  const fields = useTranslations("common.fields");
   const today = businessToday();
   const numberLabel = t(`numbers.${step}`);
   const dateLabel = t("date");
@@ -229,14 +231,14 @@ export function OneStep({ pkg, step, save, ...list }: ListProps & { step: Follow
             </CardCell>
             <CardCell label={dateLabel}>
               <Cell
-                type="date"
+                kind="date"
                 max={today}
                 label={t("fieldOf", { field: dateLabel, name: p.name })}
                 value={date}
                 // A step to do has no date yet; the day it moves is written by itself.
                 disabled={state === "todo"}
-                check={(value) => (value > today ? t("future") : undefined)}
-                onSave={(value) => (value ? save(p, step, { date: value }) : Promise.resolve(false))}
+                check={(value) => (value === "" ? fields("dateNeeded") : value > today ? t("future") : undefined)}
+                onSave={(value) => save(p, step, { date: value })}
                 className="w-36"
               />
               {step === "visa" && <VisaWarning pilgrim={p} pkg={pkg} />}

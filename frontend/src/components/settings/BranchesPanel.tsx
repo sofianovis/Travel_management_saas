@@ -47,7 +47,7 @@ export function BranchesPanel() {
           <TableHead className="text-center">{t("actions")}</TableHead>
         </CardTableHeader>
         <CardTableBody>
-          {isPending && <CardTableStatus loading columns={5} rows={1} empty={null} />}
+          {!branches && <CardTableStatus loading={isPending} failed columns={5} rows={1} empty={null} />}
           {branches?.map((branch) => (
             <CardRow key={branch.id} className={cn(branch.closedAt && "text-muted-foreground")}>
               <CardCell layout="title" className="ps-6 font-bold">

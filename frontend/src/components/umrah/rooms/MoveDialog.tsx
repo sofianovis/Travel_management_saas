@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { Pilgrim } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
 import { isolated } from "@/lib/format";
@@ -31,7 +31,7 @@ export function MoveDialog({ open, ...props }: MoveProps & { open: boolean }) {
   );
 }
 
-function Move({ movers, rooms, rule, actions, onMoved, onClose }: MoveProps) {
+function Move({ movers, rooms, rule, actions, onMoved }: Omit<MoveProps, "onClose">) {
   const t = useTranslations("umrah.rooms");
   const labels = useTranslations("labels");
   const common = useTranslations("common");
@@ -115,9 +115,7 @@ function Move({ movers, rooms, rule, actions, onMoved, onClose }: MoveProps) {
             {t("takeOut")}
           </Button>
         )}
-        <Button variant="outline" onClick={onClose}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
       </DialogFooter>
     </>
   );

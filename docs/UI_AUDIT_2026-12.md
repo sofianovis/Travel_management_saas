@@ -181,7 +181,7 @@ as in phase 2.
   branch when the booking is there. An expense starts without a category.
 - A banned customer is announced before the sale.
 
-**Step C: what is typed is never lost.** No decision needed.
+**Step C: what is typed is never lost.** No decision needed. *Built on 2026-12-27: [FORMS.md](FORMS.md).*
 - A question before closing a form that holds text, whichever way it is closed. Back closes
   the window, not the page.
 - Money windows no longer close when you press beside them.

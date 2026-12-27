@@ -35,7 +35,7 @@ import {
 } from '../../bookings/dto/booking.dto.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
 import { RIB_PATTERN } from './fields.js';
-import { DATE_ONLY_PATTERN, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
+import { DATE_ONLY_PATTERN, FIRST_DAY, LAST_DAY, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN, RESERVED_SUBDOMAINS, SUBDOMAIN_PATTERN } from './rules.js';
 
 /**
  * The frontend keeps its own copy of the coded values the API accepts
@@ -122,13 +122,16 @@ describe('frontend value lists match the API', () => {
  * frontend/src/lib/forms/rules.ts must keep them equal to the API's.
  */
 const RULES_FILE = join(process.cwd(), '..', 'frontend', 'src', 'lib', 'forms', 'rules.ts');
+const TYPED_FILE = join(process.cwd(), '..', 'frontend', 'src', 'lib', 'forms', 'typed.ts');
 
 describe('frontend form rules match the API', () => {
   let rules: Record<string, unknown>;
+  let typed: Record<string, unknown>;
 
   beforeAll(async () => {
     expect(existsSync(RULES_FILE), `missing ${RULES_FILE}`).toBe(true);
     rules = await import(pathToFileURL(RULES_FILE).href);
+    typed = await import(pathToFileURL(TYPED_FILE).href);
   });
 
   it('password lengths', () => {
@@ -145,6 +148,7 @@ describe('frontend form rules match the API', () => {
     expect(String(rules.RIB_PATTERN)).toBe(String(RIB_PATTERN));
     expect(String(rules.PHONE_PATTERN)).toBe(String(PHONE_PATTERN));
     expect(String(rules.DATE_ONLY_PATTERN)).toBe(String(DATE_ONLY_PATTERN));
+    expect([typed.FIRST_DAY, typed.LAST_DAY]).toEqual([FIRST_DAY, LAST_DAY]);
   });
 
   it('email length (the @MaxLength on every email field)', () => {

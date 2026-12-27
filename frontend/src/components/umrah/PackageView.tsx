@@ -23,6 +23,7 @@ import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
 import { askedNow } from "@/lib/payments/due";
 import { cn } from "cn";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { FollowUp } from "./follow-up/FollowUp";
 import { Manifest, type FilesFilter } from "./Manifest";
 import { OfferFormDialog } from "./OfferFormDialog";
@@ -54,9 +55,9 @@ export function PackageView({ id }: { id: string }) {
       {pkg ? (
         <PackageContent pkg={pkg} />
       ) : error ? (
-        <p role="alert" className="rounded-2xl border bg-card py-16 text-center text-muted-foreground">
+        <ReadFailed error={error} className="rounded-2xl border bg-card py-16">
           {errorMessage(error, t("loadFailed"))}
-        </p>
+        </ReadFailed>
       ) : (
         <div className="space-y-6">
           <Skeleton className="h-40 w-full" />

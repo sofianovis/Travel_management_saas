@@ -8,6 +8,7 @@ import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from "@/component
 import { BLOOD_TYPES, MENINGITIS_TYPES } from "@/lib/api/values";
 import type { CustomerFormValues } from "@/lib/forms/customer";
 import { businessToday, isolated } from "@/lib/format";
+import { isUsableDay } from "@/lib/forms/typed";
 import { useOptions } from "@/lib/i18n/use-options";
 import { vaccineEnd } from "@/lib/umrah/papers";
 
@@ -72,7 +73,7 @@ export function PilgrimPanel({ control }: { control: Control<CustomerFormValues>
             label={t("meningitisDate")}
             type="date"
             max={businessToday()}
-            description={/^\d{4}-/.test(vaccineDate) ? t("vaccineEnd", { date: isolated(vaccineEnd(vaccineDate, vaccineType)) }) : undefined}
+            description={isUsableDay(vaccineDate) ? t("vaccineEnd", { date: isolated(vaccineEnd(vaccineDate, vaccineType)) }) : undefined}
           />
           <SelectField
             control={control}

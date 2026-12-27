@@ -12,6 +12,7 @@ import { useHotels } from "@/lib/api/queries";
 import type { StayCity } from "@/lib/api/types";
 import { STAY_CITIES, STAY_MEALS } from "@/lib/api/values";
 import { MAX_STAYS, emptyStay, stayDates, type PackageFormValues, type StayFormValues } from "@/lib/forms/umrah";
+import { usableDay } from "@/lib/forms/typed";
 import { isolated } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
 import { chainedArrivals, hasHaram, hotelNights, stayEnd, tripDays } from "@/lib/umrah/offer";
@@ -35,7 +36,8 @@ export function StaysFields({ control, setValue, trigger, landing }: FormProps &
   const t = useTranslations("umrah.form");
   // The stays have an `id` of their own, so the list uses another name for its keys.
   const { fields, append, remove, move } = useFieldArray({ control, name: "stays", keyName: "key" });
-  const [stays, departure, returnDate] = useWatch({ control, name: ["stays", "departure", "returnDate"] });
+  const [stays, typedDeparture, typedReturn] = useWatch({ control, name: ["stays", "departure", "returnDate"] });
+  const [departure, returnDate] = [usableDay(typedDeparture), usableDay(typedReturn)];
   const { isSubmitted } = useFormState({ control });
 
   // One date corrected can settle the stays around it: after a refusal they are all checked again.
@@ -144,7 +146,7 @@ function StayRow({
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
         <SelectField control={control} name={`stays.${index}.city`} label={t("city")} options={options("stayCity", STAY_CITIES)} />
-        {stay.city === "other" && <TextField control={control} name={`stays.${index}.otherCity`} label={t("otherCity")} />}
+        {stay.city === "other" && <TextField control={control} name={`stays.${index}.otherCity`} required label={t("otherCity")} />}
         <TextField
           control={control}
           name={`stays.${index}.hotel`}

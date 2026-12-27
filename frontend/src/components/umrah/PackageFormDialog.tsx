@@ -10,12 +10,14 @@ import { SelectField } from "@/components/form/SelectField";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAirlines, useAirports, useApiAction, useUmrahFlights } from "@/lib/api/queries";
 import type { ProgrammeFlight, UmrahFlight, UmrahPackage, UmrahPackageDetail } from "@/lib/api/types";
 import { PACKAGE_STATUSES, ROOM_TYPES } from "@/lib/api/values";
+import { usableDay } from "@/lib/forms/typed";
 import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload, TOGETHER, tripFields, type PackageMoneyField } from "@/lib/forms/umrah";
 import type { FlightFormValues } from "@/lib/forms/umrah-flight";
 import { businessToday } from "@/lib/format";
@@ -46,11 +48,7 @@ export function PackageFormDialog({
   const t = useTranslations("umrah.form");
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        // A click outside must not discard typed data.
-        onInteractOutside={(e) => e.preventDefault()}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
-      >
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         {target?.kind === "edit" && (
           <Latest
             key={target.pkg.id}
@@ -108,7 +106,8 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
     defaultValues: editing ? toPackageFormValues(editing) : emptyPackage,
     mode: "onTouched",
   });
-  const [departure, season, flightId] = useWatch({ control, name: ["departure", "season", "flightId"] });
+  useTyped(formState.isDirty, formState.isSubmitting);
+  const [departure, season, flightId, status] = useWatch({ control, name: ["departure", "season", "flightId", "status"] });
   const flight = flights.find(({ id }) => id === flightId) ?? null;
   // While a year is being typed ("0002-…") the date has no season: today's is shown.
   const proposed = [proposedSeason(departure), proposedSeason(null)].find(isSeason) ?? 0;
@@ -167,9 +166,7 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
   const select = (name: "airline" | "departurePort" | "arrivalPort", label: string, items: Parameters<typeof nameOptions>[0]) => (
     <SelectField control={control} name={name} label={label} options={nameOptions(items, editing?.[name] ?? "")} emptyLabel={t("unset")} />
   );
-  const amount = (name: PackageMoneyField, label: string) => (
-    <TextField key={name} control={control} name={name} label={label} inputMode="decimal" dir="ltr" placeholder="0" autoComplete="off" />
-  );
+  const amount = (name: PackageMoneyField, label: string) => <TextField key={name} control={control} name={name} label={label} amount="figures" />;
   const byRoom = (fields: typeof ROOM_PRICE | typeof HOTEL_COST) => (
     <div className="grid grid-cols-2 gap-4 md:grid-cols-5">{ROOM_TYPES.map((room) => amount(fields[room], labels(`roomType.${room}`)))}</div>
   );
@@ -187,7 +184,7 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
             <FieldSet>
               <FieldLegend>{t("basics")}</FieldLegend>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
-                <TextField control={control} name="name" label={t("name")} placeholder={t("nameHint")} className="md:col-span-2" />
+                <TextField control={control} name="name" required label={t("name")} placeholder={t("nameHint")} className="md:col-span-2" />
                 <SelectField control={control} name="status" label={t("status")} options={options("packageStatus", PACKAGE_STATUSES)} />
                 <SelectField
                   control={control}
@@ -196,7 +193,7 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
                   options={seasons.sort().map((value) => ({ value, label: value }))}
                   emptyLabel={t("seasonProposed", { season: String(proposed) })}
                 />
-                <TextField control={control} name="capacity" label={t("capacity")} inputMode="numeric" dir="ltr" autoComplete="off" />
+                <TextField control={control} name="capacity" required label={t("capacity")} inputMode="numeric" dir="ltr" autoComplete="off" />
               </div>
             </FieldSet>
 
@@ -227,9 +224,9 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
                     </Button>
                   </div>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                    <TextField control={control} name="departure" label={t("departure")} type="date" />
+                    <TextField control={control} name="departure" required={status === "open"} label={t("departure")} type="date" />
                     <TextField control={control} name="departureTime" label={t("departureTime")} type="time" />
-                    <TextField control={control} name="returnDate" label={t("return")} type="date" min={departure || undefined} />
+                    <TextField control={control} name="returnDate" label={t("return")} type="date" min={usableDay(departure) || undefined} />
                     <TextField control={control} name="returnTime" label={t("returnTime")} type="time" />
                     {select(
                       "airline",
@@ -285,9 +282,7 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
         </div>
 
         <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-          <Button type="button" variant="outline" onClick={onDone}>
-            {common("cancel")}
-          </Button>
+          <DialogCancel />
           <Button type="submit" disabled={formState.isSubmitting}>
             {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
             {editing ? common("saveChanges") : t("submit")}

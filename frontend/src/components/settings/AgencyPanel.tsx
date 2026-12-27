@@ -1,10 +1,12 @@
 "use client";
 
 import { Section } from "@/components/data/Section";
+import { LeaveGuard } from "@/components/form/LeaveGuard";
 import { useTranslations } from "use-intl";
 import { Controller, FormProvider, useForm, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Save } from "lucide-react";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { SelectField } from "@/components/form/SelectField";
 import { TextAreaField } from "@/components/form/TextAreaField";
 import { TextField } from "@/components/form/TextField";
@@ -33,7 +35,8 @@ import { LogoField } from "./LogoField";
 
 /** The agency's details, printed on receipts and contracts. */
 export function AgencyPanel() {
-  const { data } = useAgencySettings();
+  const { data, isError } = useAgencySettings();
+  if (!data && isError) return <ReadFailed />;
   if (!data) return <Skeleton className="h-96 w-full rounded-2xl" />;
   return <AgencyForm settings={data} />;
 }
@@ -69,10 +72,11 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5">
+      <LeaveGuard active={isDirty} />
       <Section title={t("basics")} description={t("basicsHelp")}>
         <div className="grid grid-cols-1 items-start gap-5 p-5 lg:grid-cols-3">
           <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 lg:col-span-2">
-            <TextField control={control} name="agencyName" label={t("name")} maxLength={120} />
+            <TextField control={control} name="agencyName" required label={t("name")} maxLength={120} />
             <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" maxLength={20} />
             <TextField control={control} name="email" label={t("email")} type="email" dir="ltr" maxLength={254} />
             <TextField control={control} name="address" label={t("address")} maxLength={300} />
@@ -111,7 +115,7 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
         <div className={GRID}>
           <TextField control={control} name="bankName" label={t("bankName")} placeholder={t("bankHint")} maxLength={120} />
           <TextField control={control} name="rib" label={t("rib")} dir="ltr" inputMode="numeric" maxLength={30} description={t("ribHelp")} />
-          <TextField control={control} name="monthlyTarget" label={t("target")} dir="ltr" inputMode="decimal" description={t("targetHelp")} />
+          <TextField control={control} name="monthlyTarget" required label={t("target")} amount="words" description={t("targetHelp")} />
         </div>
       </Section>
 
@@ -157,7 +161,15 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
             options={options("mahramRule", MAHRAM_RULES)}
             description={t("mahramRuleHelp")}
           />
-          <TextField control={control} name="childAgeLimit" label={t("childAge")} dir="ltr" inputMode="numeric" description={t("childAgeHelp")} />
+          <TextField
+            control={control}
+            name="childAgeLimit"
+            required
+            label={t("childAge")}
+            dir="ltr"
+            inputMode="numeric"
+            description={t("childAgeHelp")}
+          />
         </div>
         <DocumentsField control={control} />
         <StepsField control={control} />

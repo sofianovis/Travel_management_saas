@@ -7,7 +7,8 @@ import { useOptions } from "@/lib/i18n/use-options";
 import { useRoomName } from "@/lib/i18n/use-room-name";
 import { freeBeds, needsCheck, type RoomCheck } from "@/lib/umrah/rooms";
 import { cn } from "cn";
-import { Cell, Choice } from "../PilgrimFields";
+import { Cell } from "@/components/form/Cell";
+import { Choice } from "../PilgrimFields";
 import { PersonRow, type Handling } from "./PersonRow";
 import { RoomWarnings } from "./RoomWarnings";
 import { useDrop } from "./use-drag";
@@ -79,14 +80,16 @@ export function RoomCard({
           onChange={(value) => void actions.change(room.id, { roomType: value as RoomType })}
           className="flex-1 bg-card text-xs"
         />
-        <Cell
-          label={t("numberOf", { room: name })}
-          placeholder={t("number")}
-          value={room.number}
-          maxLength={20}
-          onSave={(number) => actions.change(room.id, { number })}
-          className="flex-1"
-        />
+        <div className="flex-1">
+          <Cell
+            label={t("numberOf", { room: name })}
+            placeholder={t("number")}
+            value={room.number}
+            maxLength={20}
+            onSave={(number) => actions.change(room.id, { number })}
+            className="w-full"
+          />
+        </div>
       </div>
       {people.length > 0 ? (
         <ul className="divide-y">

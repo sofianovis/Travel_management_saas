@@ -6,12 +6,14 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "use-intl";
 import { KeyRound, Loader2, RefreshCw, ShieldCheck, ShieldOff } from "lucide-react";
 import { QrStep, RecoveryCodes } from "@/components/auth/TwoFactorParts";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { Section } from "@/components/data/Section";
 import { TextField } from "@/components/form/TextField";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction, useInvalidate, useTwoFactorStatus } from "@/lib/api/queries";
 import type { TwoFactorSetup } from "@/lib/api/types";
@@ -32,7 +34,8 @@ type OpenDialog = "enable" | "disable" | "renew";
  */
 export function TwoFactorSection() {
   const t = useTranslations("settings.account");
-  const { data: status } = useTwoFactorStatus();
+  const reading = useTranslations("common.reading");
+  const { data: status, error } = useTwoFactorStatus();
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const close = () => setDialog(null);
 
@@ -41,7 +44,7 @@ export function TwoFactorSection() {
     // Support acting as this user must not change how they sign in (the API refuses too).
     body = <p className="text-sm text-muted-foreground">{t("support")}</p>;
   } else if (!status) {
-    body = <Skeleton className="h-16 w-full" />;
+    body = error ? <ReadFailed error={error}>{reading("noData")}</ReadFailed> : <Skeleton className="h-16 w-full" />;
   } else {
     const fewLeft = status.recoveryCodesLeft <= 2;
     body = (
@@ -107,6 +110,8 @@ function Enable({ onDone }: { onDone: () => void }) {
   const user = useSessionUser();
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
   const [codes, setCodes] = useState<string[] | null>(null);
+  // The recovery codes are shown once: only the button under them closes the window.
+  useTyped(false, codes !== null);
 
   if (codes) {
     return (
@@ -126,19 +131,16 @@ function Enable({ onDone }: { onDone: () => void }) {
         {/* With the QR code, the steps are written next to it. */}
         <DialogDescription className={setup ? "sr-only" : undefined}>{setup ? t("twoFactorHelp") : t("enableHelp")}</DialogDescription>
       </DialogHeader>
-      {setup ? (
-        <FirstCode setup={setup} onEnabled={setCodes} onBack={onDone} />
-      ) : (
-        <PasswordCheck email={user.email} onSetup={setSetup} onBack={onDone} />
-      )}
+      {setup ? <FirstCode setup={setup} onEnabled={setCodes} /> : <PasswordCheck email={user.email} onSetup={setSetup} />}
     </>
   );
 }
 
-function PasswordCheck({ email, onSetup, onBack }: { email: string; onSetup: (setup: TwoFactorSetup) => void; onBack: () => void }) {
+function PasswordCheck({ email, onSetup }: { email: string; onSetup: (setup: TwoFactorSetup) => void }) {
   const t = useTranslations("settings.account");
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(passwordCheckSchema), defaultValues: { password: "" } });
+  useTyped(false, formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run(() => api.post<TwoFactorSetup>("/auth/two-factor/setup", values));
@@ -159,17 +161,18 @@ function PasswordCheck({ email, onSetup, onBack }: { email: string; onSetup: (se
         autoComplete="current-password"
         autoFocus
       />
-      <Footer busy={formState.isSubmitting} label={t("continue")} onBack={onBack} />
+      <Footer busy={formState.isSubmitting} label={t("continue")} />
     </form>
   );
 }
 
-function FirstCode({ setup, onEnabled, onBack }: { setup: TwoFactorSetup; onEnabled: (codes: string[]) => void; onBack: () => void }) {
+function FirstCode({ setup, onEnabled }: { setup: TwoFactorSetup; onEnabled: (codes: string[]) => void }) {
   const t = useTranslations("settings.account");
   const tf = useTranslations("auth.twoFactor");
   const run = useApiAction();
   const invalidate = useInvalidate();
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(codeSchema), defaultValues: { code: "" } });
+  useTyped(false, formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run(() => api.post<{ recoveryCodes: string[] }>("/auth/two-factor/enable", values), { success: t("enabled") });
@@ -182,7 +185,7 @@ function FirstCode({ setup, onEnabled, onBack }: { setup: TwoFactorSetup; onEnab
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <QrStep setup={setup} />
       <CodeField control={control} label={tf("firstCode")} numeric />
-      <Footer busy={formState.isSubmitting} label={t("turnOn")} onBack={onBack} />
+      <Footer busy={formState.isSubmitting} label={t("turnOn")} />
     </form>
   );
 }
@@ -193,6 +196,7 @@ function Disable({ onDone }: { onDone: () => void }) {
   const user = useSessionUser();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(disableTwoFactorSchema), defaultValues: { password: "", code: "" } });
+  useTyped(false, formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run(() => api.post("/auth/two-factor/disable", values), { success: t("disabled"), invalidate: INVALIDATE });
@@ -217,7 +221,7 @@ function Disable({ onDone }: { onDone: () => void }) {
         autoFocus
       />
       <CodeField control={control} label={t("codeFromApp")} />
-      <Footer busy={formState.isSubmitting} label={t("turnOff")} onBack={onDone} destructive />
+      <Footer busy={formState.isSubmitting} label={t("turnOff")} destructive />
     </form>
   );
 }
@@ -230,6 +234,8 @@ function Renew({ onDone }: { onDone: () => void }) {
   const run = useApiAction();
   const [codes, setCodes] = useState<string[] | null>(null);
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(codeSchema), defaultValues: { code: "" } });
+  // As above.
+  useTyped(false, formState.isSubmitting || codes !== null);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run(() => api.post<{ recoveryCodes: string[] }>("/auth/two-factor/recovery-codes", values), { invalidate: INVALIDATE });
@@ -254,7 +260,7 @@ function Renew({ onDone }: { onDone: () => void }) {
         <DialogDescription>{t("renewHelp")}</DialogDescription>
       </DialogHeader>
       <CodeField control={control} label={tf("code")} numeric />
-      <Footer busy={formState.isSubmitting} label={t("renew")} onBack={onDone} />
+      <Footer busy={formState.isSubmitting} label={t("renew")} />
     </form>
   );
 }
@@ -276,13 +282,12 @@ function CodeField<T extends { code: string }>({ control, label, numeric = false
   );
 }
 
-function Footer({ busy, label, onBack, destructive = false }: { busy: boolean; label: string; onBack: () => void; destructive?: boolean }) {
+function Footer({ busy, label, destructive = false }: { busy: boolean; label: string; destructive?: boolean }) {
   const common = useTranslations("common");
   return (
     <DialogFooter>
-      <Button type="button" variant="outline" onClick={onBack}>
-        {common("back")}
-      </Button>
+      {/* Waits while the request runs: its answer may hold the codes shown once. */}
+      <DialogCancel>{common("back")}</DialogCancel>
       <Button type="submit" variant={destructive ? "destructive" : "default"} disabled={busy}>
         {busy && <Loader2 className="animate-spin" aria-hidden />} {label}
       </Button>

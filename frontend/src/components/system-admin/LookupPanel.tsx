@@ -6,6 +6,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { QueryKey } from "@tanstack/react-query";
 import { Loader2, Plus, Trash2 } from "lucide-react";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { Section } from "@/components/data/Section";
 import { TextField } from "@/components/form/TextField";
 import {
@@ -74,10 +75,11 @@ export function LookupPanel({ title, addLabel, endpoint, queryKey, schema, detai
     <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
       <Section title={addLabel}>
         <form onSubmit={add} noValidate className="space-y-4 p-5">
-          <TextField control={control} name="name" label={t("name")} autoComplete="off" />
+          <TextField control={control} name="name" required label={t("name")} autoComplete="off" />
           <TextField
             control={control}
             name="detail"
+            required
             label={detail.label}
             description={detail.help}
             dir={detail.field === "code" ? "ltr" : undefined}
@@ -92,9 +94,7 @@ export function LookupPanel({ title, addLabel, endpoint, queryKey, schema, detai
       <div className="lg:col-span-2">
         <Section title={title}>
           {!entries ? (
-            <div className="p-5">
-              {isError ? <p className="text-center text-sm text-muted-foreground">{t("failed")}</p> : <Skeleton className="h-40 w-full" />}
-            </div>
+            <div className="p-5">{isError ? <ReadFailed>{t("failed")}</ReadFailed> : <Skeleton className="h-40 w-full" />}</div>
           ) : entries.length === 0 ? (
             <p className="p-10 text-center text-sm text-muted-foreground">{t("empty")}</p>
           ) : (

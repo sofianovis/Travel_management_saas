@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Armchair, Moon, PlaneTakeoff, Plus, Search, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
@@ -16,7 +16,7 @@ import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
-import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { editOf } from "@/lib/saving/edit";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
@@ -30,8 +30,6 @@ import { usePackageFieldNames } from "./use-package-field-names";
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. The season is also remembered. */
 function useListParams() {
   const url = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
   const { season, current, remember } = useSeason(url.get("season"));
 
   const params: PackageListParams = {
@@ -54,7 +52,7 @@ function useListParams() {
     if (p.sort !== "departure") qs.set("sort", p.sort);
     if (p.direction !== "desc") qs.set("dir", p.direction);
     if (p.page > 1) qs.set("page", String(p.page));
-    router.replace(`${pathname}?${qs}`, { scroll: false });
+    replaceQuery(qs);
   };
   const chooseSeason = (next: SeasonChoice) => {
     remember(next);
@@ -80,8 +78,8 @@ export function UmrahView() {
   const run = useApiAction();
   const names = usePackageFieldNames();
   const { params, setParams, currentSeason, chooseSeason } = useListParams();
-  const { data, isFetching, isPending } = useUmrahPage(params);
-  const { data: stats } = useUmrahStats(params.season);
+  const { data, isFetching, isPending, isError } = useUmrahPage(params);
+  const { data: stats, isError: statsFailed } = useUmrahStats(params.season);
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
@@ -128,10 +126,29 @@ export function UmrahView() {
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
-        <StatCard icon={<PlaneTakeoff aria-hidden />} label={t("stats.open")} value={stats?.open} tone="bg-green-50 text-green-700" />
-        <StatCard icon={<Armchair aria-hidden />} label={t("stats.freeSeats")} value={stats?.freeSeats} tone="bg-amber-50 text-amber-600" />
-        <StatCard icon={<Users aria-hidden />} label={t("stats.pilgrims")} value={stats?.pilgrims} tone="bg-blue-50 text-blue-600" />
         <StatCard
+          failed={statsFailed}
+          icon={<PlaneTakeoff aria-hidden />}
+          label={t("stats.open")}
+          value={stats?.open}
+          tone="bg-green-50 text-green-700"
+        />
+        <StatCard
+          failed={statsFailed}
+          icon={<Armchair aria-hidden />}
+          label={t("stats.freeSeats")}
+          value={stats?.freeSeats}
+          tone="bg-amber-50 text-amber-600"
+        />
+        <StatCard
+          failed={statsFailed}
+          icon={<Users aria-hidden />}
+          label={t("stats.pilgrims")}
+          value={stats?.pilgrims}
+          tone="bg-blue-50 text-blue-600"
+        />
+        <StatCard
+          failed={statsFailed}
           icon={<Wallet aria-hidden />}
           label={t("stats.outstanding")}
           value={stats && money(stats.outstanding)}
@@ -159,6 +176,7 @@ export function UmrahView() {
         <PackageTable
           packages={data?.items ?? []}
           loading={isPending || isFetching}
+          failed={isError}
           sort={params}
           onSort={sortBy}
           empty={

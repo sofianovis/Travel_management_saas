@@ -8,6 +8,7 @@ import { RadioOption } from "@/components/form/RadioOption";
 import { SelectField } from "@/components/form/SelectField";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
+import { useTyped } from "@/components/ui/window-guard";
 import type { PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { paymentSchema, type PaymentFormValues } from "@/lib/forms/payment";
@@ -43,15 +44,16 @@ export function useRefundChoice({ now, whole }: RefundLimits, lastMethod: Paymen
   const [chosen, setChosen] = useState<Choice | null>(null);
   const choice: Choice | null = whole > 0 ? chosen : "none";
   const max = choice === "later" ? whole : now;
-  const { control, handleSubmit, getValues, setValue, clearErrors } = useForm<PaymentFormValues>({
+  const { control, handleSubmit, getValues, setValue, clearErrors, formState } = useForm<PaymentFormValues>({
     resolver: zodResolver(paymentSchema(max, t(choice === "later" ? "choice.laterTooMuch" : "refundTooMuch", { amount: money(max) }))),
     defaultValues: { amount: "", method: lastMethod ?? "Cash", note: "", alreadyCounted: false },
   });
+  useTyped(formState.isDirty);
 
   const setChoice = (next: Choice) => {
     setChosen(next);
     // Everything is promised, unless told otherwise.
-    setValue("amount", next === "later" ? String(whole) : "");
+    setValue("amount", next === "later" ? String(whole) : "", { shouldDirty: true });
     clearErrors();
   };
 
@@ -102,12 +104,10 @@ export function RefundChoice({ refund: { now, whole, choice, setChoice, control 
           key={choice}
           control={control}
           name="amount"
+          required
           label={t(choice === "part" ? "choice.amount" : "choice.laterAmount")}
           description={choice === "later" ? t("choice.partHint") : undefined}
-          inputMode="decimal"
-          dir="ltr"
-          placeholder="0"
-          autoComplete="off"
+          amount="words"
         />
       )}
       {(choice === "all" || choice === "part") && (

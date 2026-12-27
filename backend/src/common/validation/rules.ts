@@ -29,5 +29,9 @@ export const MSG = {
 /** Calendar date as sent by `<input type="date">`. */
 export const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
+/** No date outside these: "0026-03-05" is a year half typed (frontend: lib/forms/typed.ts). */
+export const FIRST_DAY = '1900-01-01';
+export const LAST_DAY = '2100-12-31';
+
 /** Loose phone check: digits with optional +, spaces, dashes, dots, parentheses. */
 export const PHONE_PATTERN = /^\+?[0-9\s().-]{6,20}$/;

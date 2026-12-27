@@ -497,6 +497,7 @@ export default {
     add: "Ajouter un pèlerin",
     addHint: "Cherchez sa fiche, puis choisissez-la dans la liste.",
     payerFirst: "Choisissez d’abord le client payeur",
+    finishQuick: "La nouvelle fiche client n’est pas enregistrée : terminez-la ou annulez-la, puis enregistrez la réservation.",
     payment: "Paiement",
     total: "Prix de la réservation",
     paidNow: "Montant payé maintenant (facultatif)",

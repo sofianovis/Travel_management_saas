@@ -7,6 +7,7 @@ import { stayProblems, type StayDates } from "@/lib/umrah/offer";
 import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
 import { amountText, optionalDate, optionalPastDate, optionalPhone, optionalText, requiredText, wholeText, type FieldLabel } from "./fields";
+import { usableDay } from "./typed";
 
 /** The API's limits (backend: umrah.dto.ts). */
 const MAX_CAPACITY = 10_000;
@@ -50,7 +51,7 @@ export const emptyStay: StayFormValues = { id: "", city: "makkah", otherCity: ""
 
 /** The dates of a stay being typed. */
 export const stayDates = ({ arrival, nights }: Pick<StayFormValues, "arrival" | "nights">): StayDates => ({
-  arrival,
+  arrival: usableDay(arrival),
   nights: Number(nights) || null,
 });
 

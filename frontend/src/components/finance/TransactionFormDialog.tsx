@@ -12,15 +12,17 @@ import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { CashNotice } from "@/components/payments/CashNotice";
 import { DueLines } from "@/components/payments/DueLines";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { ReadFailed } from "@/components/data/ReadFailed";
+import { useTyped } from "@/components/ui/window-guard";
 import { isAgencyAdmin, useApiAction, useBranches, useDebts } from "@/lib/api/queries";
-import type { Debt, TransactionType } from "@/lib/api/types";
+import type { Branch, Debt, TransactionType } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
-import { categoriesOf, emptyTransaction, OTHER, transactionSchema, type TransactionFormValues } from "@/lib/forms/finance";
+import { askedOnly, categoriesOf, emptyTransaction, OTHER, transactionSchema, type TransactionFormValues } from "@/lib/forms/finance";
 import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -29,6 +31,7 @@ import { cn } from "cn";
 import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
 
 const NO_DEBTS: Debt[] = [];
+const NO_BRANCHES: Branch[] = [];
 
 /** Records money in or out. A customer with unpaid bookings pays one of them, or says the money is for something else. */
 export function TransactionFormDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -58,22 +61,33 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   const mayExpense = can("expense.record");
   const categories = (kind: TransactionType) => categoriesOf(kind).filter((category) => category !== "refunds" || can("money.refund"));
   const run = useApiAction();
-  const { data: branches = [] } = useBranches(isAgencyAdmin(user));
+  const { data: knownBranches, error: branchesError } = useBranches(isAgencyAdmin(user));
+  const branches = knownBranches ?? NO_BRANCHES;
+  const openBranches = branches.filter((b) => !b.closedAt);
 
   const form: UseFormReturn<TransactionFormValues> = useForm<TransactionFormValues>({
     // Rebuilt as the customer's unpaid bookings load (react-hook-form reads the latest).
-    resolver: (values, context, options) => zodResolver(transactionSchema(debts))(values, context, options),
+    resolver: (values, context, options) =>
+      zodResolver(
+        transactionSchema(
+          debts,
+          openBranches.map(({ id }) => id),
+        ),
+      )(askedOnly(values, debts), context, options),
     // An admin working on one branch records there; staff always record in their own.
     defaultValues: emptyTransaction(localStorage.getItem(SELECTED_BRANCH_KEY) || user?.branchId || ""),
   });
   const { control, handleSubmit, setValue, clearErrors, formState } = form;
+  useTyped(formState.isDirty, formState.isSubmitting);
   const [type, customerId, customerName, target, method, branchId] = useWatch({
     control,
     name: ["type", "customerId", "customerName", "target", "method", "branchId"],
   });
-  const openBranches = branches.filter((b) => !b.closedAt);
   // The admin may be looking at a closed branch's records: ask for an open one.
   const closedBranch = branches.find((b) => b.id === branchId && b.closedAt);
+
+  // Until the branches are known, an admin could file the entry in none.
+  const branchUnknown = isAgencyAdmin(user) && !knownBranches;
 
   const income = type === "income";
   // A customer's unpaid bookings, or one booking by the number on its receipt: any branch may receive its money.
@@ -93,22 +107,22 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   // Each of these changes which fields are asked for, so earlier messages no longer apply.
   const changeType = (next: TransactionType) => {
     clearErrors();
-    setValue("type", next);
-    setValue("category", next === "income" ? "other_income" : "");
-    setValue("target", "");
-    setValue("waiting", false);
+    setValue("type", next, { shouldDirty: true });
+    setValue("category", next === "income" ? "other_income" : "", { shouldDirty: true });
+    setValue("target", "", { shouldDirty: true });
+    setValue("waiting", false, { shouldDirty: true });
   };
   const linkCustomer = (id: string, name: string) => {
     clearErrors();
-    setValue("customerId", id);
-    setValue("customerName", name);
-    setValue("target", "");
+    setValue("customerId", id, { shouldDirty: true });
+    setValue("customerName", name, { shouldDirty: true });
+    setValue("target", "", { shouldDirty: true });
     setTyped("");
     setReference("");
   };
   const search = (number: string) => {
     clearErrors();
-    setValue("target", "");
+    setValue("target", "", { shouldDirty: true });
     setReference(number);
   };
   const number = typed.trim().toUpperCase();
@@ -173,7 +187,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
             name={customerName}
             linked={customerId !== ""}
             error={formState.errors.customerName}
-            onNameChange={(name) => setValue("customerName", name, { shouldValidate: formState.isSubmitted })}
+            onNameChange={(name) => setValue("customerName", name, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
             onPick={(customer) => linkCustomer(customer.id, customer.name)}
             onUnlink={() => linkCustomer("", customerName)}
             hint={t("customerHint")}
@@ -219,6 +233,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         <SelectField
           control={control}
           name="category"
+          required
           label={t("category")}
           placeholder={t("chooseCategory")}
           options={options("transactionCategory", categories(type))}
@@ -229,11 +244,9 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         <TextField
           control={control}
           name="amount"
+          required
           label={t("amount")}
-          inputMode="decimal"
-          dir="ltr"
-          placeholder="0"
-          autoComplete="off"
+          amount="words"
           addon={
             debt && (
               <Button
@@ -277,22 +290,25 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
 
       {!debt && (
         <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-          <TextField control={control} name="date" label={t("date")} type="date" max={businessToday()} />
+          <TextField control={control} name="date" required label={t("date")} type="date" max={businessToday()} />
           <TextField control={control} name="ref" label={t("ref")} maxLength={100} dir="ltr" autoComplete="off" />
         </div>
       )}
       <TextField
         control={control}
         name="notes"
+        required={!debt}
         label={debt ? t("debtNote") : t("notes")}
         placeholder={debt ? undefined : t("notesHint")}
         maxLength={1000}
         autoComplete="off"
       />
+      {!debt && branchesError && branches.length === 0 && <ReadFailed error={branchesError}>{t("branchesFailed")}</ReadFailed>}
       {!debt && (openBranches.length > 1 || closedBranch) && (
         <SelectField
           control={control}
           name="branchId"
+          required
           label={t("branch")}
           placeholder={t("chooseBranch")}
           options={openBranches.map((b) => ({ value: b.id, label: b.name }))}
@@ -306,10 +322,8 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
       )}
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
-        <Button type="submit" disabled={formState.isSubmitting || unknown}>
+        <DialogCancel>{common("back")}</DialogCancel>
+        <Button type="submit" disabled={formState.isSubmitting || unknown || (!debt && branchUnknown)}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
           {debt ? t("submitDebt") : t("submit")}
         </Button>

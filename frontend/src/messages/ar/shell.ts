@@ -31,6 +31,7 @@ export default {
     placeholder: "عميل، جواز سفر، حجز، PNR، معاملة...",
     searching: "جارٍ البحث...",
     none: "لا توجد نتائج مطابقة لـ «{term}»",
+    failed: "تعذر البحث في بعض الأقسام: الخادم لا يجيب. أعد المحاولة بعد قليل.",
     count: "عدد النتائج: {count}",
     results: "نتائج البحث",
     kinds: { customer: "عميل", pilgrim: "معتمر", umrah: "عمرة", booking: "حجز", entry: "معاملة" },

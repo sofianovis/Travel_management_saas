@@ -99,6 +99,7 @@ export default {
     firstNameLatin: "الاسم باللاتينية",
     lastNameLatin: "اللقب باللاتينية",
     phone: "رقم الهاتف",
+    phoneOfChild: "اختياري للأطفال",
     whatsapp: "واتساب / رقم بديل",
     email: "البريد الإلكتروني",
     address: "العنوان",

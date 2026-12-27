@@ -59,6 +59,28 @@ export default {
     unreachable: "Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.",
     loading: "Impossible de charger les données",
   },
+  unsaved: {
+    closeTitle: "Fermer sans enregistrer ?",
+    leaveTitle: "Quitter la page sans enregistrer ?",
+    body: "Ce que vous avez saisi n’est pas encore enregistré et sera perdu.",
+    stay: "Continuer la saisie",
+    close: "Fermer sans enregistrer",
+    leave: "Quitter sans enregistrer",
+  },
+  fields: {
+    required: "Champ obligatoire",
+    notSaved: "Non enregistré.",
+    dateNeeded: "Saisissez la date complète",
+    retry: "Entrée pour réessayer, Échap pour revenir à la valeur précédente.",
+  },
+  reading: {
+    failed: "Impossible de joindre le serveur.",
+    kept: "Vous voyez ce qui a été lu en dernier : c’est peut-être ancien, ou différent des filtres choisis.",
+    noList: "Impossible de lire cette liste.",
+    noData: "Impossible de lire les données sur le serveur.",
+    noNumber: "Non lu",
+    again: "Réessayer",
+  },
   saving: {
     unsureTitle: "Nous ne savons pas si c’est enregistré",
     unsure:

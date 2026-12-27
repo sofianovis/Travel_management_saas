@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { createTranslator, IntlProvider, useLocale, useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useReadingTrouble } from "@/lib/api/reading";
 import { DIRECTIONS, LANGUAGE_NAMES, LANGUAGES, LOCALES, TIME_ZONE, type Language } from "@/lib/i18n/config";
 import { loadMessages, type Messages } from "@/lib/i18n/messages";
 import { produceDocument, type PrintOutput } from "@/lib/print-document";
@@ -35,9 +37,13 @@ interface PrintSheetProps {
  */
 export function PrintSheet({ title, output = "pages", ready, onDone, children }: PrintSheetProps) {
   const t = useTranslations("common.print");
+  const reading = useTranslations("common.reading");
   const locale = useLocale();
   const [asking, setAsking] = useState(true);
   const [texts, setTexts] = useState<{ language: Language; messages: Messages } | null>(null);
+  const trouble = useReadingTrouble();
+  // Chosen, but what the document needs is not there yet: the window stays, and says so when it cannot be read.
+  const waiting = texts !== null && !ready;
 
   const choose = async (language: Language) => {
     setAsking(false);
@@ -51,13 +57,14 @@ export function PrintSheet({ title, output = "pages", ready, onDone, children }:
 
   return (
     <>
-      <Dialog open={asking} onOpenChange={(open) => !open && onDone()}>
+      <Dialog open={asking || waiting} onOpenChange={(open) => !open && onDone()}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t(output === "picture" ? "pictureTitle" : "title")}</DialogTitle>
             <DialogDescription>{t(output === "picture" ? "pictureLanguage" : "language")}</DialogDescription>
           </DialogHeader>
-          <div className="grid grid-cols-2 gap-3">
+          {waiting && (trouble ? <p>{reading("noData")}</p> : <Skeleton className="h-16 w-full" />)}
+          <div hidden={waiting} className={waiting ? undefined : "grid grid-cols-2 gap-3"}>
             {LANGUAGES.map((language) => {
               // The page's own language has the focus, so Enter is enough.
               const own = LOCALES[language] === locale;

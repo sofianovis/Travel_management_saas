@@ -68,6 +68,7 @@ function PasswordForm({ email }: { email: string }) {
       <TextField
         control={control}
         name="currentPassword"
+        required
         label={t("current")}
         type="password"
         dir="ltr"
@@ -77,6 +78,7 @@ function PasswordForm({ email }: { email: string }) {
       <TextField
         control={control}
         name="newPassword"
+        required
         label={t("new")}
         type="password"
         dir="ltr"
@@ -87,6 +89,7 @@ function PasswordForm({ email }: { email: string }) {
       <TextField
         control={control}
         name="confirmation"
+        required
         label={t("confirm")}
         type="password"
         dir="ltr"

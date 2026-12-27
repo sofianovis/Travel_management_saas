@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, Download, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -13,7 +13,7 @@ import { api, errorMessage } from "@/lib/api/client";
 import { useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
-import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { editOf } from "@/lib/saving/edit";
@@ -31,8 +31,6 @@ import { useBookingFieldNames } from "./use-booking-field-names";
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [BookingListParams, (next: Partial<BookingListParams>) => void] {
   const url = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
 
   const params: BookingListParams = {
     page: pageFrom(url.get("page")),
@@ -60,8 +58,7 @@ function useListParams(): [BookingListParams, (next: Partial<BookingListParams>)
     if (p.sort !== "createdAt") qs.set("sort", p.sort);
     if (p.direction !== "desc") qs.set("dir", p.direction);
     if (p.page > 1) qs.set("page", String(p.page));
-    const query = qs.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    replaceQuery(qs);
   };
 
   return [params, update];
@@ -89,7 +86,7 @@ export function BookingsView() {
   const names = useBookingFieldNames();
   const invalidate = useInvalidate();
   const [params, setParams] = useListParams();
-  const { data, isFetching, isPending } = useBookingPage(params);
+  const { data, isFetching, isPending, isError } = useBookingPage(params);
   const bookings = data?.items ?? [];
 
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
@@ -295,6 +292,7 @@ export function BookingsView() {
         <BookingTable
           bookings={bookings}
           loading={isPending || isFetching}
+          failed={isError}
           sort={params}
           onSort={sortBy}
           selected={ticked}

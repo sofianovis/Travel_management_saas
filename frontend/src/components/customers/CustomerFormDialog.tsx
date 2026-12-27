@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useForm, useWatch, type FieldErrors, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
@@ -11,12 +11,13 @@ import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { LoseTextDialog, useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
-import { queryKeys, useApiAction, useCustomer } from "@/lib/api/queries";
+import { queryKeys, useAgencySettings, useApiAction, useCustomer } from "@/lib/api/queries";
 import type { Customer, CustomerDetail } from "@/lib/api/types";
 import { CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
 import {
@@ -24,6 +25,7 @@ import {
   CUSTOMER_TAGS,
   customerSchema,
   emptyCustomer,
+  needsPhone,
   toCustomerFormValues,
   toCustomerPayload,
   TOGETHER,
@@ -34,6 +36,7 @@ import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { editOf } from "@/lib/saving/edit";
 import type { Save } from "@/lib/saving/save";
+import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/umrah/travellers";
 import { newId } from "@/lib/uuid";
 import { cn } from "cn";
 import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
@@ -67,10 +70,7 @@ export function CustomerFormDialog({
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Fixed height, so the dialog does not jump between tabs; a click outside must not discard typed data. */}
-      <DialogContent
-        onInteractOutside={(e) => e.preventDefault()}
-        className="flex h-[92dvh] max-h-[860px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
-      >
+      <DialogContent className="flex h-[92dvh] max-h-[860px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl">
         {/* Keyed so every opening starts from that customer's saved values. */}
         {target?.kind === "edit" && (
           <Latest
@@ -102,16 +102,20 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const stored = useStoredLabels();
   const editing = target.kind === "edit" ? target.customer : null;
   const [tab, setTab] = useState<Tab>(target.kind === "edit" ? (target.tab ?? "profile") : "profile");
-  // A company's travel fields are hidden, except once their birth date has blocked a save: the reason must be seen.
+  // A company's travel fields are hidden, except once one of their dates has blocked a save: the reason must be seen.
   const [travelToFix, setTravelToFix] = useState(false);
   const run = useApiAction();
   const names = useCustomerFieldNames();
   // Fresh copy for the family panel: links change familyId outside this form.
   const { data: fresh } = useCustomer(editing?.id ?? null);
 
+  const childAgeLimit = useAgencySettings().data?.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT;
+  /** The follow-up note in its box, not added to the list yet. */
+  const [note, setNote] = useState("");
+
   const starting = editing ? toCustomerFormValues(editing) : { ...emptyCustomer, nationality: labels("nationality.algerian") };
   const form = useForm({
-    resolver: zodResolver(customerSchema),
+    resolver: zodResolver(customerSchema(childAgeLimit)),
     defaultValues: starting,
     mode: "onTouched",
   });
@@ -119,17 +123,25 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const files = useCustomerFiles(form, editing);
   const reader = usePassportReader(form, files, starting, !editing);
   const uploading = files.uploading !== null || reader.reading;
+  const typed = form.formState.isDirty || note.trim() !== "" || uploading;
+  useTyped(typed, form.formState.isSubmitting);
+  /** The file that already has these numbers, to open in place of this one: asks first. */
+  const [opening, setOpening] = useState<string | null>(null);
   const type = useWatch({ control, name: "type" });
   const can = useCan();
   const tags = useWatch({ control, name: "tags" });
   const passportNumber = useWatch({ control, name: "passport" });
   const nin = useWatch({ control, name: "nin" });
+  const phoneNeeded = needsPhone(useWatch({ control, name: "dateOfBirth" }), childAgeLimit);
+  // "Phone required" goes away once the birth date says it is a child.
+  const checkPhoneAgain = useEffectEvent(() => form.getFieldState("phone").error && void form.trigger("phone"));
+  useEffect(() => void checkPhoneAgain(), [phoneNeeded]);
 
   const toggleTag = (tag: string) =>
     form.setValue("tags", tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag], { shouldDirty: true });
 
   const onInvalid = (errors: FieldErrors<CustomerFormValues>) => {
-    if (errors.dateOfBirth) setTravelToFix(true);
+    if (errors.dateOfBirth || errors.passportIssue || errors.passportExpiry || errors.passportExpected) setTravelToFix(true);
     setTab(tabOf(Object.keys(errors)[0]));
     toast.error(t("form.fixFields"));
   };
@@ -139,7 +151,8 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
       toast.warning(t("form.waitUpload"));
       return;
     }
-    const payload = toCustomerPayload(values);
+    // A note left in its box was meant to be kept.
+    const payload = toCustomerPayload({ ...values, followUps: withNote(note, values.followUps) });
     const send = (save: Save) =>
       editing
         ? save.edit(`/customers/${editing.id}`, editOf(toCustomerPayload(toCustomerFormValues(editing)), payload, editing, TOGETHER), names)
@@ -161,12 +174,13 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
       nin={nin}
       except={editing?.id ?? null}
       actionLabel={t("duplicate.open")}
-      onAction={(holder) => onOpenCustomer(holder.id)}
+      onAction={(holder) => (typed ? setOpening(holder.id) : onOpenCustomer(holder.id))}
     />
   );
 
   return (
     <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <LoseTextDialog open={opening !== null} onStay={() => setOpening(null)} onLeave={() => opening && onOpenCustomer(opening)} />
       <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="flex min-h-0 flex-1 flex-col gap-0">
         <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pb-0">
           <div className="mb-4 flex flex-wrap items-start justify-between gap-3 pe-8">
@@ -238,8 +252,8 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                 <FieldLegend>{t("form.personal")}</FieldLegend>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
                   <SelectField control={control} name="type" label={t("form.type")} options={options("customerType", CUSTOMER_TYPES)} />
-                  <TextField control={control} name="firstName" label={t("form.firstName")} placeholder={t("form.firstNameHint")} />
-                  <TextField control={control} name="lastName" label={t("form.lastName")} placeholder={t("form.lastNameHint")} />
+                  <TextField control={control} name="firstName" required label={t("form.firstName")} placeholder={t("form.firstNameHint")} />
+                  <TextField control={control} name="lastName" required label={t("form.lastName")} placeholder={t("form.lastNameHint")} />
                   <SelectField
                     control={control}
                     name="gender"
@@ -265,7 +279,17 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                     normalize={UPPER}
                     className="md:col-span-2"
                   />
-                  <TextField control={control} name="phone" label={t("form.phone")} type="tel" dir="ltr" placeholder="055..." autoComplete="off" />
+                  <TextField
+                    control={control}
+                    name="phone"
+                    required={phoneNeeded}
+                    label={t("form.phone")}
+                    type="tel"
+                    dir="ltr"
+                    placeholder="055..."
+                    autoComplete="off"
+                    description={phoneNeeded ? undefined : t("form.phoneOfChild")}
+                  />
                   <TextField
                     control={control}
                     name="whatsapp"
@@ -332,15 +356,13 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
           )}
 
           <TabsContent value="notes" forceMount className="data-[state=inactive]:hidden">
-            <FollowUps form={form} />
+            <FollowUps form={form} text={note} onText={setNote} />
           </TabsContent>
         </div>
       </Tabs>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" disabled={form.formState.isSubmitting || uploading}>
           {form.formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {editing ? common("saveChanges") : t("form.submit")}
@@ -350,18 +372,20 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   );
 }
 
-/** Follow-up notes; saved with the customer. */
-function FollowUps({ form }: { form: UseFormReturn<CustomerFormValues> }) {
+/** The notes with the one being typed first, when there is one. */
+const withNote = (text: string, notes: CustomerFormValues["followUps"]): CustomerFormValues["followUps"] =>
+  text.trim() ? [{ id: newId(), text: text.trim(), date: new Date().toISOString(), isDone: false }, ...notes] : notes;
+
+/** Follow-up notes; saved with the customer, the one still in its box (`text`) too. */
+function FollowUps({ form, text, onText }: { form: UseFormReturn<CustomerFormValues>; text: string; onText: (text: string) => void }) {
   const t = useTranslations("customers.followUps");
-  const [text, setText] = useState("");
   const notes = useWatch({ control: form.control, name: "followUps" });
   const set = (next: CustomerFormValues["followUps"]) => form.setValue("followUps", next, { shouldDirty: true });
 
   const add = () => {
-    const value = text.trim();
-    if (!value) return;
-    set([{ id: newId(), text: value, date: new Date().toISOString(), isDone: false }, ...notes]);
-    setText("");
+    if (!text.trim()) return;
+    set(withNote(text, notes));
+    onText("");
   };
 
   return (
@@ -369,7 +393,7 @@ function FollowUps({ form }: { form: UseFormReturn<CustomerFormValues> }) {
       <div className="flex gap-2">
         <Input
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => onText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();

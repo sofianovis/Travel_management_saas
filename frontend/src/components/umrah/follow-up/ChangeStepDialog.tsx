@@ -5,13 +5,16 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { DateInput, DateRead } from "@/components/form/DateInput";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { useTyped } from "@/components/ui/window-guard";
 import type { FollowUpStep, Pilgrim, StepState } from "@/lib/api/types";
 import { STEP_STATES } from "@/lib/api/values";
 import { businessToday, isolated } from "@/lib/format";
+import { isUsableDay } from "@/lib/forms/typed";
 import { useOptions } from "@/lib/i18n/use-options";
 import { replacedBy } from "@/lib/umrah/steps";
 import type { StepChange } from "./use-change-step";
@@ -50,14 +53,16 @@ function ChangeStep({ pilgrims, steps, onChange, onTick, onClose }: ChangeStepPr
   const [typedDate, setDate] = useState("");
   const [typedNumber, setNumber] = useState("");
   const [busy, setBusy] = useState(false);
+  useTyped(typedDate !== "" || typedNumber.trim() !== "", busy);
 
   const today = businessToday();
   // A step to do has no date yet, and each visa has its own number.
   const date = state === "todo" ? "" : typedDate;
   const number = step === "visa" ? "" : typedNumber.trim();
-  const future = date > today;
+  const future = isUsableDay(date) && date > today;
+  const unclear = date !== "" && !isUsableDay(date);
   const replaced = step && state ? replacedBy(pilgrims, step, { state, date, number }) : null;
-  const ready = step && state && pilgrims.length > 0 && !future && !busy;
+  const ready = step && state && pilgrims.length > 0 && !future && !unclear && !busy;
 
   const save = async () => {
     if (!step || !state) return;
@@ -118,21 +123,21 @@ function ChangeStep({ pilgrims, steps, onChange, onTick, onClose }: ChangeStepPr
             className="w-full"
           />
         </Field>
-        <Field data-invalid={future || undefined}>
+        <Field data-invalid={future || unclear || undefined}>
           <FieldLabel htmlFor={dateId}>{t("bulk.date")}</FieldLabel>
-          <Input
+          <DateInput
             id={dateId}
-            type="date"
             dir="ltr"
             max={today}
             value={date}
             disabled={state === "todo"}
-            aria-invalid={future}
-            onChange={(e) => setDate(e.target.value)}
+            aria-invalid={future || unclear}
+            onChange={setDate}
             className="bg-card"
           />
-          {future ? (
-            <FieldError>{t("future")}</FieldError>
+          <DateRead value={date} />
+          {future || unclear ? (
+            <FieldError>{future ? t("future") : common("fields.dateNeeded")}</FieldError>
           ) : (
             <FieldDescription>{t(step === "visa" && state === "done" ? "bulk.visaDateHelp" : "bulk.dateHelp")}</FieldDescription>
           )}
@@ -172,9 +177,7 @@ function ChangeStep({ pilgrims, steps, onChange, onTick, onClose }: ChangeStepPr
       )}
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onClose}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" disabled={!ready}>
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {t("bulk.apply", { count: pilgrims.length })}

@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
 import { Building2, History, KeyRound, Settings, Store, Users } from "lucide-react";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAgencyAdmin } from "@/lib/api/queries";
-import { oneOf } from "@/lib/list-params";
+import { oneOf, replaceQuery } from "@/lib/list-params";
 import { AccountPanel } from "./AccountPanel";
 import { ActivityPanel } from "./ActivityPanel";
 import { AgencyPanel } from "./AgencyPanel";
@@ -44,8 +44,6 @@ function OwnAccount() {
 /** The open tab is in the URL, so a reload or a shared link shows the same one. */
 function AdminSettings() {
   const t = useTranslations("settings");
-  const router = useRouter();
-  const pathname = usePathname();
   const tab = oneOf(useSearchParams().get("tab"), TABS, "agency");
 
   // On a phone the tabs scroll sideways: a link to a later tab must show it.
@@ -63,7 +61,7 @@ function AdminSettings() {
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
-      <Tabs value={tab} onValueChange={(next) => router.replace(next === "agency" ? pathname : `${pathname}?tab=${next}`, { scroll: false })}>
+      <Tabs value={tab} onValueChange={(next) => replaceQuery(next === "agency" ? {} : { tab: next })}>
         <TabsList
           ref={tabList}
           variant="line"

@@ -79,12 +79,13 @@ export function TermsFields({ departure = null }: { departure?: string | null })
               <TextField
                 control={control}
                 name={`umrahTerms.steps.${index}.days`}
+                required
                 label={t("form.stepDays")}
                 inputMode="numeric"
                 dir="ltr"
                 autoComplete="off"
               />
-              <ShareField name={`umrahTerms.steps.${index}`} label={t("form.stepKeeps")} />
+              <ShareField name={`umrahTerms.steps.${index}`} required label={t("form.stepKeeps")} />
               <Button
                 type="button"
                 variant="ghost"
@@ -124,7 +125,7 @@ export function TermsFields({ departure = null }: { departure?: string | null })
 type SharePath = "umrahTerms.deposit" | "umrahTerms.fromBooking" | `umrahTerms.steps.${number}`;
 
 /** A percentage or an amount, with its unit beside it. */
-function ShareField({ name, label, description }: { name: SharePath; label: string; description?: string }) {
+function ShareField({ name, label, description, required }: { name: SharePath; label: string; description?: string; required?: boolean }) {
   const t = useTranslations("umrahTerms.form");
   const { control } = useFormContext<WithTerms>();
   return (
@@ -133,9 +134,8 @@ function ShareField({ name, label, description }: { name: SharePath; label: stri
       name={`${name}.value` as FieldPath<WithTerms>}
       label={label}
       description={description}
-      inputMode="decimal"
-      dir="ltr"
-      autoComplete="off"
+      required={required}
+      amount="share"
       addon={
         <Controller
           control={control}

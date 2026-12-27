@@ -1,5 +1,7 @@
 // shadcn/ui dialog (radix-nova). Changes: the close button's screen-reader label is Arabic,
-// focus returns to the opener (use-return-focus), and tall dialogs scroll on small screens.
+// focus returns to the opener (use-return-focus), tall dialogs scroll on small screens,
+// nothing typed is lost on closing (window-guard), and a server that does not answer is said
+// inside the window (ReadingBanner).
 "use client"
 
 import * as React from "react"
@@ -7,14 +9,33 @@ import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 import { useTranslations } from "use-intl"
 
+import { ReadingBanner } from "@/components/shell/ReadingBanner"
 import { Button } from "@/components/ui/button"
 import { useReturnFocus } from "@/components/ui/use-return-focus"
+import { useHoldsForm, WindowGuard } from "@/components/ui/window-guard"
 import { XIcon } from "lucide-react"
 
+/** Always opened from state. Asks before it closes over unsaved text, and holds the Back button (window-guard). */
 function Dialog({
+  open,
+  onOpenChange,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  return (
+    <WindowGuard open={open} onClose={() => onOpenChange(false)}>
+      {(askToClose) => (
+        <DialogPrimitive.Root
+          data-slot="dialog"
+          open={open}
+          onOpenChange={(next) => (next ? onOpenChange(true) : askToClose())}
+          {...props}
+        />
+      )}
+    </WindowGuard>
+  )
 }
 
 function DialogTrigger({
@@ -33,6 +54,18 @@ function DialogClose({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Close>) {
   return <DialogPrimitive.Close data-slot="dialog-close" {...props} />
+}
+
+/** "Cancel" at the foot of a form: closes the window as the cross does, with the same question. */
+function DialogCancel({ children }: { children?: React.ReactNode }) {
+  const t = useTranslations("common")
+  return (
+    <DialogPrimitive.Close data-slot="dialog-cancel" asChild>
+      <Button type="button" variant="outline">
+        {children ?? t("cancel")}
+      </Button>
+    </DialogPrimitive.Close>
+  )
 }
 
 function DialogOverlay({
@@ -57,12 +90,15 @@ function DialogContent({
   showCloseButton = true,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  onInteractOutside,
+  onEscapeKeyDown,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
   const t = useTranslations("common")
   const focus = useReturnFocus({ onOpenAutoFocus, onCloseAutoFocus })
+  const holdsForm = useHoldsForm()
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -74,8 +110,18 @@ function DialogContent({
         )}
         {...props}
         {...focus}
+        onInteractOutside={(event) => {
+          onInteractOutside?.(event)
+          if (holdsForm()) event.preventDefault()
+        }}
+        // A field with its own use for Escape (Cell) keeps it.
+        onEscapeKeyDown={(event) => {
+          onEscapeKeyDown?.(event)
+          if (document.activeElement?.hasAttribute("data-own-escape")) event.preventDefault()
+        }}
       >
         {children}
+        <ReadingBanner inWindow />
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
@@ -166,6 +212,7 @@ function DialogDescription({
 
 export {
   Dialog,
+  DialogCancel,
   DialogClose,
   DialogContent,
   DialogDescription,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useForm, useWatch } from "react-hook-form";
+import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
@@ -12,16 +12,28 @@ import { CashNotice } from "@/components/payments/CashNotice";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
+import { useTyped } from "@/components/ui/window-guard";
 import { api, ApiError } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { businessToday, isolated } from "@/lib/format";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
-import { bookingSchema, emptyBooking, hasReturnDate, isFullyPaid, toBookingFormValues, toBookingPayload, TOGETHER } from "@/lib/forms/booking";
+import {
+  askedOnly,
+  bookingSchema,
+  emptyBooking,
+  hasReturnDate,
+  isFullyPaid,
+  toBookingFormValues,
+  toBookingPayload,
+  TOGETHER,
+  type BookingFormValues,
+} from "@/lib/forms/booking";
+import { usableDay } from "@/lib/forms/typed";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { payBeforeProblem } from "@/lib/payments/due";
@@ -39,8 +51,6 @@ export function BookingFormDialog({ target, onClose }: { target: BookingFormTarg
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        // A click outside must not discard typed data.
-        onInteractOutside={(e) => e.preventDefault()}
         // Escape closes the customer suggestions first, then the dialog.
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
@@ -84,12 +94,16 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   );
 
   const form = useForm({
-    resolver: useMemo(() => zodResolver(bookingSchema(payRules)), [payRules]),
+    resolver: useMemo((): Resolver<BookingFormValues> => {
+      const check = zodResolver(bookingSchema(payRules));
+      return (values, context, options) => check(askedOnly(values), context, options);
+    }, [payRules]),
     defaultValues: editing ? toBookingFormValues(editing) : seeCost ? emptyBooking : { ...emptyBooking, cost: "0" },
     mode: "onTouched",
   });
   const { control, setValue, formState } = form;
-  const [type, customerId, customerName, pnr, cost, amount, paidAmount, date, returnDate, payBefore, status, method] = useWatch({
+  useTyped(formState.isDirty || uploading, formState.isSubmitting);
+  const [type, customerId, customerName, pnr, cost, amount, paidAmount, typedDate, returnDate, payBefore, status, method] = useWatch({
     control,
     name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate", "payBefore", "status", "paymentMethod"],
   });
@@ -107,14 +121,15 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const bannedSale = selling && customerId !== "" && banned.has(customerId);
   const accepted = can("banned.accept") && acceptedFor === customerId;
 
-  const nights = nightsBetween(date, returnDate);
+  const date = usableDay(typedDate);
+  const nights = nightsBetween(date, usableDay(returnDate));
 
   // A new booking with a PNR is confirmed, until staff choose the status themselves.
-  const statusTouched = formState.dirtyFields.status && formState.touchedFields.status;
+  const [statusChosen, setStatusChosen] = useState(false);
   const hasPnr = pnr.trim() !== "";
   useEffect(() => {
-    if (!editing && !statusTouched) setValue("status", hasPnr ? "confirmed" : "pending");
-  }, [editing, statusTouched, hasPnr, setValue]);
+    if (!editing && !statusChosen) setValue("status", hasPnr ? "confirmed" : "pending", { shouldDirty: true });
+  }, [editing, statusChosen, hasPnr, setValue]);
 
   const onSubmit = form.handleSubmit(async (values) => {
     const payload = toBookingPayload(values, editing !== null, seeCost);
@@ -156,6 +171,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
               <div className="md:col-span-2">
                 <CustomerPicker
+                  required
                   label={t("bookings.form.customer")}
                   name={customerName}
                   linked={customerId !== ""}
@@ -211,6 +227,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
               <TextField
                 control={control}
                 name="destination"
+                required
                 label={type === "hotel" ? t("bookings.form.hotel") : t("bookings.form.destination")}
                 placeholder={t("bookings.form.destinationHint")}
               />
@@ -236,6 +253,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 control={control}
                 name="status"
                 label={t("bookings.form.status")}
+                onChange={() => setStatusChosen(true)}
                 options={options("bookingStatus", OPEN_BOOKING_STATUSES)}
                 emptyLabel={cancelled ? t("labels.bookingStatus.cancelled") : undefined}
                 description={
@@ -265,20 +283,18 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 <TextField
                   control={control}
                   name="cost"
+                  required
                   label={t("bookings.form.cost")}
-                  inputMode="decimal"
-                  dir="ltr"
-                  placeholder="0"
+                  amount="words"
                   description={costBack !== null ? t("bookings.form.costBack", { amount: money(costBack) }) : undefined}
                 />
               )}
               <TextField
                 control={control}
                 name="amount"
+                required
                 label={t("bookings.form.amount")}
-                inputMode="decimal"
-                dir="ltr"
-                placeholder="0"
+                amount="words"
                 description={editing && editing.paidAmount > 0 ? t("bookings.form.paidSoFar", { amount: money(editing.paidAmount) }) : undefined}
               />
               {seeCost && <Profit cost={costBack !== null ? String(costBack) : cost} amount={amount} />}
@@ -288,9 +304,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                     control={control}
                     name="paidAmount"
                     label={t("bookings.form.paid")}
-                    inputMode="decimal"
-                    dir="ltr"
-                    placeholder="0"
+                    amount="words"
                     addon={
                       <Button
                         type="button"
@@ -346,9 +360,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
       </div>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {t("common.cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" disabled={formState.isSubmitting || uploading || (bannedSale && !accepted)}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {editing ? t("common.saveChanges") : t("bookings.form.submit")}

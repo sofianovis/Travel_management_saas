@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useCustomerSearch } from "@/lib/api/queries";
 import type { Customer } from "@/lib/api/types";
 import { cn } from "cn";
+import { RequiredMark } from "./RequiredMark";
 
 /**
  * A customer name with suggestions from the customer base. Typing searches
@@ -26,6 +27,7 @@ export function CustomerPicker({
   onUnlink,
   hint,
   linkedHint,
+  required,
 }: {
   label: string;
   /** The text shown: a linked customer's name, or what was typed. */
@@ -39,6 +41,7 @@ export function CustomerPicker({
   /** Help under the search box, and under the linked customer. Worded for a booking by default. */
   hint?: string;
   linkedHint?: string;
+  required?: boolean;
 }) {
   const t = useTranslations("common");
   const id = useId();
@@ -96,7 +99,10 @@ export function CustomerPicker({
 
   return (
     <Field data-invalid={!!error}>
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {label}
+        {required && <RequiredMark />}
+      </FieldLabel>
       <div className="relative">
         <Input
           id={id}
@@ -119,6 +125,7 @@ export function CustomerPicker({
           aria-controls={`${id}-list`}
           aria-activedescendant={expanded && active >= 0 ? `${id}-${active}` : undefined}
           aria-invalid={!!error}
+          aria-required={required}
         />
         <ul
           id={`${id}-list`}

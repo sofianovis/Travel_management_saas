@@ -7,6 +7,7 @@ import { toast, Toaster } from "sonner";
 import { IntlProvider } from "use-intl";
 import { SaveQuestions } from "@/components/shell/SaveQuestions";
 import { ApiError, errorMessage } from "@/lib/api/client";
+import { isTrouble } from "@/lib/api/reading";
 import { setBrowserMessages, tr } from "@/lib/i18n/browser";
 import { DIRECTIONS, LOCALES, TIME_ZONE, type Language } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
@@ -24,6 +25,8 @@ function makeQueryClient() {
     // their own errors (the caller knows what was being saved).
     queryCache: new QueryCache({
       onError: (error) => {
+        // Said by the line above the page, for as long as it lasts (ReadingBanner).
+        if (isTrouble(error)) return;
         const message = errorMessage(error, tr("common.errors.loading"));
         // Several lists failing for one reason show one toast (same id).
         toast.error(message, { id: message });
@@ -36,6 +39,9 @@ function makeQueryClient() {
         // Retry network trouble and server errors once; a 4xx will not change.
         retry: (failures, error) => failures < 1 && !(error instanceof ApiError && error.status >= 400 && error.status < 500),
         refetchOnWindowFocus: false,
+        // Also tried when the browser believes it is offline: it is often wrong, and a paused read says nothing.
+        networkMode: "always",
+        refetchOnReconnect: true,
       },
     },
   });

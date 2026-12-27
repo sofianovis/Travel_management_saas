@@ -6,7 +6,8 @@ import { useTranslations } from "use-intl";
 import { RefundChoice, useRefundChoice } from "@/components/payments/RefundChoice";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTyped } from "@/components/ui/window-guard";
 import { useApiAction } from "@/lib/api/queries";
 import type { AgreedTerms, Pilgrim, UmrahBooking } from "@/lib/api/types";
 import { isolated, subtractMoney } from "@/lib/format";
@@ -170,6 +171,7 @@ function WithdrawForm({
   const common = useTranslations("common");
   const run = useApiAction();
   const [busy, setBusy] = useState(false);
+  useTyped(false, busy);
 
   const send = async (body: SettlementBody) => {
     setBusy(true);
@@ -193,9 +195,7 @@ function WithdrawForm({
     >
       {leaving.length > 0 && children}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="submit" variant="destructive" disabled={leaving.length === 0 || !ready || busy}>
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {t("submit")}

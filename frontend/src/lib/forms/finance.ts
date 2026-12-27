@@ -4,6 +4,7 @@ import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS, TRANSACTION_TYP
 import { businessToday, subtractMoney } from "@/lib/format";
 import { tr, trMoney } from "@/lib/i18n/browser";
 import { amountText, optionalText, requiredText, type FieldLabel } from "./fields";
+import { isUsableDay } from "./typed";
 
 /** `target` when the customer is paying for something that is not one of their bookings. */
 export const OTHER = "other";
@@ -15,14 +16,15 @@ const category = z.enum([...INCOME_CATEGORIES, ...EXPENSE_CATEGORIES]);
 const requiredDate = z
   .string()
   .min(1, { error: () => tr("validation.required", { label: tr("finance.rules.date") }) })
+  .refine((value) => value === "" || isUsableDay(value), { error: () => tr("validation.dateInvalid") })
   .refine((value) => value <= businessToday(), { error: () => tr("finance.rules.future") });
 
 /**
  * A new ledger entry. `debts` are the unpaid bookings of the chosen customer, or the one found by its number:
  * when there are any, staff must say which one is being paid, or that the
- * money is for something else.
+ * money is for something else. `branches`: those an admin chooses from.
  */
-export const transactionSchema = (debts: readonly Debt[]) =>
+export const transactionSchema = (debts: readonly Debt[], branches: readonly string[] = []) =>
   z
     .object({
       type: z.enum(TRANSACTION_TYPES),
@@ -53,10 +55,16 @@ export const transactionSchema = (debts: readonly Debt[]) =>
       if (debt && Number(v.amount) > debt.remaining) issue("amount", tr("finance.rules.tooMuch", { amount: trMoney(debt.remaining) }));
       // The API keeps a booking payment's note to 200 characters.
       if (debt && v.notes.length > 200) issue("notes", tr("validation.tooLong", { max: "200" }));
+      // An entry without its branch would be missing from that branch's figures.
+      if (!debt && branches.length > 1 && !branches.includes(v.branchId)) issue("branchId", tr("finance.form.chooseBranch"));
       if (!debt && !v.notes) issue("notes", tr("validation.required", { label: tr("finance.form.notes") }));
     });
 
 export type TransactionFormValues = z.input<ReturnType<typeof transactionSchema>>;
+
+/** Without the date when a booking is paid, which is recorded today: a wrong one would refuse the entry, without a field to show it. */
+export const askedOnly = (values: TransactionFormValues, debts: Debt[]): TransactionFormValues =>
+  values.type === "income" && debts.some((debt) => debt.id === values.target) ? { ...values, date: businessToday() } : values;
 
 export const emptyTransaction = (branchId: string): TransactionFormValues => ({
   type: "income",

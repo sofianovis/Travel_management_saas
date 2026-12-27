@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Debt, OverviewPeriod } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { cn } from "cn";
+import { ReadFailed } from "@/components/data/ReadFailed";
 
 /** In the order of the buttons; named in "dashboard.periods". */
 export const PERIODS: readonly OverviewPeriod[] = ["all", "month", "week", "today"];
@@ -72,5 +73,6 @@ export function PanelStatus({ query, empty }: { query: { data?: readonly unknown
   const t = useTranslations("dashboard");
   if (query.data?.length) return null;
   if (!query.data && !query.isError) return <Skeleton className="h-32 w-full" />;
-  return <p className="py-8 text-center text-sm text-muted-foreground">{query.isError ? t("loadFailed") : empty}</p>;
+  if (!query.data) return <ReadFailed>{t("loadFailed")}</ReadFailed>;
+  return <p className="py-8 text-center text-sm text-muted-foreground">{empty}</p>;
 }

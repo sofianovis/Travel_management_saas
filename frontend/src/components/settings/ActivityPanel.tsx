@@ -1,31 +1,30 @@
 "use client";
 
 import { Section } from "@/components/data/Section";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
 import { Search, X } from "lucide-react";
 import { DateFilter } from "@/components/data/DateFilter";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Pagination } from "@/components/data/Pagination";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActivityPage, useStaff, type ActivityListParams } from "@/lib/api/queries";
 import { formatDateTime } from "@/lib/format";
-import { DATE_ONLY_PATTERN } from "@/lib/forms/rules";
-import { pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isUsableDay } from "@/lib/forms/typed";
+import { pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { cn } from "cn";
 
 const NO_FILTERS = { search: "", userId: "", from: "", to: "" } as const;
-const dayFrom = (value: string | null) => (value && DATE_ONLY_PATTERN.test(value) ? value : "");
+const dayFrom = (value: string | null) => (value && isUsableDay(value) ? value : "");
 
 /** Reads the filters from the URL, like the other lists. */
 function useListParams(): [ActivityListParams, (next: Partial<ActivityListParams>) => void] {
   const url = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
 
   const params: ActivityListParams = {
     page: pageFrom(url.get("page")),
@@ -43,7 +42,7 @@ function useListParams(): [ActivityListParams, (next: Partial<ActivityListParams
     if (p.from) qs.set("from", p.from);
     if (p.to) qs.set("to", p.to);
     if (p.page > 1) qs.set("page", String(p.page));
-    router.replace(`${pathname}?${qs}`, { scroll: false });
+    replaceQuery(qs);
   };
 
   return [params, update];
@@ -55,7 +54,7 @@ export function ActivityPanel({ people = true }: { people?: boolean }) {
   const labels = useTranslations("labels");
   const stored = useStoredLabels();
   const [params, setParams] = useListParams();
-  const { data, isPending, isFetching } = useActivityPage(params);
+  const { data, isPending, isFetching, isError } = useActivityPage(params);
   const { data: staff = [] } = useStaff(people);
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
@@ -115,6 +114,8 @@ export function ActivityPanel({ people = true }: { people?: boolean }) {
             </li>
           ))}
         </ul>
+      ) : isError ? (
+        <ReadFailed />
       ) : (
         <p className="py-12 text-center text-muted-foreground">{filtered ? t("noMatch") : t("empty")}</p>
       )}

@@ -6,11 +6,23 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { useReturnFocus } from "@/components/ui/use-return-focus"
+import { useBackButton } from "@/lib/use-back-button"
 
+/** Always opened from state. The browser's Back button closes it, like Escape. */
 function AlertDialog({
+  open,
+  onOpenChange,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+}: React.ComponentProps<typeof AlertDialogPrimitive.Root> & { open: boolean }) {
+  useBackButton(open, () => onOpenChange?.(false))
+  return (
+    <AlertDialogPrimitive.Root
+      data-slot="alert-dialog"
+      open={open}
+      onOpenChange={onOpenChange}
+      {...props}
+    />
+  )
 }
 
 function AlertDialogTrigger({

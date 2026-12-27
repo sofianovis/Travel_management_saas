@@ -6,6 +6,7 @@ import { useTranslations } from "use-intl";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { useReturnFocus } from "@/components/ui/use-return-focus";
 import { type SessionUser } from "@/lib/session";
+import { useBackButton } from "@/lib/use-back-button";
 import { BranchFilter } from "./BranchFilter";
 import { Sidebar } from "./Sidebar";
 
@@ -16,6 +17,7 @@ import { Sidebar } from "./Sidebar";
 export function MenuDrawer({ user, open, onClose }: { user: SessionUser; open: boolean; onClose: () => void }) {
   const t = useTranslations();
   const focus = useReturnFocus({});
+  useBackButton(open, onClose);
   return (
     <DialogPrimitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogPrimitive.Portal>
@@ -29,6 +31,7 @@ export function MenuDrawer({ user, open, onClose }: { user: SessionUser; open: b
           <Sidebar
             user={user}
             className="flex h-full"
+            onHere={onClose}
             action={
               <DialogPrimitive.Close
                 aria-label={t("shell.closeMenu")}

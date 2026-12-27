@@ -7,8 +7,8 @@ import { Activity, Building2, CheckCircle, Library, LogIn, PauseCircle, PlayCirc
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { StatCard } from "@/components/data/StatCard";
+import { Cell } from "@/components/form/Cell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencies, useApiAction } from "@/lib/api/queries";
@@ -51,8 +51,9 @@ export function AgenciesView() {
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <StatCard icon={<Building2 aria-hidden />} tone="bg-blue-50 text-blue-700" label={t("all")} value={agencies?.length} />
+        <StatCard failed={isError} icon={<Building2 aria-hidden />} tone="bg-blue-50 text-blue-700" label={t("all")} value={agencies?.length} />
         <StatCard
+          failed={isError}
           icon={<Activity aria-hidden />}
           tone="bg-green-50 text-green-700"
           label={t("active")}
@@ -75,7 +76,7 @@ export function AgenciesView() {
             {agencies?.length ? (
               agencies.map((agency) => <AgencyRow key={agency.id} agency={agency} onConfirm={setConfirm} />)
             ) : (
-              <CardTableStatus loading={isPending} columns={COLUMNS} rows={3} empty={isError ? t("failed") : t("empty")} />
+              <CardTableStatus loading={isPending} columns={COLUMNS} rows={3} failed={isError} empty={t("empty")} />
             )}
           </CardTableBody>
         </CardTable>
@@ -194,31 +195,22 @@ function AgencyRow({ agency, onConfirm }: { agency: AgencySummary; onConfirm: (c
   );
 }
 
-/** Saved on leaving the field: while a year is being typed, the browser already reports dates such as 0002-01-01. */
+/** Saved when the field is left; empty: no end. */
 function SubscriptionEnd({ agency }: { agency: AgencySummary }) {
   const t = useTranslations("platform");
   const run = useApiAction();
   const name = agencyName(agency);
-  const saved = agency.subscriptionEnd?.slice(0, 10) ?? "";
-  const [value, setValue] = useState(saved);
-
-  const save = async () => {
-    if (value === saved) return;
-    const result = await run(() => api.patch(`/system-admin/agencies/${agency.id}/subscription`, { subscriptionEnd: value || null }), {
-      success: t("endSaved", { name }),
-      ...INVALIDATE,
-    });
-    if (!result.ok) setValue(saved);
-  };
-
   return (
-    <Input
-      type="date"
-      aria-label={t("endOf", { name })}
-      value={value}
-      onChange={(e) => setValue(e.target.value)}
-      onBlur={() => void save()}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    <Cell
+      kind="date"
+      label={t("endOf", { name })}
+      value={agency.subscriptionEnd?.slice(0, 10) ?? ""}
+      onSave={(day) =>
+        run(() => api.patch(`/system-admin/agencies/${agency.id}/subscription`, { subscriptionEnd: day || null }), {
+          success: t("endSaved", { name }),
+          ...INVALIDATE,
+        })
+      }
       className="w-36"
     />
   );

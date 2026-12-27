@@ -4,9 +4,10 @@ import { useId, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useTyped } from "@/components/ui/window-guard";
 import type { MahramRelation, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
 import { isolated } from "@/lib/format";
 import { useMahramText } from "@/lib/i18n/use-mahram-text";
@@ -115,6 +116,7 @@ function Chooser({
   const [chosenId, setChosenId] = useState(proposed.person?.id ?? "");
   const [relation, setRelation] = useState<MahramRelation | "">(proposed.relation);
   const [busy, setBusy] = useState(false);
+  useTyped(chosenId !== (proposed.person?.id ?? "") || relation !== proposed.relation, busy);
 
   const who = mahramWord(pilgrim, trip);
   const person = candidates.find((p) => p.id === chosenId);
@@ -196,9 +198,7 @@ function Chooser({
       )}
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         {pilgrim.mahramRelation && (
           <Button type="button" variant="outline" disabled={busy} onClick={() => void save(null)}>
             {t(`${who}.remove`)}

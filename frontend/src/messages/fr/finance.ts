@@ -113,6 +113,7 @@ export default {
     debtNote: "N° de chèque ou remarque (facultatif)",
     branch: "Succursale",
     chooseBranch: "Choisissez la succursale",
+    branchesFailed: "Impossible de lire les succursales : il faut savoir où enregistrer.",
     closedBranch: "La succursale « {name} » est fermée. Choisissez celle où enregistrer l’opération.",
     debtHelp: "Le paiement est enregistré à la date du jour et déduit du reste à payer de la réservation.",
     submitDebt: "Enregistrer le paiement",

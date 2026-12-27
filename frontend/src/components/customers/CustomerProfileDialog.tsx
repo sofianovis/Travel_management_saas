@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { toast } from "sonner";
 import {
   Activity,
@@ -22,6 +21,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SecureImage } from "@/components/SecureImage";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -41,6 +41,7 @@ import { fullAddress } from "@/lib/umrah/contract";
 import { vaccineEnd } from "@/lib/umrah/papers";
 import { cn } from "cn";
 import { STEP_STATE_STYLE } from "@/components/umrah/umrah-utils";
+import { GoLink } from "@/components/shell/GoLink";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
 /** Read-only customer card: identity, trips, money, family, contact, health, notes, files. */
@@ -54,7 +55,7 @@ export function CustomerProfileDialog({
   onEdit: (customer: CustomerDetail) => void;
 }) {
   const t = useTranslations("customers.profile");
-  const { data: customer, isError } = useCustomer(customerId);
+  const { data: customer, error } = useCustomer(customerId);
 
   return (
     <Dialog open={customerId !== null} onOpenChange={(open) => !open && onClose()}>
@@ -62,17 +63,17 @@ export function CustomerProfileDialog({
         {!customer ? (
           <div className="space-y-4 p-6">
             <DialogTitle className="sr-only">{t("title")}</DialogTitle>
-            {isError ? <p className="text-center text-muted-foreground">{t("loadFailed")}</p> : <Skeleton className="h-40 w-full" />}
+            {error ? <ReadFailed error={error}>{t("loadFailed")}</ReadFailed> : <Skeleton className="h-40 w-full" />}
           </div>
         ) : (
-          <Profile customer={customer} onEdit={() => onEdit(customer)} />
+          <Profile customer={customer} onEdit={() => onEdit(customer)} onClose={onClose} />
         )}
       </DialogContent>
     </Dialog>
   );
 }
 
-function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () => void }) {
+function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEdit: () => void; onClose: () => void }) {
   const t = useTranslations("customers.profile");
   const familyText = useTranslations("customers.family");
   const common = useTranslations("common");
@@ -81,7 +82,7 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
   const money = useMoney();
   const notes = useNotes();
   const stored = useStoredLabels();
-  const { data: everyone = [] } = useCustomerSummary();
+  const { data: everyone = [], error: familyError } = useCustomerSummary();
   const family = familyMembersOf(customer, everyone);
   // Voided entries and cheques that are pending or bounced are listed, not counted.
   const totalOf = (type: TransactionType) =>
@@ -192,9 +193,13 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                   {customer.pilgrims.map((trip) => (
                     <li key={trip.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3">
                       <div>
-                        <Link href={`/hajj-umrah/${trip.package.id}`} className="text-sm font-bold text-gray-800 hover:text-primary">
+                        <GoLink
+                          onHere={onClose}
+                          href={`/hajj-umrah/${trip.package.id}`}
+                          className="text-sm font-bold text-gray-800 hover:text-primary"
+                        >
                           {trip.package.name}
-                        </Link>
+                        </GoLink>
                         <p className="mt-0.5 text-xs text-gray-500">
                           {t.rich("trip", {
                             date: trip.package.departure ?? "—",
@@ -218,12 +223,12 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                   <ul className="space-y-2">
                     {customer.umrahBookings.map((booking) => (
                       <li key={booking.id} className="flex items-center justify-between gap-3 text-sm">
-                        <Link href={`/hajj-umrah/${booking.package.id}`} className="hover:text-primary">
+                        <GoLink onHere={onClose} href={`/hajj-umrah/${booking.package.id}`} className="hover:text-primary">
                           <span dir="ltr" className="font-mono font-bold">
                             {booking.reference}
                           </span>{" "}
                           {booking.package.name} {t("places", { count: booking.places })}
-                        </Link>
+                        </GoLink>
                         {booking.refundDue > 0 ? (
                           <span className="font-bold text-orange-700">{t("toGiveBack", { amount: money(booking.refundDue) })}</span>
                         ) : (
@@ -282,7 +287,9 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
             </Section>
 
             <Section icon={<Users2 className="text-amber-500" />} title={t("family")}>
-              {family.length === 0 ? (
+              {familyError && everyone.length === 0 ? (
+                <ReadFailed error={familyError} />
+              ) : family.length === 0 ? (
                 <Empty icon={<Users2 />}>{familyText("empty")}</Empty>
               ) : (
                 <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -7,15 +7,17 @@ import { CheckCircle, Loader2, Plus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { CashNotice } from "@/components/payments/CashNotice";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useTyped } from "@/components/ui/window-guard";
 import { useAgencySettings, useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
 import type { Customer, PilgrimKind, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
@@ -50,8 +52,6 @@ export function UmrahBookingDialog({ packageId, onClose }: { packageId: string |
   return (
     <Dialog open={packageId !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
-        // A click outside must not discard typed data.
-        onInteractOutside={(e) => e.preventDefault()}
         // Escape closes the customer suggestions first, then the dialog.
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
@@ -67,14 +67,16 @@ export function UmrahBookingDialog({ packageId, onClose }: { packageId: string |
 /** The package with its pilgrims (the form needs to know who is already on the trip) and the agency's age limit of a child. */
 function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }) {
   const t = useTranslations("umrah.booking");
-  const { data: pkg } = useUmrahPackage(packageId);
-  const { data: settings, isPending } = useAgencySettings();
-  if (pkg && !isPending) return <BookingForm pkg={pkg} childAgeLimit={settings?.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT} onDone={onDone} />;
+  const common = useTranslations("common.reading");
+  const { data: pkg, error: noPackage } = useUmrahPackage(packageId);
+  const { data: settings, error: noSettings } = useAgencySettings();
+  if (pkg && settings) return <BookingForm pkg={pkg} childAgeLimit={settings.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT} onDone={onDone} />;
+  const error = noPackage ?? noSettings;
   return (
     <div className="space-y-4 p-6">
       <DialogTitle>{t("new")}</DialogTitle>
       <DialogDescription className="sr-only">{t("loading")}</DialogDescription>
-      <Skeleton className="h-40 w-full" />
+      {error ? <ReadFailed error={error}>{common("noData")}</ReadFailed> : <Skeleton className="h-40 w-full" />}
     </div>
   );
 }
@@ -83,7 +85,6 @@ type Person = Pick<Customer, "id" | "name" | "tags" | "dateOfBirth">;
 
 function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; childAgeLimit: number; onDone: () => void }) {
   const t = useTranslations("umrah.booking");
-  const common = useTranslations("common");
   const terms = useTranslations("umrahTerms.booking");
   const payments = useTranslations("payments");
   const money = useMoney();
@@ -129,10 +130,12 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
   const proposed = propose({ left: rules.left, now: missing, count: pkg.terms?.payments ?? 1, from: today, until: balance && lastDay });
   const [typedPlan, setTypedPlan] = useState<PaymentRow[] | null>(null);
   const [planChecked, setPlanChecked] = useState(false);
+  useTyped(formState.isDirty || typedPlan !== null, formState.isSubmitting);
 
   const [travellerName, setTravellerName] = useState("");
   /** The quick file being typed: for the payer, or for a traveller. */
   const [creating, setCreating] = useState<"payer" | "traveller" | null>(null);
+  const [quickTyped, setQuickTyped] = useState(false);
 
   const payer = everyone.find((c) => c.id === customerId) ?? null;
   const chosen = new Set(pilgrims.map((p) => p.customerId));
@@ -179,6 +182,8 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
   };
 
   const onSubmit = handleSubmit(async (values) => {
+    // The person being typed would be left out of the booking, and lost.
+    if (quickTyped) return void toast.warning(t("finishQuick"));
     const plan = typedPlan && rules.left > 0 ? readRows(typedPlan, rules) : null;
     if (plan && !plan.valid) return setPlanChecked(true);
     // Left out, the API proposes the dates shown here.
@@ -205,6 +210,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
             <FieldLegend>{t("payer")}</FieldLegend>
             {creating === "payer" ? (
               <QuickCustomer
+                onTyped={setQuickTyped}
                 payer={null}
                 onCancel={() => setCreating(null)}
                 onCreated={(customer) => {
@@ -216,17 +222,18 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
                 <div className="flex-1">
                   <CustomerPicker
+                    required
                     label={t("customer")}
                     name={customerName}
                     linked={customerId !== ""}
                     error={formState.errors.customerId}
                     hint={t("payerHint")}
                     linkedHint={t("payerLinked")}
-                    onNameChange={(name) => setValue("customerName", name)}
+                    onNameChange={(name) => setValue("customerName", name, { shouldDirty: true })}
                     onPick={choosePayer}
                     onUnlink={() => {
                       setValue("customerId", "", { shouldDirty: true });
-                      setValue("customerName", "");
+                      setValue("customerName", "", { shouldDirty: true });
                     }}
                   />
                 </div>
@@ -304,6 +311,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
 
             {creating === "traveller" ? (
               <QuickCustomer
+                onTyped={setQuickTyped}
                 payer={payer}
                 onCancel={() => setCreating(null)}
                 onCreated={(customer) => {
@@ -353,10 +361,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
                 control={control}
                 name="paidAmount"
                 label={t("paidNow")}
-                inputMode="decimal"
-                dir="ltr"
-                placeholder="0"
-                autoComplete="off"
+                amount="words"
                 addon={
                   <Button type="button" variant="outline" className="h-10" onClick={() => payNow(total)}>
                     {t("fullAmount")}
@@ -390,9 +395,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
       </div>
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("cancel")}
-        </Button>
+        <DialogCancel />
         <Button type="submit" disabled={formState.isSubmitting || creating !== null || tooMany || depositRefused}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {t("submit")}
@@ -467,10 +470,8 @@ function PriceField({
         name={`pilgrims.${index}.price`}
         label={t("priceOf", { name })}
         hideLabel
-        inputMode="decimal"
-        dir="ltr"
+        amount="figures"
         placeholder={t("price")}
-        autoComplete="off"
         description={
           listed === null ? t("noPrice", { room: roomLabel({ kind, roomType }) }) : special ? t("listed", { amount: money(listed) }) : undefined
         }

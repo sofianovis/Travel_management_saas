@@ -64,7 +64,7 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
               </CardTableHeader>
               <CardTableBody>
                 {!shown.debts.length ? (
-                  <CardTableStatus loading={!debts && !isError} columns={6} rows={3} empty={isError ? t("loadFailed") : t(`empty.${filter}`)} />
+                  <CardTableStatus loading={!debts && !isError} columns={6} rows={3} failed={!debts} empty={t(`empty.${filter}`)} />
                 ) : (
                   shown.debts.map((d) => <DebtRow key={d.id} debt={d} onPay={() => setPaying(d)} />)
                 )}

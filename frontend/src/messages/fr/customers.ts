@@ -101,6 +101,7 @@ export default {
     firstNameLatin: "Prénom en lettres latines",
     lastNameLatin: "Nom en lettres latines",
     phone: "Téléphone",
+    phoneOfChild: "Facultatif pour un enfant",
     whatsapp: "WhatsApp / autre numéro",
     email: "E-mail",
     address: "Adresse",

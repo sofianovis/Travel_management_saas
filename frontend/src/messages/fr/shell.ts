@@ -33,6 +33,7 @@ export default {
     placeholder: "Client, passeport, réservation, PNR, opération…",
     searching: "Recherche en cours…",
     none: "Aucun résultat pour « {term} »",
+    failed: "Recherche incomplète : le serveur ne répond pas. Réessayez dans un instant.",
     count: "Nombre de résultats : {count}",
     results: "Résultats de la recherche",
     kinds: { customer: "Client", pilgrim: "Pèlerin", umrah: "Omra", booking: "Réservation", entry: "Opération" },

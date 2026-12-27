@@ -3,7 +3,7 @@ import { api } from "@/lib/api/client";
 import { queryKeys, umrahPackageKey, useApiAction } from "@/lib/api/queries";
 import type { Gender, RoomType, UmrahPackageDetail, UmrahRoom } from "@/lib/api/types";
 
-/** The changes staff make to the rooms of one hotel. Each resolves to false when refused. */
+/** The changes staff make to the rooms of one hotel. */
 export function useRooms(packageId: string, stayId: string) {
   const client = useQueryClient();
   const run = useApiAction();
@@ -26,23 +26,25 @@ export function useRooms(packageId: string, stayId: string) {
     }
     // Refused: often because the rooms are not those on screen any more.
     else void client.invalidateQueries({ queryKey: key });
-    return result.ok;
+    return result;
   };
+  /** The same, for a button: resolves to false when refused. */
+  const ask = async (...args: Parameters<typeof send>) => (await send(...args)).ok;
 
   return {
     add: (roomType: RoomType, pilgrimIds?: readonly string[], success?: string) =>
-      send(() => api.post(`${path}/rooms`, { roomType, pilgrimIds }), { success }),
+      ask(() => api.post(`${path}/rooms`, { roomType, pilgrimIds }), { success }),
     /** Null: out of their room. */
     move: (pilgrimIds: readonly string[], roomId: string | null, success?: string) =>
-      send(() => api.patch(`${path}/places`, { pilgrimIds, roomId }), { success }),
+      ask(() => api.patch(`${path}/places`, { pilgrimIds, roomId }), { success }),
     change: (roomId: string, change: { roomType?: RoomType; number?: string }) => send(() => api.patch(`${path}/rooms/${roomId}`, change)),
-    remove: (roomId: string) => send(() => api.del(`${path}/rooms/${roomId}`)),
-    clear: () => send(() => api.del(`${path}/rooms`), { invalidate: [queryKeys.activity] }),
+    remove: (roomId: string) => ask(() => api.del(`${path}/rooms/${roomId}`)),
+    clear: () => ask(() => api.del(`${path}/rooms`), { invalidate: [queryKeys.activity] }),
     /** Finds a room for those who have none; `again` removes the rooms first and places everyone anew. */
     propose: (again: boolean, onDone: (rooms: UmrahRoom[]) => void) =>
-      send(() => api.post(`${path}/proposal`, { again }), { onDone, invalidate: again ? [queryKeys.activity] : [] }),
+      ask(() => api.post(`${path}/proposal`, { again }), { onDone, invalidate: again ? [queryKeys.activity] : [] }),
     copyFrom: (fromStayId: string, success: string) =>
-      send(() => api.post(`${path}/copy`, { fromStayId }), { success, invalidate: [queryKeys.activity] }),
+      ask(() => api.post(`${path}/copy`, { fromStayId }), { success, invalidate: [queryKeys.activity] }),
     /** Written on the customer's file: without it nobody can say where they sleep. */
     setSex: async (customerId: string, gender: Gender) =>
       (await run(() => api.patch(`/customers/${customerId}`, { gender, base: { gender: null } }), { invalidate: [queryKeys.customers, key] })).ok,

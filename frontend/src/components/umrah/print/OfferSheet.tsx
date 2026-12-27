@@ -187,7 +187,7 @@ function Stay({ stay }: { stay: UmrahStay }) {
 function Days({ pkg }: { pkg: UmrahPackageDetail }) {
   const t = useTranslations("umrah.offer");
   // The year is at the top of the page.
-  const longDate = useLongDate(false);
+  const longDate = useLongDate({ year: false });
   if (pkg.days.length === 0) return null;
   return (
     <Block title={t("days")}>

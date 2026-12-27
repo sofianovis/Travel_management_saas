@@ -6,7 +6,7 @@ import { Section } from "@/components/data/Section";
 import { ExcelColumns } from "./ExcelColumns";
 import { ExcelLines } from "./ExcelLines";
 import { FilePicker } from "./FilePicker";
-import { LoseLinesDialog } from "./LeaveGuard";
+import { LoseLinesDialog } from "./LoseLinesDialog";
 import { SaveBar } from "./SaveBar";
 import { startAt } from "./start-at";
 import type { ExcelList } from "./use-excel-list";

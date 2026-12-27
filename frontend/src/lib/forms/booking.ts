@@ -68,6 +68,13 @@ export const bookingSchema = ({ today, before, mayExtend }: PayBeforeRules) =>
 
 export type BookingFormValues = z.input<typeof fields>;
 
+/** Without the dates the form does not ask for: one left half typed there would refuse the booking, without a field to show it. */
+export const askedOnly = (values: BookingFormValues): BookingFormValues => ({
+  ...values,
+  returnDate: hasReturnDate(values.type) ? values.returnDate : "",
+  payBefore: isFullyPaid(values) ? "" : values.payBefore,
+});
+
 export const emptyBooking: BookingFormValues = {
   customerId: "",
   customerName: "",

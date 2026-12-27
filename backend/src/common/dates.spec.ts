@@ -17,6 +17,15 @@ describe('dates', () => {
     expect(isCalendarDate(20261004)).toBe(false);
   });
 
+  it('isCalendarDate refuses the years nobody means', () => {
+    expect(isCalendarDate('0026-03-05')).toBe(false);
+    expect(isCalendarDate('1899-12-31')).toBe(false);
+    expect(isCalendarDate('1900-01-01')).toBe(true);
+    expect(isCalendarDate('2100-12-31')).toBe(true);
+    expect(isCalendarDate('2101-01-01')).toBe(false);
+    expect(isCalendarDate('2206-10-04')).toBe(false);
+  });
+
   it('endsBeforeStart compares days and ignores missing ends', () => {
     expect(endsBeforeStart(dateOnly('2026-10-04'), dateOnly('2026-10-03'))).toBe(true);
     expect(endsBeforeStart(dateOnly('2026-10-04'), dateOnly('2026-10-04'))).toBe(false);

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { CustomerFormValues } from "@/lib/forms/customer";
 import { sameValue } from "@/lib/forms/passport";
+import { isUsableDay } from "@/lib/forms/typed";
 
 /**
  * Marks a passport being renewed, with the day the new one is expected.
@@ -33,7 +34,16 @@ export function PassportRenewal({ form, saved }: { form: UseFormReturn<CustomerF
         name="passportRenewing"
         render={({ field }) => (
           <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
-            <Checkbox ref={field.ref} checked={field.value} onBlur={field.onBlur} onCheckedChange={(checked) => field.onChange(checked === true)} />
+            <Checkbox
+              ref={field.ref}
+              checked={field.value}
+              onBlur={field.onBlur}
+              onCheckedChange={(checked) => {
+                field.onChange(checked === true);
+                // Its field goes away: a date left half typed or wrong there would refuse the save.
+                if (!isUsableDay(form.getValues("passportExpected"))) form.setValue("passportExpected", "", { shouldDirty: true });
+              }}
+            />
             {t("renewing")}
           </label>
         )}

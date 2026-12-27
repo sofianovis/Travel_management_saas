@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArrowLeft, Edit2, PlaneTakeoff, Plus, Trash2, TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useCan } from "@/components/shell/SessionContext";
@@ -13,8 +13,10 @@ import { useUmrahFlights } from "@/lib/api/queries";
 import type { UmrahFlight } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
+import { replaceQuery } from "@/lib/list-params";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { cn } from "cn";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { PackageStatusBadge, SeatsBar, packageHref } from "../PackageTable";
 import { SeasonFilter } from "../SeasonFilter";
 import { FlightDeleteDialog } from "./FlightDeleteDialog";
@@ -26,14 +28,12 @@ export function FlightsView() {
   const t = useTranslations("umrahFlights");
   const umrah = useTranslations("umrah.season");
   const can = useCan();
-  const router = useRouter();
-  const pathname = usePathname();
   const { season, current, remember } = useSeason(useSearchParams().get("season"));
   const { data, error } = useUmrahFlights({ season });
   const [form, setForm] = useState<FlightFormTarget | null>(null);
   const [deleting, setDeleting] = useState<UmrahFlight | null>(null);
 
-  const show = (next: SeasonChoice) => router.replace(`${pathname}?season=${seasonParam(next)}`, { scroll: false });
+  const show = (next: SeasonChoice) => replaceQuery({ season: seasonParam(next) });
   const chooseSeason = (next: SeasonChoice) => {
     remember(next);
     show(next);
@@ -88,9 +88,9 @@ export function FlightsView() {
           </div>
         )
       ) : error ? (
-        <p role="alert" className="rounded-2xl border bg-card py-16 text-center text-muted-foreground">
+        <ReadFailed error={error} className="rounded-2xl border bg-card py-16">
           {errorMessage(error, t("loadFailed"))}
-        </p>
+        </ReadFailed>
       ) : (
         <Skeleton className="h-60 w-full" />
       )}

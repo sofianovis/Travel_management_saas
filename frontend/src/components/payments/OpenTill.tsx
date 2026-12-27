@@ -5,11 +5,13 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTyped } from "@/components/ui/window-guard";
 import { isAgencyAdmin, MONEY_KEYS, useApiAction, useBranches } from "@/lib/api/queries";
 import { cashSchema } from "@/lib/forms/finance";
 import { tr } from "@/lib/i18n/browser";
@@ -20,8 +22,9 @@ export function OpenTillForm({ branchId, onDone }: { /** Proposed to an admin. *
   const t = useTranslations("finance.shift");
   const form = useTranslations("finance.form");
   const run = useApiAction();
-  const { data: branches = [] } = useBranches(isAgencyAdmin(useSessionUser()));
-  const open = branches.filter((branch) => !branch.closedAt);
+  const admin = isAgencyAdmin(useSessionUser());
+  const { data: branches, error } = useBranches(admin);
+  const open = (branches ?? []).filter((branch) => !branch.closedAt);
   const { control, handleSubmit, formState } = useForm({
     resolver: zodResolver(
       cashSchema(() => tr("finance.shift.startingCash"))
@@ -33,6 +36,7 @@ export function OpenTillForm({ branchId, onDone }: { /** Proposed to an admin. *
     ),
     defaultValues: { cash: "", branchId: branchId || localStorage.getItem(SELECTED_BRANCH_KEY) || "" },
   });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const body = { startingCash: Number(values.cash), branchId: values.branchId };
@@ -50,26 +54,19 @@ export function OpenTillForm({ branchId, onDone }: { /** Proposed to an admin. *
         void onSubmit(event);
       }}
     >
+      {error && !branches && <ReadFailed error={error}>{form("branchesFailed")}</ReadFailed>}
       {open.length > 1 && (
         <SelectField
           control={control}
           name="branchId"
+          required
           label={form("branch")}
           placeholder={form("chooseBranch")}
           options={open.map((branch) => ({ value: branch.id, label: branch.name }))}
         />
       )}
-      <TextField
-        control={control}
-        name="cash"
-        label={t("startingLabel")}
-        inputMode="decimal"
-        dir="ltr"
-        placeholder="0"
-        autoComplete="off"
-        data-autofocus
-      />
-      <Button type="submit" className="w-full" disabled={formState.isSubmitting}>
+      <TextField control={control} name="cash" required label={t("startingLabel")} amount="words" data-autofocus />
+      <Button type="submit" className="w-full" disabled={formState.isSubmitting || (admin && !branches)}>
         {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("open")}
       </Button>
     </form>

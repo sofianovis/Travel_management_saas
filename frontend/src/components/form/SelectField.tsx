@@ -4,6 +4,7 @@ import { useId, type ReactNode } from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RequiredMark } from "./RequiredMark";
 
 /** Radix selects cannot hold "", so "no value" travels as this and maps back to "". */
 const NONE = "__none__";
@@ -18,6 +19,8 @@ export type SelectFieldProps<T extends FieldValues> = {
   placeholder?: string;
   description?: ReactNode;
   className?: string;
+  /** Marks the label. The form's schema does the checking. */
+  required?: boolean;
   /** Called once the form holds the new value, for fields that follow this one. */
   onChange?: (value: string) => void;
 };
@@ -32,6 +35,7 @@ export function SelectField<T extends FieldValues>({
   placeholder,
   description,
   className,
+  required,
   onChange,
 }: SelectFieldProps<T>) {
   const id = useId();
@@ -42,7 +46,10 @@ export function SelectField<T extends FieldValues>({
       name={name}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid} className={className}>
-          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <FieldLabel htmlFor={id}>
+            {label}
+            {required && <RequiredMark />}
+          </FieldLabel>
           <Select
             name={field.name}
             value={field.value === "" ? (emptyLabel ? NONE : "") : field.value}
@@ -57,6 +64,7 @@ export function SelectField<T extends FieldValues>({
               ref={field.ref}
               onBlur={field.onBlur}
               aria-invalid={fieldState.invalid}
+              aria-required={required}
               className="w-full bg-card data-[size=default]:h-10"
             >
               <SelectValue placeholder={placeholder} />

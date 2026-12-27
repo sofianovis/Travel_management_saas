@@ -35,6 +35,7 @@ export interface BookingRowActions {
 export function BookingTable({
   bookings,
   loading,
+  failed,
   sort,
   onSort,
   selected,
@@ -43,6 +44,7 @@ export function BookingTable({
 }: {
   bookings: Booking[];
   loading: boolean;
+  failed: boolean;
   sort: Pick<BookingListParams, "sort" | "direction">;
   onSort: (sort: BookingSort) => void;
   /** Ids ticked for the bulk actions. */
@@ -99,7 +101,7 @@ export function BookingTable({
       </CardTableHeader>
       <CardTableBody>
         {bookings.length === 0 ? (
-          <CardTableStatus loading={loading} columns={COLUMNS} rows={6} empty={t("empty")} />
+          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={6} empty={t("empty")} />
         ) : (
           bookings.map((b) => (
             <BookingRow key={b.id} booking={b} loading={loading} selected={selected.has(b.id)} onToggle={() => toggle(b.id)} {...actions} />

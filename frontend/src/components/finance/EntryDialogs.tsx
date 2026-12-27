@@ -8,7 +8,8 @@ import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionCategory } from "@/lib/api/types";
@@ -57,6 +58,7 @@ function EditForm({ entry, onDone }: FormProps) {
     resolver: zodResolver(transactionEditSchema),
     defaultValues: toEditValues(entry),
   });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   const names: FieldNames = {
     category: { label: form("category"), text: (value) => labels(`transactionCategory.${value as TransactionCategory}`) },
@@ -80,11 +82,9 @@ function EditForm({ entry, onDone }: FormProps) {
       <SelectField control={control} name="category" label={form("category")} options={options("transactionCategory", categoriesOf(entry.type))} />
       {entry.type === "expense" && <TextField control={control} name="supplierName" label={form("supplier")} maxLength={200} />}
       <TextField control={control} name="ref" label={form("ref")} maxLength={100} dir="ltr" />
-      <TextField control={control} name="notes" label={form("notes")} maxLength={1000} />
+      <TextField control={control} name="notes" required label={form("notes")} maxLength={1000} />
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("submit")}
         </Button>
@@ -109,6 +109,7 @@ function VoidForm({ entry, onDone }: FormProps) {
   const money = useMoney();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(voidSchema), defaultValues: { reason: "" } });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run((save) => save.post(`/finance/${entry.id}/void`, values), {
@@ -131,6 +132,7 @@ function VoidForm({ entry, onDone }: FormProps) {
       <TextField
         control={control}
         name="reason"
+        required
         label={t("reason")}
         placeholder={t("reasonHint")}
         maxLength={500}
@@ -138,9 +140,7 @@ function VoidForm({ entry, onDone }: FormProps) {
         autoComplete="off"
       />
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="submit" variant="destructive" disabled={formState.isSubmitting}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("submit")}
         </Button>
@@ -164,6 +164,7 @@ function SettleForm({ entry, onDone }: FormProps) {
   const money = useMoney();
   const run = useApiAction();
   const { control, handleSubmit, formState } = useForm({ defaultValues: { note: "" } });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   const settle = (outcome: "confirmed" | "bounced") =>
     handleSubmit(async ({ note }) => {

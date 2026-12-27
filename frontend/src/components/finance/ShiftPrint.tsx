@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useEffectEvent, type CSSProperties } from "react";
+import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useLetterhead } from "@/components/data/AgencyPrint";
 import { useShift } from "@/lib/api/queries";
+import { isTrouble } from "@/lib/api/reading";
 import type { AgencySettings, ShiftDetail, ShiftEntry } from "@/lib/api/types";
 import { formatDateTime } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -23,12 +25,16 @@ export function ShiftPrint({ shift, onDone }: { shift: ShiftDetail; onDone: () =
 
 /** The same for a till of the history, read when it is asked for. */
 export function SavedShiftPrint({ id, onDone }: { id: string; onDone: () => void }) {
-  const { data, isError } = useShift(id);
-  const giveUp = useEffectEvent(onDone);
+  const t = useTranslations("finance.shift");
+  const { data, error } = useShift(id);
+  const giveUp = useEffectEvent((why: Error) => {
+    // A refusal has shown its own message.
+    if (isTrouble(why)) toast.error(t("loadFailed"));
+    onDone();
+  });
   useEffect(() => {
-    // The failed read has shown its own message.
-    if (isError) giveUp();
-  }, [isError]);
+    if (error) giveUp(error);
+  }, [error]);
   return data ? <ShiftPrint shift={data} onDone={onDone} /> : null;
 }
 

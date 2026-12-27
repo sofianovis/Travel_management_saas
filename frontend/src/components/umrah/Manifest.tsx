@@ -1,6 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Cell } from "@/components/form/Cell";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
@@ -29,7 +30,7 @@ import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { MahramDialog, MahramLine, type MahramChoice } from "./Mahram";
 import { replacePilgrims } from "./pilgrim-cache";
-import { Cell, Choice } from "./PilgrimFields";
+import { Choice } from "./PilgrimFields";
 import { DocumentsLine, PilgrimFileDialog, type PaperTicks } from "./PilgrimFile";
 import { UMRAH_KEYS } from "./umrah-utils";
 
@@ -50,8 +51,8 @@ const priceRule = amountText(() => tr("umrah.rules.price"));
 
 /**
  * The travellers with their kind, mahram, type of room, bus and price, edited in place. Each
- * field is saved when left (or on Enter); a refused value goes back to the
- * stored one, with the API's reason in a toast. Their rooms are arranged on their own tab.
+ * field is saved when left (or on Enter); a refused value stays in it, with the
+ * reason. Their rooms are arranged on their own tab.
  */
 export function Manifest({
   pkg,
@@ -102,7 +103,7 @@ export function Manifest({
     });
   };
 
-  const save = async (pilgrim: Pilgrim, change: PilgrimChange): Promise<boolean> => {
+  const save = async (pilgrim: Pilgrim, change: PilgrimChange) => {
     // A price moves the booking's balance and the activity log, a kind the seats taken; the rest only touches this list and customers' trips.
     const keys = "price" in change || "kind" in change ? UMRAH_KEYS : [[...queryKeys.customers, "detail"]];
     const result = await run(() => api.patch<Pilgrim>(`/umrah/pilgrims/${pilgrim.id}`, change), { invalidate: keys });
@@ -111,8 +112,9 @@ export function Manifest({
       if ("kind" in change || "roomType" in change) offerPrice(result.data);
       if ("kind" in change || "roomType" in change || "price" in change) askNewContract(result.data);
     }
-    return result.ok;
+    return result;
   };
+  const isSaved = async (pilgrim: Pilgrim, change: PilgrimChange) => (await save(pilgrim, change)).ok;
 
   const term = query.trim().toLowerCase();
   const alone = pkg.pilgrims.filter((p) => needsMahram(statusOf(p))).length;
@@ -236,7 +238,7 @@ export function Manifest({
                 <Cell
                   label={t("priceOf", { name: p.name })}
                   value={String(p.price)}
-                  inputMode="decimal"
+                  kind="amount"
                   check={(text) => priceRule.safeParse(text).error?.issues[0]?.message}
                   onSave={(v) => save(p, { price: Number(v) })}
                   className="w-24"
@@ -257,12 +259,17 @@ export function Manifest({
           ))}
         </CardTableBody>
       </CardTable>
-      <MahramDialog pilgrim={choosingFor} trip={pkg} onSave={(pilgrim, mahram) => save(pilgrim, { mahram })} onClose={() => setChoosingFor(null)} />
+      <MahramDialog
+        pilgrim={choosingFor}
+        trip={pkg}
+        onSave={(pilgrim, mahram) => isSaved(pilgrim, { mahram })}
+        onClose={() => setChoosingFor(null)}
+      />
       <PilgrimFileDialog
         pilgrim={pkg.pilgrims.find((p) => p.id === fileOf) ?? null}
         checks={files.get(fileOf ?? "") ?? []}
         trip={pkg}
-        onTick={save}
+        onTick={isSaved}
         onClose={() => setFileOf(null)}
       />
     </div>

@@ -18,7 +18,7 @@ const LINE = { margin: "4px 0 0", fontSize: 12, color: "#4b5563" } as const;
  * holding the print back.
  */
 export function useLetterhead() {
-  const { data: settings, isPending } = useAgencySettings();
+  const { data: settings } = useAgencySettings();
   const logoId = settings?.logoFileId ?? null;
   const logo = useQuery({
     // Under the settings, so saving them (a new logo) refreshes it.
@@ -29,7 +29,7 @@ export function useLetterhead() {
     staleTime: Infinity,
     retry: false,
   });
-  return { settings, logo: logo.data ?? null, ready: !isPending && (logoId === null || !logo.isPending) };
+  return { settings, logo: logo.data ?? null, ready: settings !== undefined && (logoId === null || !logo.isPending) };
 }
 
 /**

@@ -6,7 +6,6 @@ import { ArrowLeft, Printer, TrendingUp, TriangleAlert } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfitReport } from "@/lib/api/queries";
 import type { ProfitGroup, ProfitReport } from "@/lib/api/types";
@@ -14,6 +13,8 @@ import { PROFIT_GROUPS } from "@/lib/api/values";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
+import { DateFilter } from "@/components/data/DateFilter";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { reportPeriods } from "./finance-utils";
 import { ProfitPrint } from "./ProfitPrint";
 import { useLineName, usePercent, useServiceName } from "./profit-utils";
@@ -63,13 +64,8 @@ function Profits() {
               {report(p.key)}
             </Button>
           ))}
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            {finance("filters.from")}{" "}
-            <Input type="date" value={from} onChange={(e) => setPeriod({ from: e.target.value, to })} className="h-8 w-36" />
-          </label>
-          <label className="flex items-center gap-2 text-sm text-muted-foreground">
-            {finance("filters.to")} <Input type="date" value={to} onChange={(e) => setPeriod({ from, to: e.target.value })} className="h-8 w-36" />
-          </label>
+          <DateFilter label={finance("filters.from")} value={from} onChange={(day) => setPeriod({ from: day, to })} />
+          <DateFilter label={finance("filters.to")} value={to} onChange={(day) => setPeriod({ from, to: day })} />
           <Button size="sm" variant="outline" className="ms-auto" disabled={!data || !valid || isFetching} onClick={() => setPrinting(true)}>
             <Printer aria-hidden /> {report("print")}
           </Button>
@@ -88,8 +84,8 @@ function Profits() {
         <p role="alert" className="py-8 text-center text-sm text-destructive">
           {report("invalid")}
         </p>
-      ) : isError ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">{report("loadFailed")}</p>
+      ) : isError && !data ? (
+        <ReadFailed>{report("loadFailed")}</ReadFailed>
       ) : !data ? (
         <Skeleton className="h-64 w-full" />
       ) : (

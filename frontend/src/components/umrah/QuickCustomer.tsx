@@ -1,6 +1,6 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
@@ -9,6 +9,7 @@ import { DuplicateWarning, type DocumentHolder } from "@/components/customers/Du
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
+import { LoseTextDialog, useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { familyToJoin } from "@/lib/api/family";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
@@ -29,10 +30,13 @@ export function QuickCustomer({
   payer,
   onCreated,
   onCancel,
+  onTyped,
 }: {
   payer: Pick<Customer, "id" | "name" | "familyId"> | null;
   onCreated: (customer: Customer) => void;
   onCancel: () => void;
+  /** Whether something typed here is not saved: the booking cannot be saved without it. */
+  onTyped: (typed: boolean) => void;
 }) {
   const t = useTranslations("umrah.quick");
   const common = useTranslations("common");
@@ -47,6 +51,14 @@ export function QuickCustomer({
     defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", gender: "", familyRelation: "قريب" },
   });
   const passport = useWatch({ control, name: "passport" });
+  const typed = formState.isDirty;
+  useTyped(typed, formState.isSubmitting);
+  const tell = useEffectEvent(onTyped);
+  useEffect(() => {
+    tell(typed);
+    return () => tell(false);
+  }, [typed]);
+  const [asking, setAsking] = useState(false);
 
   /** The passport typed is already on file: that customer is used, and no file is created. */
   const chooseExisting = async (holder: DocumentHolder) => {
@@ -79,7 +91,7 @@ export function QuickCustomer({
     <div role="group" aria-label={t("label")} onKeyDown={onKeyDown} className="space-y-4 rounded-xl border border-dashed bg-muted/50 p-4">
       <p className="text-sm font-bold">{payer ? t("inFamily", { name: payer.name }) : t("forPayer")}</p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <TextField control={control} name="name" label={t("name")} autoComplete="off" autoFocus />
+        <TextField control={control} name="name" required label={t("name")} autoComplete="off" autoFocus />
         <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" placeholder="055..." autoComplete="off" />
         <TextField control={control} name="passport" label={t("passport")} dir="ltr" autoComplete="off" />
         <TextField control={control} name="dateOfBirth" label={t("birth")} type="date" max={businessToday()} />
@@ -102,10 +114,11 @@ export function QuickCustomer({
         <Button type="button" size="sm" onClick={() => void save()} disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />} {t("submit")}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={onCancel}>
+        <Button type="button" size="sm" variant="ghost" onClick={() => (typed ? setAsking(true) : onCancel())}>
           {common("cancel")}
         </Button>
       </div>
+      <LoseTextDialog open={asking} onStay={() => setAsking(false)} onLeave={onCancel} />
     </div>
   );
 }

@@ -12,7 +12,8 @@ import { TextField } from "@/components/form/TextField";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBranches } from "@/lib/api/queries";
 import type { Role, StaffUser } from "@/lib/api/types";
@@ -69,6 +70,7 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
     resolver: zodResolver(staffSchema(user !== null)),
     defaultValues: starting,
   });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   // A new role brings its own rights; the admin can then tick or untick any of them.
   const role = useWatch({ control, name: "role" });
@@ -76,7 +78,7 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
   useEffect(() => {
     if (role === shownRole.current) return;
     shownRole.current = role;
-    setValue("rights", [...roleRights(role)]);
+    setValue("rights", [...roleRights(role)], { shouldDirty: true });
   }, [role, setValue]);
 
   const bodyOf = ({ role, password, rights, refundLimit, ...values }: StaffFormValues) => ({
@@ -112,12 +114,13 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
         <DialogTitle>{user ? t("editTitle", { name: user.name }) : t("add")}</DialogTitle>
         <DialogDescription>{self ? t("selfHelp") : user ? t("editHelp") : t("addHelp")}</DialogDescription>
       </DialogHeader>
-      <TextField control={control} name="name" label={t("name")} maxLength={100} autoComplete="off" />
-      <TextField control={control} name="email" label={t("email")} type="email" dir="ltr" maxLength={254} autoComplete="off" />
+      <TextField control={control} name="name" required label={t("name")} maxLength={100} autoComplete="off" />
+      <TextField control={control} name="email" required label={t("email")} type="email" dir="ltr" maxLength={254} autoComplete="off" />
       {!self && (
         <TextField
           control={control}
           name="password"
+          required={!user}
           label={user ? t("newPassword") : t("password")}
           type="password"
           dir="ltr"
@@ -131,6 +134,7 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
         <SelectField
           control={control}
           name="branchId"
+          required={role !== "admin" && role !== "superadmin"}
           label={t("branch")}
           placeholder={t("chooseBranch")}
           emptyLabel={user && !user.branchId ? t("noBranch") : undefined}
@@ -143,9 +147,7 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
         <RightsFields control={control} onRoleDefaults={() => setValue("rights", [...roleRights(role)], { shouldDirty: true })} />
       )}
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {user ? t("save") : t("add")}
         </Button>
@@ -187,15 +189,7 @@ function RightsFields({ control, onRoleDefaults }: { control: Control<StaffFormV
         {t("roleDefaults")}
       </Button>
       {rights.includes("money.refund") && (
-        <TextField
-          control={control}
-          name="refundLimit"
-          label={t("refundLimit")}
-          inputMode="decimal"
-          dir="ltr"
-          autoComplete="off"
-          description={t("refundLimitHelp")}
-        />
+        <TextField control={control} name="refundLimit" label={t("refundLimit")} amount="words" description={t("refundLimitHelp")} />
       )}
     </fieldset>
   );
@@ -235,9 +229,7 @@ function Deactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
         <DialogDescription>{t("deactivateHelp")}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>
           {busy && <Loader2 className="animate-spin" aria-hidden />} {t("deactivate")}
         </Button>
@@ -281,9 +273,7 @@ function ResetTwoFactor({ user, onDone }: { user: StaffUser; onDone: () => void 
         <DialogDescription>{t("resetTwoFactorHelp")}</DialogDescription>
       </DialogHeader>
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="button" variant="destructive" disabled={busy} onClick={() => void confirm()}>
           {busy && <Loader2 className="animate-spin" aria-hidden />} {t("resetTwoFactor")}
         </Button>
@@ -313,6 +303,7 @@ function Reactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
     // Their last branch, unless it closed meanwhile.
     defaultValues: { branchId: branches.find((branch) => branch.id === user.branchId)?.id ?? "" },
   });
+  useTyped(formState.isDirty, formState.isSubmitting);
 
   const onSubmit = handleSubmit(async (values) => {
     const result = await run((save) => save.post(`/settings/users/${user.id}/reactivate`, values), {
@@ -331,15 +322,14 @@ function Reactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
       <SelectField
         control={control}
         name="branchId"
+        required={needsBranch}
         label={t("branch")}
         placeholder={t("chooseBranch")}
         emptyLabel={needsBranch ? undefined : t("noBranch")}
         options={branches.map((branch) => ({ value: branch.id, label: branch.name }))}
       />
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="submit" disabled={formState.isSubmitting}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />} {t("reactivate")}
         </Button>

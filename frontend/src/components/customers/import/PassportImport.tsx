@@ -15,7 +15,7 @@ import { hasName, namesOf } from "@/lib/import/lines";
 import type { ReviewedLine } from "@/lib/import/review";
 import { PassportPhoto, TrustBadge } from "../passport-parts";
 import { FilePicker } from "./FilePicker";
-import { LoseLinesDialog } from "./LeaveGuard";
+import { LoseLinesDialog } from "./LoseLinesDialog";
 import { LineField } from "./LineField";
 import { LineNotices } from "./LineNotices";
 import { SaveBar } from "./SaveBar";

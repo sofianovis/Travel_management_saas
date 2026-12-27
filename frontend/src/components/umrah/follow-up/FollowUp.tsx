@@ -114,7 +114,7 @@ export function FollowUp({ pkg, followed }: { pkg: UmrahPackageDetail; followed:
         </div>
       )}
       {step === "visa" && <VisaHint pkg={pkg} />}
-      {step ? <OneStep {...list} step={step} /> : <AllSteps {...list} followed={followed} />}
+      {step ? <OneStep key={step} {...list} step={step} /> : <AllSteps {...list} followed={followed} />}
       {chosenOnes.length > 0 && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-blue-100 bg-blue-50 px-4 py-3">
           <p role="status" className="text-sm font-bold text-blue-800">
@@ -133,7 +133,7 @@ export function FollowUp({ pkg, followed }: { pkg: UmrahPackageDetail; followed:
         open={changing}
         pilgrims={chosenOnes}
         steps={step ? [step] : followed}
-        onChange={change}
+        onChange={async (...args) => (await change(...args)).ok}
         onTick={(pilgrims) => setTicked(new Set(pilgrims.map((p) => p.id)))}
         onClose={() => setChanging(false)}
       />

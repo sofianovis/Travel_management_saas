@@ -8,6 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Loader2, Mail, MailCheck, Send } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { AuthCard } from "@/components/auth/AuthCard";
+import { ReadFailed } from "@/components/data/ReadFailed";
 import { FormAlert } from "@/components/form/FormAlert";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,8 @@ import { forgotPasswordSchema } from "@/lib/forms/auth";
  */
 export function ForgotPasswordView() {
   const t = useTranslations("auth");
-  const { data } = useQuery({
+  const reading = useTranslations("common.reading");
+  const { data, error } = useQuery({
     queryKey: ["auth", "password-reset"],
     queryFn: () => api.get<{ available: boolean }>("/auth/password-reset"),
     staleTime: Infinity,
@@ -38,7 +40,7 @@ export function ForgotPasswordView() {
   );
 
   let content;
-  if (!data) content = <Skeleton className="h-36 w-full" />;
+  if (!data) content = error ? <ReadFailed error={error}>{reading("noData")}</ReadFailed> : <Skeleton className="h-36 w-full" />;
   else if (!data.available) content = <p className="text-sm">{t("login.forgotten")}</p>;
   else if (sentTo) content = <Sent email={sentTo} onAgain={() => setSentTo(undefined)} />;
   else content = <Ask onSent={setSentTo} />;

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, FileUp, Loader2, Search, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -26,18 +26,16 @@ import { queryKeys, useApiAction, useCustomerPage, type CustomerListParams } fro
 import type { Customer, CustomerType } from "@/lib/api/types";
 import { CUSTOMER_TYPES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
+import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { exportCustomersCsv } from "./customer-utils";
 import { CustomerFormDialog, type CustomerFormTarget } from "./CustomerFormDialog";
 import { CustomerProfileDialog } from "./CustomerProfileDialog";
-import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { CustomerStats } from "./CustomerStats";
 import { CustomerTable } from "./CustomerTable";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams>) => void] {
   const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
 
   const params: CustomerListParams = {
     page: pageFrom(searchParams.get("page")),
@@ -51,8 +49,7 @@ function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams
     if (merged.search) qs.set("q", merged.search);
     if (merged.type) qs.set("type", merged.type);
     if (merged.page > 1) qs.set("page", String(merged.page));
-    const query = qs.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+    replaceQuery(qs);
   };
 
   return [params, update];
@@ -68,7 +65,7 @@ export function CustomersView() {
   const can = useCan();
   const run = useApiAction();
   const [params, setParams] = useListParams();
-  const { data, isFetching, isPending } = useCustomerPage(params);
+  const { data, isFetching, isPending, isError } = useCustomerPage(params);
 
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
@@ -149,6 +146,7 @@ export function CustomersView() {
         <CustomerTable
           customers={data?.items ?? []}
           loading={isPending || isFetching}
+          failed={isError}
           onView={(c) => setViewingId(c.id)}
           onEdit={(c) => setFormTarget({ kind: "edit", customer: c })}
           onDelete={can("record.delete") ? (c) => setDeleting(c) : undefined}

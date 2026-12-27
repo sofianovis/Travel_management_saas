@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Building2, CalendarCheck, LayoutDashboard, Plane, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
@@ -9,6 +8,7 @@ import { SUPPORT_PHONE } from "@/lib/config";
 import type { Messages } from "@/lib/i18n/messages";
 import type { SessionUser } from "@/lib/session";
 import { cn } from "cn";
+import { GoLink } from "./GoLink";
 
 interface MenuItem {
   /** Its name, under "shell.nav" in the texts. */
@@ -40,9 +40,11 @@ interface SidebarProps {
   action?: ReactNode;
   /** Above the links: what the top bar has no room for on phones. */
   children?: ReactNode;
+  /** The link of the page already on screen was pressed: the drawer closes. */
+  onHere?: () => void;
 }
 
-export function Sidebar({ user, className, action, children }: SidebarProps) {
+export function Sidebar({ user, className, action, children, onHere }: SidebarProps) {
   const t = useTranslations();
   const pathname = usePathname();
   const [logoFailed, setLogoFailed] = useState(false);
@@ -74,9 +76,10 @@ export function Sidebar({ user, className, action, children }: SidebarProps) {
         {items.map(({ href, name, icon: Icon }) => {
           const active = isActive(pathname, href);
           return (
-            <Link
+            <GoLink
               key={href}
               href={href}
+              onHere={onHere}
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex items-center gap-4 rounded-xl px-4 py-3 font-medium transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
@@ -85,7 +88,7 @@ export function Sidebar({ user, className, action, children }: SidebarProps) {
             >
               <Icon size={20} aria-hidden />
               {t(`shell.nav.${name}`)}
-            </Link>
+            </GoLink>
           );
         })}
       </nav>

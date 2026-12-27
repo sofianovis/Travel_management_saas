@@ -3,9 +3,10 @@
 import { useId } from "react";
 import { Plus, X } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { AmountInput, AmountRead } from "@/components/form/AmountInput";
+import { DateInput, DateRead } from "@/components/form/DateInput";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -66,16 +67,15 @@ export function InstalmentsEditor({ rows, onChange, rules, now = 0, checked }: I
           const last = i === rows.length - 1;
           const problem = problems[i];
           // Empty fields are only pointed out once someone tries to save.
-          const shown = problem && (checked || (problem === "date" ? false : problem !== "amount" || row.amount !== "")) ? problem : null;
+          const shown = problem && (checked || (problem === "date" ? row.dueOn !== "" : problem !== "amount" || row.amount !== "")) ? problem : null;
           const errorId = `${countId}-${i}`;
           return (
             <li key={i} className="p-3">
               {/* On a phone the amount goes under the date: side by side, it would be cut. */}
               <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap sm:gap-3">
-                <Input
-                  type="date"
+                <DateInput
                   value={row.dueOn}
-                  onChange={(event) => set(i, { dueOn: event.target.value })}
+                  onChange={(dueOn) => set(i, { dueOn })}
                   aria-label={t("date", { number })}
                   aria-invalid={shown !== null && shown !== "amount"}
                   aria-describedby={shown ? errorId : undefined}
@@ -87,12 +87,9 @@ export function InstalmentsEditor({ rows, onChange, rules, now = 0, checked }: I
                     <b className={cn("whitespace-nowrap", rest <= 0 && "text-destructive")}>{money(rest)}</b>
                   </p>
                 ) : (
-                  <Input
+                  <AmountInput
                     value={row.amount}
-                    onChange={(event) => set(i, { amount: event.target.value })}
-                    inputMode="decimal"
-                    dir="ltr"
-                    autoComplete="off"
+                    onChange={(amount) => set(i, { amount })}
                     aria-label={t("amount", { number })}
                     aria-invalid={shown === "amount"}
                     aria-describedby={shown ? errorId : undefined}
@@ -112,6 +109,12 @@ export function InstalmentsEditor({ rows, onChange, rules, now = 0, checked }: I
                   <X aria-hidden />
                 </Button>
               </div>
+              {!shown && (
+                <div className="mt-1.5 flex flex-wrap gap-x-4 empty:hidden">
+                  <DateRead value={row.dueOn} />
+                  {!last && <AmountRead value={row.amount} />}
+                </div>
+              )}
               {shown && (
                 <FieldError id={errorId} className="mt-1.5">
                   {t(`problems.${shown}`, { date: isolated(lastDay) })}

@@ -1,4 +1,4 @@
-import { DATE_ONLY_PATTERN } from './validation/rules.js';
+import { DATE_ONLY_PATTERN, FIRST_DAY, LAST_DAY } from './validation/rules.js';
 
 /**
  * Calendar dates (step 8, audit Q4). Columns such as a booking's date are
@@ -23,9 +23,10 @@ export function dayOf(date: Date | null): string | null {
   return date && date.toISOString().slice(0, 10);
 }
 
-/** True for a real calendar day in YYYY-MM-DD form (refuses 2026-02-31). */
+/** True for a real calendar day in YYYY-MM-DD form (refuses 2026-02-31), in the years people mean (refuses 0026). */
 export function isCalendarDate(value: unknown): boolean {
   if (typeof value !== 'string' || !DATE_ONLY_PATTERN.test(value)) return false;
+  if (value < FIRST_DAY || value > LAST_DAY) return false;
   const date = dateOnly(value);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }

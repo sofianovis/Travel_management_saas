@@ -44,10 +44,10 @@ export function DashboardView() {
   const { data: money, isError: moneyFailed } = useFinanceOverview(period);
   const debts = useDebts();
   // Shared cached lists (the same ones the other pages and the search use).
-  const { data: customers } = useCustomerSummary();
-  const { data: umrahBookings } = useUmrahBookings();
+  const { data: customers, isError: customersFailed } = useCustomerSummary();
+  const { data: umrahBookings, isError: umrahFailed } = useUmrahBookings();
   const packages = useUmrahSummary();
-  const { data: settings } = useAgencySettings();
+  const { data: settings, isError: settingsFailed } = useAgencySettings();
   const admin = isAgencyAdmin(useSessionUser());
 
   const inPeriod = periodFilter(period);
@@ -100,27 +100,40 @@ export function DashboardView() {
         <StatCard
           icon={<TrendingUp aria-hidden />}
           tone="bg-green-50 text-green-700"
+          failed={moneyFailed}
           label={t("dashboard.collected", periodName)}
           value={money && amount(money.collected)}
         />
         <StatCard
           icon={<CreditCard aria-hidden />}
           tone="bg-red-50 text-red-700"
+          failed={debts.isError}
           label={t("dashboard.debts")}
           value={totalDebt === undefined ? undefined : amount(totalDebt)}
         />
         <StatCard
           icon={<Users aria-hidden />}
           tone="bg-blue-50 text-blue-700"
+          failed={customersFailed}
           label={t("dashboard.customers", periodName)}
           value={customers?.filter((c) => inPeriod(c.joined)).length}
         />
-        <StatCard icon={<Plane aria-hidden />} tone="bg-purple-50 text-purple-700" label={t("dashboard.pilgrims", periodName)} value={pilgrims} />
+        <StatCard
+          failed={umrahFailed}
+          icon={<Plane aria-hidden />}
+          tone="bg-purple-50 text-purple-700"
+          label={t("dashboard.pilgrims", periodName)}
+          value={pilgrims}
+        />
       </div>
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <RevenueChart days={money?.days} isError={moneyFailed} />
-        <MonthlyTarget collected={money?.collectedThisMonth ?? 0} target={settings?.monthlyTarget || DEFAULT_MONTHLY_TARGET} />
+        <MonthlyTarget
+          collected={money?.collectedThisMonth}
+          target={settings && (settings.monthlyTarget || DEFAULT_MONTHLY_TARGET)}
+          failed={moneyFailed || settingsFailed}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">

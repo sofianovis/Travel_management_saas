@@ -10,7 +10,8 @@ import { TextField } from "@/components/form/TextField";
 import { RefundChoice, useRefundChoice, type RefundBody } from "@/components/payments/RefundChoice";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTyped } from "@/components/ui/window-guard";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { amountText } from "@/lib/forms/fields";
@@ -49,6 +50,7 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
     // A confirmed booking keeps its cost unless told otherwise; one still pending was never confirmed with the supplier.
     defaultValues: { kept: booking.status === "pending" ? "0" : String(booking.cost ?? 0) },
   });
+  useTyped(supplier.formState.isDirty, busy);
 
   const cancel = async (body: RefundBody & { supplierKept?: number }) => {
     setBusy(true);
@@ -84,21 +86,11 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
       )}
       <RefundChoice refund={refund} />
       {seeCost && (
-        <TextField
-          control={supplier.control}
-          name="kept"
-          label={t("supplierKept")}
-          description={t("supplierKeptHelp")}
-          inputMode="decimal"
-          dir="ltr"
-          autoComplete="off"
-        />
+        <TextField control={supplier.control} name="kept" required label={t("supplierKept")} description={t("supplierKeptHelp")} amount="words" />
       )}
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={onDone}>
-          {common("back")}
-        </Button>
+        <DialogCancel>{common("back")}</DialogCancel>
         <Button type="submit" variant="destructive" disabled={refund.choice === null || busy}>
           {busy && <Loader2 className="animate-spin" aria-hidden />}
           {t("submit")}

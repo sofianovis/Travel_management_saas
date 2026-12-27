@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import { AmountInWords, Letterhead, useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useBookingDebt } from "@/lib/api/queries";
+import { isTrouble } from "@/lib/api/reading";
 import type { AgencySettings, Debt, LedgerEntry } from "@/lib/api/types";
 import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -47,10 +48,11 @@ export function VoucherPrint({ entry, onDone }: { entry: LedgerEntry; onDone: ()
   const { settings, logo, ready } = useLetterhead();
   const received = entry.type === "income" && (entry.status === "confirmed" || entry.status === "pending");
   const bookingId = received ? (entry.bookingId ?? entry.umrahBookingId) : null;
-  // The receipt is still worth printing when this fails.
-  const { data: debt, isPending } = useBookingDebt(bookingId);
+  // The receipt is still worth printing when this is refused; without an answer it waits, or it would lack what is left to pay.
+  const { data: debt, error } = useBookingDebt(bookingId);
+  const debtKnown = bookingId === null || debt !== undefined || (error !== null && !isTrouble(error));
   return (
-    <PrintSheet title={entry.reference} ready={ready && (bookingId === null || !isPending)} onDone={onDone}>
+    <PrintSheet title={entry.reference} ready={ready && debtKnown} onDone={onDone}>
       <Voucher entry={entry} debt={debt ?? null} settings={settings} logo={logo} />
     </PrintSheet>
   );

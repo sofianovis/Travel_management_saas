@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { businessToday } from "../format";
 import { tr } from "../i18n/browser";
+import { isUsableDay, UNFINISHED_DATE } from "./typed";
 import { DATE_ONLY_PATTERN, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PHONE_PATTERN } from "./rules";
 
 /**
@@ -62,13 +63,6 @@ export const optionalPhone = z
   .trim()
   .refine((value) => value === "" || PHONE_PATTERN.test(value), { error: () => tr("validation.phoneInvalid") });
 
-/** Required phone number. */
-export const requiredPhone = z
-  .string()
-  .trim()
-  .min(1, { error: () => tr("validation.phoneRequired") })
-  .refine((value) => PHONE_PATTERN.test(value), { error: () => tr("validation.phoneInvalid") });
-
 /** Optional email address. */
 export const optionalEmail = z
   .string()
@@ -76,10 +70,14 @@ export const optionalEmail = z
   .max(EMAIL_MAX_LENGTH, tooLong(EMAIL_MAX_LENGTH))
   .refine((value) => value === "" || z.email().safeParse(value).success, { error: () => tr("validation.emailInvalid") });
 
-/** Optional calendar date from `<input type="date">` (YYYY-MM-DD). */
+/** Optional calendar date from DateInput (YYYY-MM-DD), from 1900 to 2100 like the API. */
 export const optionalDate = z
   .string()
-  .refine((value) => value === "" || DATE_ONLY_PATTERN.test(value), { error: () => tr("validation.dateInvalid") });
+  .refine((value) => value === "" || (DATE_ONLY_PATTERN.test(value) && value !== UNFINISHED_DATE), {
+    error: () => tr("validation.dateInvalid"),
+    abort: true,
+  })
+  .refine((value) => value === "" || isUsableDay(value), { error: () => tr("validation.dateYears"), abort: true });
 
 /** The same, for something that already happened: today at the latest. */
 export const optionalPastDate = optionalDate.refine((value) => value <= businessToday(), { error: () => tr("validation.dateFuture") });
@@ -95,7 +93,7 @@ export const wholeText = ({ min, max }: { min: number; max: number }, error: () 
 const MAX_AMOUNT = 10_000_000_000;
 
 /**
- * Money typed in a form, kept as text until it is sent ("" when `optional`).
+ * Money typed in a form (AmountInput), kept as text until it is sent ("" when `optional`).
  * Same limits as the API: not negative, at most two decimals.
  */
 export const amountText = (label: FieldLabel, { optional = false, positive = false } = {}) =>
@@ -103,7 +101,7 @@ export const amountText = (label: FieldLabel, { optional = false, positive = fal
     .string()
     .trim()
     .refine((value) => value !== "" || optional, { error: () => tr("validation.required", { label: text(label) }) })
-    .refine((value) => value === "" || Number.isFinite(Number(value)), { error: () => tr("validation.notNumber", { label: text(label) }) })
+    .refine((value) => value === "" || /^-?(\d+\.?\d*|\.\d+)$/.test(value), { error: () => tr("validation.notNumber", { label: text(label) }) })
     .refine((value) => !(Number(value) < 0), { error: () => tr("validation.negative", { label: text(label) }) })
     .refine((value) => value === "" || !positive || Number(value) !== 0, { error: () => tr("validation.notPositive", { label: text(label) }) })
     .refine((value) => !(Number(value) > MAX_AMOUNT), { error: () => tr("validation.tooLarge", { label: text(label) }) })
