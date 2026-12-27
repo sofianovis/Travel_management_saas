@@ -95,10 +95,11 @@ export class Api {
     await this.db.end().catch(() => undefined);
   }
 
-  async call<T = any>(method: string, path: string, token?: string | null, body?: unknown): Promise<Reply<T>> {
+  async call<T = any>(method: string, path: string, token?: string | null, body?: unknown, headers: Record<string, string> = {}): Promise<Reply<T>> {
     const res = await fetch(this.base + path, {
       method,
       headers: {
+        ...headers,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
@@ -136,6 +137,9 @@ export class Api {
       cookie: refreshCookieOf(setCookie),
     };
   }
+
+  /** A save with the key of its window: the same key again is the same save (docs/SAVING.md). */
+  save = <T = any>(path: string, token: string, body: unknown, key: string) => this.call<T>('POST', path, token, body, { 'Idempotency-Key': key });
 
   get = <T = any>(path: string, token?: string | null) => this.call<T>('GET', path, token);
   post = <T = any>(path: string, token: string | null, body?: unknown) => this.call<T>('POST', path, token, body ?? {});

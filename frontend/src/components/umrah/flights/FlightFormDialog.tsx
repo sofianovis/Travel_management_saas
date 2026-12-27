@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { ArrowLeftRight, CheckCircle, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
+import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ import type { FlightDirection, UmrahFlight } from "@/lib/api/types";
 import { ARRIVAL_DAYS, emptyFlight, flightSchema, toFlightFormValues, toFlightPayload, type FlightFormValues } from "@/lib/forms/umrah-flight";
 import { isolated } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
+import { editOf } from "@/lib/saving/edit";
+import type { Save } from "@/lib/saving/save";
 import { MAX_LEGS, completeLegs, proposedArrivalDays, wayBack, withStop, withoutLeg, type TypedLeg } from "@/lib/umrah/flight";
 
 export type FlightFormTarget =
@@ -33,6 +36,8 @@ export function FlightFormDialog({
   onClose: () => void;
   onSaved?: (flight: UmrahFlight) => void;
 }) {
+  const t = useTranslations("umrahFlights.form");
+  const text = useFlightText();
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -40,7 +45,16 @@ export function FlightFormDialog({
         onInteractOutside={(e) => e.preventDefault()}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
-        {target && <FlightForm key={target.kind === "edit" ? target.flight.id : "new"} target={target} onDone={onClose} onSaved={onSaved} />}
+        {target?.kind === "edit" && (
+          <Latest
+            key={target.flight.id}
+            title={t("edit", { name: text.name(target.flight) })}
+            read={() => api.get<UmrahFlight>(`/umrah/flights/${target.flight.id}`)}
+          >
+            {(flight) => <FlightForm target={{ kind: "edit", flight }} onDone={onClose} onSaved={onSaved} />}
+          </Latest>
+        )}
+        {target?.kind === "create" && <FlightForm target={target} onDone={onClose} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>
   );
@@ -49,6 +63,7 @@ export function FlightFormDialog({
 function FlightForm({ target, onDone, onSaved }: { target: FlightFormTarget; onDone: () => void; onSaved?: (flight: UmrahFlight) => void }) {
   const editing = target.kind === "edit" ? target.flight : null;
   const t = useTranslations("umrahFlights.form");
+  const flights = useTranslations("umrahFlights");
   const common = useTranslations("common");
   const text = useFlightText();
   const run = useApiAction();
@@ -71,12 +86,19 @@ function FlightForm({ target, onDone, onSaved }: { target: FlightFormTarget; onD
 
   const onSubmit = handleSubmit(async (values) => {
     const payload = toFlightPayload(values);
-    const result = await run(
-      () => (editing ? api.put<UmrahFlight>(`/umrah/flights/${editing.id}`, payload) : api.post<UmrahFlight>("/umrah/flights", payload)),
-      { success: editing ? t("saved") : t("created"), invalidate: [queryKeys.umrah], fallback: t("saveFailed") },
-    );
+    const names = {
+      outbound: { label: flights("direction.outbound"), text: null },
+      return: { label: flights("direction.return"), text: null },
+      seats: t("seats"),
+      notes: t("notes"),
+    };
+    const send = (save: Save) =>
+      editing
+        ? save.edit<UmrahFlight>(`/umrah/flights/${editing.id}`, editOf(toFlightPayload(toFlightFormValues(editing)), payload, editing), names)
+        : save.post<UmrahFlight>("/umrah/flights", payload);
+    const result = await run(send, { success: editing ? t("saved") : t("created"), invalidate: [queryKeys.umrah], fallback: t("saveFailed") });
     // On a refusal the dialog stays open with what was typed.
-    if (!result.ok) return;
+    if (!result.ok || !result.data) return result.over ? onDone() : undefined;
     const toCheck = result.data.programmes.filter(({ problem }) => problem !== null);
     if (toCheck.length > 0) {
       toast.warning(t("checkHotels", { names: toCheck.map(({ name }) => isolated(name)).join(common("comma")) }), { duration: 15_000 });

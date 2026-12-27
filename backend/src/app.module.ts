@@ -2,6 +2,7 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { useRequestLanguage } from './common/i18n/language.js';
 import { ResponseSerializerInterceptor } from './common/serialization/response-serializer.js';
+import { SavedOnceInterceptor } from './common/saving/saved-once.js';
 import { JwtAuthGuard, RolesGuard } from './common/auth/guards.js';
 import { FilesModule } from './files/files.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -26,6 +27,8 @@ import { PassportsModule } from './passports/passports.module.js';
     // Order matters: sign-in first (puts the user on the request), then roles.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    // The first interceptor is the outer one: it keeps the answer as the page receives it.
+    { provide: APP_INTERCEPTOR, useClass: SavedOnceInterceptor },
     // Decimal money -> number, date-only columns -> "YYYY-MM-DD" (step 8).
     { provide: APP_INTERCEPTOR, useClass: ResponseSerializerInterceptor },
   ],

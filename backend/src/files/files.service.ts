@@ -43,6 +43,9 @@ export interface FileLinkChange {
   replaced: string | null;
 }
 
+/** The file a link leaves behind: to discard once the record is saved. `value`: undefined when the link did not change. */
+export const replacedFile = (value: string | null | undefined, stored: string | null) => (value === undefined || value === stored ? null : stored);
+
 /**
  * Uploaded files: stored privately, readable only through GET /files/:id by
  * users of the same agency (and branch, for booking attachments).

@@ -15,7 +15,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FieldError, FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api/client";
 import { useAgencySettings, useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
 import type { Customer, PilgrimKind, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
@@ -180,13 +179,12 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
     if (plan && !plan.valid) return setPlanChecked(true);
     // Left out, the API proposes the dates shown here.
     const body = { ...toUmrahBookingPayload(values), instalments: plan?.lines };
-    const result = await run(() => api.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, body), {
+    const result = await run((save) => save.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, body), {
       invalidate: UMRAH_KEYS,
       fallback: t("saveFailed"),
     });
-    if (!result.ok) return;
-    toast.success(t("saved", { reference: result.data.reference }));
-    onDone();
+    if (result.ok) toast.success(t("saved", { reference: result.data.reference }));
+    if (result.over) onDone();
   });
 
   return (

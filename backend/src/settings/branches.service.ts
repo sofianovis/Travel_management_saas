@@ -2,6 +2,7 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import type { Branch, Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SHIFT_OPEN } from '../shifts/till.js';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto.js';
@@ -50,9 +51,9 @@ export class BranchesService {
 
   async create(user: AuthUser, dto: CreateBranchDto) {
     await this.assertNameFree(user.agencyId, dto.name);
-    const branch = await this.prisma.branch.create({
+    const branch = await this.prisma.$transaction((tx) => tx.branch.create({
       data: { name: dto.name, address: dto.address, phone: dto.phone, agencyId: user.agencyId },
-    });
+    }));
     this.activity.record(user, 'إضافة فرع', branch.name);
     return branch;
   }
@@ -60,9 +61,13 @@ export class BranchesService {
   async update(user: AuthUser, id: string, dto: UpdateBranchDto) {
     const branch = await this.findOrThrow(user.agencyId, id);
     if (dto.name && dto.name !== branch.name) await this.assertNameFree(user.agencyId, dto.name, id);
-    const updated = await this.prisma.branch.update({
-      where: { id },
-      data: { name: dto.name, address: dto.address, phone: dto.phone },
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Branch" WHERE "id" = ${id} FOR UPDATE`;
+      const stored = await tx.branch.findUniqueOrThrow({ where: { id } });
+      await assertUnchanged(tx, user, id, dto, stored);
+      const saved = await tx.branch.update({ where: { id }, data: { name: dto.name, address: dto.address, phone: dto.phone } });
+      await noteEdit(tx, user, id, dto, stored, saved);
+      return saved;
     });
     this.activity.record(user, 'تعديل فرع', () =>
       updated.name === branch.name ? branch.name : say(`${branch.name} أصبح ${updated.name}`, `${branch.name} devient ${updated.name}`),

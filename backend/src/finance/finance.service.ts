@@ -16,6 +16,7 @@ import type { LedgerActor } from './ledger.service.js';
 import { assertCanRefund } from './refund-limit.js';
 import { assertRight } from '../common/auth/rights.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { describeChanges, textChange } from '../common/changes.js';
 import { later, say } from '../common/i18n/language.js';
 
@@ -125,22 +126,29 @@ export class FinanceService {
    */
   async update(id: string, dto: UpdateFinanceDto, scope: ReadScope, user: AuthUser) {
     const { userId } = user;
-    const existing = await this.findManual(id, scope);
-    // An expense is described by those who may record one; calling it a refund needs that right too.
-    if (existing.type === 'expense') assertRight(user, 'expense.record');
-    if (dto.category === REFUND_CATEGORY && existing.category !== REFUND_CATEGORY) assertRight(user, 'money.refund');
     if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
-    if (dto.category) this.assertCategoryFits(existing.type, dto.category);
-    const entry = await this.prisma.financeTransaction.update({
-      where: { id },
-      data: {
-        category: dto.category,
-        ref: dto.ref,
-        notes: dto.notes,
-        supplierName: dto.supplierName,
-        customerId: dto.customerId,
-      },
-      include: ENTRY_DETAILS,
+    const { existing, entry } = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "FinanceTransaction" WHERE "id" = ${id} AND "agencyId" = ${scope.agencyId} FOR UPDATE`;
+      const stored = await this.findManual(id, scope, tx);
+      // An expense is described by those who may record one; calling it a refund needs that right too.
+      if (stored.type === 'expense') assertRight(user, 'expense.record');
+      if (dto.category === REFUND_CATEGORY && stored.category !== REFUND_CATEGORY) assertRight(user, 'money.refund');
+      if (dto.category) this.assertCategoryFits(stored.type, dto.category);
+      const { shift: _shift, ...shown } = stored;
+      await assertUnchanged(tx, user, id, dto, shown);
+      const updated = await tx.financeTransaction.update({
+        where: { id },
+        data: {
+          category: dto.category,
+          ref: dto.ref,
+          notes: dto.notes,
+          supplierName: dto.supplierName,
+          customerId: dto.customerId,
+        },
+        include: ENTRY_DETAILS,
+      });
+      await noteEdit(tx, user, id, dto, stored, updated);
+      return { existing: stored, entry: updated };
     });
     const changes = describeChanges(entry.reference, [
       textChange(later('التصنيف', 'catégorie'), () => categoryName(existing.category), () => categoryName(entry.category)),
@@ -160,14 +168,17 @@ export class FinanceService {
   async void(id: string, dto: VoidFinanceDto, scope: ReadScope, userId: string) {
     const existing = await this.findManual(id, scope);
     // Conditional: a parallel "cleared" or "voided" wins, and this one is refused.
-    const { count } = await this.prisma.financeTransaction.updateMany({
-      where: { id, status: existing.status },
-      data: { status: 'voided', countedOn: null, statusChangedAt: new Date(), statusChangedById: userId, statusNote: dto.reason },
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.financeTransaction.updateMany({
+        where: { id, status: existing.status },
+        data: { status: 'voided', countedOn: null, statusChangedAt: new Date(), statusChangedById: userId, statusNote: dto.reason },
+      });
+      // Inside: refused, it must not count as recorded (common/saving).
+      if (count === 0) throw new ConflictException(say(
+        'تغيرت حالة هذه الحركة، حدّث الصفحة ثم أعد المحاولة',
+        'L’état de cette opération a changé. Actualisez la page, puis réessayez',
+      ));
     });
-    if (count === 0) throw new ConflictException(say(
-      'تغيرت حالة هذه الحركة، حدّث الصفحة ثم أعد المحاولة',
-      'L’état de cette opération a changé. Actualisez la page, puis réessayez',
-    ));
     this.log(
       { agencyId: scope.agencyId, branchId: existing.branchId, userId },
       'إلغاء حركة مالية',
@@ -266,10 +277,10 @@ export class FinanceService {
    * - it is already voided or bounced;
    * - its till shift is closed.
    */
-  private async findManual(id: string, scope: ReadScope) {
-    const entry = await this.prisma.financeTransaction.findFirst({
+  private async findManual(id: string, scope: ReadScope, db: Pick<Prisma.TransactionClient, 'financeTransaction'> = this.prisma) {
+    const entry = await db.financeTransaction.findFirst({
       where: { id, ...scopeWhere(scope) },
-      include: { shift: { select: { status: true } }, customer: { select: { name: true } } },
+      include: { ...ENTRY_DETAILS, shift: { select: { status: true } } },
     });
     if (!entry) throw new NotFoundException(say('المعاملة غير موجودة', 'Opération introuvable'));
     if (entry.source !== 'manual') {

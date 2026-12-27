@@ -5,6 +5,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Direction } from "radix-ui";
 import { toast, Toaster } from "sonner";
 import { IntlProvider } from "use-intl";
+import { SaveQuestions } from "@/components/shell/SaveQuestions";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import { setBrowserMessages, tr } from "@/lib/i18n/browser";
 import { DIRECTIONS, LOCALES, TIME_ZONE, type Language } from "@/lib/i18n/config";
@@ -76,6 +77,7 @@ export function AppProviders({ language, messages, children }: { language: Langu
       <Direction.Provider dir={direction}>
         <QueryClientProvider client={client}>
           {children}
+          <SaveQuestions />
           <Toaster
             dir={direction}
             position="top-center"

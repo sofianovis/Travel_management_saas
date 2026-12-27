@@ -15,6 +15,7 @@ import {
 } from '../../common/validation/fields.js';
 import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { later } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -96,7 +97,10 @@ export class CreateBookingDto {
  */
 export class UpdateBookingDto extends PartialType(
   OmitType(CreateBookingDto, ['branchId', 'paidAmount', 'paymentMethod'] as const),
-) {}
+) {
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
+}
 
 /** `POST /bookings/:id/payments`: money received from, or given back to, the customer now. */
 export class BookingPaymentDto {

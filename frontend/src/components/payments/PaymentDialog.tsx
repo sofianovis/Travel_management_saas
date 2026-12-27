@@ -12,7 +12,6 @@ import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
-import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
@@ -147,11 +146,11 @@ function MoneyForm({
   const fill = (amount: number) => setValue("amount", String(amount), { shouldDirty: true, shouldValidate: true });
 
   const onSubmit = handleSubmit(async ({ amount, method, note }) => {
-    const result = await run(() => api.post(target.endpoint, { direction, amount: Number(amount), method, note }), {
+    const result = await run((save) => save.post(target.endpoint, { direction, amount: Number(amount), method, note }), {
       success: refund ? t("payments.refundSaved") : t("payments.saved"),
       invalidate,
     });
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (

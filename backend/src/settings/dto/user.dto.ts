@@ -22,6 +22,7 @@ import { RIGHTS, type Right } from '../../common/auth/rights.js';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, MSG } from '../../common/validation/rules.js';
 import { AGENCY_ASSIGNABLE_ROLES, type AgencyAssignableRole } from '../../common/auth/roles.js';
 import { later, say } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 
 const ROLE_MESSAGE = later('الدور غير صالح', 'Rôle non valide');
 const PASSWORD_MESSAGE = later(
@@ -125,6 +126,9 @@ export class UpdateUserDto {
 
   @OptionalRights() rights?: Right[] | null;
   @OptionalRefundLimit() refundLimit?: number | null;
+
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
 }
 
 /** `POST /settings/users/:id/reactivate`. Without `branchId`, the account returns to its last branch. */

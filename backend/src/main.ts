@@ -44,6 +44,10 @@ async function bootstrap() {
   // X-Forwarded-For with the real client address, so clients cannot fake it.
   app.set('trust proxy', config.TRUST_PROXY);
 
+  // An edited list goes twice, as it was and as it is now: 200 notes of a
+  // customer, or 90 days of a programme, are more than the usual 100 KB.
+  app.useBodyParser('json', { limit: '2mb' });
+
   // Validates and whitelists every DTO-typed body/query/param.
   app.useGlobalPipes(createValidationPipe());
 

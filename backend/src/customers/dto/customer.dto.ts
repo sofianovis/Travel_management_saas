@@ -28,6 +28,7 @@ import {
   OptionalText,
 } from '../../common/validation/fields.js';
 import { later } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 
 /**
  * Allowed values. Stored as English keys (the page shows Arabic labels) and
@@ -41,12 +42,12 @@ export const BLOOD_TYPES = ['O+', 'O-', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-'] as
 /** Kinds of meningitis vaccine: Saudi Arabia accepts the first for 5 years, the second for 3. */
 export const MENINGITIS_TYPES = ['conjugate', 'polysaccharide'] as const;
 
-const MAX_TAGS = 20;
+export const MAX_TAGS = 20;
 
 /** Names of the two document numbers in messages; also used by the duplicate refusal. */
 export const PASSPORT_LABEL = later('رقم الجواز', 'Le numéro de passeport');
 export const NIN_LABEL = later('رقم التعريف الوطني', 'Le NIN');
-const MAX_FOLLOW_UPS = 200;
+export const MAX_FOLLOW_UPS = 200;
 
 /** A follow-up note on a customer (stored in the `followUps` JSON column). */
 export class FollowUpDto {
@@ -176,7 +177,10 @@ export class CreateCustomerDto {
 }
 
 /** Every field optional; omitted fields are left unchanged. */
-export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {}
+export class UpdateCustomerDto extends PartialType(CreateCustomerDto) {
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
+}
 
 /** `GET /customers`: one page of the agency's customers, newest first. */
 export class ListCustomersQueryDto extends PageQueryDto {

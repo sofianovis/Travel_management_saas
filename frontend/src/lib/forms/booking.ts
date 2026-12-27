@@ -114,13 +114,19 @@ export function toBookingFormValues(booking: Booking): BookingFormValues {
   };
 }
 
+/** Fields that describe one thing: a visa has no return date, a name belongs to its file. */
+export const TOGETHER = [
+  ["customerId", "customerName"],
+  ["type", "date", "returnDate"],
+] as const;
+
 /**
  * The request body: the API turns "" into null, and an empty status means
  * "unchanged". Without `withCost` (the 'booking.cost' right) the cost is
  * not sent, so the one stored stays as it is. Nor is the last day to pay
  * once all is paid: its field is hidden.
  */
-export function toBookingPayload(values: z.output<typeof fields>, editing: boolean, withCost = true) {
+export function toBookingPayload(values: BookingFormValues, editing: boolean, withCost = true) {
   const { paidAmount, paymentMethod, cost, payBefore, ...rest } = values;
   return {
     ...rest,

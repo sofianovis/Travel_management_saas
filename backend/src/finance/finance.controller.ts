@@ -4,6 +4,7 @@ import { FinanceReportsService } from './finance-reports.service.js';
 import { ProfitReportService } from './profit-report.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { journalScope, readScope, writeBranch } from '../common/auth/scope.js';
 import {
@@ -33,6 +34,7 @@ export class FinanceController {
     private readonly profitReport: ProfitReportService,
   ) {}
 
+  @SavedOnce()
   @Post()
   create(@Body() dto: CreateFinanceDto, @CurrentUser() user: AuthUser) {
     return this.service.create(dto, {
@@ -107,6 +109,7 @@ export class FinanceController {
   }
 
   /** A pending cheque or transfer cleared, or bounced. */
+  @SavedOnce()
   @Post(':id/settle')
   @HttpCode(200)
   settle(@Param('id') id: string, @Body() dto: SettleFinanceDto, @CurrentUser() user: AuthUser) {
@@ -114,6 +117,7 @@ export class FinanceController {
   }
 
   @Needs('entry.void')
+  @SavedOnce()
   @Post(':id/void')
   @HttpCode(200)
   void(@Param('id') id: string, @Body() dto: VoidFinanceDto, @CurrentUser() user: AuthUser) {

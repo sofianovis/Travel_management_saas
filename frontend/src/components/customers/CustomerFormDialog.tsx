@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { Activity, CheckCircle, IdCard, Loader2, Paperclip, Trash2, User, Users2 } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction, useCustomer } from "@/lib/api/queries";
-import type { Customer } from "@/lib/api/types";
+import type { Customer, CustomerDetail } from "@/lib/api/types";
 import { CUSTOMER_TYPES, GENDERS } from "@/lib/api/values";
 import {
   BLACKLIST_TAG,
@@ -24,11 +25,15 @@ import {
   emptyCustomer,
   toCustomerFormValues,
   toCustomerPayload,
+  TOGETHER,
   type CustomerFormValues,
 } from "@/lib/forms/customer";
 import { businessToday, formatDateTime } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { editOf } from "@/lib/saving/edit";
+import type { Save } from "@/lib/saving/save";
+import { newId } from "@/lib/uuid";
 import { cn } from "cn";
 import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
 import { CustomerFilesPanel } from "./CustomerFilesPanel";
@@ -36,6 +41,7 @@ import { DuplicateWarning } from "./DuplicateWarning";
 import { PassportReader } from "./PassportReader";
 import { PassportRenewal } from "./PassportRenewal";
 import { PILGRIM_FIELDS, PilgrimPanel } from "./PilgrimPanel";
+import { useCustomerFieldNames } from "./use-customer-field-names";
 import { useCustomerFiles } from "./use-customer-files";
 import { usePassportReader } from "./use-passport-reader";
 
@@ -56,6 +62,7 @@ export function CustomerFormDialog({
   onClose: () => void;
   onOpenCustomer: (id: string) => void;
 }) {
+  const t = useTranslations("customers");
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       {/* Fixed height, so the dialog does not jump between tabs; a click outside must not discard typed data. */}
@@ -64,9 +71,16 @@ export function CustomerFormDialog({
         className="flex h-[92dvh] max-h-[860px] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {/* Keyed so every opening starts from that customer's saved values. */}
-        {target && (
-          <CustomerForm key={target.kind === "edit" ? target.customer.id : "new"} target={target} onDone={onClose} onOpenCustomer={onOpenCustomer} />
+        {target?.kind === "edit" && (
+          <Latest
+            key={target.customer.id}
+            title={t("form.edit", { name: target.customer.name })}
+            read={() => api.get<CustomerDetail>(`/customers/${target.customer.id}`)}
+          >
+            {(customer) => <CustomerForm target={{ ...target, customer }} onDone={onClose} onOpenCustomer={onOpenCustomer} />}
+          </Latest>
         )}
+        {target?.kind === "create" && <CustomerForm target={target} onDone={onClose} onOpenCustomer={onOpenCustomer} />}
       </DialogContent>
     </Dialog>
   );
@@ -90,6 +104,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   // A company's travel fields are hidden, except once their birth date has blocked a save: the reason must be seen.
   const [travelToFix, setTravelToFix] = useState(false);
   const run = useApiAction();
+  const names = useCustomerFieldNames();
   // Fresh copy for the family panel: links change familyId outside this form.
   const { data: fresh } = useCustomer(editing?.id ?? null);
 
@@ -123,14 +138,18 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
       return;
     }
     const payload = toCustomerPayload(values);
-    const result = await run(() => (editing ? api.patch(`/customers/${editing.id}`, payload) : api.post("/customers", payload)), {
+    const send = (save: Save) =>
+      editing
+        ? save.edit(`/customers/${editing.id}`, editOf(toCustomerPayload(toCustomerFormValues(editing)), payload, editing, TOGETHER), names)
+        : save.post("/customers", payload);
+    const result = await run(send, {
       success: editing ? t("form.saved") : t("form.created"),
       // The lists of pilgrims show what is on their customer files.
       invalidate: [queryKeys.customers, queryKeys.umrah],
       fallback: t("form.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
-    if (result.ok) onDone();
+    if (result.over) onDone();
   }, onInvalid);
 
   // Beside the passport's result while it is shown, else under the numbers.
@@ -335,7 +354,7 @@ function FollowUps({ form }: { form: UseFormReturn<CustomerFormValues> }) {
   const add = () => {
     const value = text.trim();
     if (!value) return;
-    set([{ id: crypto.randomUUID(), text: value, date: new Date().toISOString(), isDone: false }, ...notes]);
+    set([{ id: newId(), text: value, date: new Date().toISOString(), isDone: false }, ...notes]);
     setText("");
   };
 

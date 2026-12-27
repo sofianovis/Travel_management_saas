@@ -11,13 +11,13 @@ import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
-import { api } from "@/lib/api/client";
 import { useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { editOf } from "@/lib/saving/edit";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
 import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
@@ -25,6 +25,7 @@ import { PackageTable } from "./PackageTable";
 import { SeasonFilter } from "./SeasonFilter";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { UMRAH_KEYS, flightsHref } from "./umrah-utils";
+import { usePackageFieldNames } from "./use-package-field-names";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. The season is also remembered. */
 function useListParams() {
@@ -77,6 +78,7 @@ export function UmrahView() {
   const can = useCan();
   const manage = can("umrah.manage");
   const run = useApiAction();
+  const names = usePackageFieldNames();
   const { params, setParams, currentSeason, chooseSeason } = useListParams();
   const { data, isFetching, isPending } = useUmrahPage(params);
   const { data: stats } = useUmrahStats(params.season);
@@ -89,7 +91,8 @@ export function UmrahView() {
 
   /** No confirmation: "Edit" opens it again, and the message says so. */
   const closePackage = (pkg: UmrahPackage) =>
-    run(() => api.patch(`/umrah/${pkg.id}`, { status: "closed" satisfies PackageStatus }), {
+    run((save) => save.edit(`/umrah/${pkg.id}`, editOf({ status: pkg.status }, { status: "closed" satisfies PackageStatus }, pkg), names), {
+      inWindow: false,
       success: t("closed", { name: pkg.name }),
       invalidate: UMRAH_KEYS,
     });

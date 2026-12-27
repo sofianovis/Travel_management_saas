@@ -5,19 +5,22 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
+import { Latest } from "@/components/form/Latest";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { UmrahPackageDetail } from "@/lib/api/types";
-import { termsSchema, toTermsPayload, toTermsValues, type WithTerms } from "@/lib/forms/umrah-terms";
+import { termsSchema, toOfferTerms, toTermsPayload, toTermsValues, type WithTerms } from "@/lib/forms/umrah-terms";
+import { editOf } from "@/lib/saving/edit";
 import { TermsFields } from "./TermsFields";
 
 const schema = z.object({ umrahTerms: termsSchema });
 
 /** Edits the payment and cancellation terms of a programme. */
 export function TermsFormDialog({ pkg, open, onClose }: { pkg: UmrahPackageDetail; open: boolean; onClose: () => void }) {
+  const t = useTranslations("umrahTerms.form");
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -25,7 +28,11 @@ export function TermsFormDialog({ pkg, open, onClose }: { pkg: UmrahPackageDetai
         onInteractOutside={(e) => e.preventDefault()}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
-        {open && <TermsForm pkg={pkg} onDone={onClose} />}
+        {open && (
+          <Latest title={t("title")} read={() => api.get<UmrahPackageDetail>(`/umrah/${pkg.id}`)}>
+            {(latest) => <TermsForm pkg={latest} onDone={onClose} />}
+          </Latest>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -39,13 +46,15 @@ function TermsForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => voi
   const { isSubmitting } = form.formState;
 
   const onSubmit = form.handleSubmit(async ({ umrahTerms }) => {
-    const result = await run(() => api.patch(`/umrah/${pkg.id}`, { terms: toTermsPayload(umrahTerms) }), {
+    const stored = pkg.terms && toOfferTerms(pkg.terms);
+    const edit = editOf({ terms: toTermsPayload(toTermsValues(stored)) }, { terms: toTermsPayload(umrahTerms) }, { terms: stored });
+    const result = await run((save) => save.edit(`/umrah/${pkg.id}`, edit, { terms: { label: t("title"), text: null } }), {
       success: t("saved"),
       invalidate: [queryKeys.umrah],
       fallback: t("saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (

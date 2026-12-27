@@ -40,6 +40,7 @@ import {
 } from './umrah-terms.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingPlan, bookingView, pilgrimView } from './umrah-view.js';
 import { businessDate, dayOf, today } from '../common/dates.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PAYMENT_DATES_ACTION, openPayments } from '../common/payment-due.js';
 import { say } from '../common/i18n/language.js';
 import { assertRight, can, type Right } from '../common/auth/rights.js';
@@ -262,11 +263,14 @@ export class UmrahBookingsService {
       if (remaining.lte(0)) throw new ConflictException(say('لم يبق شيء للدفع في هذا الحجز', 'Il ne reste rien à payer sur cette réservation'));
       const { instalments: current, balanceDue: balance } = bookingPlan(existing, rules);
       const open = openPayments(current);
+      await assertUnchanged(tx, actor, id, dto, { instalments: open });
       this.assertPlanAllowed(dto.instalments, { left: remaining, open, lastDay: balance ?? dayOf(existing.package.departure), actor });
       const lines = planToStore(current, dto.instalments.map(toInstalment), balance);
       await tx.umrahInstalment.deleteMany({ where: { bookingId: id } });
       await tx.umrahInstalment.createMany({ data: lines.map((line) => ({ ...line, bookingId: id })) });
-      return { before: open, booking: await this.readBack(tx, id, rules) };
+      const updated = await this.readBack(tx, id, rules);
+      await noteEdit(tx, actor, id, dto, { instalments: open }, { instalments: openPayments(updated.instalments) });
+      return { before: open, booking: updated };
     });
     this.log(actor, PAYMENT_DATES_ACTION, () => {
       const plan = (lines: Instalment[]) =>

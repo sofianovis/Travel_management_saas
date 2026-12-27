@@ -10,10 +10,11 @@ import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
+import { familyToJoin } from "@/lib/api/family";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { Customer } from "@/lib/api/types";
 import { GENDERS } from "@/lib/api/values";
-import { FAMILY_HEAD, FAMILY_RELATIONS, familyKey, RELATION_GENDER } from "@/lib/family";
+import { FAMILY_RELATIONS, RELATION_GENDER } from "@/lib/family";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { businessToday } from "@/lib/format";
@@ -36,6 +37,7 @@ export function QuickCustomer({
   const t = useTranslations("umrah.quick");
   const common = useTranslations("common");
   const duplicate = useTranslations("customers.duplicate");
+  const familyNames = { familyId: { label: useTranslations("customers.form")("tabs.family"), text: null } };
   const options = useOptions();
   const stored = useStoredLabels();
   const relations = FAMILY_RELATIONS.map((value) => ({ value, label: stored.relation(value) }));
@@ -54,16 +56,16 @@ export function QuickCustomer({
 
   const save = handleSubmit(async ({ familyRelation, ...person }) => {
     const result = await run(
-      async () => {
-        const family = payer ? { familyId: familyKey(payer), familyRelation } : {};
-        const customer = await api.post<Customer>("/customers", { ...person, ...family });
-        // The payer becomes the head of the family they just started.
-        if (payer && !payer.familyId) await api.patch(`/customers/${payer.id}`, { familyId: payer.id, familyRelation: FAMILY_HEAD });
-        return customer;
+      async (save) => {
+        // The payer's family first: if the file is then refused, nothing is left half done.
+        const family = payer ? { familyId: await familyToJoin(save, payer, familyNames), familyRelation } : {};
+        return save.post<Customer>("/customers", { ...person, ...family });
       },
       { success: t("created"), invalidate: [queryKeys.customers], fallback: t("failed") },
     );
     if (result.ok) onCreated(result.data);
+    // Recorded, or perhaps: it is chosen from the list.
+    else if (result.over) onCancel();
   });
 
   // Enter saves this file instead of submitting the booking around it.

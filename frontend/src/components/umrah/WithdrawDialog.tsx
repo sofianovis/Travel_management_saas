@@ -7,7 +7,6 @@ import { RefundChoice, useRefundChoice } from "@/components/payments/RefundChoic
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { AgreedTerms, Pilgrim, UmrahBooking } from "@/lib/api/types";
 import { isolated, subtractMoney } from "@/lib/format";
@@ -173,12 +172,12 @@ function WithdrawForm({
 
   const send = async (body: SettlementBody) => {
     setBusy(true);
-    const result = await run(() => api.post(`/umrah/bookings/${booking.id}/withdraw`, { pilgrimIds: leaving.map((p) => p.id), ...body }), {
+    const result = await run((save) => save.post(`/umrah/bookings/${booking.id}/withdraw`, { pilgrimIds: leaving.map((p) => p.id), ...body }), {
       success: t("done"),
       invalidate: UMRAH_KEYS,
     });
     setBusy(false);
-    if (result.ok) onDone();
+    if (result.over) onDone();
   };
 
   return (

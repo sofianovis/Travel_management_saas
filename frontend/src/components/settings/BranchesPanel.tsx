@@ -8,7 +8,6 @@ import { DoorClosed, DoorOpen, Edit2, Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
-import { api } from "@/lib/api/client";
 import { useApiAction, useBranches } from "@/lib/api/queries";
 import type { BranchRow } from "@/lib/api/types";
 import { cn } from "cn";
@@ -27,7 +26,7 @@ export function BranchesPanel() {
   const close = () => setDialog(null);
 
   const reopen = (branch: BranchRow) =>
-    run(() => api.post(`/settings/branches/${branch.id}/reopen`), { success: t("reopened", { name: branch.name }), invalidate: TEAM_KEYS });
+    run((save) => save.post(`/settings/branches/${branch.id}/reopen`), { success: t("reopened", { name: branch.name }), invalidate: TEAM_KEYS });
 
   return (
     <Section

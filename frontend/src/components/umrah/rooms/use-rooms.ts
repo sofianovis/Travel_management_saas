@@ -45,7 +45,7 @@ export function useRooms(packageId: string, stayId: string) {
       send(() => api.post(`${path}/copy`, { fromStayId }), { success, invalidate: [queryKeys.activity] }),
     /** Written on the customer's file: without it nobody can say where they sleep. */
     setSex: async (customerId: string, gender: Gender) =>
-      (await run(() => api.patch(`/customers/${customerId}`, { gender }), { invalidate: [queryKeys.customers, key] })).ok,
+      (await run(() => api.patch(`/customers/${customerId}`, { gender, base: { gender: null } }), { invalidate: [queryKeys.customers, key] })).ok,
   };
 }
 

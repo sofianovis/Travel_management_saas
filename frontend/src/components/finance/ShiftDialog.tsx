@@ -14,7 +14,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableHead } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/lib/api/client";
 import { MONEY_KEYS, useApiAction, useCurrentShift, useShifts } from "@/lib/api/queries";
 import type { CurrentShift } from "@/lib/api/types";
 import { cashSchema } from "@/lib/forms/finance";
@@ -84,7 +83,7 @@ function StartShift() {
   const onSubmit = handleSubmit(async ({ cash }) => {
     // An admin working on one branch opens the till there; staff always use their own.
     const branchId = localStorage.getItem(SELECTED_BRANCH_KEY) ?? "";
-    await run(() => api.post("/shifts/open", { startingCash: Number(cash), branchId }), { success: t("openedDone"), invalidate: MONEY_KEYS });
+    await run((save) => save.post("/shifts/open", { startingCash: Number(cash), branchId }), { success: t("openedDone"), invalidate: MONEY_KEYS });
   });
 
   return (
@@ -111,7 +110,7 @@ function OpenShift({ shift }: { shift: CurrentShift }) {
   const counted = useWatch({ control, name: "cash" }).trim();
 
   const onSubmit = handleSubmit(async ({ cash }) => {
-    await run(() => api.patch(`/shifts/${shift.id}/close`, { actualEndingCash: Number(cash) }), {
+    await run((save) => save.patch(`/shifts/${shift.id}/close`, { actualEndingCash: Number(cash) }), {
       success: t("closedDone"),
       invalidate: MONEY_KEYS,
     });

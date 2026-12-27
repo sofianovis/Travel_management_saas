@@ -4,17 +4,20 @@ import { useTranslations } from "use-intl";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
+import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
-import type { LedgerEntry } from "@/lib/api/types";
+import type { LedgerEntry, TransactionCategory } from "@/lib/api/types";
 import { categoriesOf, toEditValues, transactionEditSchema, voidSchema, type TransactionEditValues } from "@/lib/forms/finance";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useNotes } from "@/lib/notes";
+import { editOf } from "@/lib/saving/edit";
+import type { FieldNames } from "@/lib/saving/save";
 import { FINANCE_KEYS } from "./finance-utils";
 
 /** Dialogs acting on one ledger entry: correct it, void it, or record what the bank did. */
@@ -27,9 +30,16 @@ type FormProps = { entry: LedgerEntry; onDone: () => void };
 
 /** Corrects an entry's description. A wrong amount is voided and entered again. */
 export function EditEntryDialog({ entry, onClose }: DialogProps) {
+  const t = useTranslations("finance.edit");
   return (
     <Dialog open={entry !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">{entry && <EditForm key={entry.id} entry={entry} onDone={onClose} />}</DialogContent>
+      <DialogContent className="sm:max-w-md">
+        {entry && (
+          <Latest key={entry.id} title={t("title", { reference: entry.reference })} read={() => api.get<LedgerEntry>(`/finance/${entry.id}`)}>
+            {(latest) => <EditForm entry={latest} onDone={onClose} />}
+          </Latest>
+        )}
+      </DialogContent>
     </Dialog>
   );
 }
@@ -38,6 +48,7 @@ function EditForm({ entry, onDone }: FormProps) {
   const t = useTranslations("finance.edit");
   const common = useTranslations("common");
   const form = useTranslations("finance.form");
+  const labels = useTranslations("labels");
   const options = useOptions();
   const money = useMoney();
   const run = useApiAction();
@@ -46,9 +57,17 @@ function EditForm({ entry, onDone }: FormProps) {
     defaultValues: toEditValues(entry),
   });
 
+  const names: FieldNames = {
+    category: { label: form("category"), text: (value) => labels(`transactionCategory.${value as TransactionCategory}`) },
+    supplierName: form("supplier"),
+    ref: form("ref"),
+    notes: form("notes"),
+  };
+
   const onSubmit = handleSubmit(async (values) => {
-    const result = await run(() => api.patch(`/finance/${entry.id}`, values), { success: t("saved"), invalidate: FINANCE_KEYS });
-    if (result.ok) onDone();
+    const edit = editOf(toEditValues(entry), values, entry);
+    const result = await run((save) => save.edit(`/finance/${entry.id}`, edit, names), { success: t("saved"), invalidate: FINANCE_KEYS });
+    if (result.over) onDone();
   });
 
   return (
@@ -91,11 +110,11 @@ function VoidForm({ entry, onDone }: FormProps) {
   const { control, handleSubmit, formState } = useForm({ resolver: zodResolver(voidSchema), defaultValues: { reason: "" } });
 
   const onSubmit = handleSubmit(async (values) => {
-    const result = await run(() => api.post(`/finance/${entry.id}/void`, values), {
+    const result = await run((save) => save.post(`/finance/${entry.id}/void`, values), {
       success: t("done", { reference: entry.reference }),
       invalidate: FINANCE_KEYS,
     });
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (
@@ -145,11 +164,11 @@ function SettleForm({ entry, onDone }: FormProps) {
 
   const settle = (outcome: "confirmed" | "bounced") =>
     handleSubmit(async ({ note }) => {
-      const result = await run(() => api.post(`/finance/${entry.id}/settle`, { outcome, note }), {
+      const result = await run((save) => save.post(`/finance/${entry.id}/settle`, { outcome, note }), {
         success: outcome === "confirmed" ? t("confirmedDone") : t("bouncedDone"),
         invalidate: FINANCE_KEYS,
       });
-      if (result.ok) onDone();
+      if (result.over) onDone();
     });
 
   return (

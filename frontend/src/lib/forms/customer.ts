@@ -175,8 +175,16 @@ export function toCustomerFormValues(customer: Customer): CustomerFormValues {
   };
 }
 
+/** Fields that describe one thing: a passport's dates mean nothing beside another number. */
+export const TOGETHER = [
+  ["firstName", "lastName", "name"],
+  ["firstNameLatin", "lastNameLatin", "nameLatin"],
+  ["passport", "passportIssue", "passportExpiry", "passportRenewing", "passportExpected"],
+  ["meningitisDate", "meningitisType"],
+] as const;
+
 /** The request body: the API turns "" into null and builds nothing itself. */
-export function toCustomerPayload(values: z.output<typeof customerSchema>) {
+export function toCustomerPayload(values: z.input<typeof customerSchema>) {
   return {
     ...values,
     name: `${values.firstName} ${values.lastName}`.trim(),

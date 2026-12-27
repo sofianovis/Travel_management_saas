@@ -1,10 +1,12 @@
 import { ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import type { AuthUser } from '../common/auth/auth-user.js';
+import { assertUnchanged, mergeList, noteEdit } from '../common/saving/record-edits.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreateCustomerDto, ListCustomersQueryDto, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
+import { CreateCustomerDto, ListCustomersQueryDto, MAX_FOLLOW_UPS, MAX_TAGS, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
 import { pageArgs, type Page } from '../common/pagination.js';
-import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+import { FILE_SUMMARY, FilesService, replacedFile } from '../files/files.service.js';
 import { dateOnly } from '../common/dates.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
 import { say, type Text } from '../common/i18n/language.js';
@@ -67,6 +69,41 @@ function duplicateRefusal(field: DocumentField, value: string, holder: DocumentH
   });
 }
 
+const missing = () => new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
+
+/** The list the page read; null when it sent none. A customer added without one (an import) has null, which is an empty list. */
+const listRead = (base: Record<string, unknown> | undefined, field: string): unknown[] | null => {
+  if (!base || !(field in base)) return null;
+  const list = base[field] ?? [];
+  return Array.isArray(list) ? list : null;
+};
+
+/**
+ * Tags and notes: what two people added or removed is kept, without a
+ * question. Past the limit they are compared like any other field.
+ */
+function withMergedLists(dto: UpdateCustomerDto, stored: { tags: string[]; followUps: Prisma.JsonValue }): UpdateCustomerDto {
+  const merged = { ...dto, base: dto.base && { ...dto.base } };
+  const { base } = merged;
+  const [tagsRead, notesRead] = [listRead(base, 'tags'), listRead(base, 'followUps')];
+  if (dto.tags && base && tagsRead) {
+    const tags = mergeList(stored.tags, tagsRead as string[], dto.tags, String);
+    if (tags.length <= MAX_TAGS) {
+      merged.tags = tags;
+      delete base.tags;
+    }
+  }
+  if (dto.followUps && base && notesRead) {
+    type Note = NonNullable<UpdateCustomerDto['followUps']>[number];
+    const notes = mergeList((stored.followUps ?? []) as unknown as Note[], notesRead as Note[], dto.followUps, (note) => String(note?.id));
+    if (notes.length <= MAX_FOLLOW_UPS) {
+      merged.followUps = notes;
+      delete base.followUps;
+    }
+  }
+  return merged;
+}
+
 /** A passport expiring within this many days counts as "expiring soon". */
 export const PASSPORT_WARNING_DAYS = 180;
 
@@ -95,7 +132,7 @@ export class CustomersService {
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, null);
     const vaccine = await this.filesService.prepareLink(agencyId, 'customer_vaccine', dto.meningitisFileId, null);
     return this.duplicateSafe(agencyId, dto, null, () =>
-      this.prisma.customer.create({
+      this.prisma.$transaction((tx) => tx.customer.create({
         // branchId records the creating user's branch (information only:
         // customers are shared agency-wide).
         data: {
@@ -108,7 +145,7 @@ export class CustomersService {
           meningitisFileId: vaccine.value,
         },
         include: CUSTOMER_FILES,
-      }),
+      })),
     );
   }
 
@@ -215,7 +252,7 @@ export class CustomersService {
         },
       },
     });
-    if (!customer) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
+    if (!customer) throw missing();
     return {
       ...customer,
       // Null: not started.
@@ -228,26 +265,43 @@ export class CustomersService {
     };
   }
 
-  async update(id: string, dto: UpdateCustomerDto, agencyId: string) {
+  /**
+   * Changes the fields sent. With `base`, never over a colleague: what they
+   * changed meanwhile is refused, and lists are merged (docs/SAVING.md).
+   */
+  async update(id: string, dto: UpdateCustomerDto, user: AuthUser) {
+    const { agencyId } = user;
     const existing = await this.findStored(id, agencyId);
     await this.refuseDuplicates(agencyId, dto, id);
     const photo = await this.filesService.prepareLink(agencyId, 'customer_photo', dto.photoFileId, existing.photoFileId);
     const passport = await this.filesService.prepareLink(agencyId, 'customer_passport', dto.passportFileId, existing.passportFileId);
     const vaccine = await this.filesService.prepareLink(agencyId, 'customer_vaccine', dto.meningitisFileId, existing.meningitisFileId);
-    const customer = await this.duplicateSafe(agencyId, dto, id, () =>
-      this.prisma.customer.update({
-        where: { id },
-        data: {
-          ...this.toData(dto, existing.passportRenewing),
-          name: dto.name,
-          photoFileId: photo.value,
-          passportFileId: passport.value,
-          meningitisFileId: vaccine.value,
-        },
-        include: CUSTOMER_FILES,
+    const { before, customer } = await this.duplicateSafe(agencyId, dto, id, () =>
+      this.prisma.$transaction(async (tx) => {
+        const stored = await this.lock(tx, id, agencyId);
+        const changes = withMergedLists(dto, stored);
+        await assertUnchanged(tx, user, id, changes, stored);
+        const updated = await tx.customer.update({
+          where: { id },
+          data: {
+            ...this.toData(changes, stored.passportRenewing),
+            name: dto.name,
+            photoFileId: photo.value,
+            passportFileId: passport.value,
+            meningitisFileId: vaccine.value,
+          },
+          include: CUSTOMER_FILES,
+        });
+        await noteEdit(tx, user, id, changes, stored, updated);
+        return { before: stored, customer: updated };
       }),
     );
-    await this.filesService.discard([photo.replaced, passport.replaced, vaccine.replaced]);
+    // Those of the record under the lock: a scan added meanwhile is not the one replaced here.
+    await this.filesService.discard([
+      replacedFile(photo.value, before.photoFileId),
+      replacedFile(passport.value, before.passportFileId),
+      replacedFile(vaccine.value, before.meningitisFileId),
+    ]);
     return customer;
   }
 
@@ -304,13 +358,21 @@ export class CustomersService {
     }
   }
 
-  /** What a change starts from: file links and the renewal mark. 404 if not in this agency (also for other agencies' ids). */
+  /** The customer, held until the transaction ends: two people's changes are applied one after the other. */
+  private async lock(tx: Prisma.TransactionClient, id: string, agencyId: string) {
+    await tx.$queryRaw`SELECT "id" FROM "Customer" WHERE "id" = ${id} AND "agencyId" = ${agencyId} FOR UPDATE`;
+    const found = await tx.customer.findFirst({ where: { id, agencyId }, include: CUSTOMER_FILES });
+    if (!found) throw missing();
+    return found;
+  }
+
+  /** The file links of a customer. 404 if not in this agency (also for other agencies' ids). */
   private async findStored(id: string, agencyId: string) {
     const found = await this.prisma.customer.findFirst({
       where: { id, agencyId },
-      select: { photoFileId: true, passportFileId: true, meningitisFileId: true, passportRenewing: true },
+      select: { photoFileId: true, passportFileId: true, meningitisFileId: true },
     });
-    if (!found) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
+    if (!found) throw missing();
     return found;
   }
 

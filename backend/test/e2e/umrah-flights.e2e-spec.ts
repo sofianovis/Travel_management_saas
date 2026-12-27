@@ -14,7 +14,7 @@ const OUT = { airline: 'Air Algérie', number: 'ah  5480', origin: 'ALG', destin
 const BACK = { airline: 'Air Algérie', number: 'AH 5481', origin: 'MED', destination: 'ALG', date: '2027-03-06', departureTime: '09:00', arrivalTime: '13:00' };
 const flightBody = (over: object = {}) => ({ seats: 5, notes: '', outbound: [OUT], return: [BACK], ...over });
 const newFlight = async (over: object = {}) => (await api.post('/umrah/flights', a.token, flightBody(over))).json.id as string;
-const put = (id: string, over: object = {}, token = a.token) => api.call('PUT', `/umrah/flights/${id}`, token, flightBody(over));
+const put = (id: string, over: object = {}, token = a.token) => api.patch(`/umrah/flights/${id}`, token, flightBody(over));
 const flights = async (query = '') => (await api.get(`/umrah/flights${query}`, a.token)).json;
 const flightOf = async (id: string) => (await flights()).find((f: { id: string }) => f.id === id);
 

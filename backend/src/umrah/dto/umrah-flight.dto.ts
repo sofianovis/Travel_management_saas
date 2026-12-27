@@ -1,6 +1,8 @@
+import { PartialType } from '@nestjs/mapped-types';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsString, Length, ValidateNested } from 'class-validator';
 import { later } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 import { CalendarDate, OptionalDate, OptionalText, OptionalTime, OptionalWhole } from '../../common/validation/fields.js';
 import { MSG } from '../../common/validation/rules.js';
 import { stack } from '../../common/validation/stack.js';
@@ -46,7 +48,7 @@ const Legs = () =>
     Type(() => UmrahFlightLegDto),
   );
 
-/** `POST /umrah/flights` and `PUT /umrah/flights/:id`: a flight, always sent whole. */
+/** `POST /umrah/flights`. */
 export class UmrahFlightDto {
   /** Seats bought; "" or null: not counted. */
   @OptionalWhole(FLIGHT_SEATS, later(
@@ -60,6 +62,12 @@ export class UmrahFlightDto {
 
   @Legs() outbound: UmrahFlightLegDto[];
   @Legs() return: UmrahFlightLegDto[];
+}
+
+/** `PATCH /umrah/flights/:id`: what is left out stays; the planes of one way are sent together. */
+export class UpdateUmrahFlightDto extends PartialType(UmrahFlightDto) {
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
 }
 
 /** `GET /umrah/flights`: every flight, those of a season, or those leaving from a day on. */

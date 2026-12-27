@@ -24,8 +24,9 @@ import {
   salesCategory,
   type PayDates,
 } from './booking-rules.js';
-import { FILE_SUMMARY, FilesService } from '../files/files.service.js';
+import { FILE_SUMMARY, FilesService, replacedFile } from '../files/files.service.js';
 import { MoneyInput, ZERO, money } from '../common/money.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { describeChanges, moneyChange } from '../common/changes.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { addDays, businessDate, businessDayStart, dateOnly, dayOf, endsBeforeStart } from '../common/dates.js';
@@ -198,7 +199,8 @@ export class BookingsService {
    * Edits the booking itself. Money already received is not touched, but a
    * new price can change the payment status. A cancelled booking is reopened
    * by setting its status back to confirmed or pending. A new price, cost or
-   * last day to pay is recorded in the activity log with the old one.
+   * last day to pay is recorded in the activity log with the old one. With
+   * `base`, never over a colleague's change (docs/SAVING.md).
    */
   async update(id: string, dto: UpdateBookingDto, scope: ReadScope, user: AuthUser) {
     const found = await this.findInScope(this.prisma, id, scope);
@@ -210,6 +212,8 @@ export class BookingsService {
     const { before, booking } = await this.prisma.$transaction(async (tx) => {
       // Read again under a lock: a payment may have arrived meanwhile.
       const existing = await this.lockInScope(tx, id, scope);
+      const stored = await this.readBack(tx, id);
+      await assertUnchanged(tx, user, id, dto, stored);
       const amount = dto.amount ?? existing.amount;
       const costChanged = dto.cost !== undefined && !existing.cost.eq(dto.cost);
       const repriced = costChanged || (dto.amount !== undefined && !existing.amount.eq(dto.amount));
@@ -235,6 +239,7 @@ export class BookingsService {
         },
         include: BOOKING_DETAILS,
       });
+      await noteEdit(tx, user, id, dto, stored, updated);
       return { before: existing, booking: updated };
     });
     const changes = describeChanges(`${booking.reference} (${booking.customerName})`, [
@@ -250,7 +255,7 @@ export class BookingsService {
         `${booking.reference} (${booking.customerName}) : à payer avant le ${to} (c’était ${from})`,
       ));
     }
-    await this.filesService.discard([attachment.replaced]);
+    await this.filesService.discard([replacedFile(attachment.value, before.attachmentFileId)]);
     return bookingView(booking);
   }
 

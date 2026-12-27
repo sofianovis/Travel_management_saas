@@ -11,7 +11,6 @@ import { RefundChoice, useRefundChoice } from "@/components/payments/RefundChoic
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { amountText } from "@/lib/forms/fields";
@@ -51,12 +50,12 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
 
   const cancel = async (body: { refundAmount: number; method: string; supplierKept?: number }) => {
     setBusy(true);
-    const result = await run(() => api.post(`/bookings/${booking.id}/cancel`, body), {
+    const result = await run((save) => save.post(`/bookings/${booking.id}/cancel`, body), {
       success: t("done", { reference: booking.reference }),
       invalidate: BOOKING_KEYS,
     });
     setBusy(false);
-    if (result.ok) onDone();
+    if (result.over) onDone();
   };
 
   return (

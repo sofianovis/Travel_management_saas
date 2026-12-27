@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { AdminOnly } from '../common/auth/access.decorators.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { BranchesService } from './branches.service.js';
 import { CreateBranchDto, UpdateBranchDto } from './dto/branch.dto.js';
@@ -16,6 +17,7 @@ export class BranchesController {
     return this.service.findAll(user.agencyId);
   }
 
+  @SavedOnce()
   @Post()
   create(@Body() dto: CreateBranchDto, @CurrentUser() user: AuthUser) {
     return this.service.create(user, dto);
@@ -27,12 +29,14 @@ export class BranchesController {
   }
 
   /** No new work in this branch; its records keep its name. */
+  @SavedOnce()
   @Post(':id/close')
   @HttpCode(HttpStatus.OK)
   close(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.close(user, id);
   }
 
+  @SavedOnce()
   @Post(':id/reopen')
   @HttpCode(HttpStatus.OK)
   reopen(@Param('id') id: string, @CurrentUser() user: AuthUser) {

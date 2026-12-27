@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } fr
 import { BookingsService } from './bookings.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { readScope, writeBranch } from '../common/auth/scope.js';
 import { BookingPaymentDto, CancelBookingDto, CreateBookingDto, ListBookingsQueryDto, UpdateBookingDto } from './dto/booking.dto.js';
@@ -11,6 +12,7 @@ import { BookingPaymentDto, CancelBookingDto, CreateBookingDto, ListBookingsQuer
 export class BookingsController {
   constructor(private readonly service: BookingsService) {}
 
+  @SavedOnce()
   @Post()
   create(@Body() dto: CreateBookingDto, @CurrentUser() user: AuthUser) {
     return this.service.create(dto, writeBranch(user, dto.branchId), user);
@@ -48,6 +50,7 @@ export class BookingsController {
   }
 
   /** A payment received, or a refund given, now. Answers with the updated booking. */
+  @SavedOnce()
   @Post(':id/payments')
   @HttpCode(200)
   recordPayment(@Param('id') id: string, @Body() dto: BookingPaymentDto, @CurrentUser() user: AuthUser) {
@@ -55,6 +58,7 @@ export class BookingsController {
   }
 
   /** Cancels a booking and refunds the part of the money the agency gives back. */
+  @SavedOnce()
   @Post(':id/cancel')
   @HttpCode(200)
   cancel(@Param('id') id: string, @Body() dto: CancelBookingDto, @CurrentUser() user: AuthUser) {

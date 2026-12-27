@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Patch, Post } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { AdminOnly } from '../common/auth/access.decorators.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { CreateUserDto, ReactivateUserDto, UpdateUserDto } from './dto/user.dto.js';
 import { StaffService } from './staff.service.js';
@@ -16,6 +17,7 @@ export class StaffController {
     return this.service.findAll(user.agencyId);
   }
 
+  @SavedOnce()
   @Post()
   create(@Body() dto: CreateUserDto, @CurrentUser() user: AuthUser) {
     return this.service.create(user, dto);
@@ -33,12 +35,14 @@ export class StaffController {
   }
 
   /** Two-step sign-in off for someone who lost their phone. */
+  @SavedOnce()
   @Post(':id/two-factor/reset')
   @HttpCode(HttpStatus.OK)
   resetTwoFactor(@Param('id') id: string, @CurrentUser() user: AuthUser) {
     return this.service.resetTwoFactor(user, id);
   }
 
+  @SavedOnce()
   @Post(':id/reactivate')
   @HttpCode(HttpStatus.OK)
   reactivate(@Param('id') id: string, @Body() dto: ReactivateUserDto, @CurrentUser() user: AuthUser) {

@@ -6,11 +6,11 @@ import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api } from "@/lib/api/client";
+import { familyToJoin } from "@/lib/api/family";
 import { queryKeys, useApiAction, useCustomerSummary } from "@/lib/api/queries";
 import type { Customer, CustomerSummary } from "@/lib/api/types";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
-import { FAMILY_HEAD, FAMILY_RELATIONS, familyKey, familyMembersOf } from "@/lib/family";
+import { FAMILY_RELATIONS, familyKey, familyMembersOf, inFamily } from "@/lib/family";
 
 /** Links and unlinks family members. Saved at once, not with the form. */
 export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
@@ -18,6 +18,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
   const common = useTranslations("common");
   const stored = useStoredLabels();
   const run = useApiAction();
+  const names = { familyId: { label: useTranslations("customers.form")("tabs.family"), text: null } };
   const { data: everyone = [] } = useCustomerSummary();
   const [query, setQuery] = useState("");
   const [relation, setRelation] = useState<string>(FAMILY_RELATIONS[0]);
@@ -35,16 +36,16 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
 
   const link = (target: CustomerSummary) =>
     run(
-      async () => {
-        await api.patch(`/customers/${target.id}`, { familyId: key, familyRelation: relation });
-        // The current customer becomes the head when they start the family.
-        if (!customer.familyId) await api.patch(`/customers/${customer.id}`, { familyId: key, familyRelation: FAMILY_HEAD });
+      async (save) => {
+        // This customer's family first: alone in it, nobody is misplaced.
+        const family = await familyToJoin(save, customer, names);
+        await save.edit(`/customers/${target.id}`, inFamily(target, family, relation), names);
       },
       { success: t("linked", { name: target.name }), invalidate: [queryKeys.customers] },
     ).then((result) => result.ok && setQuery(""));
 
   const unlink = (member: CustomerSummary) =>
-    run(() => api.patch(`/customers/${member.id}`, { familyId: "", familyRelation: "" }), {
+    run((save) => save.edit(`/customers/${member.id}`, inFamily(member, "", ""), names), {
       success: t("unlinked", { name: member.name }),
       invalidate: [queryKeys.customers],
     });

@@ -3,6 +3,7 @@ import { IsOptional, IsString, Length, Matches, MaxLength } from 'class-validato
 import { Trim, TrimToNull } from '../../common/validation/transforms.js';
 import { PHONE_PATTERN, MSG } from '../../common/validation/rules.js';
 import { later } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 
 /**
  * Branch fields an agency admin may set. `isMain` and `agencyId` are not
@@ -27,4 +28,7 @@ export class CreateBranchDto {
   phone?: string | null;
 }
 
-export class UpdateBranchDto extends PartialType(CreateBranchDto) {}
+export class UpdateBranchDto extends PartialType(CreateBranchDto) {
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
+}

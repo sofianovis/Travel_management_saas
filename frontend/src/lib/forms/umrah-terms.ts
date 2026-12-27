@@ -64,6 +64,9 @@ export const toTermsValues = (terms: OfferTerms | null): TermsFormValues => ({
   steps: (terms?.steps ?? []).filter((step) => step.days !== null).map((step) => ({ days: String(step.days), ...shareInput(step) })),
 });
 
+/** The terms alone: the API adds the agency's own rules to them. */
+export const toOfferTerms = ({ deposit, balanceDays, payments, steps }: OfferTerms): OfferTerms => ({ deposit, balanceDays, payments, steps });
+
 /** The request body. A deposit of 0 is no deposit; a step of 0 says that nothing is kept yet. */
 export const toTermsPayload = ({ deposit, balanceDays, payments, fromBooking, steps }: TermsFormValues): OfferTerms => {
   const share = ({ unit, value }: TermsFormValues["deposit"]) => ({ unit, value: Number(value) });

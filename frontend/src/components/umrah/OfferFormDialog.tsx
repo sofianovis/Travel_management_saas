@@ -4,6 +4,7 @@ import { useFieldArray, useForm, useWatch, type Control, type UseFormSetValue } 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { Latest } from "@/components/form/Latest";
 import { TextAreaField } from "@/components/form/TextAreaField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,10 +14,12 @@ import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { UmrahPackageDetail } from "@/lib/api/types";
 import { MAX_DAYS, offerSchema, packageDays, toOfferFormValues, toOfferPayload, type OfferFormValues } from "@/lib/forms/umrah-offer";
 import { isolated } from "@/lib/format";
+import { editOf } from "@/lib/saving/edit";
 import { dateOfDay, linesOf } from "@/lib/umrah/offer";
 
 /** Edits what a programme offers: its days, and what the price covers or not. */
 export function OfferFormDialog({ pkg, open, onClose }: { pkg: UmrahPackageDetail; open: boolean; onClose: () => void }) {
+  const t = useTranslations("umrah.offer");
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
@@ -24,7 +27,11 @@ export function OfferFormDialog({ pkg, open, onClose }: { pkg: UmrahPackageDetai
         onInteractOutside={(e) => e.preventDefault()}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
       >
-        {open && <OfferForm pkg={pkg} onDone={onClose} />}
+        {open && (
+          <Latest title={t("form.title")} read={() => api.get<UmrahPackageDetail>(`/umrah/${pkg.id}`)}>
+            {(latest) => <OfferForm pkg={latest} onDone={onClose} />}
+          </Latest>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -43,13 +50,19 @@ function OfferForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => voi
   const { fields, append } = useFieldArray({ control, name: "days" });
 
   const onSubmit = handleSubmit(async (values) => {
-    const result = await run(() => api.patch(`/umrah/${pkg.id}`, toOfferPayload(values)), {
+    const edit = editOf(toOfferPayload(toOfferFormValues(pkg)), toOfferPayload(values), pkg);
+    const names = {
+      days: { label: t("days"), text: null },
+      included: { label: t("included"), text: null },
+      excluded: { label: t("excluded"), text: null },
+    };
+    const result = await run((save) => save.edit(`/umrah/${pkg.id}`, edit, names), {
       success: t("form.saved"),
       invalidate: [queryKeys.umrah],
       fallback: t("form.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (

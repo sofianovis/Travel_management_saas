@@ -23,6 +23,8 @@ import { useApiAction, useBookingPage, useInvalidate, type BookingListParams } f
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { editOf } from "@/lib/saving/edit";
+import { currentQuestion } from "@/lib/saving/questions";
 import { BOOKING_KEYS, exportBookingsCsv } from "./booking-utils";
 import { BookingCancelDialog } from "./BookingCancelDialog";
 import { BookingFilters } from "./BookingFilters";
@@ -31,6 +33,7 @@ import { BookingPaymentDialog } from "./BookingPaymentDialog";
 import { BookingReceipt } from "./BookingReceipt";
 import { BookingStats } from "./BookingStats";
 import { BookingTable } from "./BookingTable";
+import { useBookingFieldNames } from "./use-booking-field-names";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [BookingListParams, (next: Partial<BookingListParams>) => void] {
@@ -79,6 +82,7 @@ export function BookingsView() {
   const can = useCan();
   const mayDelete = can("record.delete");
   const run = useApiAction();
+  const names = useBookingFieldNames();
   const invalidate = useInvalidate();
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending } = useBookingPage(params);
@@ -103,7 +107,7 @@ export function BookingsView() {
   // F2 opens a new booking, unless a dialog is already open.
   const dialogOpen = !!(formTarget || paying || cancelling || deleting);
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key !== "F2" || dialogOpen) return;
+    if (e.key !== "F2" || dialogOpen || currentQuestion()) return;
     e.preventDefault();
     setFormTarget({ kind: "create" });
   });
@@ -123,7 +127,13 @@ export function BookingsView() {
     if (status === booking.status) return;
     // Cancelling asks what happens to the money first.
     if (status === "cancelled") return setCancelling(booking);
-    await run(() => api.patch(`/bookings/${booking.id}`, { status }), { success: t("messages.statusSaved"), invalidate: BOOKING_KEYS });
+    // Read under another status, by a page minutes old: the person is told before going over it.
+    const edit = editOf({ status: booking.status }, { status }, booking);
+    await run((save) => save.edit(`/bookings/${booking.id}`, edit, names), {
+      success: t("messages.statusSaved"),
+      invalidate: BOOKING_KEYS,
+      inWindow: false,
+    });
   };
 
   /** One request per booking; reports how many failed, with the first reason. */
@@ -142,7 +152,11 @@ export function BookingsView() {
     // Cancelled bookings are left alone: confirming would silently reopen them.
     const targets = selection.filter((b) => b.status === "pending");
     if (targets.length === 0) return void toast.info(t("bulk.noPending"));
-    await forEach(targets, (b) => api.patch(`/bookings/${b.id}`, { status: "confirmed" }), t("bulk.confirmed", { count: targets.length }));
+    await forEach(
+      targets,
+      (b) => api.patch(`/bookings/${b.id}`, { status: "confirmed", base: { status: b.status } }),
+      t("bulk.confirmed", { count: targets.length }),
+    );
   };
 
   const cancelSelected = async () => {

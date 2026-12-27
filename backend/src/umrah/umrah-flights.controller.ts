@@ -1,8 +1,9 @@
-import { Body, Controller, Delete, Get, Param, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { ListFlightsQueryDto, UmrahFlightDto } from './dto/umrah-flight.dto.js';
+import { ListFlightsQueryDto, UmrahFlightDto, UpdateUmrahFlightDto } from './dto/umrah-flight.dto.js';
 import { UmrahFlightsService } from './umrah-flights.service.js';
 
 /** Flights are shared by the agency's branches, like the programmes that travel on them. */
@@ -17,15 +18,22 @@ export class UmrahFlightsController {
   }
 
   @Needs('umrah.manage')
+  @SavedOnce()
   @Post()
   create(@Body() dto: UmrahFlightDto, @CurrentUser() user: AuthUser) {
     return this.flights.create(dto, user.agencyId);
   }
 
-  /** The whole flight; its programmes follow. */
+  /** As the list gives it, for the window that edits it. */
+  @Get(':id')
+  findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    return this.flights.findOne(id, user.agencyId);
+  }
+
+  /** Its programmes follow. */
   @Needs('umrah.manage')
-  @Put(':id')
-  update(@Param('id') id: string, @Body() dto: UmrahFlightDto, @CurrentUser() user: AuthUser) {
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateUmrahFlightDto, @CurrentUser() user: AuthUser) {
     return this.flights.update(id, dto, user);
   }
 

@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch, type Control } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2 } from "lucide-react";
 import { z } from "zod";
+import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useSessionUser } from "@/components/shell/SessionContext";
@@ -14,15 +15,17 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBranches } from "@/lib/api/queries";
-import type { StaffUser } from "@/lib/api/types";
+import type { Role, StaffUser } from "@/lib/api/types";
 import { AGENCY_ASSIGNABLE_ROLES, RIGHTS } from "@/lib/api/values";
 import { PASSWORD_MAX_LENGTH } from "@/lib/forms/rules";
 import { staffSchema, toStaffRights, toStaffValues, type StaffFormValues } from "@/lib/forms/settings";
 import { tr } from "@/lib/i18n/browser";
 import { useOptions } from "@/lib/i18n/use-options";
 import { RIGHT_MESSAGE_KEYS, roleRights } from "@/lib/rights";
+import { editOf } from "@/lib/saving/edit";
+import type { FieldNames, Save } from "@/lib/saving/save";
 import { updateSessionUser } from "@/lib/session";
-import { TEAM_KEYS } from "./settings-utils";
+import { latestOf, TEAM_KEYS } from "./settings-utils";
 
 /** Branches staff can work in: closed ones are left out. */
 function useOpenBranches() {
@@ -32,17 +35,27 @@ function useOpenBranches() {
 
 /** Adds a staff account, or edits `user`. */
 export function StaffFormDialog({ open, user, onClose }: { open: boolean; user: StaffUser | null; onClose: () => void }) {
+  const t = useTranslations("settings.staff");
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-        {open && <StaffForm key={user?.id ?? "new"} user={user} onDone={onClose} />}
+        {open && user && (
+          <Latest key={user.id} title={t("editTitle", { name: user.name })} read={() => latestOf("/settings/users", user)}>
+            {(latest) => <StaffForm user={latest} onDone={onClose} />}
+          </Latest>
+        )}
+        {open && !user && <StaffForm key="new" user={null} onDone={onClose} />}
       </DialogContent>
     </Dialog>
   );
 }
 
+/** The rights ticked are those of the role chosen. */
+const TOGETHER = [["role", "rights", "refundLimit"]] as const;
+
 function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => void }) {
   const options = useOptions();
+  const labels = useTranslations("labels");
   const me = useSessionUser();
   const t = useTranslations("settings.staff");
   const common = useTranslations("common");
@@ -51,9 +64,10 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
   const self = user?.id === me.id;
   // Nobody changes their own role, and a platform admin's role is not an agency's to give.
   const roleFixed = self || user?.role === "superadmin";
+  const starting = toStaffValues(user, branches.length === 1 ? branches[0].id : "");
   const { control, handleSubmit, formState, setValue } = useForm<StaffFormValues>({
     resolver: zodResolver(staffSchema(user !== null)),
-    defaultValues: toStaffValues(user, branches.length === 1 ? branches[0].id : ""),
+    defaultValues: starting,
   });
 
   // A new role brings its own rights; the admin can then tick or untick any of them.
@@ -65,19 +79,31 @@ function StaffForm({ user, onDone }: { user: StaffUser | null; onDone: () => voi
     setValue("rights", [...roleRights(role)]);
   }, [role, setValue]);
 
-  const onSubmit = handleSubmit(async ({ role, password, rights, refundLimit, ...values }) => {
-    const body = {
-      ...values,
-      ...(roleFixed ? {} : { role }),
-      ...(self ? {} : { password }),
-      ...toStaffRights({ role, rights, refundLimit }),
-    };
-    const save = () => (user ? api.patch<StaffUser>(`/settings/users/${user.id}`, body) : api.post<StaffUser>("/settings/users", body));
-    const result = await run(save, { success: user ? t("saved") : t("added"), invalidate: TEAM_KEYS });
-    if (!result.ok) return;
+  const bodyOf = ({ role, password, rights, refundLimit, ...values }: StaffFormValues) => ({
+    ...values,
+    ...(roleFixed ? {} : { role }),
+    ...(self ? {} : { password }),
+    ...toStaffRights({ role, rights, refundLimit }),
+  });
+  const names: FieldNames = {
+    name: t("name"),
+    email: t("email"),
+    role: { label: t("role"), text: (value) => labels(`role.${value as Role}`) },
+    branchId: { label: t("branch"), text: (id) => branches.find((branch) => branch.id === id)?.name ?? null },
+    rights: { label: t("rightsTitle"), text: null },
+    refundLimit: t("refundLimit"),
+  };
+
+  const onSubmit = handleSubmit(async (values) => {
+    const send = (save: Save) =>
+      user
+        ? save.edit<StaffUser>(`/settings/users/${user.id}`, editOf(bodyOf(starting), bodyOf(values), user, TOGETHER), names)
+        : save.post<StaffUser>("/settings/users", bodyOf(values));
+    const result = await run(send, { success: user ? t("saved") : t("added"), invalidate: TEAM_KEYS });
     // Shows the new name in the top bar at once.
-    if (self) updateSessionUser({ ...me, name: result.data.name, email: result.data.email, branchId: result.data.branchId });
-    onDone();
+    if (self && result.ok && result.data)
+      updateSessionUser({ ...me, name: result.data.name, email: result.data.email, branchId: result.data.branchId });
+    if (result.over) onDone();
   });
 
   return (
@@ -199,7 +225,7 @@ function Deactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
     setBusy(true);
     const result = await run(() => api.del(`/settings/users/${user.id}`), { success: t("deactivated", { name: user.name }), invalidate: TEAM_KEYS });
     setBusy(false);
-    if (result.ok) onDone();
+    if (result.over) onDone();
   };
 
   return (
@@ -240,12 +266,12 @@ function ResetTwoFactor({ user, onDone }: { user: StaffUser; onDone: () => void 
 
   const confirm = async () => {
     setBusy(true);
-    const result = await run(() => api.post(`/settings/users/${user.id}/two-factor/reset`), {
+    const result = await run((save) => save.post(`/settings/users/${user.id}/two-factor/reset`), {
       success: t("twoFactorReset", { name: user.name }),
       invalidate: TEAM_KEYS,
     });
     setBusy(false);
-    if (result.ok) onDone();
+    if (result.over) onDone();
   };
 
   return (
@@ -289,11 +315,11 @@ function Reactivate({ user, onDone }: { user: StaffUser; onDone: () => void }) {
   });
 
   const onSubmit = handleSubmit(async (values) => {
-    const result = await run(() => api.post(`/settings/users/${user.id}/reactivate`, values), {
+    const result = await run((save) => save.post(`/settings/users/${user.id}/reactivate`, values), {
       success: t("reactivated", { name: user.name }),
       invalidate: TEAM_KEYS,
     });
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (

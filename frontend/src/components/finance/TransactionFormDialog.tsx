@@ -14,7 +14,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FieldError } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
-import { api } from "@/lib/api/client";
 import { isAgencyAdmin, useApiAction, useBranches, useDebts } from "@/lib/api/queries";
 import type { Debt, TransactionType } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
@@ -95,10 +94,10 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
 
   const onSubmit = handleSubmit(async (v) => {
     const result = await run(
-      () =>
+      (save) =>
         debt
-          ? api.post(paymentEndpoint(debt), { direction: "payment", amount: Number(v.amount), method: v.method, note: v.notes })
-          : api.post("/finance", {
+          ? save.post(paymentEndpoint(debt), { direction: "payment", amount: Number(v.amount), method: v.method, note: v.notes })
+          : save.post("/finance", {
               type: v.type,
               category: v.category,
               amount: Number(v.amount),
@@ -113,7 +112,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
             }),
       { success: debt ? t("savedDebt", { reference: debt.reference }) : t("saved"), invalidate: FINANCE_KEYS },
     );
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (

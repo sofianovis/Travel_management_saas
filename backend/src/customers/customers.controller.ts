@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestj
 import { CustomersService } from './customers.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { CreateCustomerDto, CustomerMatchQueryDto, ListCustomersQueryDto, UpdateCustomerDto } from './dto/customer.dto.js';
 
@@ -13,6 +14,7 @@ import { CreateCustomerDto, CustomerMatchQueryDto, ListCustomersQueryDto, Update
 export class CustomersController {
   constructor(private readonly service: CustomersService) {}
 
+  @SavedOnce()
   @Post()
   create(@Body() dto: CreateCustomerDto, @CurrentUser() user: AuthUser) {
     // The branch is only used to file the activity-log entry.
@@ -56,7 +58,7 @@ export class CustomersController {
 
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateCustomerDto, @CurrentUser() user: AuthUser) {
-    return this.service.update(id, dto, user.agencyId);
+    return this.service.update(id, dto, user);
   }
 
   /** Only a customer without history (409 otherwise). */

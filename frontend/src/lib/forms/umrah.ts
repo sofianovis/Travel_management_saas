@@ -157,12 +157,17 @@ export function toPackageFormValues(pkg: UmrahPackage): PackageFormValues {
   };
 }
 
+/** One trip: its flight, dates and season decide each other. */
+export const TOGETHER = [
+  ["flightId", "airline", "departure", "departureTime", "departurePort", "returnDate", "returnTime", "arrivalPort", "season"],
+] as const;
+
 /**
  * The request body: the API turns "" into null; an emptied price is sent as 0,
  * which clears it. Without `withCosts` (the 'profit.view' right) the costs are
  * not sent (JSON leaves undefined out), so the stored ones stay.
  */
-export const toPackagePayload = (values: z.output<typeof packageSchema>, withCosts = true) => ({
+export const toPackagePayload = (values: PackageFormValues, withCosts = true) => ({
   ...values,
   season: Number(values.season) || proposedSeason(values.departure),
   capacity: Number(values.capacity),

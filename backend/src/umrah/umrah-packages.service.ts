@@ -2,9 +2,10 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { describeChanges, moneyChange, textChange } from '../common/changes.js';
-import { money, ZERO } from '../common/money.js';
+import { money, ZERO, type MoneyInput } from '../common/money.js';
 import { dateOnly, endsBeforeStart } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { CreatePackageDto, ListPackagesQueryDto, UmrahStayDto, UpdatePackageDto } from './dto/umrah.dto.js';
@@ -40,6 +41,8 @@ const PACKAGE_INCLUDE = {
   flight: { select: FLIGHT_SELECT },
   stays: { omit: { packageId: true, position: true }, orderBy: { position: 'asc' } },
 } as const satisfies Prisma.UmrahPackageInclude;
+
+const SHOWN_DAYS = { select: { day: true, details: true }, orderBy: { day: 'asc' } } as const;
 
 type PackageRow = Prisma.UmrahPackageGetPayload<{ include: typeof PACKAGE_INCLUDE }>;
 type SeatsAndFlight = Pick<PackageRow, 'capacity' | 'flight' | 'pilgrims' | '_count'>;
@@ -186,7 +189,7 @@ export class UmrahPackagesService {
       include: {
         ...PACKAGE_INCLUDE,
         stays: { ...PACKAGE_INCLUDE.stays, include: { rooms: { select: ROOM_SELECT, orderBy: { position: 'asc' } } } },
-        days: { select: { day: true, details: true }, orderBy: { day: 'asc' } },
+        days: SHOWN_DAYS,
         bookings: { include: BOOKING_INCLUDE, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         pilgrims: { include: PILGRIM_INCLUDE, orderBy: PILGRIM_ORDER },
       },
@@ -207,18 +210,26 @@ export class UmrahPackagesService {
   /**
    * Edits the package. New prices, costs and terms are recorded in the
    * activity log with the old ones. Bookings made under other terms keep them.
+   * With `base`, never over a colleague's change (docs/SAVING.md).
    */
   async update(id: string, dto: UpdatePackageDto, user: AuthUser) {
     const { agencyId } = user;
     const { before, pkg } = await this.prisma.$transaction(async (tx) => {
       // Locked: a booking made meanwhile could otherwise exceed a lowered capacity.
       const existing = await lockPackage(tx, id, agencyId, dto.flightId);
+      const shown = await this.asShown(tx, existing);
+      const sent = { ...dto, terms: dto.terms === undefined ? undefined : normalizeTerms(dto.terms) };
+      await assertUnchanged(tx, user, id, sent, shown);
       const changes = await this.tripChanges(tx, dto, existing);
       const trip = {
         departure: changes.departure !== undefined ? changes.departure : existing.departure,
         returnDate: changes.returnDate !== undefined ? changes.returnDate : existing.returnDate,
       };
       this.assertDates(trip);
+      // On sale already: this edit may not take away what that needs, even from a page that still shows a draft.
+      // One that never had it (opened before the rule) can still be edited.
+      const staysOpen = dto.status === undefined && existing.status === 'open' && mayBeOnSale(existing);
+      if (dto.status === 'open' || staysOpen) this.assertOnSale({ ...existing, ...pricesOf(dto), departure: trip.departure });
       const stays = await tx.umrahStay.findMany({
         where: { packageId: id },
         orderBy: { position: 'asc' },
@@ -244,12 +255,13 @@ export class UmrahPackagesService {
           ...changes,
           name: dto.name,
           season: dto.season,
-          terms: dto.terms === undefined ? undefined : termsColumn(normalizeTerms(dto.terms)),
+          terms: sent.terms === undefined ? undefined : termsColumn(sent.terms),
           stays: dto.stays && stayChanges(dto.stays, stays.map((stay) => stay.id)),
           days: dto.days && { deleteMany: {}, create: dto.days.map(({ day, details }) => ({ day, details })) },
         },
         include: PACKAGE_INCLUDE,
       });
+      await noteEdit(tx, user, id, sent, shown, await this.asShown(tx, updated));
       return { before: existing, pkg: updated };
     });
     const prices = describeChanges(pkg.name, MONEY_FIELDS.map((field) => moneyChange(LOGGED_MONEY[field], before[field], pkg[field])));
@@ -289,6 +301,15 @@ export class UmrahPackagesService {
 
   // ---------------------------------------------------------------------------
 
+  /** A programme with what its edit windows show: hotels, days, and terms without the agency's rules. */
+  private async asShown<T extends { id: string; terms: Prisma.JsonValue }>(tx: Prisma.TransactionClient, pkg: T) {
+    const [stays, days] = [
+      await tx.umrahStay.findMany({ where: { packageId: pkg.id }, ...PACKAGE_INCLUDE.stays }),
+      await tx.umrahDay.findMany({ where: { packageId: pkg.id }, ...SHOWN_DAYS }),
+    ];
+    return { ...pkg, stays, days, terms: readTerms(pkg.terms) };
+  }
+
   /**
    * The trip columns an edit writes. A programme that stays on its flight
    * already has the flight's: dates typed for it are ignored.
@@ -314,6 +335,18 @@ export class UmrahPackagesService {
     if (endsBeforeStart(departure, returnDate)) {
       throw new BadRequestException(say('تاريخ العودة لا يمكن أن يسبق تاريخ الانطلاق', 'La date de retour ne peut pas précéder la date de départ'));
     }
+  }
+
+  /**
+   * What the page asks of a programme on sale, checked on the record as it
+   * will be: the page only sends the status, and a colleague may have cleared
+   * the price it saw.
+   */
+  private assertOnSale(pkg: OnSale) {
+    if (!mayBeOnSale(pkg)) throw new BadRequestException(say(
+      'لفتح التسجيل يجب إدخال تاريخ الذهاب وسعر واحد على الأقل',
+      'Pour ouvrir les inscriptions, il faut une date de départ et au moins un prix',
+    ));
   }
 
   /** Removing a hotel would lose who sleeps where in it: its rooms are emptied first, on purpose. */
@@ -368,6 +401,16 @@ export class UmrahPackagesService {
     } satisfies Prisma.UmrahPackageUncheckedUpdateInput;
   }
 }
+
+const ROOM_PRICES = ['priceQuint', 'priceQuad', 'priceTriple', 'priceDouble', 'priceSingle'] as const;
+type RoomPrice = (typeof ROOM_PRICES)[number];
+type OnSale = { departure: Date | null } & Record<RoomPrice, MoneyInput | null>;
+/** People can only register for a trip with a date and a price. */
+const mayBeOnSale = (pkg: OnSale) => pkg.departure !== null && ROOM_PRICES.some((field) => money(pkg[field] ?? 0).gt(0));
+
+/** The prices sent; those left out are not in it. */
+const pricesOf = (dto: UpdatePackageDto) =>
+  Object.fromEntries(ROOM_PRICES.filter((field) => dto[field] !== undefined).map((field) => [field, dto[field]])) as Partial<Record<RoomPrice, number>>;
 
 /** The trip typed by staff, for a programme without a flight. */
 const typedTrip = (dto: UpdatePackageDto) => ({

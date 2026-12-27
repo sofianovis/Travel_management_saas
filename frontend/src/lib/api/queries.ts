@@ -10,9 +10,12 @@
  * the page, so it is not part of the keys.
  */
 import { keepPreviousData, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { api, errorMessage } from "./client";
+import { runSave, type Save } from "../saving/save";
+import { newAsker } from "../saving/questions";
+import { tr } from "../i18n/browser";
+import { api, ApiError, errorMessage } from "./client";
 import type {
   ActivityEntry,
   AgencySettings,
@@ -101,34 +104,73 @@ export const queryKeys = {
  */
 export const MONEY_KEYS: QueryKey[] = [queryKeys.finance, queryKeys.currentShift, queryKeys.shifts, queryKeys.activity];
 
-export type ActionResult<T> = { ok: true; data: T } | { ok: false; error: unknown };
+/**
+ * `over`: the window that saved can close. Saved, or left unsure by someone who
+ * will look in the list. Never true once that window is gone: closing would then
+ * close another one, opened since.
+ */
+export type ActionResult<T> = { ok: true; over: boolean; data: T } | { ok: false; over: boolean };
 
 export interface ActionOptions {
   /** Toast shown on success. */
   success?: string;
-  /** Lists to refetch on success. */
+  /** Lists to refetch once it is saved, or may be. */
   invalidate?: QueryKey[];
   /** Error toast when the API gives no message. */
   fallback?: string;
+  /** False for a button in a list: there is no window to go back to when a colleague changed the same thing. */
+  inWindow?: boolean;
 }
+
+/** Long enough to read two sentences. */
+const LONG_TOAST = { duration: 15_000 };
 
 /**
  * Runs a change against the API and reports it: a toast with the API's
  * message on failure, an optional success toast, and the affected
  * lists refetched. Returns whether it worked, and the API's reply.
+ *
+ * What is sent through `save` can be sent again when no answer comes, and
+ * never goes over a colleague's change: the person is asked, and the promise
+ * waits for the end of it (docs/SAVING.md).
  */
 export function useApiAction() {
   const invalidate = useInvalidate();
+  const onScreen = useRef(true);
+  useEffect(() => {
+    onScreen.current = true;
+    return () => void (onScreen.current = false);
+  }, []);
   return useCallback(
-    async <T,>(action: () => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> => {
-      try {
-        const data = await action();
-        if (options.success) toast.success(options.success);
-        if (options.invalidate?.length) void invalidate(...options.invalidate);
-        return { ok: true, data };
-      } catch (error) {
-        toast.error(errorMessage(error, options.fallback));
-        return { ok: false, error };
+    async <T,>(action: (save: Save) => Promise<T>, options: ActionOptions = {}): Promise<ActionResult<T>> => {
+      const refresh = () => void (options.invalidate?.length && invalidate(...options.invalidate));
+      const outcome = await runSave(action, api, newAsker(() => options.inWindow !== false && onScreen.current));
+      const over = onScreen.current;
+      switch (outcome.kind) {
+        case "saved":
+          if (options.success && !outcome.nothing) toast.success(options.success);
+          refresh();
+          return { ok: true, over, data: outcome.data };
+        case "recorded":
+          toast.success(tr("common.saving.recorded"), LONG_TOAST);
+          refresh();
+          return { ok: false, over };
+        case "left":
+          toast.warning(tr("common.saving.checkList"), LONG_TOAST);
+          refresh();
+          return { ok: false, over };
+        case "back":
+          refresh();
+          return { ok: false, over: false };
+        case "failed": {
+          const { error } = outcome;
+          const unsure = error instanceof ApiError && error.unsure;
+          if (unsure) toast.warning(tr("common.saving.checkFirst"), LONG_TOAST);
+          else toast.error(errorMessage(error, options.fallback));
+          // What is on screen may be older than what refused it.
+          if (unsure || (error instanceof ApiError && error.status === 409)) refresh();
+          return { ok: false, over: false };
+        }
       }
     },
     [invalidate],

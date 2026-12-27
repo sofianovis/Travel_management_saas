@@ -14,6 +14,7 @@ import {
 } from '../../common/validation/fields.js';
 import { OVERVIEW_PERIODS, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES, type OverviewPeriod } from '../finance-rules.js';
 import { later } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 import { PROFIT_GROUPS, type ProfitGroup } from '../profit-rules.js';
 
 /** Statuses a new entry may ask for; the others have their own requests. */
@@ -72,7 +73,10 @@ export class CreateFinanceDto {
  */
 export class UpdateFinanceDto extends PartialType(
   PickType(CreateFinanceDto, ['category', 'ref', 'notes', 'supplierName', 'customerId'] as const),
-) {}
+) {
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
+}
 
 /** `POST /finance/:id/settle`: a pending cheque or transfer cleared, or bounced. */
 export class SettleFinanceDto {

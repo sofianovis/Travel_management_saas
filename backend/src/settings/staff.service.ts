@@ -8,6 +8,7 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { isAgencyAdmin, Role } from '../common/auth/roles.js';
 import { effectiveRights, RIGHT_NAMES, RIGHTS, ROLE_RIGHTS, type Right } from '../common/auth/rights.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateUserDto, ReactivateUserDto, UpdateUserDto } from './dto/user.dto.js';
 import { later, say, type Text } from '../common/i18n/language.js';
@@ -104,11 +105,12 @@ export class StaffService {
     await this.assertEmailAvailable(dto.email, caller.agencyId);
 
     const role = dto.role ?? Role.Employee;
-    const created = await this.prisma.user.create({
+    const password = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
+    const created = await this.prisma.$transaction((tx) => tx.user.create({
       data: {
         name: dto.name,
         email: dto.email,
-        password: await bcrypt.hash(dto.password, BCRYPT_ROUNDS),
+        password,
         role,
         branchId: dto.branchId ?? null,
         agencyId: caller.agencyId,
@@ -116,7 +118,7 @@ export class StaffService {
         refundLimit: isAgencyAdmin({ role }) ? null : (dto.refundLimit ?? null),
       },
       select: PUBLIC_USER_SELECT,
-    });
+    }));
     this.activity.record(caller, 'إضافة موظف', () =>
       [
         `${created.name} (${roleLabel(created.role)})`,
@@ -151,29 +153,39 @@ export class StaffService {
     if (dto.branchId && dto.branchId !== target.branchId) await assertOpenBranch(this.prisma, dto.branchId, caller.agencyId);
     if (dto.email && dto.email !== target.email) await this.assertEmailAvailable(dto.email, caller.agencyId);
 
-    const role = dto.role ?? target.role;
-    const admin = isAgencyAdmin({ role });
-    const updated = await this.prisma.user.update({
-      where: { id },
-      data: {
-        name: dto.name,
-        email: dto.email,
-        role: dto.role,
-        branchId: dto.branchId,
-        // Read again on the person's next request: no need to sign in again.
-        ...rightsToStore(role, dto.rights, target),
-        refundLimit: admin ? null : dto.refundLimit,
-        // Only re-hash when a new password was actually typed.
-        password: dto.password ? await bcrypt.hash(dto.password, BCRYPT_ROUNDS) : undefined,
-      },
-      select: PUBLIC_USER_SELECT,
+    // Only hashed when a new password was actually typed.
+    const password = dto.password ? await bcrypt.hash(dto.password, BCRYPT_ROUNDS) : undefined;
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${id} FOR UPDATE`;
+      const shown = present(await tx.user.findUniqueOrThrow({ where: { id }, select: PUBLIC_USER_SELECT }));
+      // In the order they are kept, whatever the page's: the same rights are not a change.
+      const sent = { ...dto, rights: dto.rights && RIGHTS.filter((right) => dto.rights?.includes(right)) };
+      await assertUnchanged(tx, caller, id, sent, shown);
+      const role = dto.role ?? shown.role;
+      const saved = await tx.user.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          email: dto.email,
+          role: dto.role,
+          branchId: dto.branchId,
+          // Read again on the person's next request: no need to sign in again.
+          ...rightsToStore(role, dto.rights, shown),
+          refundLimit: isAgencyAdmin({ role }) ? null : dto.refundLimit,
+          password,
+        },
+        select: PUBLIC_USER_SELECT,
+      });
+      // A new password signs the account out everywhere (e.g. after a leak).
+      // It also makes an earlier "forgot password" link useless. With the
+      // password or not at all: a leaked one must not keep its sessions.
+      if (dto.password) {
+        await revokeUserSessions(tx, id);
+        await tx.passwordResetToken.deleteMany({ where: { userId: id } });
+      }
+      await noteEdit(tx, caller, id, sent, shown, present(saved));
+      return saved;
     });
-    // A new password signs the account out everywhere (e.g. after a leak).
-    // It also makes an earlier "forgot password" link useless.
-    if (dto.password) {
-      await revokeUserSessions(this.prisma, id);
-      await this.prisma.passwordResetToken.deleteMany({ where: { userId: id } });
-    }
 
     const changes = () => [
       updated.name !== target.name && say(`الاسم: ${updated.name}`, `nom : ${updated.name}`),
@@ -197,8 +209,11 @@ export class StaffService {
     if (id === caller.userId) throw new ConflictException(say('لا يمكنك تعطيل حسابك بنفسك', 'Vous ne pouvez pas désactiver votre propre compte'));
     if (!target.isActive) throw new ConflictException(say('الحساب معطل بالفعل', 'Ce compte est déjà désactivé'));
 
-    const updated = await this.prisma.user.update({ where: { id }, data: { isActive: false }, select: PUBLIC_USER_SELECT });
-    await revokeUserSessions(this.prisma, id);
+    // Together: an account must not be off while its sessions go on.
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await revokeUserSessions(tx, id);
+      return tx.user.update({ where: { id }, data: { isActive: false }, select: PUBLIC_USER_SELECT });
+    });
     this.activity.record(caller, 'تعطيل موظف', target.name);
     return present(updated);
   }

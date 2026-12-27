@@ -9,12 +9,16 @@ import { apiFetch } from "./fetch";
  * `.map()` and crash the page).
  */
 
-/** A refused or failed API call. `status` is 0 when the server could not be reached. */
+/**
+ * A refused or failed API call. `status` is 0 when the server could not be
+ * reached. `unsure`: something was being changed, and nobody knows whether it was.
+ */
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly body?: unknown,
+    readonly unsure = false,
   ) {
     super(message);
     this.name = "ApiError";
@@ -40,6 +44,10 @@ export interface RequestOptions {
   /** Message when the API gives none. */
   fallback?: string;
   signal?: AbortSignal;
+  /** The same key again is the same save: recorded once (lib/saving/save.ts). */
+  key?: string;
+  /** Milliseconds; then it counts as unanswered. */
+  timeout?: number;
 }
 
 function withQuery(path: string, query?: Query): string {
@@ -53,23 +61,28 @@ function withQuery(path: string, query?: Query): string {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, options: RequestOptions = {}): Promise<T> {
-  const init: RequestInit = { method, signal: options.signal, cache: "no-store" };
+  const headers: Record<string, string> = options.key ? { "Idempotency-Key": options.key } : {};
+  const signal = options.signal ?? (options.timeout ? AbortSignal.timeout(options.timeout) : undefined);
+  const init: RequestInit = { method, signal, headers, cache: "no-store" };
   if (body instanceof FormData) {
     init.body = body; // the browser sets multipart/form-data with its boundary
   } else if (body !== undefined) {
     init.body = JSON.stringify(body);
-    init.headers = { "Content-Type": "application/json" };
+    headers["Content-Type"] = "application/json";
   }
 
+  const changes = method !== "GET";
   let res: Response;
+  let text: string;
   try {
     res = await apiFetch(`${API_URL}${withQuery(path, options.query)}`, init);
+    // The connection can also drop while the answer is coming in.
+    text = await res.text();
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError(0, unreachable());
+    throw new ApiError(0, unreachable(), undefined, changes);
   }
 
-  const text = await res.text();
   let parsed: unknown = undefined;
   if (text) {
     try {
@@ -82,7 +95,8 @@ async function request<T>(method: string, path: string, body?: unknown, options:
     // A 5xx without the API's JSON message comes from the /api proxy: the
     // backend is down or unreachable.
     const fallback = res.status >= 500 && typeof parsed !== "object" ? unreachable() : (options.fallback ?? failed());
-    throw new ApiError(res.status, messageOf(parsed, fallback), parsed);
+    // An API that failed may have failed after recording.
+    throw new ApiError(res.status, messageOf(parsed, fallback), parsed, changes && res.status >= 500);
   }
   return parsed as T;
 }
@@ -91,7 +105,6 @@ export const api = {
   get: <T>(path: string, options?: RequestOptions) => request<T>("GET", path, undefined, options),
   post: <T>(path: string, body?: unknown, options?: RequestOptions) => request<T>("POST", path, body ?? {}, options),
   patch: <T>(path: string, body: unknown, options?: RequestOptions) => request<T>("PATCH", path, body, options),
-  put: <T>(path: string, body: unknown, options?: RequestOptions) => request<T>("PUT", path, body, options),
   del: <T = void>(path: string, options?: RequestOptions) => request<T>("DELETE", path, undefined, options),
 };
 

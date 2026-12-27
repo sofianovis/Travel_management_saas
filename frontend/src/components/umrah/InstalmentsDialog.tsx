@@ -4,14 +4,16 @@ import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useCan } from "@/components/shell/SessionContext";
+import { Latest } from "@/components/form/Latest";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
-import type { UmrahBooking } from "@/lib/api/types";
-import { businessToday } from "@/lib/format";
+import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { openPayments, readRows, toRows } from "@/lib/umrah/instalments";
+import { editOf } from "@/lib/saving/edit";
 import { InstalmentsEditor } from "./InstalmentsEditor";
 import { UMRAH_KEYS } from "./umrah-utils";
 
@@ -22,12 +24,21 @@ interface InstalmentsDialogProps {
   onClose: () => void;
 }
 
+/** Only served with its programme. Gone from it, the API will say so on save. */
+const readBooking = async (booking: UmrahBooking) =>
+  (await api.get<UmrahPackageDetail>(`/umrah/${booking.packageId}`)).bookings.find(({ id }) => id === booking.id) ?? booking;
+
 /** The payment dates of a booking: what is paid, and other dates or amounts for what is left. */
 export function InstalmentsDialog({ booking, departure, onClose }: InstalmentsDialogProps) {
+  const t = useTranslations("umrahTerms.plan");
   return (
     <Dialog open={booking !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent onInteractOutside={(event) => event.preventDefault()} className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
-        {booking && <Dates key={booking.id} booking={booking} departure={departure} onDone={onClose} />}
+        {booking && (
+          <Latest key={booking.id} title={t("dialogTitle", { reference: booking.reference })} read={() => readBooking(booking)}>
+            {(latest) => <Dates booking={latest} departure={departure} onDone={onClose} />}
+          </Latest>
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -56,13 +67,17 @@ function Dates({ booking, departure, onDone }: { booking: UmrahBooking; departur
     const { valid, lines } = readRows(rows, rules);
     if (!valid) return setChecked(true);
     setBusy(true);
-    const result = await run(() => api.patch(`/umrah/bookings/${booking.id}/instalments`, { instalments: lines }), {
+    const edit = editOf({ instalments: open }, { instalments: lines }, { instalments: open });
+    const written = (lines: unknown) =>
+      (lines as ReturnType<typeof openPayments>).map(({ dueOn, amount }) => `${isolated(dueOn)} ${isolated(money(amount))}`).join(" · ") || null;
+    const names = { instalments: { label: t("dialogTitle", { reference: booking.reference }), text: written } };
+    const result = await run((save) => save.edit(`/umrah/bookings/${booking.id}/instalments`, edit, names), {
       success: t("saved"),
       invalidate: UMRAH_KEYS,
       fallback: t("saveFailed"),
     });
     setBusy(false);
-    if (result.ok) onDone();
+    if (result.over) onDone();
   };
 
   return (

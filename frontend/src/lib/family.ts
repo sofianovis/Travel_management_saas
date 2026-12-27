@@ -1,4 +1,5 @@
 import type { Customer, CustomerSummary, Gender } from "./api/types";
+import { editOf } from "./saving/edit.ts";
 
 /** Stored as they are; shown through useStoredLabels(). */
 export const FAMILY_RELATIONS = ["زوجة", "زوج", "ابن", "ابنة", "أب", "أم", "أخ", "أخت", "قريب"] as const;
@@ -36,6 +37,13 @@ export const RELATION_GENDER: Partial<Record<string, Gender>> = {
  * keyed by their own id.
  */
 export const familyKey = (customer: Pick<Customer, "id" | "familyId">) => customer.familyId || customer.id;
+
+/** Puts a customer in a family, or takes them out (""), unless a colleague moved them meanwhile. */
+export const inFamily = (
+  customer: Pick<Customer, "familyId"> & Partial<Pick<Customer, "familyRelation">>,
+  familyId: string,
+  familyRelation: string,
+) => editOf<object>({}, { familyId, familyRelation }, customer, [["familyId", "familyRelation"]]);
 
 export function familyMembersOf(customer: Pick<Customer, "id" | "familyId">, everyone: CustomerSummary[]) {
   const key = familyKey(customer);

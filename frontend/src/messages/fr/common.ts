@@ -59,6 +59,31 @@ export default {
     unreachable: "Impossible de joindre le serveur. Vérifiez la connexion, puis réessayez.",
     loading: "Impossible de charger les données",
   },
+  saving: {
+    unsureTitle: "Nous ne savons pas si c’est enregistré",
+    unsure:
+      "La connexion a été coupée avant la réponse du serveur. Appuyez sur « Réessayer » : si l’opération est déjà enregistrée, elle ne le sera pas une deuxième fois.",
+    stillUnsure:
+      "Toujours pas de réponse. Vérifiez la connexion internet, puis réessayez sans fermer la page : l’opération ne sera pas enregistrée deux fois.",
+    again: "Réessayer",
+    leave: "Fermer et vérifier la liste",
+    checkList: "Vérifiez la liste avant de saisir de nouveau cette opération : elle est peut-être enregistrée.",
+    checkFirst: "Le serveur n’a pas répondu : l’opération est peut-être enregistrée. Vérifiez avant de recommencer.",
+    recorded: "L’opération était déjà enregistrée ; elle ne l’a pas été une deuxième fois.",
+    changedTitle: "Ces informations ont changé entre-temps",
+    changed:
+      "Quelqu’un les a modifiées après l’ouverture de la fenêtre. Ce que vous avez saisi n’est pas perdu : choisissez ce qu’il faut garder. Vos autres modifications sont enregistrées dans les deux cas.",
+    changedBy: "Modifié par {name} le {time}",
+    changedByYou: "Modifié par vous dans une autre fenêtre le {time}",
+    now: "Enregistré maintenant :",
+    yours: "Votre saisie :",
+    nothing: "vide",
+    mine: "Enregistrer ma saisie",
+    theirs: "Garder ce qui est enregistré",
+    back: "Revenir à la fenêtre",
+    loading: "Lecture de la dernière version…",
+    loadFailed: "Impossible de lire la dernière version de ces informations.",
+  },
   pagination: {
     label: "Navigation entre les pages",
     range: "<b>{first}</b>–<b>{last}</b> sur <b>{total}</b>",

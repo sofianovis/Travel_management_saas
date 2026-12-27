@@ -4,6 +4,7 @@ import { UmrahBookingsService } from './umrah-bookings.service.js';
 import { UmrahStepsService } from './umrah-steps.service.js';
 import { Needs } from '../common/auth/access.decorators.js';
 import { assertRight } from '../common/auth/rights.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { UMRAH_COST_FIELDS } from '../common/serialization/response-serializer.js';
 import { writeBranch } from '../common/auth/scope.js';
@@ -84,6 +85,7 @@ export class UmrahController {
   // --- Packages ---
 
   @Needs('umrah.manage')
+  @SavedOnce()
   @Post()
   create(@Body() dto: CreatePackageDto, @CurrentUser() user: AuthUser) {
     assertMaySetCosts(user, dto);
@@ -113,11 +115,13 @@ export class UmrahController {
 
   // --- Bookings and pilgrims ---
 
+  @SavedOnce()
   @Post(':id/bookings')
   book(@Param('id') id: string, @Body() dto: CreateUmrahBookingDto, @CurrentUser() user: AuthUser) {
     return this.bookings.create(id, dto, actorOf(user));
   }
 
+  @SavedOnce()
   @Post('bookings/:bookingId/payments')
   @HttpCode(200)
   recordPayment(@Param('bookingId') bookingId: string, @Body() dto: UmrahPaymentDto, @CurrentUser() user: AuthUser) {
@@ -130,6 +134,7 @@ export class UmrahController {
     return this.bookings.changeInstalments(bookingId, dto, user);
   }
 
+  @SavedOnce()
   @Post('bookings/:bookingId/withdraw')
   @HttpCode(200)
   withdraw(@Param('bookingId') bookingId: string, @Body() dto: WithdrawPilgrimsDto, @CurrentUser() user: AuthUser) {

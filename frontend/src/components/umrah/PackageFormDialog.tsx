@@ -5,6 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
@@ -13,19 +14,22 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAirlines, useAirports, useApiAction, useUmrahFlights } from "@/lib/api/queries";
-import type { ProgrammeFlight, UmrahFlight, UmrahPackage } from "@/lib/api/types";
+import type { ProgrammeFlight, UmrahFlight, UmrahPackage, UmrahPackageDetail } from "@/lib/api/types";
 import { PACKAGE_STATUSES, ROOM_TYPES } from "@/lib/api/values";
-import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload, tripFields, type PackageMoneyField } from "@/lib/forms/umrah";
+import { emptyPackage, packageSchema, toPackageFormValues, toPackagePayload, TOGETHER, tripFields, type PackageMoneyField } from "@/lib/forms/umrah";
 import type { FlightFormValues } from "@/lib/forms/umrah-flight";
 import { businessToday } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useOptions } from "@/lib/i18n/use-options";
+import { editOf } from "@/lib/saving/edit";
+import type { Save } from "@/lib/saving/save";
 import { freeOnFlight, groupLanding, legsOfTrip } from "@/lib/umrah/flight";
 import { isSeason, proposedSeason } from "@/lib/umrah/season";
 import { HOTEL_COST, KIND_PRICE, ROOM_PRICE } from "@/lib/umrah/travellers";
 import { StaysFields } from "./StaysFields";
 import { FlightFormDialog, type FlightFormTarget } from "./flights/FlightFormDialog";
 import { FlightSummary } from "./flights/FlightSummary";
+import { usePackageFieldNames } from "./use-package-field-names";
 
 export type PackageFormTarget = { kind: "create" } | { kind: "edit"; pkg: UmrahPackage };
 
@@ -39,6 +43,7 @@ export function PackageFormDialog({
   onClose: () => void;
   onSaved?: (pkg: UmrahPackage) => void;
 }) {
+  const t = useTranslations("umrah.form");
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -46,7 +51,16 @@ export function PackageFormDialog({
         onInteractOutside={(e) => e.preventDefault()}
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
-        {target && <PackageForm key={target.kind === "edit" ? target.pkg.id : "new"} target={target} onDone={onClose} onSaved={onSaved} />}
+        {target?.kind === "edit" && (
+          <Latest
+            key={target.pkg.id}
+            title={t("edit", { name: target.pkg.name })}
+            read={() => api.get<UmrahPackageDetail>(`/umrah/${target.pkg.id}`)}
+          >
+            {(pkg) => <PackageForm target={{ kind: "edit", pkg }} onDone={onClose} onSaved={onSaved} />}
+          </Latest>
+        )}
+        {target?.kind === "create" && <PackageForm target={target} onDone={onClose} onSaved={onSaved} />}
       </DialogContent>
     </Dialog>
   );
@@ -80,6 +94,7 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
   const labels = useTranslations("labels");
   const options = useOptions();
   const run = useApiAction();
+  const names = usePackageFieldNames();
   const { data: airlines = [] } = useAirlines();
   const { data: airports = [] } = useAirports();
 
@@ -131,15 +146,22 @@ function PackageForm({ target, onDone, onSaved }: { target: PackageFormTarget; o
 
   const onSubmit = handleSubmit(async (values) => {
     const payload = toPackagePayload(values, seeCosts);
-    const result = await run(() => (editing ? api.patch<UmrahPackage>(`/umrah/${editing.id}`, payload) : api.post<UmrahPackage>("/umrah", payload)), {
+    const send = (save: Save) =>
+      editing
+        ? save.edit<UmrahPackage>(
+            `/umrah/${editing.id}`,
+            editOf(toPackagePayload(toPackageFormValues(editing), seeCosts), payload, editing, TOGETHER),
+            names,
+          )
+        : save.post<UmrahPackage>("/umrah", payload);
+    const result = await run(send, {
       success: editing ? t("saved") : t("created"),
       invalidate: [queryKeys.umrah],
       fallback: t("saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
-    if (!result.ok) return;
-    onSaved?.(result.data);
-    onDone();
+    if (result.ok && result.data) onSaved?.(result.data);
+    if (result.over) onDone();
   });
 
   const select = (name: "airline" | "departurePort" | "arrivalPort", label: string, items: Parameters<typeof nameOptions>[0]) => (

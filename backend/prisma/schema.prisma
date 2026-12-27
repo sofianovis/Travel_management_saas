@@ -105,6 +105,8 @@ model User {
   stepsChanged         PilgrimStep[]
   financeEntries       FinanceTransaction[] @relation("FinanceCreator")
   financeStatusChanges FinanceTransaction[] @relation("FinanceStatusChanger")
+  savedRequests        SavedRequest[]
+  recordEdits          RecordEdit[]
 
   @@index([agencyId])
   @@index([branchId])
@@ -839,6 +841,44 @@ model ActivityLog {
   createdAt DateTime @default(now())
 
   @@index([agencyId, createdAt])
+}
+
+/// A save a person sent, so that the same one arriving twice is recorded once
+/// (docs/SAVING.md). Deleted after 24 hours: `answer` holds personal data.
+model SavedRequest {
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Made by the page for one open window; the same until its save has worked.
+  key        String
+  /// Keyed hash of what was asked: another request with the same key is not the same save.
+  request    String
+  /// The run that may record it. A run that was replaced cannot commit any more.
+  attempt    String
+  startedAt  DateTime
+  /// Written in the transaction that records the work; null: nothing is recorded.
+  savedAt    DateTime?
+  answeredAt DateTime?
+  answer     Json?
+
+  @@id([userId, key])
+  @@index([startedAt])
+}
+
+/// The last change of each field of a record, to say who changed what someone
+/// else is editing (docs/SAVING.md). Kept 30 days. `recordId` is the id of a
+/// customer, booking, programme...: ids are never shared between tables.
+model RecordEdit {
+  recordId  String
+  field     String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  changedAt DateTime
+  /// Hash of the value it left. Another value now: something else changed it since.
+  mark      String
+
+  @@id([recordId, field])
+  @@index([userId])
+  @@index([changedAt])
 }
 
 // ==========================

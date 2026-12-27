@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2 } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
+import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
@@ -17,17 +18,21 @@ import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { businessToday, isolated } from "@/lib/format";
-import { bookingSchema, emptyBooking, hasReturnDate, isFullyPaid, toBookingFormValues, toBookingPayload } from "@/lib/forms/booking";
+import { bookingSchema, emptyBooking, hasReturnDate, isFullyPaid, toBookingFormValues, toBookingPayload, TOGETHER } from "@/lib/forms/booking";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { payBeforeProblem } from "@/lib/payments/due";
+import { editOf } from "@/lib/saving/edit";
+import type { Save } from "@/lib/saving/save";
 import { BOOKING_KEYS } from "./booking-utils";
+import { useBookingFieldNames } from "./use-booking-field-names";
 import { BookingAttachment } from "./BookingAttachment";
 
 export type BookingFormTarget = { kind: "create" } | { kind: "edit"; booking: Booking };
 
 /** Creates or edits a booking. Payments of an existing booking have their own dialog. */
 export function BookingFormDialog({ target, onClose }: { target: BookingFormTarget | null; onClose: () => void }) {
+  const t = useTranslations("bookings.form");
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -40,7 +45,16 @@ export function BookingFormDialog({ target, onClose }: { target: BookingFormTarg
         className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
       >
         {/* Keyed so every opening starts from that booking's saved values. */}
-        {target && <BookingForm key={target.kind === "edit" ? target.booking.id : "new"} target={target} onDone={onClose} />}
+        {target?.kind === "edit" && (
+          <Latest
+            key={target.booking.id}
+            title={t("edit", { reference: target.booking.reference })}
+            read={() => api.get<Booking>(`/bookings/${target.booking.id}`)}
+          >
+            {(booking) => <BookingForm target={{ kind: "edit", booking }} onDone={onClose} />}
+          </Latest>
+        )}
+        {target?.kind === "create" && <BookingForm target={target} onDone={onClose} />}
       </DialogContent>
     </Dialog>
   );
@@ -56,6 +70,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const cancelled = editing?.status === "cancelled";
   const [uploading, setUploading] = useState(false);
   const run = useApiAction();
+  const names = useBookingFieldNames();
   // Without the right, the cost is neither shown nor sent (a new booking keeps 0).
   const can = useCan();
   const seeCost = can("booking.cost");
@@ -87,13 +102,21 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
 
   const onSubmit = form.handleSubmit(async (values) => {
     const payload = toBookingPayload(values, editing !== null, seeCost);
-    const result = await run(() => (editing ? api.patch(`/bookings/${editing.id}`, payload) : api.post<Booking>("/bookings", payload)), {
+    const send = (save: Save) =>
+      editing
+        ? save.edit(
+            `/bookings/${editing.id}`,
+            editOf(toBookingPayload(toBookingFormValues(editing), true, seeCost), payload, editing, TOGETHER),
+            names,
+          )
+        : save.post("/bookings", payload);
+    const result = await run(send, {
       success: editing ? t("bookings.messages.saved") : t("bookings.messages.created"),
       invalidate: BOOKING_KEYS,
       fallback: t("bookings.messages.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
-    if (result.ok) onDone();
+    if (result.over) onDone();
   });
 
   return (

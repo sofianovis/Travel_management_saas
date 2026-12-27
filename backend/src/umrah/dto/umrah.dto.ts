@@ -41,6 +41,7 @@ import {
 import { PAYMENT_METHODS } from '../../finance/finance-rules.js';
 import { MONEY_DIRECTIONS, SORT_DIRECTIONS } from '../../bookings/dto/booking.dto.js';
 import { later } from '../../common/i18n/language.js';
+import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 import { MAHRAM_RELATIONS } from '../umrah-mahram.js';
 import { MAX_INSTALMENTS } from '../umrah-instalments.js';
 import { SEASONS } from '../umrah-season.js';
@@ -214,7 +215,10 @@ export class CreatePackageDto {
   @OptionalAmount(later('تكلفة الفندق في الفردية', 'Coût de l’hôtel en individuelle')) costHotelSingle?: number;
 }
 
-export class UpdatePackageDto extends PartialType(CreatePackageDto) {}
+export class UpdatePackageDto extends PartialType(CreatePackageDto) {
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
+}
 
 /** Limits a list or its numbers to one season; every season when left out. */
 export class SeasonQueryDto {
@@ -262,6 +266,9 @@ const PlanOfPayments = () => {
 /** `PATCH /umrah/bookings/:id/instalments`: the dates and amounts of what is left to pay. */
 export class InstalmentsDto {
   @PlanOfPayments() instalments: InstalmentDto[];
+
+  /** What the fields sent held when the page read them (docs/SAVING.md). */
+  @OptionalBase() base?: Base;
 }
 
 /** One traveller. Names and passports come from their customer file. */

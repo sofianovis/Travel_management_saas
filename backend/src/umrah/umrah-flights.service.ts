@@ -3,10 +3,11 @@ import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { describeChanges, textChange } from '../common/changes.js';
-import { dateOnly } from '../common/dates.js';
+import { dateOnly, dayOf } from '../common/dates.js';
 import { later, say } from '../common/i18n/language.js';
+import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { FLIGHT_DIRECTIONS, type ListFlightsQueryDto, type UmrahFlightDto, type UmrahFlightLegDto } from './dto/umrah-flight.dto.js';
+import { FLIGHT_DIRECTIONS, type ListFlightsQueryDto, type UmrahFlightDto, type UmrahFlightLegDto, type UpdateUmrahFlightDto } from './dto/umrah-flight.dto.js';
 import { flightProblem, legsInWords, tripOf, type FlightLeg, type FlightLegs } from './umrah-flights.js';
 import { stayProblem } from './umrah-offer.js';
 import { isSeason, seasonOf } from './umrah-season.js';
@@ -63,29 +64,42 @@ export class UmrahFlightsService {
     return flights.map(listView);
   }
 
-  async create(dto: UmrahFlightDto, agencyId: string) {
-    const legs = this.checkedLegs(dto);
-    const flight = await this.prisma.umrahFlight.create({
-      data: { agencyId, ...flightColumns(dto, legs), legs: { create: legRows(legs) } },
-      select: FLIGHT_WITH_PROGRAMMES,
-    });
+  async findOne(id: string, agencyId: string) {
+    const flight = await this.prisma.umrahFlight.findFirst({ where: { id, agencyId }, select: FLIGHT_WITH_PROGRAMMES });
+    if (!flight) throw missing();
     return listView(flight);
   }
 
-  /** Replaces the flight, and gives its programmes the new dates, times and airports. */
-  async update(id: string, dto: UmrahFlightDto, user: AuthUser) {
-    const legs = this.checkedLegs(dto);
+  async create(dto: UmrahFlightDto, agencyId: string) {
+    const legs = this.checked({ outbound: dto.outbound.map(legData), return: dto.return.map(legData) });
+    const flight = await this.prisma.$transaction((tx) => tx.umrahFlight.create({
+      data: { agencyId, ...flightColumns(dto, legs), legs: { create: legRows(legs) } },
+      select: FLIGHT_WITH_PROGRAMMES,
+    }));
+    return listView(flight);
+  }
+
+  /** Changes what is sent, and gives its programmes the new dates, times and airports. */
+  async update(id: string, dto: UpdateUmrahFlightDto, user: AuthUser) {
+    const sent = { ...dto, outbound: dto.outbound?.map(legData), return: dto.return?.map(legData) };
     const { before, after } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lock(tx, id, user.agencyId);
-      const { taken } = flightView(existing);
+      const shown = listView(existing);
+      await assertUnchanged(tx, user, id, sent, shown);
+      const { taken } = shown;
+      const stored = flightLegs(existing.legs);
+      const legs = this.checked({ outbound: sent.outbound ?? stored.outbound, return: sent.return ?? stored.return });
+      const { seats = existing.seats, notes = existing.notes } = dto;
       if (dto.seats != null && dto.seats < taken) throw new BadRequestException(say(
         `عدد المقاعد لا يمكن أن يكون أقل من المحجوزة على هذه الرحلة (${taken})`,
         `Le nombre de places ne peut pas être inférieur aux places prises sur ce vol (${taken})`,
       ));
-      await tx.umrahFlight.update({ where: { id }, data: { ...flightColumns(dto, legs), legs: { deleteMany: {}, create: legRows(legs) } } });
+      await tx.umrahFlight.update({ where: { id }, data: { ...flightColumns({ seats, notes }, legs), legs: { deleteMany: {}, create: legRows(legs) } } });
       // Their season stays: staff may have chosen it.
       await tx.umrahPackage.updateMany({ where: { flightId: id }, data: tripOf(legs) });
-      return { before: existing, after: await tx.umrahFlight.findUniqueOrThrow({ where: { id }, select: FLIGHT_WITH_PROGRAMMES }) };
+      const updated = await tx.umrahFlight.findUniqueOrThrow({ where: { id }, select: FLIGHT_WITH_PROGRAMMES });
+      await noteEdit(tx, user, id, sent, shown, listView(updated));
+      return { before: existing, after: updated };
     });
     const [old, now] = [flightLegs(before.legs), flightLegs(after.legs)];
     const seats = (value: number | null) => (value === null ? null : String(value));
@@ -118,20 +132,21 @@ export class UmrahFlightsService {
   /** Holds the flight until the transaction ends; 404 for a missing one and for another agency's alike. */
   private async lock(tx: Prisma.TransactionClient, id: string, agencyId: string): Promise<FlightRow> {
     const found = await tx.umrahFlight.findFirst({ where: { id, agencyId }, select: { id: true } });
-    if (!found) throw new NotFoundException(say('الرحلة الجوية غير موجودة', 'Vol introuvable'));
+    if (!found) throw missing();
     await lockFlights(tx, agencyId, [id]);
     return tx.umrahFlight.findUniqueOrThrow({ where: { id }, select: FLIGHT_WITH_PROGRAMMES });
   }
 
-  private checkedLegs(dto: UmrahFlightDto): FlightLegs<LegData> {
-    const legs = { outbound: dto.outbound.map(legData), return: dto.return.map(legData) };
+  private checked(legs: FlightLegs<LegData>): FlightLegs<LegData> {
     const problem = flightProblem(legs);
     if (problem) throw new BadRequestException(problem);
     // A date centuries away is a typing error.
-    if (!isSeason(seasonOf(dto.outbound[0].date))) throw new BadRequestException(say('تحقق من تاريخ الذهاب', 'Vérifiez la date de départ'));
+    if (!isSeason(seasonOf(dayOf(legs.outbound[0].date)))) throw new BadRequestException(say('تحقق من تاريخ الذهاب', 'Vérifiez la date de départ'));
     return legs;
   }
 }
+
+const missing = () => new NotFoundException(say('الرحلة الجوية غير موجودة', 'Vol introuvable'));
 
 /** Names a flight in the activity log. */
 const flightName = ({ outbound: [first] }: FlightLegs) =>
@@ -153,7 +168,7 @@ type LegData = ReturnType<typeof legData>;
 const legRows = (legs: FlightLegs<LegData>) => FLIGHT_DIRECTIONS.flatMap((direction) => legs[direction].map((leg, position) => ({ direction, position, ...leg })));
 
 /** `departure`, `returnDate` and `season` are copied from the planes, to sort and filter. */
-function flightColumns(dto: UmrahFlightDto, legs: FlightLegs<LegData>) {
+function flightColumns({ seats, notes }: Pick<UmrahFlightDto, 'seats' | 'notes'>, legs: FlightLegs<LegData>) {
   const { departure, returnDate } = tripOf(legs);
-  return { seats: dto.seats ?? null, notes: dto.notes ?? null, departure, returnDate, season: seasonOf(dto.outbound[0].date) };
+  return { seats: seats ?? null, notes: notes ?? null, departure, returnDate, season: seasonOf(dayOf(legs.outbound[0].date)) };
 }

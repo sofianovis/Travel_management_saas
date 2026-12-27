@@ -159,7 +159,7 @@ as in phase 2.
 
 ### Piece 1: nothing lost, nothing counted twice
 
-**Step A: saved once, and never over a colleague.** No decision needed.
+**Step A: saved once, and never over a colleague.** No decision needed. *Built on 2026-12-27: [SAVING.md](SAVING.md).*
 - Each window carries its own key. If the same save arrives twice, the server answers with
   the first result instead of recording it again.
 - When no answer comes, the window says "we are not sure it was saved", and pressing again

@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { ShiftsService } from './shifts.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
+import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { readScope, writeBranch } from '../common/auth/scope.js';
 import { CloseShiftDto, ListShiftsQueryDto, OpenShiftDto } from './dto/shift.dto.js';
@@ -15,12 +16,14 @@ export class ShiftsController {
     return this.service.current(user.userId, user.agencyId);
   }
 
+  @SavedOnce()
   @Post('open')
   open(@Body() dto: OpenShiftDto, @CurrentUser() user: AuthUser) {
     // Staff open their till in their own branch; admins may pick one of the agency's branches.
     return this.service.open(user.userId, user.agencyId, writeBranch(user, dto.branchId), dto.startingCash);
   }
 
+  @SavedOnce()
   @Patch(':id/close')
   close(@Param('id') id: string, @Body() dto: CloseShiftDto, @CurrentUser() user: AuthUser) {
     return this.service.close(id, user.userId, user.agencyId, dto.actualEndingCash);
