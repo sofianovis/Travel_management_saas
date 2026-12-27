@@ -224,9 +224,13 @@ function Profile({ customer, onEdit }: { customer: CustomerDetail; onEdit: () =>
                           </span>{" "}
                           {booking.package.name} {t("places", { count: booking.places })}
                         </Link>
-                        <span className={booking.remaining > 0 ? "font-bold text-red-600" : "text-green-700"}>
-                          {booking.remaining > 0 ? t("due", { amount: money(booking.remaining) }) : t("settled")}
-                        </span>
+                        {booking.refundDue > 0 ? (
+                          <span className="font-bold text-orange-700">{t("toGiveBack", { amount: money(booking.refundDue) })}</span>
+                        ) : (
+                          <span className={booking.remaining > 0 ? "font-bold text-red-600" : "text-green-700"}>
+                            {booking.remaining > 0 ? t("due", { amount: money(booking.remaining) }) : t("settled")}
+                          </span>
+                        )}
                       </li>
                     ))}
                   </ul>

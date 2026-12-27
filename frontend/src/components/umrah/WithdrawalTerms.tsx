@@ -8,6 +8,7 @@ import { z } from "zod";
 import { RadioOption } from "@/components/form/RadioOption";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
+import { CashNotice } from "@/components/payments/CashNotice";
 import { useCan } from "@/components/shell/SessionContext";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { AgreedTerms, CancellationStep, PaymentMethod } from "@/lib/api/types";
@@ -96,6 +97,7 @@ export function WithdrawalTerms({
   const button = bookings("pay");
   const rule = step ? `${text.when(step)} · ${text.keeps(step, base)}` : t("before");
   const later = subtractMoney(settled.refund, settled.refundNow);
+  const method = useWatch({ control, name: "method" });
 
   return (
     <div className="space-y-4">
@@ -140,7 +142,10 @@ export function WithdrawalTerms({
             </span>
           </label>
           {!payLater && (
-            <SelectField control={control} name="method" label={payments("refundMethod")} options={options("paymentMethod", PAYMENT_METHODS)} />
+            <>
+              <SelectField control={control} name="method" label={payments("refundMethod")} options={options("paymentMethod", PAYMENT_METHODS)} />
+              {method === "Cash" && <CashNotice />}
+            </>
           )}
         </>
       )}

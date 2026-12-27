@@ -46,6 +46,7 @@ export type ShareUnit = ValueOf<typeof V.SHARE_UNITS>;
 export type CancellationBase = ValueOf<typeof V.CANCELLATION_BASES>;
 export type CancellationClaim = ValueOf<typeof V.CANCELLATION_CLAIMS>;
 export type MahramRule = ValueOf<typeof V.MAHRAM_RULES>;
+export type CashRule = ValueOf<typeof V.CASH_RULES>;
 export type MahramRelation = ValueOf<typeof V.MAHRAM_RELATIONS>;
 export type PilgrimDocument = ValueOf<typeof V.PILGRIM_DOCUMENTS>;
 export type FilePurpose = ValueOf<typeof V.FILE_PURPOSES>;
@@ -210,6 +211,8 @@ export interface AgencySettings {
   cancellationClaim: CancellationClaim;
   /** Umrah: who staff are warned about when no mahram is chosen. */
   mahramRule: MahramRule;
+  /** Cash recorded by someone whose till is not open: allowed with a warning, or refused. */
+  cashWithoutTill: CashRule;
   /** Umrah: what a pilgrim's file must hold to be complete. Empty: not followed. */
   pilgrimDocuments: PilgrimDocument[];
   /** Umrah: the steps followed for each pilgrim. Empty: none. */
@@ -347,6 +350,8 @@ export interface CustomerUmrahBooking {
   total: number;
   paidAmount: number;
   remaining: number;
+  /** Owed to the customer after a withdrawal. */
+  refundDue: number;
   package: { id: string; name: string };
 }
 
@@ -401,6 +406,12 @@ export interface Booking extends DueSummary {
   everPaid: boolean;
   /** What the sale cost the agency; left out for those without the 'booking.cost' right. */
   cost?: number;
+  /** The cost it had before it was cancelled, which comes back when it is reopened; left out with `cost`. */
+  costBeforeCancel?: number | null;
+  /** Cancelled: promised to the customer and not given back yet. Part of `paidAmount`. */
+  refundDue: number;
+  /** The customer is on the blacklist today. */
+  customerBanned: boolean;
   notes: string | null;
   /** Method of the last payment or refund. */
   paymentMethod: PaymentMethod | null;
@@ -473,9 +484,34 @@ export interface LedgerEntry extends FinanceTransaction {
   /** Null for entries made before step 14, or when that user was deleted. */
   createdBy: { id: string; name: string } | null;
   statusChangedBy: { id: string; name: string } | null;
+  /** Where the money was received; `booking.branch` is the branch of the booking it pays, and may differ. */
+  branch: BranchName | null;
   /** The payer's name as typed on the booking, which may have no customer file. */
-  booking: { customerName: string } | null;
-  umrahBooking: { packageId: string } | null;
+  booking: { customerName: string; branch: BranchName | null } | null;
+  umrahBooking: { packageId: string; branch: BranchName | null } | null;
+  /** This person may cancel it now. */
+  mayVoid: boolean;
+}
+
+export interface BranchName {
+  id: string;
+  name: string;
+}
+
+/** GET /finance/payments/:bookingId: a booking's balance with its payments and refunds, latest first. */
+export interface BookingPayments {
+  total: number;
+  paidAmount: number;
+  remaining: number;
+  /** The part of `paidAmount` the bank has not cleared yet. */
+  pendingAmount: number;
+  /** Promised to the customer and not given back yet. */
+  refundDue: number;
+  everPaid: boolean;
+  /** Null for Umrah. */
+  status: BookingStatus | null;
+  /** For another branch's booking, only those this person may read. */
+  entries: LedgerEntry[];
 }
 
 /** Sums over entries that count (confirmed ones). */
@@ -557,6 +593,8 @@ export interface Debt extends DueSummary {
   /** What is left to pay on each day, oldest first; empty when nothing gives a date. */
   dates: Array<{ dueOn: DateOnly; amount: number }>;
   paymentMethod: PaymentMethod | null;
+  /** The booking's branch: any other may receive the money. */
+  branch: BranchName | null;
 }
 
 /** GET /finance/overview: the dashboard's money. Refunds are taken off what was collected. */
@@ -905,6 +943,8 @@ export interface TillShift {
   actualEndingCash: number | null;
   expectedEndingCash: number | null;
   discrepancy: number | null;
+  /** Why the counted cash was not what was expected. */
+  gapReason: string | null;
   status: "OPEN" | "CLOSED";
 }
 
@@ -914,9 +954,16 @@ export interface ShiftSummary extends TillShift {
   branch: { name: string } | null;
 }
 
-/** GET /shifts/current: the open shift, its entries, and the cash that should be in the drawer. */
-export interface CurrentShift extends TillShift {
-  branch: { id: string; name: string } | null;
+/** GET /shifts/status: the caller's open till, and what the agency wants without one ("none": it does not use tills). */
+export interface TillStatus {
+  shift: { id: string; branchId: string | null } | null;
+  rule: CashRule | "none";
+}
+
+/** GET /shifts/current and /shifts/:id: a shift, its entries, and the cash that should be (or should have been) in the drawer. */
+export interface ShiftDetail extends TillShift {
+  user: { name: string } | null;
+  branch: BranchName | null;
   cashIn: number;
   cashOut: number;
   /** Starting cash plus cash in, less cash out. */
@@ -927,8 +974,11 @@ export interface CurrentShift extends TillShift {
 /** One entry of a till shift. */
 export type ShiftEntry = Pick<
   FinanceTransaction,
-  "id" | "reference" | "type" | "category" | "amount" | "method" | "status" | "notes" | "createdAt"
->;
+  "id" | "reference" | "type" | "category" | "amount" | "method" | "status" | "statusNote" | "notes" | "ref" | "createdAt"
+> & {
+  /** Cancelled once the till was closed: it still counts in what was expected that day. */
+  cancelledAfter: boolean;
+};
 
 // --- Activity -------------------------------------------------------------
 

@@ -13,6 +13,7 @@ import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionCategory } from "@/lib/api/types";
 import { categoriesOf, toEditValues, transactionEditSchema, voidSchema, type TransactionEditValues } from "@/lib/forms/finance";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useNotes } from "@/lib/notes";
@@ -92,7 +93,7 @@ function EditForm({ entry, onDone }: FormProps) {
   );
 }
 
-/** Voids an entry with a reason: it stays in the list but no longer counts. */
+/** Voids an entry with a reason: it stays in the list but no longer counts. A customer's payment is then owed again. */
 export function VoidEntryDialog({ entry, onClose }: DialogProps) {
   return (
     <Dialog open={entry !== null} onOpenChange={(open) => !open && onClose()}>
@@ -122,7 +123,9 @@ function VoidForm({ entry, onDone }: FormProps) {
       <DialogHeader>
         <DialogTitle>{t("title", { reference: entry.reference })}</DialogTitle>
         <DialogDescription>
-          {t("description", { category: labels(`transactionCategory.${entry.category}`), amount: money(entry.amount) })}
+          {entry.source === "manual"
+            ? t("description", { category: labels(`transactionCategory.${entry.category}`), amount: money(entry.amount) })
+            : t("payment", { amount: money(entry.amount), reference: isolated(entry.ref ?? "") })}
         </DialogDescription>
       </DialogHeader>
       <TextField

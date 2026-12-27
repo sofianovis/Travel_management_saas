@@ -24,6 +24,7 @@ import type {
   Airport,
   Booking,
   BookingDateField,
+  BookingPayments,
   BookingPaymentStatus,
   BookingPeriod,
   BookingSort,
@@ -32,7 +33,6 @@ import type {
   BookingSummary,
   BookingType,
   BranchRow,
-  CurrentShift,
   Customer,
   CustomerDetail,
   CustomerMatch,
@@ -53,8 +53,10 @@ import type {
   Page,
   ProfitGroup,
   ProfitReport,
+  ShiftDetail,
   ShiftSummary,
   StaffUser,
+  TillStatus,
   TwoFactorStatus,
   UserTask,
   PackageSort,
@@ -88,6 +90,7 @@ export const queryKeys = {
   umrahBookings: ["umrah", "bookings"],
   umrahStats: ["umrah", "stats"],
   currentShift: ["shifts", "current"],
+  tillStatus: ["shifts", "status"],
   shifts: ["shifts", "history"],
   activity: ["activity"],
   airlines: ["lookups", "airlines"],
@@ -102,7 +105,13 @@ export const queryKeys = {
  * Lists a money change touches: a booking or Umrah payment writes to the
  * ledger, which the finance page, the open shift and the dashboard read.
  */
-export const MONEY_KEYS: QueryKey[] = [queryKeys.finance, queryKeys.currentShift, queryKeys.shifts, queryKeys.activity];
+export const MONEY_KEYS: QueryKey[] = [
+  queryKeys.finance,
+  queryKeys.currentShift,
+  queryKeys.tillStatus,
+  queryKeys.shifts,
+  queryKeys.activity,
+];
 
 /**
  * `over`: the window that saved can close. Saved, or left unsure by someone who
@@ -267,6 +276,8 @@ export interface BookingListParams {
   type: BookingType | "";
   status: BookingStatus | "";
   paymentStatus: BookingPaymentStatus | "";
+  /** Only the cancelled bookings with money still to give back. */
+  toGiveBack: "yes" | "";
   period: BookingPeriod | "";
   /** The date `period` looks at. */
   dateField: BookingDateField;
@@ -348,12 +359,23 @@ export const useProfitReport = (from: string, to: string, groupBy: ProfitGroup, 
     placeholderData: keepPreviousData,
   });
 
-/** Bookings with money still due: everyone's, or one customer's. */
-export const useDebts = (customerId?: string, enabled = true) =>
+/**
+ * Bookings with money still due: the branch's, or the whole agency's for one
+ * customer or one exact booking number (any branch may receive that money).
+ */
+export const useDebts = (about: { customerId?: string; reference?: string } = {}, enabled = true) =>
   useQuery({
-    queryKey: [...queryKeys.finance, "debts", customerId ?? "all"],
-    queryFn: () => api.get<Debt[]>("/finance/debts", { query: { customerId } }),
+    queryKey: [...queryKeys.finance, "debts", about],
+    queryFn: () => api.get<Debt[]>("/finance/debts", { query: about }),
     enabled,
+  });
+
+/** One booking's balance and its payments. Read again each time a payment window opens: money moves behind it. */
+export const useBookingPayments = (bookingId: string) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "payments", bookingId],
+    queryFn: () => api.get<BookingPayments>(`/finance/payments/${bookingId}`),
+    gcTime: 0,
   });
 
 /** What is still due on one booking, general or Umrah; null once it is paid. */
@@ -418,9 +440,17 @@ export const useCurrentShift = (enabled = true) =>
   useQuery({
     queryKey: queryKeys.currentShift,
     // No open shift: the API answers with an empty body (null), and a query must not resolve to undefined.
-    queryFn: async () => (await api.get<CurrentShift | null>("/shifts/current")) ?? null,
+    queryFn: async () => (await api.get<ShiftDetail | null>("/shifts/current")) ?? null,
     enabled,
   });
+
+/** Whether the caller's till is open; read again by each window that takes cash. */
+export const useTillStatus = () =>
+  useQuery({ queryKey: queryKeys.tillStatus, queryFn: () => api.get<TillStatus>("/shifts/status"), staleTime: 0 });
+
+/** One shift with its entries, open or closed. */
+export const useShift = (id: string) =>
+  useQuery({ queryKey: [...queryKeys.shifts, "one", id], queryFn: () => api.get<ShiftDetail>(`/shifts/${id}`) });
 
 /** One page of the shift history. */
 export const useShifts = (page: number) =>

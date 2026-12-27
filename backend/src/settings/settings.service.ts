@@ -41,6 +41,7 @@ const FIELD_LABELS: Record<keyof UpdateSettingsDto, Text> = {
   logoFileId: later('الشعار', 'logo'),
   currency: later('العملة', 'devise'),
   monthlyTarget: later('الهدف الشهري', 'objectif mensuel'),
+  cashWithoutTill: later('النقد دون وردية مفتوحة', 'espèces sans caisse ouverte'),
   childAgeLimit: later('سن الطفل', 'âge limite d’un enfant'),
   umrahTerms: later('شروط العمرة', 'conditions Omra'),
   cancellationBase: later('أساس نسبة الإلغاء', 'base du pourcentage d’annulation'),

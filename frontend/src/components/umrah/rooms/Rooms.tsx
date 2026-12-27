@@ -15,7 +15,7 @@ import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { checkRoom, freeBeds, needsCheck, roomsFor, sleepers, stayNames, type AgeRule } from "@/lib/umrah/rooms";
 import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/umrah/travellers";
 import { cn } from "cn";
-import { ConfirmDialog, type Confirmation } from "./ConfirmDialog";
+import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
 import { DropBar } from "./DropBar";
 import { MoveDialog } from "./MoveDialog";
 import type { Handling } from "./PersonRow";

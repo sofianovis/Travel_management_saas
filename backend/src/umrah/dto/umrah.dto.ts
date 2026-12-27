@@ -328,6 +328,9 @@ export class UmrahPaymentDto {
 
   /** Cheque or transfer number, or anything worth reading next to the entry. */
   @OptionalText(200) note?: string | null;
+
+  /** Cash a closed till has already counted, recorded again correctly: it goes in no till. Needs 'payment.cancel'. */
+  @OptionalFlag() alreadyCounted?: boolean;
 }
 
 /**
@@ -353,6 +356,9 @@ export class WithdrawPilgrimsDto {
 
   /** Owed to the customer but not given back now. When left out: what the terms give back, less `refundAmount`. */
   @OptionalAmount(later('المبلغ الباقي للاسترجاع', 'Montant restant à rendre')) refundLater?: number;
+
+  /** What the page showed as paid: refused when a colleague received or gave back money since (paid-moved.ts). */
+  @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;
 
   /** How the refund is paid out; the booking's last method when left out. */
   @OptionalChoice(PAYMENT_METHODS) method?: string | null;

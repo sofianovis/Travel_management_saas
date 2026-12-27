@@ -193,7 +193,8 @@ in phase 3.
 **Done (2026-12-21)**
 - Sales count the bookings made in the period (by day, Algiers time), whatever
   their travel date: confirmed ones at their price, paid or not; cancelled ones at
-  what the agency kept (paid minus refunded). Bookings still pending are not
+  what the agency kept (paid minus refunded, and minus what is still promised to
+  the customer: [MONEY_WINDOWS.md](MONEY_WINDOWS.md)). Bookings still pending are not
   counted; a note gives their number and amount.
 - Umrah: sales are the travellers' prices plus the fees kept on withdrawals; the
   cost is the programme's flight, hotel and visa costs per pilgrim, times the

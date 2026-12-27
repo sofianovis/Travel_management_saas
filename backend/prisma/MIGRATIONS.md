@@ -142,6 +142,13 @@ Prisma ignores these database objects, so they live only in migration SQL.
   zero. Created in `20270108000000_umrah_instalments`, which also added the
   `payment.extend` right to `User_rights_check` and gave it to branch managers
   whose rights had been chosen one by one.
+- **`GeneralBooking_refundDue_check`**: money promised to a customer exists only
+  on a cancelled booking, and never above what was paid.
+  **`AgencySettings_cashWithoutTill_check`**: `CASH_RULES` in
+  `src/shifts/till.ts` (db-guards.spec.ts compares them). Created in
+  `20270113000000_money_windows`, which also added the `payment.cancel` and
+  `banned.accept` rights to `User_rights_check` and gave them to branch
+  managers whose rights had been chosen one by one.
 - **`User_twoFactor_check`**: two-step sign-in is on (`twoFactorEnabledAt`)
   only with a secret to check the codes against. Created in
   `20261228000000_two_factor_sign_in`, which also ended the platform admin's

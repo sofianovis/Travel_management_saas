@@ -5,12 +5,14 @@ import { say } from '../common/i18n/language.js';
 
 const actor = { userId: 'u1', agencyId: 'a1', branchId: 'b1', rights: ['money.refund' as const], refundLimit: null };
 
-/** Transaction stand-in: the open-shift lookup and the entry insert. */
-function fakeTx(openShiftId: string | null = 's1') {
+/** Transaction stand-in: the open-shift lookup, what the agency wants without one, and the entry insert. */
+function fakeTx(openShiftId: string | null = 's1', { branchId = 'b1', cashWithoutTill = 'warn' } = {}) {
   return {
-    tillShift: { findFirst: vi.fn().mockResolvedValue(openShiftId ? { id: openShiftId } : null) },
-    // The voucher counter (nextReference).
-    $queryRaw: vi.fn().mockResolvedValue([{ lastNumber: 7 }]),
+    agencySettings: { findUnique: vi.fn().mockResolvedValue({ cashWithoutTill }) },
+    // The open till (tillFor), or the voucher counter (nextReference).
+    $queryRaw: vi.fn((sql: TemplateStringsArray, ..._values: unknown[]) =>
+      Promise.resolve(sql.join('').includes('TillShift') ? (openShiftId ? [{ id: openShiftId, branchId }] : []) : [{ lastNumber: 7 }]),
+    ),
     financeTransaction: { create: vi.fn((args: { data: object }) => ({ id: 'new', ...args.data })) },
   };
 }
@@ -47,7 +49,31 @@ describe('LedgerService', () => {
     expect(data).toMatchObject({ createdById: 'u1', status: 'confirmed', countedOn: data.date });
     expect(data.reference).toMatch(/^F-\d{4}-0007$/);
     expect((data.date as Date).toISOString()).toMatch(/T00:00:00\.000Z$/);
-    expect(tx.tillShift.findFirst.mock.calls[0][0].where).toMatchObject({ userId: 'u1', agencyId: 'a1', branchId: 'b1', status: 'OPEN' });
+    const till = tx.$queryRaw.mock.calls.find(([sql]) => sql.join('').includes('TillShift'))!;
+    expect(till.slice(1)).toEqual(['u1', 'a1', 'OPEN', false, 'b1']);
+  });
+
+  it("an admin's money goes where their open till is, whatever the booking's branch", async () => {
+    const tx = fakeTx('s9', { branchId: 'b2' });
+    await ledger.recordPaymentChange(asTx(tx), { ...actor, anyBranch: true }, { ...change, previous: 0, current: 10 });
+    expect(dataOf(tx)).toMatchObject({ branchId: 'b2', shiftId: 's9' });
+  });
+
+  it('cash without an open till is refused when the agency says so, and only cash', async () => {
+    const refusing = () => fakeTx(null, { cashWithoutTill: 'refuse' });
+    const pay = (tx: ReturnType<typeof fakeTx>, over: object) => ledger.recordPaymentChange(asTx(tx), actor, { ...change, previous: 0, current: 10, ...over });
+    await expect(pay(refusing(), { method: 'Cash' })).rejects.toMatchObject({ response: { code: 'till_needed' } });
+    await expect(pay(refusing(), { method: 'CIB' })).resolves.toMatchObject({ shiftId: null });
+    await expect(pay(fakeTx(null), { method: 'Cash' })).resolves.toMatchObject({ shiftId: null });
+  });
+
+  it('cash a closed till already counted goes in no till, and only a manager says so', async () => {
+    const tx = fakeTx('s9', { cashWithoutTill: 'refuse' });
+    const again = { ...change, method: 'Cash', previous: 0, current: 10, alreadyCounted: true };
+    await expect(ledger.recordPaymentChange(asTx(tx), actor, again)).rejects.toThrow();
+    await ledger.recordPaymentChange(asTx(tx), { ...actor, rights: ['payment.cancel'] }, again);
+    expect(dataOf(tx)).toMatchObject({ shiftId: null, branchId: 'b1' });
+    expect(dataOf(tx).notes).toContain('وردية مغلقة');
   });
 
   it('writes nothing for a zero amount', async () => {

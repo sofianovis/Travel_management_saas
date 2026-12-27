@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client';
 import { addDays, dateOnly } from '../common/dates.js';
 import { say } from '../common/i18n/language.js';
 import { Money, MoneyInput, ZERO, money } from '../common/money.js';
+import { smaller } from './umrah-rules.js';
 
 /**
  * Payment terms and cancellation steps of an Umrah programme (phase 2, piece
@@ -99,7 +100,6 @@ export function bookingTerms(agreed: Prisma.JsonValue, programme: Prisma.JsonVal
 // ---------------------------------------------------------------------------
 // Payment
 
-const least = (a: Money, b: Money) => (a.lt(b) ? a : b);
 const most = (a: Money, b: Money) => (a.gt(b) ? a : b);
 /** To the centime, half up. */
 const percentOf = (value: MoneyInput, amount: Money) => amount.mul(value).div(100).toDecimalPlaces(2);
@@ -110,7 +110,7 @@ export function depositFor(terms: OfferTerms | null, prices: readonly MoneyInput
   if (!deposit) return ZERO;
   return prices.reduce<Money>((sum, value) => {
     const price = money(value);
-    return sum.plus(deposit.unit === 'percent' ? percentOf(deposit.value, price) : least(money(deposit.value), price));
+    return sum.plus(deposit.unit === 'percent' ? percentOf(deposit.value, price) : smaller(deposit.value, price));
   }, ZERO);
 }
 
@@ -161,7 +161,7 @@ export function withdrawalTerms(booking: Paid, terms: BookingTerms | null, left:
   const feeOf = (value: MoneyInput): Money => {
     const price = money(value);
     if (!step) return ZERO;
-    if (step.unit === 'amount') return least(money(step.value), price);
+    if (step.unit === 'amount') return smaller(step.value, price);
     if (terms.base === 'price') return percentOf(step.value, price);
     return total.gt(0) ? percentOf(step.value, paid.mul(price).div(total)) : ZERO;
   };

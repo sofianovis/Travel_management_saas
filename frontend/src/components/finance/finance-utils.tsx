@@ -1,14 +1,14 @@
 import { useTranslations } from "use-intl";
 import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type FinanceListParams } from "@/lib/api/queries";
-import type { Debt, LedgerEntry, TransactionStatus, TransactionType } from "@/lib/api/types";
+import type { Debt, LedgerEntry, ShiftEntry, TransactionStatus, TransactionType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
+import { isolated } from "@/lib/format";
 import { currentLanguage, tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { notesIn } from "@/lib/notes";
 import { cn } from "cn";
 
-/** What money changing on this page touches: the ledger, shifts, the bookings it pays, and customers' payment history. */
 /** Ready-made periods of the reports, from today's date in Algeria. */
 export function reportPeriods(today: string) {
   const month = `${today.slice(0, 7)}-01`;
@@ -20,6 +20,7 @@ export function reportPeriods(today: string) {
   ] as const;
 }
 
+/** What money changing on this page touches: the ledger, shifts, the bookings it pays, and customers' payment history. */
 export const FINANCE_KEYS = [...MONEY_KEYS, queryKeys.bookings, queryKeys.umrah, [...queryKeys.customers, "detail"]];
 
 const STATUS_STYLE: Record<TransactionStatus, string> = {
@@ -55,11 +56,23 @@ export function SignedAmount({ type, status, amount }: { type: TransactionType; 
   );
 }
 
+/** The entries cancelled while the till was open: they left its totals. One cancelled after the closing still counts in them. */
+export function cancelledIn(entries: readonly ShiftEntry[]): { count: number; amount: number } {
+  const cancelled = entries.filter((entry) => entry.status === "voided" && !entry.cancelledAfter);
+  return { count: cancelled.length, amount: cancelled.reduce((sum, { amount }) => sum + Math.round(amount * 100), 0) / 100 };
+}
+
 /** Entries written by a booking change only through it; voided and bounced ones are final. */
 export const isEditable = (entry: LedgerEntry) => entry.source === "manual" && (entry.status === "confirmed" || entry.status === "pending");
 
 /** Who paid or was paid: the customer file, the name typed on the booking, or the supplier. */
 export const partyOf = (entry: LedgerEntry) => entry.customer?.name ?? entry.booking?.customerName ?? entry.supplierName;
+
+/** Money received in one branch for the booking of another: both names, ready for a text; null otherwise. */
+export function twoBranches({ branch, booking, umrahBooking }: LedgerEntry): { here: string; home: string } | null {
+  const home = (booking ?? umrahBooking)?.branch;
+  return branch && home && branch.id !== home.id ? { here: isolated(branch.name), home: isolated(home.name) } : null;
+}
 
 /** The page of the booking an entry pays; null for manual entries and deleted bookings. */
 export function bookingHref(entry: LedgerEntry): string | null {

@@ -20,6 +20,7 @@ const CHART_DAYS = 7;
 const FROM_CUSTOMERS: Prisma.FinanceTransactionWhereInput = { ...COUNTED, OR: [{ type: 'income' }, { category: REFUND_CATEGORY }] };
 
 /** The cheques of a booking the bank has not cleared yet. */
+const BRANCH_NAME = { select: { id: true, name: true } } as const;
 const PENDING_ENTRIES = { where: { status: 'pending' }, select: { amount: true } } as const;
 const sumOf = (entries: Array<{ amount: Prisma.Decimal }>) => entries.reduce((sum, entry) => sum.plus(entry.amount), ZERO);
 
@@ -123,13 +124,14 @@ export class FinanceReportsService {
    * general bookings the caller may see, and Umrah bookings (shared by the
    * agency's branches). `dates` is what is left to pay on each day, summed up
    * in `late` and `next`. A cheque not cleared yet counts as paid until it
-   * bounces.
+   * bounces. `reference`: a booking of another branch, known by the number on
+   * the customer's receipt.
    */
-  async debts(scope: ReadScope, { customerId, bookingId: id }: { customerId?: string; bookingId?: string } = {}) {
+  async debts(scope: ReadScope, { customerId, bookingId: id, reference }: { customerId?: string; bookingId?: string; reference?: string } = {}) {
     const [rules, bookings, umrah] = await Promise.all([
       agencyRules(this.prisma, scope.agencyId),
       this.prisma.generalBooking.findMany({
-        where: { ...scopeWhere(scope), id, customerId, status: { not: 'cancelled' }, paymentStatus: { not: 'paid' } },
+        where: { ...scopeWhere(scope), id, customerId, reference, status: { not: 'cancelled' }, paymentStatus: { not: 'paid' } },
         select: {
           id: true,
           reference: true,
@@ -145,11 +147,12 @@ export class FinanceReportsService {
           amount: true,
           paidAmount: true,
           paymentMethod: true,
+          branch: BRANCH_NAME,
           ledgerEntries: PENDING_ENTRIES,
         },
       }),
       this.prisma.umrahBooking.findMany({
-        where: { agencyId: scope.agencyId, id, customerId },
+        where: { agencyId: scope.agencyId, id, customerId, reference },
         select: {
           id: true,
           reference: true,
@@ -163,6 +166,7 @@ export class FinanceReportsService {
           package: { select: { id: true, name: true, departure: true, terms: true } },
           pilgrims: { select: { price: true } },
           instalments: { select: { dueOn: true, amount: true, withBalance: true } },
+          branch: BRANCH_NAME,
           ledgerEntries: PENDING_ENTRIES,
         },
       }),
@@ -184,7 +188,7 @@ export class FinanceReportsService {
         ...byDate(expectedPayments({ status, amount, paidAmount: b.paidAmount, payBefore, date: b.date })),
       })),
       ...umrah.map(({ ledgerEntries, ...booking }) => {
-        const { id, reference, customerId, paidAmount, paymentMethod, customer, package: pkg } = booking;
+        const { id, reference, customerId, paidAmount, paymentMethod, customer, branch, package: pkg } = booking;
         const { total, remaining } = bookingTotals(booking);
         return {
           id,
@@ -192,6 +196,7 @@ export class FinanceReportsService {
           customerId,
           paidAmount,
           paymentMethod,
+          branch,
           kind: 'umrah' as const,
           customerName: customer.name,
           phone: customer.phone,

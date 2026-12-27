@@ -144,10 +144,11 @@ describe('the debts list', () => {
     expect((await debts(`?bookingId=${first.id}`)).map(({ id }) => id)).toEqual([first.id]);
     expect((await debts(`?bookingId=${umrahDebt.id}`)).map(({ id }) => id)).toEqual([umrahDebt.id]);
     expect((await api.get('/finance/debts?bookingId=abc', agency.token)).status).toBe(400);
-    // Another agency's, or another branch's for staff, does not exist.
+    // Another agency's does not exist. Another branch's does: any branch may receive its money (decided 2026-12-27).
     expect(await debt(first.id, admin)).toBeUndefined();
     const branch = (await api.post('/settings/branches', agency.token, { name: 'فرع ثان' })).json.id;
     const elsewhere = await api.addStaff(agency, 'employee', branch);
-    expect(await debt(first.id, elsewhere)).toBeUndefined();
+    expect(await debt(first.id, elsewhere)).toEqual(first);
+    expect((await api.get('/finance/debts', elsewhere.token)).json.map(({ id }: { id: string }) => id)).not.toContain(first.id);
   });
 });

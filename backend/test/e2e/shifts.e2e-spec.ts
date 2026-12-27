@@ -53,10 +53,10 @@ describe('a till shift', () => {
 
   it('closes on the counted amount: only cash counts', async () => {
     expect((await api.patch(`/shifts/${shiftId}/close`, a.token, {})).status).toBe(400);
-    const res = await api.patch(`/shifts/${shiftId}/close`, a.token, { actualEndingCash: 45000 });
+    const res = await api.patch(`/shifts/${shiftId}/close`, a.token, { actualEndingCash: 45000, gapReason: 'نقص في الصرف' });
     // 10 000 start + 45 000 + 3 000 cash in - 12 000 cash out (CIB and transfer not counted)
     expect(res.status).toBe(200);
-    expect(res.json).toMatchObject({ expectedEndingCash: 46000, discrepancy: -1000, status: 'CLOSED' });
+    expect(res.json).toMatchObject({ expectedEndingCash: 46000, discrepancy: -1000, gapReason: 'نقص في الصرف', status: 'CLOSED' });
   });
 
   it('cannot be closed twice, and its entries are locked', async () => {

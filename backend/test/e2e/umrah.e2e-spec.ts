@@ -531,6 +531,6 @@ it('the till holds exactly the cash taken less the cash refunded', async () => {
     `SELECT sum(CASE type WHEN 'income' THEN amount ELSE -amount END)::float AS net FROM "FinanceTransaction" WHERE "shiftId" = $1 AND method = 'Cash'`,
     [shiftId],
   );
-  const closed = (await api.patch(`/shifts/${shiftId}/close`, a.token, { actualEndingCash: 0 })).json;
+  const closed = (await api.patch(`/shifts/${shiftId}/close`, a.token, { actualEndingCash: 0, gapReason: 'اختبار' })).json;
   expect(closed.expectedEndingCash).toBe(rows[0].net);
 });

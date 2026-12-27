@@ -164,4 +164,11 @@ export class FinanceDebtsQueryDto extends FinanceStatsQueryDto {
   @TrimToUndefined()
   @IsUUID('all', { message: later('الحجز غير صالح', 'Réservation non valide') })
   bookingId?: string;
+
+  /** A booking's whole number, as on the customer's receipt. */
+  @IsOptional()
+  @TrimToUndefined()
+  @IsString({ message: MSG.string })
+  @MaxLength(30, { message: MSG.tooLong(30) })
+  reference?: string;
 }

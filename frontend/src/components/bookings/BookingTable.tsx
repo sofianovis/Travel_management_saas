@@ -16,7 +16,7 @@ import { openFile } from "@/lib/files";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { cn } from "cn";
-import { BookingTypeIcon, PaymentBadge, STATUS_STYLE, isUrgent, remainingOf, useReminderUrl } from "./booking-utils";
+import { BookingTypeIcon, PaymentBadge, STATUS_STYLE, feeOf, isUrgent, remainingOf, useReminderUrl } from "./booking-utils";
 
 const COLUMNS = 9;
 
@@ -132,6 +132,7 @@ function BookingRow({
   const urgent = isUrgent(b);
   const remaining = remainingOf(b);
   const cancelled = b.status === "cancelled";
+  const fee = feeOf(b);
   const whatsapp = reminderUrl(b);
   const attachment = b.attachmentFile;
 
@@ -155,6 +156,7 @@ function BookingRow({
       </CardCell>
       <CardCell label={column("customer")}>
         <p className="font-bold text-gray-900">{b.customerName}</p>
+        {b.customerBanned && <p className="text-xs font-bold text-red-700">{t("banned")}</p>}
         {b.phone && (
           <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs text-gray-600">
             {b.phone}
@@ -177,7 +179,10 @@ function BookingRow({
       <CardCell label={column("money")}>
         <p className="mb-1 font-bold text-gray-900">{money(b.amount)}</p>
         {cancelled ? (
-          b.paidAmount > 0 && <p className="text-xs text-gray-600">{t("fee", { amount: money(b.paidAmount) })}</p>
+          <>
+            {b.refundDue > 0 && <p className="text-xs font-bold text-orange-700">{t("toGiveBack", { amount: money(b.refundDue) })}</p>}
+            {fee > 0 && <p className="text-xs text-gray-600">{t("fee", { amount: money(fee) })}</p>}
+          </>
         ) : (
           <>
             <PaymentBadge status={b.paymentStatus} />
@@ -210,8 +215,8 @@ function BookingRow({
             variant="ghost"
             size="icon-sm"
             onClick={() => onPay(b)}
-            // Nothing to receive and nothing to give back.
-            disabled={remaining <= 0 && b.paidAmount <= 0}
+            // Nothing to receive, and no payment to read again.
+            disabled={remaining <= 0 && !b.everPaid}
             aria-label={t("payments", reference)}
             title={t("paymentsTitle")}
             className="hover:bg-green-50 hover:text-green-700"

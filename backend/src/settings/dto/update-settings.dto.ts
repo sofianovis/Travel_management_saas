@@ -16,6 +16,7 @@ import {
 import { stack } from '../../common/validation/stack.js';
 import { later, say, type Text } from '../../common/i18n/language.js';
 import { OptionalTerms, UmrahTermsDto } from '../../umrah/dto/umrah-terms.dto.js';
+import { CASH_RULES } from '../../shifts/till.js';
 import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
 import { MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { FOLLOW_UP_STEPS } from '../../umrah/umrah-steps.js';
@@ -148,6 +149,8 @@ export class UpdateSettingsDto {
   @Max(MAX_AMOUNT, { message: later('الهدف الشهري كبير جداً', 'Objectif mensuel : montant trop élevé') })
   @Centimes(later('الهدف الشهري', 'Objectif mensuel'))
   monthlyTarget?: number;
+  /** Cash recorded while the person's till is not open: allowed with a warning, or refused. */
+  @OptionalRequiredChoice(CASH_RULES) cashWithoutTill?: string;
 
   /** Umrah: a traveller younger than this on the return date is proposed as a child. */
   @IsOptional()

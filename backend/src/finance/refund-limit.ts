@@ -22,14 +22,15 @@ export interface Refunder {
  * Umrah and manual "refunds" entries alike. Voided lines do not.
  *
  * Call inside the transaction that writes the refund: it locks the person's
- * row, so two refunds at once cannot both fit under the limit.
+ * row, so two refunds at once cannot both fit under the limit. NO KEY: an
+ * entry they are saving elsewhere points to that row, and must not wait for it.
  */
 export async function assertCanRefund(tx: Prisma.TransactionClient, who: Refunder, amount: MoneyInput) {
   assertRight(who, 'money.refund');
   const limit = who.refundLimit;
   if (limit === null) return;
 
-  await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${who.userId} FOR UPDATE`;
+  await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${who.userId} FOR NO KEY UPDATE`;
   const { _sum } = await tx.financeTransaction.aggregate({
     where: {
       createdById: who.userId,

@@ -1,24 +1,27 @@
 "use client";
 
+import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { Controller, useForm, useWatch, type Control, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
+import { CashNotice } from "@/components/payments/CashNotice";
 import { DueLines } from "@/components/payments/DueLines";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { FieldError } from "@/components/ui/field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { isAgencyAdmin, useApiAction, useBranches, useDebts } from "@/lib/api/queries";
 import type { Debt, TransactionType } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { categoriesOf, emptyTransaction, OTHER, transactionSchema, type TransactionFormValues } from "@/lib/forms/finance";
-import { businessToday } from "@/lib/format";
+import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { SELECTED_BRANCH_KEY } from "@/lib/session";
@@ -73,15 +76,25 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   const closedBranch = branches.find((b) => b.id === branchId && b.closedAt);
 
   const income = type === "income";
-  const debtQuery = useDebts(customerId, income && customerId !== "");
-  const debts: Debt[] = (income && customerId !== "" && debtQuery.data) || NO_DEBTS;
+  // A customer's unpaid bookings, or one booking by the number on its receipt: any branch may receive its money.
+  const [typed, setTyped] = useState("");
+  /** The number last searched: "" while another one is being typed. */
+  const [reference, setReference] = useState("");
+  const about = customerId !== "" ? { customerId } : reference !== "" ? { reference } : null;
+  const asking = income && about !== null;
+  const debtQuery = useDebts(about ?? {}, asking);
+  const debts: Debt[] = (asking && debtQuery.data) || NO_DEBTS;
   const debt = debts.find((d) => d.id === target);
+  // Until the unpaid bookings are known, a payment could be recorded apart from its booking.
+  const unknown = asking && debtQuery.data === undefined;
+  const home = user.branchId ?? branchId;
+  const elsewhere = debt?.branch && home && debt.branch.id !== home ? debt.branch.name : null;
 
   // Each of these changes which fields are asked for, so earlier messages no longer apply.
   const changeType = (next: TransactionType) => {
     clearErrors();
     setValue("type", next);
-    setValue("category", next === "income" ? "other_income" : "supplier_payments");
+    setValue("category", next === "income" ? "other_income" : "");
     setValue("target", "");
     setValue("waiting", false);
   };
@@ -90,7 +103,15 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
     setValue("customerId", id);
     setValue("customerName", name);
     setValue("target", "");
+    setTyped("");
+    setReference("");
   };
+  const search = (number: string) => {
+    clearErrors();
+    setValue("target", "");
+    setReference(number);
+  };
+  const number = typed.trim().toUpperCase();
 
   const onSubmit = handleSubmit(async (v) => {
     const result = await run(
@@ -116,7 +137,18 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4">
+    <form
+      onSubmit={(e) => {
+        // A number typed but not searched: found first, or the money would be recorded apart from that booking.
+        if (income && customerId === "" && number !== "" && number !== reference) {
+          e.preventDefault();
+          return search(number);
+        }
+        return onSubmit(e);
+      }}
+      noValidate
+      className="space-y-4"
+    >
       <DialogHeader>
         <DialogTitle>{t("title")}</DialogTitle>
         <DialogDescription>{t("description")}</DialogDescription>
@@ -147,14 +179,51 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
             hint={t("customerHint")}
             linkedHint={t("customerLinked")}
           />
-          {customerId !== "" && debtQuery.isPending && <Skeleton className="h-16 w-full" />}
-          {debts.length > 0 && <DebtChoice control={control} debts={debts} onChoose={() => clearErrors()} />}
+          {customerId === "" && (
+            <FindBooking
+              value={typed}
+              onChange={(text) => {
+                setTyped(text);
+                // What was found is about another number.
+                if (reference !== "") search("");
+              }}
+              onFind={() => search(number)}
+            />
+          )}
+          {unknown &&
+            (debtQuery.isError && !debtQuery.isFetching ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+              >
+                <p className="min-w-48 flex-1">{t("debtsFailed")}</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => void debtQuery.refetch()}>
+                  {common("saving.again")}
+                </Button>
+              </div>
+            ) : (
+              <Skeleton className="h-16 w-full" />
+            ))}
+          {asking && reference !== "" && debtQuery.data?.length === 0 && (
+            <p role="status" className="text-sm text-orange-700">
+              {t("notFound", { reference: isolated(reference) })}
+            </p>
+          )}
+          {debts.length > 0 && <DebtChoice control={control} debts={debts} home={home} onChoose={() => clearErrors()} />}
         </>
       ) : (
         <TextField control={control} name="supplierName" label={t("supplier")} placeholder={t("supplierHint")} maxLength={200} />
       )}
 
-      {!debt && <SelectField control={control} name="category" label={t("category")} options={options("transactionCategory", categories(type))} />}
+      {!debt && (
+        <SelectField
+          control={control}
+          name="category"
+          label={t("category")}
+          placeholder={t("chooseCategory")}
+          options={options("transactionCategory", categories(type))}
+        />
+      )}
 
       <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <TextField
@@ -181,6 +250,8 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         <SelectField control={control} name="method" label={payments("method")} options={options("paymentMethod", PAYMENT_METHODS)} />
       </div>
 
+      {/* A booking's money follows the person; any other entry is filed in the branch chosen here, or where an admin's till is open. */}
+      {method === "Cash" && <CashNotice filedIn={debt || (isAgencyAdmin(user) && !branchId) ? undefined : branchId || null} />}
       {income && method === "Cheque" && (
         <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">{t("cheque")}</p>
       )}
@@ -228,14 +299,17 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
           description={closedBranch && t("closedBranch", { name: closedBranch.name })}
         />
       )}
-      {debt && <p className="text-xs text-muted-foreground">{t("debtHelp")}</p>}
+      {debt && (
+        <p className="text-xs text-muted-foreground">
+          {t("debtHelp")} {elsewhere && t("elsewhereHelp", { name: isolated(elsewhere) })}
+        </p>
+      )}
 
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           {common("back")}
         </Button>
-        {/* Waits for the unpaid bookings, so a payment is never recorded apart from its booking by haste. */}
-        <Button type="submit" disabled={formState.isSubmitting || (income && customerId !== "" && debtQuery.isPending)}>
+        <Button type="submit" disabled={formState.isSubmitting || unknown}>
           {formState.isSubmitting && <Loader2 className="animate-spin" aria-hidden />}
           {debt ? t("submitDebt") : t("submit")}
         </Button>
@@ -247,8 +321,50 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
 /** Transfers may be on their way; cash is in hand and cheques always wait. */
 const canWait = ({ type, method }: Pick<TransactionFormValues, "type" | "method">) => type === "income" && method !== "Cash" && method !== "Cheque";
 
+/** The booking on a receipt, by its number: the customer may have no file, or have booked in another branch. */
+function FindBooking({ value, onChange, onFind }: { value: string; onChange: (value: string) => void; onFind: () => void }) {
+  const t = useTranslations("finance.form");
+  const id = useId();
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t("byNumber")}</FieldLabel>
+      <div className="flex gap-2">
+        <Input
+          id={id}
+          dir="ltr"
+          value={value}
+          maxLength={30}
+          autoComplete="off"
+          placeholder="B-2026-0001"
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault(); // searches instead of recording the entry
+            onFind();
+          }}
+        />
+        <Button type="button" variant="outline" className="h-10" disabled={value.trim() === ""} onClick={onFind}>
+          <Search aria-hidden /> {t("find")}
+        </Button>
+      </div>
+      <FieldDescription>{t("byNumberHelp")}</FieldDescription>
+    </Field>
+  );
+}
+
 /** Which unpaid booking the money is for, or something else. Nothing is preselected. */
-function DebtChoice({ control, debts, onChoose }: { control: Control<TransactionFormValues>; debts: Debt[]; onChoose: () => void }) {
+function DebtChoice({
+  control,
+  debts,
+  home,
+  onChoose,
+}: {
+  control: Control<TransactionFormValues>;
+  debts: Debt[];
+  /** The branch of the person: a booking of another one says so. */
+  home: string;
+  onChoose: () => void;
+}) {
   const t = useTranslations("finance.form");
   const finance = useTranslations("finance");
   const labels = useTranslations("labels");
@@ -280,6 +396,9 @@ function DebtChoice({ control, debts, onChoose }: { control: Control<Transaction
             <span className="min-w-0 flex-1">
               <span className="font-bold">{label}</span>
               {hint && <span className="block truncate text-xs text-muted-foreground">{hint}</span>}
+              {debt?.branch && home && debt.branch.id !== home && (
+                <span className="block text-xs font-medium text-blue-800">{t("ofBranch", { name: isolated(debt.branch.name) })}</span>
+              )}
               {debt && <DueLines late={debt.late} next={debt.next} remaining={debt.remaining} className="max-w-none" />}
             </span>
             {debt && <span className="shrink-0 font-bold text-red-600">{money(debt.remaining)}</span>}
@@ -289,7 +408,12 @@ function DebtChoice({ control, debts, onChoose }: { control: Control<Transaction
           <fieldset className="space-y-2">
             <legend className="mb-2 text-sm font-medium">{t("target")}</legend>
             {debts.map((d) =>
-              option(d.id, `${d.bookingType ? labels(`bookingType.${d.bookingType}`) : finance("umrah")} ${d.reference}`, d.title ?? undefined, d),
+              option(
+                d.id,
+                `${d.bookingType ? labels(`bookingType.${d.bookingType}`) : finance("umrah")} ${d.reference}`,
+                [d.customerName, d.title].filter(Boolean).join(" · "),
+                d,
+              ),
             )}
             {option(OTHER, t("other"), t("otherHint"))}
             <FieldError errors={[fieldState.error]} />

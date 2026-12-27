@@ -7,6 +7,7 @@ import { assertRight } from '../common/auth/rights.js';
 import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { UMRAH_COST_FIELDS } from '../common/serialization/response-serializer.js';
+import { isAgencyAdmin } from '../common/auth/roles.js';
 import { writeBranch } from '../common/auth/scope.js';
 import type { LedgerActor } from '../finance/ledger.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
@@ -27,12 +28,14 @@ import { StepChangeDto } from './dto/umrah-step.dto.js';
 /**
  * Umrah packages and their bookings are shared by the agency's branches.
  * Money received or refunded is filed under the caller's branch: staff
- * without a branch cannot move money (writeBranch refuses).
+ * without a branch cannot move money (writeBranch refuses). An admin's goes
+ * where their till is open (tillFor).
  */
 const actorOf = (user: AuthUser): LedgerActor => ({
   userId: user.userId,
   agencyId: user.agencyId,
   branchId: writeBranch(user),
+  anyBranch: isAgencyAdmin(user),
   rights: user.rights,
   refundLimit: user.refundLimit,
 });

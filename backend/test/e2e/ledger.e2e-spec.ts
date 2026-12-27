@@ -71,12 +71,11 @@ describe('booking payments', () => {
     expect(netOf(await ledgerFor(api, res.json.reference, a.user.agencyId))).toBe(800);
   });
 
-  it('locks automatic entries on the finance page; manual ones can be voided', async () => {
+  it('an automatic entry is not edited on the finance page; manual ones can be voided', async () => {
     const auto = (await api.db.query('SELECT id FROM "FinanceTransaction" WHERE "bookingId" = $1 LIMIT 1', [id])).rows[0].id;
-    const del = await api.post(`/finance/${auto}/void`, a.token, { reason: 'خطأ' });
-    expect(del.status).toBe(409);
-    expect(del.json.message).toMatch(/الحجز/);
-    expect((await api.patch(`/finance/${auto}`, a.token, { notes: 'x' })).status).toBe(409);
+    const edited = await api.patch(`/finance/${auto}`, a.token, { notes: 'x' });
+    expect(edited.status).toBe(409);
+    expect(edited.json.message).toMatch(/الحجز/);
 
     const manual = await api.post('/finance', a.token, { type: 'expense', category: 'other_expense', amount: 100, date: businessToday() });
     expect(manual.json.source).toBe('manual');
@@ -170,9 +169,8 @@ describe('Umrah money', () => {
       customerId: x, pilgrims: [{ customerId: x, roomType: 'quad' }], paidAmount: 150000,
     })).json;
     const entry = (await api.get('/finance', a.token)).json.items.find((t: { ref: string }) => t.ref === bk.reference);
-    // Written by the booking: the finance page cannot edit or void it.
+    // Written by the booking: the finance page cannot edit it.
     expect((await api.patch(`/finance/${entry.id}`, a.token, { notes: 'x' })).status).toBe(409);
-    expect((await api.post(`/finance/${entry.id}/void`, a.token, { reason: 'خطأ' })).status).toBe(409);
 
     const pilgrimId = (await api.get(`/umrah/${pkg}`, a.token)).json.pilgrims[0].id;
     expect((await api.post(`/umrah/bookings/${bk.id}/withdraw`, a.token, { pilgrimIds: [pilgrimId], refundAmount: 150000 })).status).toBe(200);

@@ -49,7 +49,7 @@ export function Latest<T>({ title, read, children }: { title: string; read: () =
 }
 
 /** The window opened with the focus on its close button, the only one it had: moved where it would have been with the form there. */
-function focusFirstField() {
+export function focusFirstField() {
   const dialog = document.activeElement?.closest('[role="dialog"]');
   if (!dialog || (document.activeElement !== dialog && !document.activeElement?.matches('[data-slot="dialog-close"]'))) return;
   const controls = [...dialog.querySelectorAll<HTMLElement>("input, button, textarea, select")];

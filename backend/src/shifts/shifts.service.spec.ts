@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
-import { ShiftsService } from './shifts.service.js';
+import { shiftView, ShiftsService } from './shifts.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '@prisma/client';
 
@@ -9,6 +9,11 @@ const dec = (value: number | string) => new Prisma.Decimal(value);
 const asStrings = (data: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(data).map(([k, v]) => [k, Prisma.Decimal.isDecimal(v) ? String(v) : v]));
 
+const closedAt = new Date('2026-12-27T18:00:00Z');
+/** A shift closed on 42 000: opened with 10 000, plus 32 000. */
+const closedShift = (financeTransactions: object[]) =>
+  ({ id: 's1', status: 'CLOSED', closedAt, startingCash: dec(10_000), expectedEndingCash: dec(42_000), financeTransactions }) as unknown as Parameters<typeof shiftView>[0];
+
 /** A minimal Prisma stand-in: only the calls ShiftsService makes. */
 function fakePrisma() {
   const db = {
@@ -16,11 +21,12 @@ function fakePrisma() {
       findFirst: vi.fn(),
       create: vi.fn((args: { data: object }) => ({ id: 'new', ...args.data })),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      findUniqueOrThrow: vi.fn().mockResolvedValue({ id: 's1', status: 'CLOSED' }),
+      findUniqueOrThrow: vi.fn().mockResolvedValue(closedShift([])),
       findMany: vi.fn(),
     },
     financeTransaction: { groupBy: vi.fn() },
     branch: { findFirst: vi.fn() },
+    $queryRaw: vi.fn().mockResolvedValue([]),
     $transaction: vi.fn((fn: (tx: unknown) => unknown) => fn(db)),
   };
   return db;
@@ -38,7 +44,7 @@ describe('ShiftsService.close', () => {
     ]);
     const service = new ShiftsService(db as unknown as PrismaService);
 
-    await service.close('s1', 'u1', 'a1', 42_000);
+    await service.close('s1', 'u1', 'a1', { actualEndingCash: 42_000, gapReason: 'خطأ في الصرف' });
 
     // Only cash entries linked to this shift, and not voided, are summed.
     expect(db.financeTransaction.groupBy.mock.calls[0][0].where).toEqual({
@@ -53,14 +59,34 @@ describe('ShiftsService.close', () => {
       actualEndingCash: 42_000,
       expectedEndingCash: '42999.9', // 10 000 + 45 000.10 - 12 000.20, exactly
       discrepancy: '-999.9',
+      gapReason: 'خطأ في الصرف',
     });
+  });
+
+  it('a gap needs a reason; without a gap, a reason typed before is dropped', async () => {
+    const db = fakePrisma();
+    db.tillShift.findFirst.mockResolvedValue(openShift);
+    db.financeTransaction.groupBy.mockResolvedValue([]);
+    const service = new ShiftsService(db as unknown as PrismaService);
+    await expect(service.close('s1', 'u1', 'a1', { actualEndingCash: 9_000 })).rejects.toBeInstanceOf(BadRequestException);
+    expect(db.tillShift.updateMany).not.toHaveBeenCalled();
+    await service.close('s1', 'u1', 'a1', { actualEndingCash: 10_000, gapReason: 'typed, then counted again' });
+    expect(db.tillShift.updateMany.mock.calls[0][0].data).toMatchObject({ gapReason: null });
+  });
+
+  it('409 when an entry arrived since the page read the till', async () => {
+    const db = fakePrisma();
+    db.tillShift.findFirst.mockResolvedValue(openShift);
+    db.financeTransaction.groupBy.mockResolvedValue([{ type: 'income', _sum: { amount: dec(500) } }]);
+    const close = new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', { actualEndingCash: 10_000, expectedCash: 10_000 });
+    await expect(close).rejects.toMatchObject({ response: { code: 'till_moved' } });
   });
 
   it('is exact where floating point is not (0.1 + 0.2)', async () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue({ ...openShift, startingCash: dec('0.1') });
     db.financeTransaction.groupBy.mockResolvedValue([{ type: 'income', _sum: { amount: dec('0.2') } }]);
-    await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', 0.3);
+    await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', { actualEndingCash: 0.3 });
     expect(asStrings(db.tillShift.updateMany.mock.calls[0][0].data)).toMatchObject({ expectedEndingCash: '0.3', discrepancy: '0' });
   });
 
@@ -68,14 +94,14 @@ describe('ShiftsService.close', () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue(openShift);
     db.financeTransaction.groupBy.mockResolvedValue([]);
-    await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', 10_000);
+    await new ShiftsService(db as unknown as PrismaService).close('s1', 'u1', 'a1', { actualEndingCash: 10_000 });
     expect(asStrings(db.tillShift.updateMany.mock.calls[0][0].data)).toMatchObject({ expectedEndingCash: '10000', discrepancy: '0' });
   });
 
   it("404 for a shift that is not the caller's", async () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue(null);
-    await expect(new ShiftsService(db as unknown as PrismaService).close('s1', 'u2', 'a1', 0)).rejects.toBeInstanceOf(
+    await expect(new ShiftsService(db as unknown as PrismaService).close('s1', 'u2', 'a1', { actualEndingCash: 0 })).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
@@ -84,12 +110,28 @@ describe('ShiftsService.close', () => {
     const db = fakePrisma();
     db.tillShift.findFirst.mockResolvedValue({ ...openShift, status: 'CLOSED' });
     const service = new ShiftsService(db as unknown as PrismaService);
-    await expect(service.close('s1', 'u1', 'a1', 0)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.close('s1', 'u1', 'a1', { actualEndingCash: 0 })).rejects.toBeInstanceOf(ConflictException);
 
     db.tillShift.findFirst.mockResolvedValue(openShift);
     db.financeTransaction.groupBy.mockResolvedValue([]);
     db.tillShift.updateMany.mockResolvedValue({ count: 0 });
-    await expect(service.close('s1', 'u1', 'a1', 0)).rejects.toBeInstanceOf(ConflictException);
+    await expect(service.close('s1', 'u1', 'a1', { actualEndingCash: 10_000 })).rejects.toBeInstanceOf(ConflictException);
+  });
+});
+
+describe('shiftView', () => {
+  const entry = (over: object) => ({ type: 'income', method: 'Cash', status: 'confirmed', statusChangedAt: null, amount: dec(1_000), ...over });
+
+  it('a closed till keeps what was signed: what is cancelled later still counts, what was cancelled before does not', () => {
+    const view = shiftView(closedShift([
+      entry({ amount: dec(30_000) }),
+      entry({ amount: dec(3_000), status: 'voided', statusChangedAt: new Date('2026-12-28T09:00:00Z') }),
+      entry({ amount: dec(9_000), status: 'voided', statusChangedAt: new Date('2026-12-27T12:00:00Z') }),
+      entry({ type: 'expense' }),
+      entry({ amount: dec(7_000), method: 'CIB' }),
+    ]));
+    expect([view.cashIn, view.cashOut, view.expectedCash].map(String)).toEqual(['33000', '1000', '42000']);
+    expect(view.financeTransactions.map((e) => e.cancelledAfter)).toEqual([false, true, false, false, false]);
   });
 });
 

@@ -11,6 +11,8 @@ export const paymentSchema = (max: number, tooMuch: string) =>
     method: z.enum(PAYMENT_METHODS),
     /** Cheque or transfer number; kept in the ledger entry's notes. */
     note: optionalText(200),
+    /** Cash a closed till has already counted: it goes in no till. */
+    alreadyCounted: z.boolean(),
   });
 
-export type PaymentFormValues = { amount: string; method: PaymentMethod; note: string };
+export type PaymentFormValues = { amount: string; method: PaymentMethod; note: string; alreadyCounted: boolean };

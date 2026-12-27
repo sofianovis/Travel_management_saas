@@ -247,12 +247,8 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             id: paying.id,
             reference: paying.reference,
             customerName: paying.customer.name,
-            total: paying.total,
-            paid: paying.paidAmount,
-            pending: paying.pendingAmount,
-            due: paying.remaining,
+            shown: paying,
             asked: askedNow(paying),
-            owed: paying.refundDue,
             method: paying.paymentMethod,
             endpoint: `/umrah/bookings/${paying.id}/payments`,
           }

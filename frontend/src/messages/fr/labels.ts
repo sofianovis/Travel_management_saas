@@ -68,6 +68,7 @@ export default {
     always: "Toujours réclamer le reste, même si tous partent",
     never: "Ne rien réclamer de plus que le montant payé",
   },
+  cashRule: { warn: "Avertir l’employé et accepter les espèces", refuse: "Refuser les espèces jusqu’à l’ouverture de la caisse" },
   mahramRule: { women_minors: "Pour les femmes et les mineurs", minors: "Pour les mineurs seulement", never: "Jamais" },
   pilgrimDocument: {
     passport: "N° de passeport",
@@ -124,6 +125,9 @@ export default {
     bookingPaid: "Paiement de réservation",
     bookingRefunded: "Remboursement",
     bookingCancelled: "Réservation annulée",
+    bookingReopened: "Réservation rouverte",
+    bannedAccepted: "Réservation pour un client interdit",
+    blacklistChanged: "Liste noire",
     bookingPriceEdited: "Prix de réservation modifié",
     bookingDeleted: "Réservation supprimée",
     agencyEdited: "Agence modifiée",

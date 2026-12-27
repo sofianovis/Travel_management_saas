@@ -17,11 +17,15 @@ const sold = (over: Omit<Partial<Sold>, 'sales' | 'costs'> & { sales: number; co
 
 describe('salesOf', () => {
   it('a booking sells its price, paid or not', () => {
-    expect(salesOf('confirmed', 60000, 0).toNumber()).toBe(60000);
+    expect(salesOf('confirmed', { amount: 60000, paidAmount: 0, refundDue: 0 }).toNumber()).toBe(60000);
   });
 
   it('a cancelled booking sells only the fee kept', () => {
-    expect(salesOf('cancelled', 60000, 5000).toNumber()).toBe(5000);
+    expect(salesOf('cancelled', { amount: 60000, paidAmount: 5000, refundDue: 0 }).toNumber()).toBe(5000);
+  });
+
+  it('money promised to the customer is not a fee kept', () => {
+    expect(salesOf('cancelled', { amount: 60000, paidAmount: 30000, refundDue: 25000 }).toNumber()).toBe(5000);
   });
 });
 

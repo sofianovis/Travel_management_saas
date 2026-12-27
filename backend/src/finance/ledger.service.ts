@@ -4,9 +4,10 @@ import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { today } from '../common/dates.js';
 import { inBoth, say, type Text } from '../common/i18n/language.js';
 import { nextReference } from '../common/references.js';
-import { findOpenShiftId } from '../shifts/till.js';
+import { tillFor } from '../shifts/till.js';
 import { initialStatus, REFUND_CATEGORY, type LedgerSource, type TransactionCategory, type TransactionType } from './finance-rules.js';
 import { assertCanRefund, type Refunder } from './refund-limit.js';
+import { assertRight } from '../common/auth/rights.js';
 
 /**
  * The finance ledger (roadmap step 9, audit B3/B4/B9).
@@ -17,9 +18,10 @@ import { assertCanRefund, type Refunder } from './refund-limit.js';
  *
  * The ledger is append-only for automatic entries (decision 2026-12-13):
  * a change of what a customer has paid adds an adjustment (more income) or a
- * refund (an expense); past entries are never rewritten. Closed till shifts
- * therefore never change, and the history shows every correction. Those
- * entries cannot be edited from the finance page (FinanceService refuses).
+ * refund (an expense); past entries are never rewritten, and the history shows
+ * every correction. A payment recorded by mistake is cancelled with a reason
+ * (FinanceService.void): its line stays, crossed out, and a till closed since
+ * keeps what was signed. Those entries cannot be edited from the finance page.
  * The database refuses deleting or rewriting any entry, manual ones included
  * (prisma/MIGRATIONS.md).
  *
@@ -36,9 +38,19 @@ export type AutomaticSource = Exclude<LedgerSource, 'manual'>;
 export interface LedgerActor extends Refunder {
   agencyId: string;
   branchId: string | null;
+  /** An agency admin: money on a booking goes where their open till is (tillFor). */
+  anyBranch?: boolean;
 }
 
-export interface LedgerEntry {
+/**
+ * Cash a till that is closed now has already counted: it replaces a payment
+ * recorded wrongly there. It goes in no till, or it would be counted twice.
+ */
+interface CountedBefore {
+  alreadyCounted?: boolean;
+}
+
+export interface LedgerEntry extends CountedBefore {
   source: AutomaticSource;
   type: TransactionType;
   category: TransactionCategory;
@@ -55,7 +67,7 @@ export interface LedgerEntry {
 }
 
 /** What an entry describing a change of "amount paid" is about. */
-export interface PaymentChange {
+export interface PaymentChange extends CountedBefore {
   source: AutomaticSource;
   previous: MoneyInput;
   current: MoneyInput;
@@ -87,14 +99,21 @@ export class LedgerService {
    * Writes one automatic entry, dated today, in the actor's branch and open
    * till shift. A zero amount writes nothing (returns null). Every refund of
    * a booking or an Umrah booking passes here, so this is where the right to
-   * give money back and the daily limit are checked (refund-limit.ts).
+   * give money back and the daily limit are checked (refund-limit.ts). Cash
+   * without an open till may be refused (tillFor).
    */
-  async record(tx: Prisma.TransactionClient, actor: LedgerActor, entry: LedgerEntry): Promise<FinanceTransaction | null> {
+  async record(
+    tx: Prisma.TransactionClient,
+    actor: LedgerActor,
+    { alreadyCounted, ...entry }: LedgerEntry,
+  ): Promise<FinanceTransaction | null> {
     const amount = money(entry.amount);
     if (amount.lte(0)) return null;
     if (entry.type === 'expense' && entry.category === REFUND_CATEGORY) await assertCanRefund(tx, actor, amount);
+    if (alreadyCounted) assertRight(actor, 'payment.cancel');
     const status = initialStatus(entry.type, entry.method);
     const date = today();
+    const place = alreadyCounted ? { shiftId: null, branchId: actor.branchId } : await tillFor(tx, actor, entry.method);
     return tx.financeTransaction.create({
       data: {
         ...entry,
@@ -104,9 +123,8 @@ export class LedgerService {
         date,
         countedOn: status === 'confirmed' ? date : null,
         agencyId: actor.agencyId,
-        branchId: actor.branchId,
         createdById: actor.userId,
-        shiftId: await findOpenShiftId(tx, actor.userId, actor.agencyId, actor.branchId),
+        ...place,
       },
     });
   }
@@ -117,8 +135,13 @@ export class LedgerService {
     if (!delta) return null;
     const income = delta.type === 'income';
     const text = income ? change.notes.payment : change.notes.refund;
-    const notes = inBoth(() => [text(), change.note].filter(Boolean).join(' - '));
+    const notes = inBoth(() => [
+      text(),
+      change.alreadyCounted && say('نقد أُحصي من قبل في وردية مغلقة', 'espèces déjà comptées dans une caisse fermée'),
+      change.note,
+    ].filter(Boolean).join(' - '));
     return this.record(tx, actor, {
+      alreadyCounted: change.alreadyCounted,
       source: change.source,
       type: delta.type,
       category: income ? change.incomeCategory : REFUND_CATEGORY,

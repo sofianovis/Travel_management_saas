@@ -60,10 +60,11 @@ const KEY_OF: Record<ProfitGroup, (sold: Sold) => string | null> = {
 
 /**
  * What a general booking sold: its price; once cancelled, the fee kept, which
- * is what the customer still has paid after the refund.
+ * is what the customer still has paid after the refund, less what was
+ * promised to them and not given back yet.
  */
-export const salesOf = (status: string, amount: MoneyInput, paidAmount: MoneyInput): Money =>
-  status === 'cancelled' ? money(paidAmount) : money(amount);
+export const salesOf = (status: string, { amount, paidAmount, refundDue }: Record<'amount' | 'paidAmount' | 'refundDue', MoneyInput | null>): Money =>
+  status === 'cancelled' ? money(paidAmount ?? 0).minus(refundDue ?? 0) : money(amount ?? 0);
 
 /**
  * One Umrah booking: its pilgrims' agreed prices plus the fees kept from

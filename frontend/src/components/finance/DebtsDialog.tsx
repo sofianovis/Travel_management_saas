@@ -30,7 +30,7 @@ export const debtFilter = (value: string | null): DebtFilter => FILTERS.find((fi
 export function DebtsDialog({ open, startWith, onClose }: { open: boolean; startWith: DebtFilter; onClose: () => void }) {
   const t = useTranslations("finance.debts");
   const money = useMoney();
-  const { data: debts, isError } = useDebts(undefined, open);
+  const { data: debts, isError } = useDebts({}, open);
   const [paying, setPaying] = useState<Debt | null>(null);
   const [filter, setFilter] = useState(startWith);
   const groups = debtGroups(debts ?? [], businessToday());
@@ -80,10 +80,7 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
             id: paying.id,
             reference: paying.reference,
             customerName: paying.customerName,
-            total: paying.total,
-            paid: paying.paidAmount,
-            pending: paying.pendingAmount,
-            due: paying.remaining,
+            shown: paying,
             asked: askedNow(paying),
             method: paying.paymentMethod,
             endpoint: paymentEndpoint(paying),

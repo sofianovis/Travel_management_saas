@@ -1,0 +1,93 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useTranslations } from "use-intl";
+import { VoidEntryDialog } from "@/components/finance/EntryDialogs";
+import { SignedAmount, StatusBadge, twoBranches } from "@/components/finance/finance-utils";
+import { Button } from "@/components/ui/button";
+import type { BookingPayments, LedgerEntry } from "@/lib/api/types";
+import { cn } from "cn";
+
+/**
+ * The payments and refunds of a booking, latest first. One typed by mistake is
+ * cancelled here with a reason: the line stays, crossed out.
+ */
+export function PaymentLines({ payments, startOpen }: { payments: BookingPayments; startOpen: boolean }) {
+  const t = useTranslations("payments.entries");
+  const [open, setOpen] = useState(startOpen);
+  const [voiding, setVoiding] = useState<LedgerEntry | null>(null);
+  const { entries, everPaid } = payments;
+  if (!everPaid) return null;
+  if (entries.length === 0) return <p className="text-xs text-muted-foreground">{t("hidden")}</p>;
+  return (
+    <section className="rounded-xl border">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+      >
+        {t("title", { count: entries.length })}
+        <ChevronDown aria-hidden className={cn("size-4 shrink-0 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && (
+        <>
+          {entries.some((entry) => entry.mayVoid) && <p className="px-3 pb-2 text-xs text-muted-foreground">{t("help")}</p>}
+          <ul className="max-h-56 divide-y overflow-y-auto border-t">
+            {entries.map((entry) => (
+              <PaymentLine key={entry.id} entry={entry} onVoid={() => setVoiding(entry)} />
+            ))}
+          </ul>
+        </>
+      )}
+      <VoidEntryDialog entry={voiding} onClose={() => setVoiding(null)} />
+    </section>
+  );
+}
+
+function PaymentLine({ entry: e, onVoid }: { entry: LedgerEntry; onVoid: () => void }) {
+  const t = useTranslations("payments.entries");
+  const table = useTranslations("finance.table");
+  const labels = useTranslations("labels");
+  const branches = twoBranches(e);
+  return (
+    <li className="flex items-start gap-3 px-3 py-2 text-sm">
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <SignedAmount type={e.type} status={e.status} amount={e.amount} />
+          <span className="text-xs text-gray-700">{labels(`paymentMethod.${e.method}`)}</span>
+          {e.status !== "confirmed" && <StatusBadge status={e.status} />}
+        </p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          <bdi>{e.date}</bdi> · <bdi>{e.reference}</bdi>
+          {e.createdBy && (
+            <>
+              {" "}
+              · <bdi>{e.createdBy.name}</bdi>
+            </>
+          )}
+        </p>
+        {branches && <p className="text-xs text-blue-800">{table("branches", branches)}</p>}
+        {e.statusNote && (
+          <p className="text-xs font-medium text-gray-700">
+            {table(e.status === "voided" ? "voidReason" : "bankNote", { note: e.statusNote })}
+            {e.statusChangedBy && ` (${e.statusChangedBy.name})`}
+          </p>
+        )}
+      </div>
+      {e.mayVoid && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={onVoid}
+          aria-label={t("voidLabel", { reference: e.reference })}
+          className="hover:bg-red-50 hover:text-red-600"
+        >
+          {t("void")}
+        </Button>
+      )}
+    </li>
+  );
+}

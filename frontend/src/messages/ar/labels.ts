@@ -66,6 +66,7 @@ export default {
     always: "يُطلب الباقي دائماً، حتى لو انسحب الجميع",
     never: "لا يُطلب شيء فوق ما دُفع",
   },
+  cashRule: { warn: "تنبيه الموظف وقبول النقد", refuse: "رفض النقد حتى يفتح الموظف ورديته" },
   mahramRule: { women_minors: "للنساء والقُصّر", minors: "للقُصّر فقط", never: "بدون تنبيه" },
   pilgrimDocument: {
     passport: "رقم الجواز",
@@ -122,6 +123,9 @@ export default {
     bookingPaid: "دفعة حجز",
     bookingRefunded: "استرجاع دفعة",
     bookingCancelled: "إلغاء حجز",
+    bookingReopened: "إعادة فتح حجز",
+    bannedAccepted: "حجز لعميل محظور",
+    blacklistChanged: "القائمة السوداء",
     bookingPriceEdited: "تعديل سعر حجز",
     bookingDeleted: "حذف حجز",
     agencyEdited: "تعديل بيانات الوكالة",

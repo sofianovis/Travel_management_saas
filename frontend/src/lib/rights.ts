@@ -25,6 +25,8 @@ export const RIGHT_MESSAGE_KEYS = {
   "price.discount": "priceDiscount",
   "deposit.waive": "depositWaive",
   "payment.extend": "paymentExtend",
+  "banned.accept": "bannedAccept",
+  "payment.cancel": "paymentCancel",
   "money.refund": "moneyRefund",
   "expense.record": "expenseRecord",
   "journal.all": "journalAll",

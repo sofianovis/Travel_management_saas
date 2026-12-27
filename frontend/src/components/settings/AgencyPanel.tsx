@@ -16,7 +16,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { AgencySettings } from "@/lib/api/types";
-import { CANCELLATION_BASES, CANCELLATION_CLAIMS, MAHRAM_RULES, FOLLOW_UP_STEPS, LICENCE_CATEGORIES, PILGRIM_DOCUMENTS } from "@/lib/api/values";
+import {
+  CANCELLATION_BASES,
+  CANCELLATION_CLAIMS,
+  CASH_RULES,
+  MAHRAM_RULES,
+  FOLLOW_UP_STEPS,
+  LICENCE_CATEGORIES,
+  PILGRIM_DOCUMENTS,
+} from "@/lib/api/values";
 import { agencySchema, toAgencyValues, type AgencyFormValues } from "@/lib/forms/settings";
 import { toTermsPayload } from "@/lib/forms/umrah-terms";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -104,6 +112,18 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
           <TextField control={control} name="bankName" label={t("bankName")} placeholder={t("bankHint")} maxLength={120} />
           <TextField control={control} name="rib" label={t("rib")} dir="ltr" inputMode="numeric" maxLength={30} description={t("ribHelp")} />
           <TextField control={control} name="monthlyTarget" label={t("target")} dir="ltr" inputMode="decimal" description={t("targetHelp")} />
+        </div>
+      </Section>
+
+      <Section title={t("till")} description={t("tillHelp")}>
+        <div className={GRID}>
+          <SelectField
+            control={control}
+            name="cashWithoutTill"
+            label={t("cashWithoutTill")}
+            options={options("cashRule", CASH_RULES)}
+            description={t("cashWithoutTillHelp")}
+          />
         </div>
       </Section>
 

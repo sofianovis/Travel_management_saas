@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Debt, LedgerEntry, TransactionCategory, TransactionType } from "@/lib/api/types";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS, TRANSACTION_TYPES } from "@/lib/api/values";
-import { businessToday } from "@/lib/format";
+import { businessToday, subtractMoney } from "@/lib/format";
 import { tr, trMoney } from "@/lib/i18n/browser";
 import { amountText, optionalText, requiredText, type FieldLabel } from "./fields";
 
@@ -18,7 +18,7 @@ const requiredDate = z
   .refine((value) => value <= businessToday(), { error: () => tr("finance.rules.future") });
 
 /**
- * A new ledger entry. `debts` are the chosen customer's unpaid bookings:
+ * A new ledger entry. `debts` are the unpaid bookings of the chosen customer, or the one found by its number:
  * when there are any, staff must say which one is being paid, or that the
  * money is for something else.
  */
@@ -31,7 +31,8 @@ export const transactionSchema = (debts: readonly Debt[]) =>
       customerName: optionalText(200),
       /** A booking's id, OTHER, or "" while not chosen. */
       target: z.string(),
-      category,
+      /** "" until chosen: an expense starts without one, so none is filed by habit. */
+      category: z.union([category, z.literal("")]),
       amount: amountText(() => tr("finance.table.amount"), { positive: true }),
       method: z.enum(PAYMENT_METHODS),
       /** A bank payment that has not arrived yet (cheques always wait). */
@@ -44,9 +45,10 @@ export const transactionSchema = (debts: readonly Debt[]) =>
     })
     .superRefine((v, ctx) => {
       const issue = (path: string, message: string) => ctx.addIssue({ code: "custom", path: [path], message });
-      // Entries keep a link to the file, not a typed name: without this the name would be lost.
-      if (v.type === "income" && v.customerName && !v.customerId) issue("customerName", tr("finance.rules.customer"));
       const debt = v.type === "income" ? debts.find((d) => d.id === v.target) : undefined;
+      // Entries keep a link to the file, not a typed name: without this the name would be lost.
+      if (v.type === "income" && !debt && v.customerName && !v.customerId) issue("customerName", tr("finance.rules.customer"));
+      if (!debt && !v.category) issue("category", tr("validation.required", { label: tr("finance.form.category") }));
       if (v.type === "income" && debts.length > 0 && !debt && v.target !== OTHER) issue("target", tr("finance.rules.target"));
       if (debt && Number(v.amount) > debt.remaining) issue("amount", tr("finance.rules.tooMuch", { amount: trMoney(debt.remaining) }));
       // The API keeps a booking payment's note to 200 characters.
@@ -97,5 +99,15 @@ export const voidSchema = z.object({
     .max(500, { error: () => tr("validation.tooLong", { max: "500" }) }),
 });
 
-/** Cash counted in the drawer, at the start or the end of a shift; 0 is allowed. */
+/** Cash counted in the drawer at the start of a shift; 0 is allowed. */
 export const cashSchema = (label: FieldLabel) => z.object({ cash: amountText(label) });
+
+/** Cash counted at the end of a shift; when it is not what was expected, the reason is asked for. */
+export const closeTillSchema = (expected: number) =>
+  z
+    .object({ cash: amountText(() => tr("finance.shift.countedCash")), reason: optionalText(500) })
+    .refine((values) => subtractMoney(Number(values.cash), expected) === 0 || values.reason.length >= 3, {
+      path: ["reason"],
+      error: () => tr("finance.rules.gapReason"),
+    });
+export type CloseTillValues = z.input<ReturnType<typeof closeTillSchema>>;

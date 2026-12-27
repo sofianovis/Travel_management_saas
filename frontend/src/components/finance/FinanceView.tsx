@@ -159,7 +159,7 @@ export function FinanceView() {
           onSettle={(entry) => setDialog({ kind: "settle", entry })}
           onEdit={(entry) => setDialog({ kind: "edit", entry })}
           onPrint={setPrinting}
-          onVoid={can("entry.void") ? (entry) => setDialog({ kind: "void", entry }) : undefined}
+          onVoid={(entry) => setDialog({ kind: "void", entry })}
         />
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
       </section>

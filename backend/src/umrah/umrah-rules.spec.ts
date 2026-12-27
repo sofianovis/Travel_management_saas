@@ -5,6 +5,7 @@ import {
   isCostMissing,
   keptAfterBounce,
   keptAfterRefund,
+  keptAfterVoid,
   kindForAge,
   packagePrice,
   pilgrimCost,
@@ -82,6 +83,30 @@ describe('money kept', () => {
     expect(plain(keptAfterBounce(kept, 200, true))).toEqual({ cancellationFees: '100', refundDue: '0' });
     expect(plain(keptAfterBounce(kept, 200, false))).toEqual({ cancellationFees: '0', refundDue: '0' });
     expect(plain(keptAfterBounce({ cancellationFees: 40, refundDue: 0 }, 100, true))).toEqual({ cancellationFees: '40', refundDue: '0' });
+  });
+
+  it('a payment recorded by mistake changes nothing to a promise the money left still covers', () => {
+    const none = 0; // nobody still travels
+    // Really paid 30, a phantom 10 on top; everyone withdrew and 30 was promised.
+    const kept = { paidAmount: 40, cancellationFees: 40, refundDue: 30 };
+    expect(plain(keptAfterVoid(kept, 10, none))).toEqual({ paidAmount: '30', cancellationFees: '40', refundDue: '30' });
+    // The phantom was most of it: only what is left can still be given back.
+    expect(plain(keptAfterVoid(kept, 25, none))).toEqual({ paidAmount: '15', cancellationFees: '25', refundDue: '15' });
+  });
+
+  it('a promise that came only from the mistake goes with it', () => {
+    // Two at 100; 200 recorded, half of it by mistake; one withdrew and 100 was promised.
+    const kept = { paidAmount: 200, cancellationFees: 100, refundDue: 100 };
+    expect(plain(keptAfterVoid(kept, 100, 100))).toEqual({ paidAmount: '100', cancellationFees: '0', refundDue: '0' });
+    // With 30 really kept as a fee, only that fee is still owed.
+    expect(plain(keptAfterVoid({ ...kept, refundDue: 70 }, 100, 100))).toEqual({ paidAmount: '100', cancellationFees: '30', refundDue: '0' });
+  });
+
+  it('a fee kept stays owed when the payment that covered it is cancelled', () => {
+    const kept = { paidAmount: 30, cancellationFees: 30, refundDue: 0 };
+    expect(plain(keptAfterVoid(kept, 30, 0))).toEqual({ paidAmount: '0', cancellationFees: '30', refundDue: '0' });
+    // A debt older than the mistake is not reduced by it.
+    expect(plain(keptAfterVoid({ ...kept, paidAmount: 10 }, 10, 0))).toEqual({ paidAmount: '0', cancellationFees: '30', refundDue: '0' });
   });
 });
 

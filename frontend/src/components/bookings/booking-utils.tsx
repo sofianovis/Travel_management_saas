@@ -13,6 +13,13 @@ import { cn } from "cn";
 /** What a change to a booking touches: bookings, the ledger and shifts, and customers' payment history. */
 export const BOOKING_KEYS = [queryKeys.bookings, ...MONEY_KEYS, [...queryKeys.customers, "detail"]];
 
+/** The payment filter's own choice: money promised to customers of cancelled bookings. */
+export const TO_GIVE_BACK = "to_give_back";
+
+/** Kept by the agency as a fee: what is still paid on a cancelled booking, less what goes back. */
+export const feeOf = (booking: Pick<Booking, "status" | "paidAmount" | "refundDue">) =>
+  booking.status === "cancelled" ? subtractMoney(booking.paidAmount, booking.refundDue) : 0;
+
 /** What the customer still owes. A cancelled booking owes nothing: what was kept is a fee. */
 export const remainingOf = (booking: Pick<Booking, "status" | "amount" | "paidAmount">) =>
   booking.status === "cancelled" ? 0 : subtractMoney(booking.amount, booking.paidAmount);
@@ -101,6 +108,7 @@ const csvColumns = (): CsvColumn<Booking>[] => [
   [tr("bookings.csv.price"), (b) => b.amount],
   [tr("bookings.csv.paid"), (b) => b.paidAmount],
   [tr("bookings.csv.due"), (b) => remainingOf(b)],
+  [tr("bookings.csv.toGiveBack"), (b) => b.refundDue],
   [tr("bookings.csv.payBefore"), (b) => b.late?.since ?? b.next?.dueOn ?? null],
   [tr("bookings.csv.payment"), (b) => tr(`labels.bookingPaymentStatus.${b.paymentStatus}`)],
   [tr("bookings.table.status"), (b) => tr(`labels.bookingStatus.${b.status}`)],
@@ -108,6 +116,11 @@ const csvColumns = (): CsvColumn<Booking>[] => [
 ];
 
 /** Downloads the bookings matching the filters on screen as CSV. */
-export function exportBookingsCsv({ search, type, status, paymentStatus, period, dateField, sort, direction }: BookingListParams) {
-  return exportPagedCsv("/bookings", { search, type, status, paymentStatus, period, dateField, sort, direction }, csvColumns(), "bookings");
+export function exportBookingsCsv({ search, type, status, paymentStatus, toGiveBack, period, dateField, sort, direction }: BookingListParams) {
+  return exportPagedCsv(
+    "/bookings",
+    { search, type, status, paymentStatus, toGiveBack, period, dateField, sort, direction },
+    csvColumns(),
+    "bookings",
+  );
 }

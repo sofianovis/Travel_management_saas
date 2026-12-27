@@ -10,6 +10,7 @@ import { PLAN_NAMES } from '../../system-admin/dto/agency-admin.dto.js';
 import { BLOOD_TYPES, CUSTOMER_TYPES, GENDERS, MENINGITIS_TYPES } from '../../customers/dto/customer.dto.js';
 import { PACKAGE_SORTS, PACKAGE_STATUSES, PILGRIM_KINDS, ROOM_TYPES, STAY_CITIES, STAY_MEALS } from '../../umrah/dto/umrah.dto.js';
 import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
+import { CASH_RULES } from '../../shifts/till.js';
 import { MAHRAM_RELATIONS, MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { FOLLOW_UP_STEPS, STEP_STATES } from '../../umrah/umrah-steps.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS, SHARE_UNITS } from '../../umrah/umrah-terms.js';
@@ -89,6 +90,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   CANCELLATION_BASES,
   CANCELLATION_CLAIMS,
   MAHRAM_RULES,
+  CASH_RULES,
   MAHRAM_RELATIONS,
   PILGRIM_DOCUMENTS,
   FOLLOW_UP_STEPS,

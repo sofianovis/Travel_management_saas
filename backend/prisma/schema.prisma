@@ -233,6 +233,8 @@ model AgencySettings {
   /// Umrah: the steps staff follow for each pilgrim (FOLLOW_UP_STEPS in
   /// src/umrah/umrah-steps.ts; CHECK lists the keys). Empty: none.
   followUpSteps      String[]    @default(["onpo", "insurance", "nusuk", "visa"])
+  /// Cash recorded by someone whose till is not open: allowed with a warning, or refused.
+  cashWithoutTill    String      @default("warn") // warn, refuse
   updatedAt          DateTime    @updatedAt
 }
 
@@ -779,6 +781,10 @@ model GeneralBooking {
   amount           Decimal     @default(0) @db.Decimal(14, 2)
   paidAmount       Decimal     @default(0) @db.Decimal(14, 2)
   cost             Decimal     @default(0) @db.Decimal(14, 2)
+  /// The cost before a cancellation replaced it by what the supplier kept; given back when the booking is reopened.
+  costBeforeCancel Decimal?    @db.Decimal(14, 2)
+  /// Part of `paidAmount` promised to the customer when it was cancelled, until someone who may refund gives it back.
+  refundDue        Decimal     @default(0) @db.Decimal(14, 2)
   notes            String?
   paymentMethod    String?
   /// Last day to pay agreed with the customer; empty: the travel date (phase 2, piece 6).
@@ -820,6 +826,8 @@ model TillShift {
   actualEndingCash    Decimal?             @db.Decimal(14, 2)
   expectedEndingCash  Decimal?             @db.Decimal(14, 2)
   discrepancy         Decimal?             @db.Decimal(14, 2)
+  /// Why the counted cash was not what was expected; asked for whenever there is a gap.
+  gapReason           String?
   status              String               @default("OPEN")
   financeTransactions FinanceTransaction[]
   generalBookings     GeneralBooking[]

@@ -18,6 +18,7 @@ import {
 import { ARRIVAL_DAYS, FLIGHT_DIRECTIONS, FLIGHT_SEATS, MAX_LEGS } from '../../umrah/dto/umrah-flight.dto.js';
 import { SEASONS } from '../../umrah/umrah-season.js';
 import { PILGRIM_DOCUMENTS } from '../../umrah/umrah-documents.js';
+import { CASH_RULES } from '../../shifts/till.js';
 import { MAHRAM_RELATIONS, MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { FOLLOW_UP_STEPS, STEP_STATES } from '../../umrah/umrah-steps.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
@@ -79,6 +80,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   PilgrimStep_state_check: STEP_STATES,
   // Phase 2, piece 7.
   UmrahRoom_roomType_check: ROOM_TYPES,
+  // Interface audit, piece 1, step B.
+  AgencySettings_cashWithoutTill_check: CASH_RULES,
 };
 const TIME_CHECKS = [
   'UmrahPackage_departureTime_check',
@@ -114,6 +117,7 @@ const OTHER_CHECKS = [
   'Pilgrim_mahramId_check',
   'PilgrimStep_date_check',
   'UmrahInstalment_amount_check',
+  'GeneralBooking_refundDue_check',
 ];
 
 /** Latest definition of every CHECK constraint across the migrations, in order. */

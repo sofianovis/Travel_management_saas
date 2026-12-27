@@ -9,6 +9,7 @@ import { useTranslations } from "use-intl";
 import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
+import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -119,6 +120,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const reader = usePassportReader(form, files, starting, !editing);
   const uploading = files.uploading !== null || reader.reading;
   const type = useWatch({ control, name: "type" });
+  const can = useCan();
   const tags = useWatch({ control, name: "tags" });
   const passportNumber = useWatch({ control, name: "passport" });
   const nin = useWatch({ control, name: "nin" });
@@ -175,14 +177,18 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
             <div className="flex flex-wrap gap-2" role="group" aria-label={t("form.tags")}>
               {CUSTOMER_TAGS.map((tag) => {
                 const on = tags.includes(tag);
+                // Anyone puts a customer on the blacklist; taking one off it is a right (the API checks it too).
+                const locked = tag === BLACKLIST_TAG && !!editing?.tags.includes(tag) && !can("banned.accept");
                 return (
                   <button
                     type="button"
                     key={tag}
                     onClick={() => toggleTag(tag)}
                     aria-pressed={on}
+                    disabled={locked}
+                    title={locked ? t("form.blacklistLocked") : undefined}
                     className={cn(
-                      "rounded-full px-3 py-1 text-xs font-bold transition",
+                      "rounded-full px-3 py-1 text-xs font-bold transition disabled:cursor-not-allowed",
                       on
                         ? tag === BLACKLIST_TAG
                           ? "bg-red-600 text-white"

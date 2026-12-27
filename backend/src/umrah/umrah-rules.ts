@@ -189,6 +189,23 @@ export function keptAfterBounce(kept: KeptMoney, amount: MoneyInput, someoneStay
   return { cancellationFees: money(kept.cancellationFees).minus(notOwed), refundDue: left.refundDue };
 }
 
+/**
+ * A payment recorded by mistake is taken off what was paid, and is owed again
+ * (decided 2026-12-27): a fee kept stays due even when everyone withdrew, so
+ * the right payment can be recorded in its place. What was promised to the
+ * customer stays only as far as money is left beyond `stayingPrice`, the price
+ * of those who still travel; the rest is neither given back nor owed.
+ */
+export function keptAfterVoid(kept: KeptMoney & { paidAmount: MoneyInput }, amount: MoneyInput, stayingPrice: MoneyInput) {
+  const paidAmount = money(kept.paidAmount).minus(amount);
+  const refundDue = smaller(kept.refundDue, less(paidAmount, stayingPrice));
+  const notOwed = money(kept.refundDue).minus(refundDue);
+  return { paidAmount, cancellationFees: money(kept.cancellationFees).minus(notOwed), refundDue };
+}
+
+/** The lower of two amounts. */
+export const smaller = (a: MoneyInput, b: MoneyInput): Money => (money(a).lt(b) ? money(a) : money(b));
+
 /** `amount` minus `by`, never below zero. */
 export function less(amount: MoneyInput, by: MoneyInput): Money {
   const left = money(amount).minus(by);

@@ -10,6 +10,7 @@ import type { BookingListParams } from "@/lib/api/queries";
 import type { BookingDateField, BookingPaymentStatus, BookingPeriod, BookingStatus, BookingType } from "@/lib/api/types";
 import { BOOKING_PAYMENT_STATUSES, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
+import { TO_GIVE_BACK } from "./booking-utils";
 
 /** Service tabs, search box and the filter dropdowns above the bookings table. */
 export function BookingFilters({
@@ -42,7 +43,7 @@ export function BookingFilters({
     { value: "week", label: params.dateField === "travel" ? t("nextWeek") : t("lastWeek") },
     { value: "month", label: t("month") },
   ];
-  const filtered = !!(params.search || params.type || params.status || params.paymentStatus || params.period);
+  const filtered = !!(params.search || params.type || params.status || params.paymentStatus || params.toGiveBack || params.period);
 
   return (
     <div className="space-y-4 border-b border-gray-100 bg-muted/50 p-5">
@@ -79,9 +80,15 @@ export function BookingFilters({
         <FilterSelect
           label={t("payment")}
           allLabel={t("allPayments")}
-          value={params.paymentStatus}
-          options={options("bookingPaymentStatus", BOOKING_PAYMENT_STATUSES)}
-          onChange={(value) => onChange({ paymentStatus: value as BookingPaymentStatus | "" })}
+          value={params.toGiveBack ? TO_GIVE_BACK : params.paymentStatus}
+          options={[...options("bookingPaymentStatus", BOOKING_PAYMENT_STATUSES), { value: TO_GIVE_BACK, label: t("toGiveBack") }]}
+          onChange={(value) =>
+            onChange(
+              value === TO_GIVE_BACK
+                ? { paymentStatus: "", toGiveBack: "yes" }
+                : { paymentStatus: value as BookingPaymentStatus | "", toGiveBack: "" },
+            )
+          }
         />
         <FilterSelect
           label={t("status")}

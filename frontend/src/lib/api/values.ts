@@ -16,6 +16,8 @@ export const RIGHTS = [
   "price.discount",
   "deposit.waive",
   "payment.extend",
+  "banned.accept",
+  "payment.cancel",
   "money.refund",
   "expense.record",
   "journal.all",
@@ -33,6 +35,8 @@ export const BRANCH_MANAGER_RIGHTS = [
   "price.discount",
   "deposit.waive",
   "payment.extend",
+  "banned.accept",
+  "payment.cancel",
   "money.refund",
   "expense.record",
   "journal.all",
@@ -76,6 +80,8 @@ export const EXPENSE_CATEGORIES = ["supplier_payments", "operating_costs", "sala
 export const PROFIT_GROUPS = ["service", "package", "employee", "branch"] as const;
 /** Categories of a travel agency licence (Ministry of Tourism). */
 export const LICENCE_CATEGORIES = ["A", "B"] as const;
+/** Cash recorded while the person's till is not open: allowed with a warning, or refused (GET /shifts/status). */
+export const CASH_RULES = ["warn", "refuse"] as const;
 /** Sorting of the ledger table, and the dashboard's periods. */
 export const TRANSACTION_SORTS = ["date", "amount"] as const;
 export const OVERVIEW_PERIODS = ["all", "month", "week", "today"] as const;

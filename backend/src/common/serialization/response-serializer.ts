@@ -53,7 +53,7 @@ export const UMRAH_COST_FIELDS = [
  */
 export const RIGHT_FIELDS: ReadonlyArray<readonly [Right, readonly string[]]> = [
   // GeneralBooking.cost and FinanceTransaction.cost: what a sale cost the agency.
-  ['booking.cost', ['cost']],
+  ['booking.cost', ['cost', 'costBeforeCancel']],
   ['profit.view', UMRAH_COST_FIELDS],
 ];
 

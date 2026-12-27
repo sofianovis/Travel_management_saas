@@ -6,6 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CheckCircle, Loader2, Plus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
+import { CashNotice } from "@/components/payments/CashNotice";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
@@ -103,7 +104,10 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
     mode: "onTouched",
   });
   const { fields, append, remove } = useFieldArray({ control, name: "pilgrims" });
-  const [customerId, customerName, pilgrims, paidAmount] = useWatch({ control, name: ["customerId", "customerName", "pilgrims", "paidAmount"] });
+  const [customerId, customerName, pilgrims, paidAmount, method] = useWatch({
+    control,
+    name: ["customerId", "customerName", "pilgrims", "paidAmount", "paymentMethod"],
+  });
   const total = sumPrices(pilgrims);
   const tooMany = pilgrims.filter((p) => takesSeat(p.kind)).length > seats;
   const deposit = depositFor(
@@ -363,6 +367,7 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
                 <SelectField control={control} name="paymentMethod" label={payments("method")} options={options("paymentMethod", PAYMENT_METHODS)} />
               )}
             </div>
+            {paidNow > 0 && method === "Cash" && <CashNotice />}
             {belowDeposit && (
               <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 <p role={depositRefused ? "alert" : undefined} className="min-w-60 flex-1">

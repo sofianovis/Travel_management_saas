@@ -127,14 +127,7 @@ export function PackageBookings({
               </CardCell>
               <CardCell layout="actions">
                 <div className="flex items-center justify-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onPay(b)}
-                    // Nothing to receive and nothing to give back.
-                    disabled={b.remaining <= 0 && b.paidAmount <= 0}
-                    aria-label={t("payLabel", { reference: b.reference })}
-                  >
+                  <Button variant="outline" size="sm" onClick={() => onPay(b)} aria-label={t("payLabel", { reference: b.reference })}>
                     <Wallet aria-hidden /> {t("pay")}
                   </Button>
                   <Button

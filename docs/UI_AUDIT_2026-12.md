@@ -168,7 +168,7 @@ as in phase 2.
   colleague changed the same field meanwhile, the page says who and when, and keeps what
   you typed.
 
-**Step B: the money windows.** Decisions 1 to 6.
+**Step B: the money windows.** Decisions 1 to 6. *Built on 2026-12-27: [MONEY_WINDOWS.md](MONEY_WINDOWS.md).*
 - No till open: the payment window says so and offers "open my till", in agencies that use
   the till.
 - Closing the till: expected, counted and gap on one screen, a question and a reason when
@@ -292,7 +292,7 @@ estimate, to check at the end of each piece.
 
 ## 8. Decisions needed
 
-None is needed for step A of piece 1. The first six are for step B.
+None is needed for step A of piece 1. The first six are for step B: *all six decided as proposed on 2026-12-27.*
 
 1. **Who may cancel a payment typed by mistake?** We propose: the person who typed it, while
    their till is still open; after that, a manager. Always with a reason.

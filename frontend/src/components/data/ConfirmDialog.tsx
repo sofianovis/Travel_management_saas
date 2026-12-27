@@ -16,10 +16,11 @@ export interface Confirmation {
   body: string;
   /** On the button. */
   action: string;
-  run: () => Promise<boolean>;
+  /** Reports its own success or failure; the question then closes. */
+  run: () => Promise<unknown>;
 }
 
-/** Before an arrangement someone made is lost. */
+/** Asks before something is lost, or done to several records at once. */
 export function ConfirmDialog({ asked, onClose }: { asked: Confirmation | null; onClose: () => void }) {
   const common = useTranslations("common");
   const [busy, setBusy] = useState(false);
@@ -37,10 +38,10 @@ export function ConfirmDialog({ asked, onClose }: { asked: Confirmation | null; 
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{asked?.title}</AlertDialogTitle>
-          <AlertDialogDescription>{asked?.body}</AlertDialogDescription>
+          <AlertDialogDescription className="whitespace-pre-line">{asked?.body}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{common("back")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={busy}>{common("back")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={busy}

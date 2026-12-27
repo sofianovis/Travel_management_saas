@@ -60,7 +60,7 @@ export class ProfitReportService {
       this.prisma.generalBooking.groupBy({
         by: ['type', 'status', 'branchId', 'createdById'],
         where: { ...bookingsMade, status: { in: ['confirmed', 'cancelled'] } },
-        _sum: { amount: true, paidAmount: true, cost: true },
+        _sum: { amount: true, paidAmount: true, refundDue: true, cost: true },
         _count: { _all: true },
       }),
       // A cancelled booking may rightly cost nothing (the supplier kept nothing).
@@ -114,7 +114,7 @@ export class ProfitReportService {
         employeeId: g.createdById,
         branchId: g.branchId,
         bookings: g._count._all,
-        sales: salesOf(g.status, g._sum.amount ?? 0, g._sum.paidAmount ?? 0),
+        sales: salesOf(g.status, g._sum),
         costs: g._sum.cost ?? ZERO,
         withoutCost: g.status === 'confirmed' ? (missingPer.get(groupOf(g)) ?? 0) : 0,
       })),

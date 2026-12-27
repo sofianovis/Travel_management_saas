@@ -1,8 +1,8 @@
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
 import { MSG } from '../../common/validation/rules.js';
 import { TrimToUndefined } from '../../common/validation/transforms.js';
 import { PageQueryDto } from '../../common/pagination.js';
-import { OptionalId, RequiredAmount } from '../../common/validation/fields.js';
+import { OptionalId, OptionalText, RequiredAmount } from '../../common/validation/fields.js';
 import { later } from '../../common/i18n/language.js';
 
 /** Opening a till shift: the cash counted in the drawer at the start. */
@@ -19,6 +19,14 @@ export class OpenShiftDto {
 export class CloseShiftDto {
   @RequiredAmount(later('المبلغ الفعلي في الصندوق', 'Montant réel en caisse'))
   actualEndingCash: number;
+
+  /** What the page showed as expected (below zero when more went out than the drawer held): refused when it is no longer so. */
+  @IsOptional()
+  @IsNumber({}, { message: later('المبلغ المتوقع غير صالح', 'Montant attendu non valide') })
+  expectedCash?: number;
+
+  /** Required when the two amounts differ (decided 2026-12-27). */
+  @OptionalText(500) gapReason?: string | null;
 }
 
 /** `GET /shifts`: one page of the shift history. */

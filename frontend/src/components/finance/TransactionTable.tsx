@@ -11,7 +11,7 @@ import type { FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
-import { bookingHref, isEditable, partyOf, SignedAmount, StatusBadge } from "./finance-utils";
+import { bookingHref, isEditable, partyOf, SignedAmount, StatusBadge, twoBranches } from "./finance-utils";
 
 const COLUMNS = 7;
 
@@ -19,8 +19,7 @@ export interface TransactionActions {
   onSettle: (entry: LedgerEntry) => void;
   onEdit: (entry: LedgerEntry) => void;
   onPrint: (entry: LedgerEntry) => void;
-  /** Left out for users who may not void (the 'entry.void' right). */
-  onVoid?: (entry: LedgerEntry) => void;
+  onVoid: (entry: LedgerEntry) => void;
 }
 
 /** One page of the ledger. */
@@ -69,6 +68,7 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
   const notes = useNotes()(e);
   const href = bookingHref(e);
   const party = partyOf(e);
+  const branches = twoBranches(e);
   const final = e.status === "voided" || e.status === "bounced";
 
   return (
@@ -104,6 +104,7 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
               {e.ref}
             </span>
           ))}
+        {branches && <p className="text-xs text-blue-800">{t("branches", branches)}</p>}
         {notes && <p className="line-clamp-2 text-xs text-gray-500">{notes}</p>}
         {e.statusNote && (
           <p className="mt-1 text-xs font-medium text-gray-700">
@@ -133,29 +134,27 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
             <Printer aria-hidden />
           </Button>
           {isEditable(e) && (
-            <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => onEdit(e)}
-                aria-label={t("editLabel", { reference: e.reference })}
-                title={t("edit")}
-              >
-                <Edit2 aria-hidden />
-              </Button>
-              {onVoid && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => onVoid(e)}
-                  aria-label={t("voidLabel", { reference: e.reference })}
-                  title={t("void")}
-                  className="hover:bg-red-50 hover:text-red-600"
-                >
-                  <Ban aria-hidden />
-                </Button>
-              )}
-            </>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onEdit(e)}
+              aria-label={t("editLabel", { reference: e.reference })}
+              title={t("edit")}
+            >
+              <Edit2 aria-hidden />
+            </Button>
+          )}
+          {e.mayVoid && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onVoid(e)}
+              aria-label={t("voidLabel", { reference: e.reference })}
+              title={t("void")}
+              className="hover:bg-red-50 hover:text-red-600"
+            >
+              <Ban aria-hidden />
+            </Button>
           )}
         </div>
       </CardCell>

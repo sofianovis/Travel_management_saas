@@ -9,7 +9,7 @@ import type { AgencySettings, Debt, LedgerEntry } from "@/lib/api/types";
 import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
-import { partyOf } from "./finance-utils";
+import { partyOf, twoBranches } from "./finance-utils";
 
 /** Style of a cell in the printed tables. */
 export const CELL = { padding: "10px 8px", borderBottom: "1px solid #e5e7eb", textAlign: "start" } as const;
@@ -82,6 +82,7 @@ function Voucher({ entry, debt, settings, logo }: { entry: LedgerEntry; debt: De
   const labels = useTranslations("labels");
   const money = useMoney();
   const income = entry.type === "income";
+  const branches = twoBranches(entry);
   const rows: Array<[string, string | null]> = [
     [income ? t("from") : t("to"), partyOf(entry)],
     [t("amount"), money(entry.amount)],
@@ -89,6 +90,7 @@ function Voucher({ entry, debt, settings, logo }: { entry: LedgerEntry; debt: De
     [t("notes"), notes],
     [t("method"), labels(`paymentMethod.${entry.method}`)],
     [t("ref"), entry.ref],
+    [t("branch"), branches && t("branches", branches)],
     [t("by"), entry.createdBy?.name ?? null],
   ];
 

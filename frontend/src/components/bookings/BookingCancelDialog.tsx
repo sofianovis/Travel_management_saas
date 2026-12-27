@@ -7,7 +7,7 @@ import { Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { z } from "zod";
 import { TextField } from "@/components/form/TextField";
-import { RefundChoice, useRefundChoice } from "@/components/payments/RefundChoice";
+import { RefundChoice, useRefundChoice, type RefundBody } from "@/components/payments/RefundChoice";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -27,7 +27,9 @@ import { BOOKING_KEYS } from "./booking-utils";
 export function BookingCancelDialog({ booking, onClose }: { booking: Booking | null; onClose: () => void }) {
   return (
     <Dialog open={booking !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-md">{booking && <Cancel key={booking.id} booking={booking} onDone={onClose} />}</DialogContent>
+      <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-md">
+        {booking && <Cancel key={booking.id} booking={booking} onDone={onClose} />}
+      </DialogContent>
     </Dialog>
   );
 }
@@ -38,8 +40,8 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
   const money = useMoney();
   const run = useApiAction();
   const paid = booking.paidAmount;
-  // A cheque the bank has not cleared cannot be given back.
-  const refund = useRefundChoice(subtractMoney(paid, booking.pendingAmount), booking.paymentMethod);
+  // A cheque the bank has not cleared cannot be given back yet, only promised.
+  const refund = useRefundChoice({ now: subtractMoney(paid, booking.pendingAmount), whole: paid }, booking.paymentMethod);
   const [busy, setBusy] = useState(false);
   const seeCost = useCan()("booking.cost");
   const supplier = useForm<{ kept: string }>({
@@ -48,9 +50,9 @@ function Cancel({ booking, onDone }: { booking: Booking; onDone: () => void }) {
     defaultValues: { kept: booking.status === "pending" ? "0" : String(booking.cost ?? 0) },
   });
 
-  const cancel = async (body: { refundAmount: number; method: string; supplierKept?: number }) => {
+  const cancel = async (body: RefundBody & { supplierKept?: number }) => {
     setBusy(true);
-    const result = await run((save) => save.post(`/bookings/${booking.id}/cancel`, body), {
+    const result = await run((save) => save.post(`/bookings/${booking.id}/cancel`, { ...body, paidAmount: paid }), {
       success: t("done", { reference: booking.reference }),
       invalidate: BOOKING_KEYS,
     });

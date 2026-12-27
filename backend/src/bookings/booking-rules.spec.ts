@@ -86,9 +86,9 @@ describe('isDiscount (the price.discount right)', () => {
     ['a price above its cost', { amount: 1500, cost: 1200 }, undefined, false],
     ['a price at cost', { amount: 1200, cost: 1200 }, undefined, false],
     ['a price below cost', { amount: 1199.99, cost: 1200 }, undefined, true],
-    ['a lower price, nothing paid yet', { amount: 1300, cost: 1200 }, { amount: 1500, paidAmount: 0 }, false],
-    ['a lower price once money was paid', { amount: 1400, cost: 1200 }, { amount: 1500, paidAmount: 100 }, true],
-    ['a higher price once money was paid', { amount: 1600, cost: 1200 }, { amount: 1500, paidAmount: 100 }, false],
+    ['a lower price, no money recorded yet', { amount: 1300, cost: 1200 }, { amount: 1500, everPaid: false }, false],
+    ['a lower price once money was paid', { amount: 1400, cost: 1200 }, { amount: 1500, everPaid: true }, true],
+    ['a higher price once money was paid', { amount: 1600, cost: 1200 }, { amount: 1500, everPaid: true }, false],
   ])('%s', (_label, price, before, expected) => {
     expect(isDiscount(price, before)).toBe(expected);
   });

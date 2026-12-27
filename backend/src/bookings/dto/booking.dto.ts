@@ -7,6 +7,7 @@ import {
   OptionalAmount,
   OptionalChoice,
   OptionalDate,
+  OptionalFlag,
   OptionalId,
   OptionalPhone,
   OptionalRequiredChoice,
@@ -77,6 +78,9 @@ export class CreateBookingDto {
   /** Last day to pay what is left; empty: the travel date. Later than the trip needs 'payment.extend'. */
   @OptionalDate() payBefore?: string | null;
 
+  /** The customer is on the blacklist and a manager goes on ('banned.accept'). */
+  @OptionalFlag() acceptBanned?: boolean;
+
   @OptionalText(2000) passengers?: string | null;
   /** Uploaded first via POST /files (purpose booking_attachment); "" or null removes it. */
   @OptionalId(later('المرفق غير صالح', 'Pièce jointe non valide')) attachmentFileId?: string | null;
@@ -116,6 +120,9 @@ export class BookingPaymentDto {
 
   /** Cheque or transfer number, or anything worth reading next to the entry. */
   @OptionalText(200) note?: string | null;
+
+  /** Cash a closed till has already counted, recorded again correctly: it goes in no till. Needs 'payment.cancel'. */
+  @OptionalFlag() alreadyCounted?: boolean;
 }
 
 /** `POST /bookings/:id/cancel`. What is not refunded stays as a cancellation fee. */
@@ -123,6 +130,15 @@ export class CancelBookingDto {
   /** Required even when 0, so keeping the money is always a choice. */
   @RequiredAmount(later('مبلغ الاسترجاع', 'Montant du remboursement'))
   refundAmount: number;
+
+  /**
+   * Promised to the customer but not given back now: it stays written on the
+   * booking until someone who may refund gives it back (decided 2026-12-27).
+   */
+  @OptionalAmount(later('المبلغ الباقي للاسترجاع', 'Montant restant à rendre')) refundLater?: number;
+
+  /** What the page showed as paid: refused when a colleague received or gave back money since (paid-moved.ts). */
+  @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;
 
   /** How the refund is paid out; the booking's own method when left out. */
   @OptionalChoice(PAYMENT_METHODS) method?: string | null;
@@ -153,6 +169,8 @@ export class ListBookingsQueryDto extends PageQueryDto {
   @OptionalRequiredChoice(BOOKING_TYPES) type?: string;
   @OptionalRequiredChoice(BOOKING_STATUSES) status?: string;
   @OptionalRequiredChoice(PAYMENT_STATUSES) paymentStatus?: string;
+  /** Only the cancelled bookings with money still to give back. */
+  @OptionalRequiredChoice(['yes']) toGiveBack?: 'yes';
 
   @OptionalRequiredChoice(PERIODS) period?: (typeof PERIODS)[number];
   /** The date `period` looks at: travel date (default) or the day the booking was made. */

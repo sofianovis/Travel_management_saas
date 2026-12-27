@@ -134,14 +134,15 @@ function SettleFreely(props: SettleProps) {
   // Counted in centimes, so decimal prices subtract exactly (the API checks it again).
   const freed = leaving.reduce((sum, p) => sum + Math.round(p.price * 100), 0);
   const balance = Math.round(booking.total * 100) - freed - Math.round(booking.paidAmount * 100);
-  // A cheque the bank has not cleared cannot be given back.
-  const refundable = Math.min(Math.max(0, -balance) / 100, subtractMoney(booking.paidAmount, booking.pendingAmount));
+  const extra = Math.max(0, -balance) / 100;
+  // A cheque the bank has not cleared cannot be given back yet, only promised.
+  const now = Math.min(extra, subtractMoney(booking.paidAmount, booking.pendingAmount));
   const stillDue = Math.max(0, balance) / 100;
-  const refund = useRefundChoice(refundable, booking.paymentMethod);
+  const refund = useRefundChoice({ now, whole: extra }, booking.paymentMethod);
   return (
     <WithdrawForm {...props} ready={refund.choice !== null} onSubmit={refund.submit}>
       <p className="text-sm">
-        {refundable > 0 ? t("extra", { amount: money(refundable) }) : stillDue > 0 ? t("stillDue", { amount: money(stillDue) }) : t("settled")}
+        {extra > 0 ? t("extra", { amount: money(extra) }) : stillDue > 0 ? t("stillDue", { amount: money(stillDue) }) : t("settled")}
       </p>
       <RefundChoice refund={refund} />
     </WithdrawForm>
@@ -172,7 +173,8 @@ function WithdrawForm({
 
   const send = async (body: SettlementBody) => {
     setBusy(true);
-    const result = await run((save) => save.post(`/umrah/bookings/${booking.id}/withdraw`, { pilgrimIds: leaving.map((p) => p.id), ...body }), {
+    const withdrawal = { pilgrimIds: leaving.map((p) => p.id), paidAmount: booking.paidAmount, ...body };
+    const result = await run((save) => save.post(`/umrah/bookings/${booking.id}/withdraw`, withdrawal), {
       success: t("done"),
       invalidate: UMRAH_KEYS,
     });

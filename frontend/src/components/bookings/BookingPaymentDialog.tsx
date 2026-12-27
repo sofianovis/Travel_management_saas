@@ -13,10 +13,13 @@ export function BookingPaymentDialog({ booking, onClose }: { booking: Booking | 
           id: booking.id,
           reference: booking.reference,
           customerName: booking.customerName,
-          total: booking.amount,
-          paid: booking.paidAmount,
-          pending: booking.pendingAmount,
-          due: remainingOf(booking),
+          shown: {
+            total: booking.amount,
+            paidAmount: booking.paidAmount,
+            pendingAmount: booking.pendingAmount,
+            remaining: remainingOf(booking),
+            refundDue: booking.refundDue,
+          },
           method: booking.paymentMethod,
           endpoint: `/bookings/${booking.id}/payments`,
         }

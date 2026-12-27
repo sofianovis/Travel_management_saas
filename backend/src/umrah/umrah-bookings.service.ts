@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ActivityService, type LogDetails } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
+import { assertPaidAsShown } from '../finance/paid-moved.js';
 import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { nextReference } from '../common/references.js';
 import { CreateUmrahBookingDto, InstalmentsDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './dto/umrah.dto.js';
@@ -44,18 +45,21 @@ import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PAYMENT_DATES_ACTION, openPayments } from '../common/payment-due.js';
 import { say } from '../common/i18n/language.js';
 import { assertRight, can, type Right } from '../common/auth/rights.js';
+import { isBanned } from '../customers/banned.js';
 
-/** Customer tag that blocks a booking (set on the customers page). */
-const BLACKLIST_TAG = 'محظور (Blacklist)';
 const DEFAULT_METHOD = 'Cash';
 const ADULT = 'adult';
 const INCOME_CATEGORY = 'umrah_sales';
 /** Activity log: the papers staff say they hold. */
 const PAPERS_ACTION = 'وثائق معتمر';
 
+/** Said with a payment: see UmrahPaymentDto. */
+type PaymentAbout = Partial<Pick<UmrahPaymentDto, 'note' | 'alreadyCounted'>>;
+
 const LOCKED_BOOKING = {
   customer: { select: { name: true } },
   package: { select: { name: true, departure: true, terms: true } },
+  _count: { select: { ledgerEntries: true } },
   pilgrims: { select: { id: true, price: true, contractSignedAt: true, customer: { select: { name: true } } } },
   instalments: BOOKING_INCLUDE.instalments,
 } as const satisfies Prisma.UmrahBookingInclude;
@@ -236,7 +240,7 @@ export class UmrahBookingsService {
       if (refund) await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.amount);
       else this.assertPaidWithinTotal(bookingTotals({ ...existing, paidAmount }).remaining);
       const kept = refund ? keptAfterRefund(existing, dto.amount) : {};
-      return this.settle(tx, actor, existing, rules, { paidAmount, ...kept }, dto.method, dto.note);
+      return this.settle(tx, actor, existing, rules, { paidAmount, ...kept }, dto.method, dto);
     });
     this.log(
       actor, refund ? 'استرجاع دفعة' : 'دفعة حجز',
@@ -302,6 +306,8 @@ export class UmrahBookingsService {
         'Ce pèlerin n’est pas dans cette réservation',
       ));
 
+      assertPaidAsShown(existing, dto.paidAmount);
+
       const staying = { ...existing, pilgrims: existing.pilgrims.filter((p) => !dto.pilgrimIds.includes(p.id)) };
       const refundable = refundableAfterWithdrawal(staying);
       if (refundable.lt(dto.refundAmount)) {
@@ -322,7 +328,8 @@ export class UmrahBookingsService {
       // Owed to the customer until someone who may refund gives it back.
       const notGiven = agreed && added.isZero() ? less(agreed.refund, dto.refundAmount) : ZERO;
       const later = dto.refundLater === undefined ? notGiven : money(dto.refundLater);
-      if (!added.eq(agreed?.added ?? ZERO) || !later.eq(notGiven)) assertRight(actor, 'money.refund');
+      // Without terms, what goes back is for the customer and staff to agree: anyone may write the promise.
+      if (!added.eq(agreed?.added ?? ZERO) || (agreed && !later.eq(notGiven))) assertRight(actor, 'money.refund');
       const givenBack = later.plus(dto.refundAmount);
       if (givenBack.gt(refundable)) throw new BadRequestException(say(
         `أقصى مبلغ يمكن استرجاعه هو ${refundable} د.ج`,
@@ -405,10 +412,10 @@ export class UmrahBookingsService {
       if (takesBed(kind) && !takesBed(existing.kind)) await this.leaveFullRooms(tx, id);
       if (dto.mahram) await this.assertOnSameTrip(tx, existing, dto.mahram.pilgrimId);
       if (booking) {
-        // A discount (phase 1, piece 3): lowered below the programme's price, or once money was paid.
+        // A discount (phase 1, piece 3): lowered below the programme's price, or once money was recorded, even if cancelled since.
         const price = money(dto.price!);
         const listed = this.listedPrice(pkg, { kind, roomType }, existing.customer, childAgeLimit);
-        if (price.lt(existing.price) && ((listed && price.lt(listed)) || booking.paidAmount.gt(0))) assertRight(user, 'price.discount');
+        if (price.lt(existing.price) && ((listed && price.lt(listed)) || booking._count.ledgerEntries > 0)) assertRight(user, 'price.discount');
         const pilgrims = booking.pilgrims.map((p) => (p.id === id ? { price: dto.price! } : p));
         this.assertPaidWithinTotal(bookingTotals({ ...booking, pilgrims }).remaining);
       }
@@ -548,7 +555,7 @@ export class UmrahBookingsService {
     });
     // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
     if (customers.length !== unique.length) throw new BadRequestException(say('العميل غير موجود', 'Client introuvable'));
-    const blocked = customers.find((c) => c.tags.includes(BLACKLIST_TAG));
+    const blocked = customers.find(isBanned);
     if (blocked) throw new ConflictException(say(
       `لا يمكن الحجز: العميل (${blocked.name}) مدرج في القائمة السوداء`,
       `Réservation impossible : le client (${blocked.name}) est sur la liste noire`,
@@ -603,7 +610,7 @@ export class UmrahBookingsService {
     rules: CancellationRules,
     balance: { paidAmount: MoneyInput } & Partial<KeptMoney>,
     method: string | null,
-    note?: string | null,
+    about?: PaymentAbout,
   ) {
     const updated = await tx.umrahBooking.update({
       where: { id: existing.id },
@@ -611,7 +618,7 @@ export class UmrahBookingsService {
       data: { ...balance, paymentMethod: method },
       include: { customer: { select: { name: true } } },
     });
-    await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method, note);
+    await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method, about);
     return this.readBack(tx, existing.id, rules);
   }
 
@@ -626,10 +633,11 @@ export class UmrahBookingsService {
     booking: { id: string; reference: string; customerId: string; paidAmount: MoneyInput; customer: { name: string }; package: { name: string } },
     previous: MoneyInput,
     method: string | null,
-    note?: string | null,
+    { note, alreadyCounted }: PaymentAbout = {},
   ) {
     const about = () => `${booking.customer.name} - ${say('رحلة:', 'voyage :')} ${booking.package.name}`;
     return this.ledger.recordPaymentChange(tx, actor, {
+      alreadyCounted,
       source: 'umrah',
       previous,
       current: booking.paidAmount,

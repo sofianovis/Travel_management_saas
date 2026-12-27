@@ -8,6 +8,8 @@ import { CreateCustomerDto, ListCustomersQueryDto, MAX_FOLLOW_UPS, MAX_TAGS, NIN
 import { pageArgs, type Page } from '../common/pagination.js';
 import { FILE_SUMMARY, FilesService, replacedFile } from '../files/files.service.js';
 import { dateOnly } from '../common/dates.js';
+import { assertRight } from '../common/auth/rights.js';
+import { isBanned } from './banned.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
 import { say, type Text } from '../common/i18n/language.js';
 import { DOCUMENT_NUMBER_PATTERN, normalizeDocumentNumber } from '../common/validation/fields.js';
@@ -245,6 +247,7 @@ export class CustomersService {
             reference: true,
             paidAmount: true,
             cancellationFees: true,
+            refundDue: true,
             package: { select: { id: true, name: true } },
             pilgrims: { select: { price: true } },
           },
@@ -281,6 +284,8 @@ export class CustomersService {
         const stored = await this.lock(tx, id, agencyId);
         const changes = withMergedLists(dto, stored);
         await assertUnchanged(tx, user, id, changes, stored);
+        // Taking someone off the blacklist is accepting them: anyone may put them on it.
+        if (isBanned(stored) && changes.tags && !isBanned({ tags: changes.tags })) assertRight(user, 'banned.accept');
         const updated = await tx.customer.update({
           where: { id },
           data: {
@@ -296,6 +301,7 @@ export class CustomersService {
         return { before: stored, customer: updated };
       }),
     );
+    if (isBanned(before) !== isBanned(customer)) this.logBan(user, customer);
     // Those of the record under the lock: a scan added meanwhile is not the one replaced here.
     await this.filesService.discard([
       replacedFile(photo.value, before.photoFileId),
@@ -332,6 +338,16 @@ export class CustomersService {
   }
 
   // ---------------------------------------------------------------------------
+
+  private logBan({ userId, agencyId, branchId }: AuthUser, customer: { name: string; tags: string[] }) {
+    this.activityService
+      .logAction(userId, agencyId, branchId, 'القائمة السوداء', () =>
+        isBanned(customer)
+          ? say(`أضيف العميل ${customer.name} إلى القائمة السوداء`, `${customer.name} ajouté à la liste noire`)
+          : say(`أزيل العميل ${customer.name} من القائمة السوداء`, `${customer.name} retiré de la liste noire`),
+      )
+      .catch((error: unknown) => this.logger.warn(`Activity log failed: ${String(error)}`));
+  }
 
   /** Refuses (409, naming the holder) a passport or national number another customer of the agency holds. */
   private async refuseDuplicates(agencyId: string, numbers: DocumentNumbers, except: string | null) {

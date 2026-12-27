@@ -52,7 +52,8 @@ describe('bookings are branch-scoped for staff', () => {
   it("staff cannot read or edit another branch's booking (404)", async () => {
     expect((await api.get(`/bookings/${k2}`, emp1.token)).status).toBe(404);
     expect((await api.patch(`/bookings/${k2}`, emp1.token, { notes: 'x' })).status).toBe(404);
-    expect((await api.post(`/bookings/${k2}/payments`, emp1.token, { direction: 'payment', amount: 1, method: 'Cash' })).status).toBe(404);
+    // They may receive money for it (money-windows.e2e-spec.ts), never give any back.
+    expect((await api.post(`/bookings/${k2}/payments`, emp1.token, { direction: 'refund', amount: 1, method: 'Cash' })).status).toBe(404);
     expect((await api.post(`/bookings/${k2}/cancel`, emp1.token, { refundAmount: 0 })).status).toBe(404);
   });
 
@@ -73,7 +74,7 @@ describe('finance and customers', () => {
     const f2 = (await api.post('/finance', emp2.token, { type: 'income', category: 'other_income', amount: 50, date: '2026-12-13' })).json;
     expect(f2.branchId).toBe(b2);
     expect((await api.patch(`/finance/${f2.id}`, emp1.token, { notes: 'x' })).status).toBe(404);
-    expect((await api.post(`/finance/${f2.id}/void`, mgr1.token, { reason: 'خطأ' })).status).toBe(403);
+    expect((await api.post(`/finance/${f2.id}/void`, mgr1.token, { reason: 'خطأ' })).status).toBe(404);
   });
 
   it('customers are shared by the agency; only admins delete them', async () => {

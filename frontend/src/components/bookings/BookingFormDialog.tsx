@@ -8,16 +8,19 @@ import { useLocale, useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
+import { CashNotice } from "@/components/payments/CashNotice";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
-import { api } from "@/lib/api/client";
+import { api, ApiError } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { businessToday, isolated } from "@/lib/format";
+import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import { bookingSchema, emptyBooking, hasReturnDate, isFullyPaid, toBookingFormValues, toBookingPayload, TOGETHER } from "@/lib/forms/booking";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -86,10 +89,23 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
     mode: "onTouched",
   });
   const { control, setValue, formState } = form;
-  const [type, customerId, customerName, pnr, cost, amount, paidAmount, date, returnDate, payBefore] = useWatch({
+  const [type, customerId, customerName, pnr, cost, amount, paidAmount, date, returnDate, payBefore, status, method] = useWatch({
     control,
-    name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate", "payBefore"],
+    name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate", "payBefore", "status", "paymentMethod"],
   });
+  // A cancelled booking given a status runs again: its cost of before comes back, unless another one is typed.
+  const reopening = cancelled && status !== "";
+  const costBack = reopening && editing?.costBeforeCancel != null && Number(cost) === editing.cost ? editing.costBeforeCancel : null;
+
+  // Banned customers, as far as this window knows: those picked in it, the booking's own, and one the API refused.
+  const [banned, setBanned] = useState<ReadonlySet<string>>(
+    new Set(editing?.customerBanned && editing.customerId !== null ? [editing.customerId] : []),
+  );
+  const [acceptedFor, setAcceptedFor] = useState("");
+  // Selling to them needs a manager's word; a booking already running is still edited and paid by everyone.
+  const selling = !editing || reopening || customerId !== (editing.customerId ?? "");
+  const bannedSale = selling && customerId !== "" && banned.has(customerId);
+  const accepted = can("banned.accept") && acceptedFor === customerId;
 
   const nights = nightsBetween(date, returnDate);
 
@@ -102,14 +118,19 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
 
   const onSubmit = form.handleSubmit(async (values) => {
     const payload = toBookingPayload(values, editing !== null, seeCost);
-    const send = (save: Save) =>
-      editing
-        ? save.edit(
-            `/bookings/${editing.id}`,
-            editOf(toBookingPayload(toBookingFormValues(editing), true, seeCost), payload, editing, TOGETHER),
-            names,
-          )
-        : save.post("/bookings", payload);
+    const acceptBanned = bannedSale && accepted ? { acceptBanned: true } : {};
+    const send = async (save: Save) => {
+      try {
+        if (!editing) return await save.post("/bookings", { ...payload, ...acceptBanned });
+        const edit = editOf(toBookingPayload(toBookingFormValues(editing), true, seeCost), payload, editing, TOGETHER);
+        return await save.edit(`/bookings/${editing.id}`, { ...edit, changes: { ...edit.changes, ...acceptBanned } }, names);
+      } catch (error) {
+        // Banned since this window read the customer: the notice asks for a manager's word.
+        if (error instanceof ApiError && (error.body as { code?: unknown } | null)?.code === "customer_banned")
+          setBanned((before) => new Set([...before, values.customerId]));
+        throw error;
+      }
+    };
     const result = await run(send, {
       success: editing ? t("bookings.messages.saved") : t("bookings.messages.created"),
       invalidate: BOOKING_KEYS,
@@ -141,6 +162,12 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                   error={formState.errors.customerName}
                   onNameChange={(name) => setValue("customerName", name, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
                   onPick={(customer) => {
+                    setBanned((before) => {
+                      const next = new Set(before);
+                      if (customer.tags.includes(BLACKLIST_TAG)) next.add(customer.id);
+                      else next.delete(customer.id);
+                      return next;
+                    });
                     setValue("customerId", customer.id, { shouldDirty: true });
                     setValue("customerName", customer.name, { shouldDirty: true, shouldValidate: true });
                     setValue("phone", customer.phone ?? "", { shouldDirty: true, shouldValidate: true });
@@ -158,6 +185,23 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 autoComplete="off"
               />
             </div>
+            {bannedSale && (
+              <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                <p className="font-bold">{t("bookings.banned.title", { name: isolated(customerName) })}</p>
+                {can("banned.accept") ? (
+                  <label className="flex cursor-pointer items-start gap-2">
+                    <Checkbox
+                      className="mt-0.5 bg-white"
+                      checked={accepted}
+                      onCheckedChange={(checked) => setAcceptedFor(checked === true ? customerId : "")}
+                    />
+                    {t("bookings.banned.accept")}
+                  </label>
+                ) : (
+                  <p>{t("bookings.banned.refused")}</p>
+                )}
+              </div>
+            )}
           </FieldSet>
 
           <FieldSet>
@@ -194,7 +238,15 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 label={t("bookings.form.status")}
                 options={options("bookingStatus", OPEN_BOOKING_STATUSES)}
                 emptyLabel={cancelled ? t("labels.bookingStatus.cancelled") : undefined}
-                description={cancelled ? t("bookings.form.reopen") : undefined}
+                description={
+                  !cancelled
+                    ? undefined
+                    : !reopening
+                      ? t("bookings.form.reopen")
+                      : editing.refundDue > 0 && (
+                          <span className="text-orange-700">{t("bookings.reopen.promised", { amount: money(editing.refundDue) })}</span>
+                        )
+                }
               />
               <TextField
                 control={control}
@@ -209,7 +261,17 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
           <FieldSet>
             <FieldLegend>{t("bookings.form.money")}</FieldLegend>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              {seeCost && <TextField control={control} name="cost" label={t("bookings.form.cost")} inputMode="decimal" dir="ltr" placeholder="0" />}
+              {seeCost && (
+                <TextField
+                  control={control}
+                  name="cost"
+                  label={t("bookings.form.cost")}
+                  inputMode="decimal"
+                  dir="ltr"
+                  placeholder="0"
+                  description={costBack !== null ? t("bookings.form.costBack", { amount: money(costBack) }) : undefined}
+                />
+              )}
               <TextField
                 control={control}
                 name="amount"
@@ -219,7 +281,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 placeholder="0"
                 description={editing && editing.paidAmount > 0 ? t("bookings.form.paidSoFar", { amount: money(editing.paidAmount) }) : undefined}
               />
-              {seeCost && <Profit cost={cost} amount={amount} />}
+              {seeCost && <Profit cost={costBack !== null ? String(costBack) : cost} amount={amount} />}
               {!editing && (
                 <>
                   <TextField
@@ -269,6 +331,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                 />
               )}
             </div>
+            {!editing && Number(paidAmount) > 0 && method === "Cash" && <CashNotice />}
           </FieldSet>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -286,7 +349,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
         <Button type="button" variant="outline" onClick={onDone}>
           {t("common.cancel")}
         </Button>
-        <Button type="submit" disabled={formState.isSubmitting || uploading}>
+        <Button type="submit" disabled={formState.isSubmitting || uploading || (bannedSale && !accepted)}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {editing ? t("common.saveChanges") : t("bookings.form.submit")}
         </Button>

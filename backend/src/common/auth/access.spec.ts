@@ -97,9 +97,9 @@ describe('scope', () => {
 describe('rights on routes (phase 1, piece 3)', () => {
   // On the real controllers, so that a test fails if one loses its @Needs. They are imported at
   // the top of the file: loading them takes seconds, which would count against a test's time limit.
-  it('deleting a record and voiding an entry: admins, or staff given the right', () => {
+  it('deleting a record: admins, or staff given the right', () => {
     const deletes: [new (...args: never[]) => object, string][] = [
-      [BookingsController, 'remove'], [FinanceController, 'void'], [CustomersController, 'remove'],
+      [BookingsController, 'remove'], [CustomersController, 'remove'],
       [UmrahController, 'remove'],
     ];
     for (const [controller, method] of deletes) {
@@ -108,8 +108,10 @@ describe('rights on routes (phase 1, piece 3)', () => {
       expect(rolesGuardAllows(controller, method, user('admin'))).toBe(true);
     }
     expect(rolesGuardAllows(BookingsController, 'remove', employeeWith('record.delete'))).toBe(true);
-    expect(rolesGuardAllows(FinanceController, 'void', employeeWith('entry.void'))).toBe(true);
-    expect(rolesGuardAllows(FinanceController, 'void', employeeWith('record.delete'))).toBe(false);
+  });
+
+  it('voiding is open to all staff at the door: the entry decides who may (void-rules.ts)', () => {
+    expect(rolesGuardAllows(FinanceController, 'void', user('employee'))).toBe(true);
   });
 
   it('Umrah programmes, the finance report, the activity log and imports follow their rights', () => {

@@ -22,11 +22,15 @@ export const RIGHTS = [
   'deposit.waive',
   /** Let an Umrah customer pay after the programme's balance date. */
   'payment.extend',
+  /** Make an ordinary booking for a customer on the blacklist. */
+  'banned.accept',
+  /** Cancel a customer's payment recorded by mistake; its author may do it alone while their till is open. */
+  'payment.cancel',
   /** Give money back: refunds, cancellations and withdrawals with a refund. Within `refundLimit` per day. */
   'money.refund',
   /** Record an expense in the journal. */
   'expense.record',
-  /** See the whole branch's journal; otherwise only the entries one wrote. */
+  /** See the whole branch's journal and tills; otherwise only the entries one wrote and one's own tills. */
   'journal.all',
   /** See the cost of a booking or journal entry (the `cost` field). */
   'booking.cost',
@@ -40,7 +44,7 @@ export const RIGHTS = [
   'list.import',
   /** Read the branch's activity log (admins: the whole agency's). */
   'activity.read',
-  /** Void a journal entry. */
+  /** Void an entry typed on the finance page. */
   'entry.void',
   /** Delete a record that never had money on it (customer, booking, programme). */
   'record.delete',
@@ -59,9 +63,11 @@ export const RIGHT_NAMES: Record<Right, Text> = {
   'price.discount': later('تخفيض سعر مدفوع جزئياً أو البيع تحت التكلفة أو تحت سعر البرنامج', 'baisser un prix déjà en partie payé, vendre sous le coût ou sous le prix du programme'),
   'deposit.waive': later('قبول حجز عمرة بأقل من العربون', 'accepter une réservation Omra sans l’acompte complet'),
   'payment.extend': later('تأجيل الدفع إلى ما بعد آخر أجل', 'accorder un paiement après la date limite'),
+  'banned.accept': later('الحجز لعميل مدرج في القائمة السوداء', 'réserver pour un client de la liste noire'),
+  'payment.cancel': later('إلغاء دفعة سُجّلت خطأً', 'annuler un paiement saisi par erreur'),
   'money.refund': later('إرجاع الأموال (استرجاع، إلغاء، انسحاب)', 'rendre de l’argent (remboursement, annulation, désistement)'),
   'expense.record': later('تسجيل المصاريف', 'enregistrer des dépenses'),
-  'journal.all': later('رؤية كل الحركات المالية للفرع', 'voir tout le journal de la succursale'),
+  'journal.all': later('رؤية كل الحركات المالية وصناديق الفرع', 'voir tout le journal et les caisses de la succursale'),
   'booking.cost': later('رؤية تكلفة الحجز', 'voir le coût d’une réservation'),
   'profit.view': later('رؤية الأرباح وتكاليف العمرة', 'voir les bénéfices et les coûts Omra'),
   'umrah.manage': later('إنشاء برامج العمرة وتعديلها', 'créer et modifier les programmes Omra'),

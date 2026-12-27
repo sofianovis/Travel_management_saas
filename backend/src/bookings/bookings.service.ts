@@ -5,7 +5,11 @@ import { assertOpenBranch } from '../common/auth/open-branch.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
+import { assertPaidAsShown } from '../finance/paid-moved.js';
 import { assertRight, can } from '../common/auth/rights.js';
+import { isAgencyAdmin } from '../common/auth/roles.js';
+import { assertMayBook, isBanned } from '../customers/banned.js';
+import { less } from '../umrah/umrah-rules.js';
 import {
   BookingPaymentDto,
   CancelBookingDto,
@@ -41,6 +45,7 @@ const BOOKING_DETAILS = {
   createdBy: { select: { id: true, name: true } },
   ledgerEntries: { where: { status: 'pending' }, select: { amount: true } },
   _count: { select: { ledgerEntries: true } },
+  customer: { select: { tags: true } },
 } as const satisfies Prisma.GeneralBookingInclude;
 
 /**
@@ -49,11 +54,13 @@ const BOOKING_DETAILS = {
  *   since. Such a booking is cancelled, never deleted.
  * - `late` and `next`: what is still owed, once its last day to pay is past,
  *   or before.
+ * - `customerBanned`: the customer is on the blacklist today.
  */
-const bookingView = ({ ledgerEntries, _count, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
+const bookingView = ({ ledgerEntries, _count, customer, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
   ...booking,
   pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
   everPaid: _count.ledgerEntries > 0 || booking.paidAmount.gt(0),
+  customerBanned: customer !== null && isBanned(customer),
   ...dueOf(expectedPayments(booking), businessDate()),
 });
 
@@ -72,6 +79,16 @@ const BOOKING_SUMMARY = {
   paidAmount: true,
   createdAt: true,
 } as const satisfies Prisma.GeneralBookingSelect;
+
+/** What someone of another branch reads of a booking they received money for. */
+const summaryOf = (booking: ReturnType<typeof bookingView>) =>
+  Object.fromEntries(Object.keys(BOOKING_SUMMARY).map((field) => [field, booking[field as keyof typeof BOOKING_SUMMARY]]));
+
+const REFUND_TOO_HIGH = later('مبلغ الاسترجاع يتجاوز ما دفعه العميل', 'Le remboursement dépasse ce que le client a payé');
+const BANNED_ACCEPTED = later('قُبل الحجز رغم أن العميل في القائمة السوداء', 'accepté bien que le client soit sur la liste noire');
+
+/** Said with a payment: see BookingPaymentDto. */
+type PaymentAbout = Partial<Pick<BookingPaymentDto, 'note' | 'alreadyCounted'>>;
 
 /** Payment method when none was recorded. */
 const DEFAULT_METHOD = 'Cash';
@@ -94,7 +111,8 @@ export class BookingsService {
   async create(dto: CreateBookingDto, branchId: string | null, user: AuthUser) {
     const { agencyId, userId } = user;
     this.assertMayPrice(user, Boolean(dto.cost), { amount: dto.amount ?? 0, cost: dto.cost ?? 0 });
-    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, agencyId);
+    const customer = dto.customerId ? await this.customerOf(dto.customerId, agencyId) : null;
+    const acceptedBanned = customer !== null && assertMayBook(user, customer, dto.acceptBanned);
     if (branchId) await assertOpenBranch(this.prisma, branchId, agencyId);
     const amount = dto.amount ?? 0;
     const paidAmount = dto.paidAmount ?? 0;
@@ -134,6 +152,7 @@ export class BookingsService {
           `أجل الدفع ${payDates.payBefore} بعد تاريخ السفر ${payDates.date}`,
           `Paiement accordé jusqu’au ${payDates.payBefore}, après le voyage du ${payDates.date}`,
         ),
+        acceptedBanned && BANNED_ACCEPTED(),
       ].filter(Boolean).join('. '),
     );
     return booking;
@@ -198,26 +217,34 @@ export class BookingsService {
   /**
    * Edits the booking itself. Money already received is not touched, but a
    * new price can change the payment status. A cancelled booking is reopened
-   * by setting its status back to confirmed or pending. A new price, cost or
+   * by setting its status back to confirmed or pending: the cost it had comes
+   * back, and nothing is owed to the customer any more. A new price, cost or
    * last day to pay is recorded in the activity log with the old one. With
    * `base`, never over a colleague's change (docs/SAVING.md).
    */
   async update(id: string, dto: UpdateBookingDto, scope: ReadScope, user: AuthUser) {
     const found = await this.findInScope(this.prisma, id, scope);
-    if (dto.customerId) await this.assertCustomerInAgency(dto.customerId, scope.agencyId);
+    const newCustomer = dto.customerId ? await this.customerOf(dto.customerId, scope.agencyId) : null;
     const attachment = await this.filesService.prepareLink(
       scope.agencyId, 'booking_attachment', dto.attachmentFileId, found.attachmentFileId,
     );
 
-    const { before, booking } = await this.prisma.$transaction(async (tx) => {
+    const { before, booking, reopened, acceptedBanned } = await this.prisma.$transaction(async (tx) => {
       // Read again under a lock: a payment may have arrived meanwhile.
       const existing = await this.lockInScope(tx, id, scope);
       const stored = await this.readBack(tx, id);
       await assertUnchanged(tx, user, id, dto, stored);
       const amount = dto.amount ?? existing.amount;
+      const wasCancelled = existing.status === 'cancelled';
+      const reopened = wasCancelled && dto.status !== undefined;
       const costChanged = dto.cost !== undefined && !existing.cost.eq(dto.cost);
-      const repriced = costChanged || (dto.amount !== undefined && !existing.amount.eq(dto.amount));
-      this.assertMayPrice(user, costChanged, repriced ? { amount, cost: dto.cost ?? existing.cost } : null, existing);
+      // What it costs while it runs: once cancelled, its cost is only what the supplier kept.
+      const cost = costChanged ? dto.cost! : ((wasCancelled ? existing.costBeforeCancel : null) ?? existing.cost);
+      const repriced = costChanged || reopened || (dto.amount !== undefined && !existing.amount.eq(dto.amount));
+      this.assertMayPrice(user, costChanged, repriced ? { amount, cost } : null, stored);
+      const sameCustomer = newCustomer === null || dto.customerId === existing.customerId;
+      const customer = !sameCustomer ? newCustomer : reopened && existing.customerId ? await this.customerOf(existing.customerId, scope.agencyId) : null;
+      const acceptedBanned = customer !== null && assertMayBook(user, customer, dto.acceptBanned);
       this.assertPaidWithinPrice(amount, existing.paidAmount);
       this.assertDatesInOrder(
         dto.date === undefined ? existing.date : dateOnly(dto.date),
@@ -233,6 +260,7 @@ export class BookingsService {
         where: { id },
         data: {
           ...this.toData(dto),
+          ...(reopened && { cost, costBeforeCancel: null, refundDue: 0 }),
           customerName: dto.customerName,
           paymentStatus: paymentStatusOf(amount, existing.paidAmount),
           attachmentFileId: attachment.value,
@@ -240,8 +268,15 @@ export class BookingsService {
         include: BOOKING_DETAILS,
       });
       await noteEdit(tx, user, id, dto, stored, updated);
-      return { before: existing, booking: updated };
+      return { before: existing, booking: updated, reopened, acceptedBanned };
     });
+    if (reopened || acceptedBanned) {
+      this.logActivity(user.userId, user.agencyId, booking.branchId, reopened ? 'إعادة فتح حجز' : 'عميل محظور', () => [
+        `${booking.reference} (${booking.customerName})`,
+        before.refundDue.gt(0) && say(`كان يجب استرجاع ${before.refundDue} د.ج للعميل`, `${before.refundDue} DA devaient être rendus au client`),
+        acceptedBanned && BANNED_ACCEPTED(),
+      ].filter(Boolean).join('. '));
+    }
     const changes = describeChanges(`${booking.reference} (${booking.customerName})`, [
       moneyChange(later('السعر', 'prix'), before.amount, booking.amount),
       moneyChange(later('التكلفة', 'coût'), before.cost, booking.cost),
@@ -262,12 +297,14 @@ export class BookingsService {
   /**
    * Adds a payment to, or takes a refund from, what the customer has paid,
    * and writes it in the ledger with its own method (step 14: instalments in
-   * cash and by transfer must reach the till correctly).
+   * cash and by transfer must reach the till correctly). A branch may receive
+   * money for another one's booking (decided 2026-12-27): the entry is filed
+   * where the money is, and the answer holds only the booking's summary.
    */
   async recordPayment(id: string, dto: BookingPaymentDto, scope: ReadScope, user: AuthUser) {
     const refund = dto.direction === 'refund';
-    const booking = await this.prisma.$transaction(async (tx) => {
-      const existing = await this.lockInScope(tx, id, scope);
+    const { booking, receivedIn } = await this.prisma.$transaction(async (tx) => {
+      const existing = await this.lockInScope(tx, id, refund ? scope : { agencyId: scope.agencyId });
       if (!refund && existing.status === 'cancelled') {
         throw new ConflictException(say(
           'الحجز ملغى؛ أعد فتحه أولاً لتسجيل دفعة',
@@ -278,7 +315,14 @@ export class BookingsService {
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
       // Also refuses paying more than what is still due.
       if (!refund) this.assertPaidWithinPrice(existing.amount, paidAmount);
-      return this.settle(tx, existing, paidAmount, dto.method, user, {}, dto.note);
+      // What is given back settles a promise first.
+      const changes = refund ? { refundDue: less(existing.refundDue, dto.amount) } : {};
+      const { booking, entry } = await this.settle(tx, existing, paidAmount, dto.method, user, changes, dto);
+      const elsewhere = entry?.branchId && entry.branchId !== existing.branchId;
+      return {
+        booking,
+        receivedIn: elsewhere ? await tx.branch.findUniqueOrThrow({ where: { id: entry.branchId! }, select: { name: true } }) : null,
+      };
     });
     this.logActivity(
       user.userId, user.agencyId, booking.branchId,
@@ -287,16 +331,21 @@ export class BookingsService {
         const about = `${booking.reference} (${booking.customerName})`;
         return refund
           ? say(`استرجاع ${dto.amount} د.ج على الحجز ${about}`, `Remboursement de ${dto.amount} DA sur la réservation ${about}`)
-          : say(`دفعة ${dto.amount} د.ج على الحجز ${about}`, `Paiement de ${dto.amount} DA sur la réservation ${about}`);
+          : [
+              say(`دفعة ${dto.amount} د.ج على الحجز ${about}`, `Paiement de ${dto.amount} DA sur la réservation ${about}`),
+              receivedIn && say(`استُلمت في فرع ${receivedIn.name}`, `reçu à la succursale ${receivedIn.name}`),
+            ].filter(Boolean).join(say('، ', ', '));
       },
     );
-    return booking;
+    const mine = scope.branchId === undefined || scope.branchId === booking.branchId;
+    return mine ? booking : summaryOf(booking);
   }
 
   /**
    * Cancels a booking. `refundAmount` (0 to all that was paid) goes back to
    * the customer through the ledger; the rest stays paid as a cancellation
-   * fee (decided 2026-12-15).
+   * fee (decided 2026-12-15). `refundLater` is promised to the customer and
+   * stays written on the booking: anyone may promise, only a manager gives.
    *
    * What the cancellation cost the agency becomes the booking's cost, for the
    * profit report (piece 4): `supplierKept` when given; otherwise nothing for
@@ -305,22 +354,31 @@ export class BookingsService {
    */
   async cancel(id: string, dto: CancelBookingDto, scope: ReadScope, user: AuthUser) {
     if (dto.supplierKept !== undefined) assertRight(user, 'booking.cost');
+    const promised = dto.refundLater ?? 0;
     const { booking, kept } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, scope);
       if (existing.status === 'cancelled') throw new ConflictException(say('الحجز ملغى من قبل', 'La réservation est déjà annulée'));
+      assertPaidAsShown(existing, dto.paidAmount);
       await this.assertRefundWithinPaid(tx, existing, dto.refundAmount);
+      const paidAmount = existing.paidAmount.minus(dto.refundAmount);
+      if (paidAmount.lt(promised)) throw new BadRequestException(REFUND_TOO_HIGH());
       const method = dto.method ?? existing.paymentMethod;
       const kept = dto.supplierKept ?? (existing.status === 'pending' ? 0 : undefined);
-      const changes = kept === undefined ? { status: 'cancelled' } : { status: 'cancelled', cost: kept };
-      return { booking: await this.settle(tx, existing, existing.paidAmount.minus(dto.refundAmount), method, user, changes), kept };
+      // The cost comes back if the booking is reopened.
+      const changes = { status: 'cancelled', cost: kept, costBeforeCancel: existing.cost, refundDue: promised };
+      const { booking } = await this.settle(tx, existing, paidAmount, method, user, changes);
+      return { booking, kept };
     });
     this.logActivity(
       user.userId, user.agencyId, booking.branchId, 'إلغاء حجز',
       () => {
+        const promisedText = promised > 0 ? say(`، يبقى للاسترجاع: ${promised} د.ج`, `, reste à rendre : ${promised} DA`) : '';
+        const fee = booking.paidAmount.minus(promised);
+        const feeText = fee.gt(0) ? say(`، احتفظت الوكالة بـ ${fee} د.ج`, `, conservé par l’agence : ${fee} DA`) : '';
         const keptText = kept === undefined ? '' : say(`، احتفظ المورد بـ ${kept} د.ج`, `, retenu par le fournisseur : ${kept} DA`);
         return say(
-          `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج${keptText}`,
-          `Réservation ${booking.reference} annulée (${booking.customerName}), remboursé : ${dto.refundAmount} DA${keptText}`,
+          `تم إلغاء الحجز ${booking.reference} (${booking.customerName})، المسترجع: ${dto.refundAmount} د.ج${promisedText}${feeText}${keptText}`,
+          `Réservation ${booking.reference} annulée (${booking.customerName}), remboursé : ${dto.refundAmount} DA${promisedText}${feeText}${keptText}`,
         );
       },
     );
@@ -359,6 +417,7 @@ export class BookingsService {
       type: query.type,
       status: query.status,
       paymentStatus: query.paymentStatus,
+      refundDue: query.toGiveBack && { gt: 0 },
     };
     // "Unpaid" and "partly paid" are for chasing money; cancelled bookings
     // owe none, so they only show when asked for by status.
@@ -388,8 +447,8 @@ export class BookingsService {
     paidAmount: MoneyInput,
     method: string | null,
     user: AuthUser,
-    changes: { status?: string; cost?: MoneyInput } = {},
-    note?: string | null,
+    changes: Pick<Prisma.GeneralBookingUncheckedUpdateInput, 'status' | 'cost' | 'costBeforeCancel' | 'refundDue'> = {},
+    about: PaymentAbout = {},
   ) {
     const updated = await tx.generalBooking.update({
       where: { id: existing.id },
@@ -401,8 +460,8 @@ export class BookingsService {
         paymentMethod: method,
       },
     });
-    await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount, method, note);
-    return this.readBack(tx, existing.id);
+    const entry = await this.recordPaymentChange(tx, this.actorFor(user, existing.branchId), updated, existing.paidAmount, method, about);
+    return { booking: await this.readBack(tx, existing.id), entry };
   }
 
   /** The booking as the API returns it, after its ledger entry was written. */
@@ -434,10 +493,10 @@ export class BookingsService {
     return this.findInScope(tx, id, scope);
   }
 
-  /** The user moving the money; their own branch, or the booking's when they have none (agency admin). */
+  /** The user moving the money: their own branch, or the booking's when they have none; an admin's open till comes first (tillFor). */
   private actorFor(user: AuthUser, bookingBranchId: string | null): LedgerActor {
     const { userId, agencyId, rights, refundLimit } = user;
-    return { userId, agencyId, rights, refundLimit, branchId: user.branchId ?? bookingBranchId };
+    return { userId, agencyId, rights, refundLimit, branchId: user.branchId ?? bookingBranchId, anyBranch: isAgencyAdmin(user) };
   }
 
   /** Ledger entry for a change of what the customer has paid on this booking. */
@@ -447,9 +506,10 @@ export class BookingsService {
     booking: Pick<StoredBooking, 'id' | 'reference' | 'type' | 'customerName' | 'customerId'> & { paidAmount: MoneyInput },
     previous: MoneyInput,
     method: string | null,
-    note?: string | null,
+    { note, alreadyCounted }: PaymentAbout = {},
   ) {
     return this.ledger.recordPaymentChange(tx, actor, {
+      alreadyCounted,
       source: 'booking',
       previous,
       current: booking.paidAmount,
@@ -491,17 +551,14 @@ export class BookingsService {
     user: AuthUser,
     costChanged: boolean,
     price: { amount: MoneyInput; cost: MoneyInput } | null,
-    before?: { amount: MoneyInput; paidAmount: MoneyInput },
+    before?: { amount: MoneyInput; everPaid: boolean },
   ) {
     if (costChanged) assertRight(user, 'booking.cost');
     if (price && isDiscount(price, before)) assertRight(user, 'price.discount');
   }
 
   private async assertRefundWithinPaid(tx: Prisma.TransactionClient, booking: StoredBooking, refund: MoneyInput) {
-    if (booking.paidAmount.lt(refund)) throw new BadRequestException(say(
-      'مبلغ الاسترجاع يتجاوز ما دفعه العميل',
-      'Le remboursement dépasse ce que le client a payé',
-    ));
+    if (booking.paidAmount.lt(refund)) throw new BadRequestException(REFUND_TOO_HIGH());
     await this.ledger.assertRefundable(tx, { bookingId: booking.id }, booking.paidAmount, refund);
   }
 
@@ -529,10 +586,11 @@ export class BookingsService {
     return problem === 'afterTrip';
   }
 
-  private async assertCustomerInAgency(customerId: string, agencyId: string) {
-    const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { id: true } });
+  private async customerOf(customerId: string, agencyId: string) {
+    const customer = await this.prisma.customer.findFirst({ where: { id: customerId, agencyId }, select: { name: true, tags: true } });
     // Same message for "missing" and "other agency": ids of other tenants cannot be probed.
     if (!customer) throw new BadRequestException(say('العميل غير موجود', 'Client introuvable'));
+    return customer;
   }
 
   /**

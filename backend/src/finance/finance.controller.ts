@@ -6,6 +6,7 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
 import { SavedOnce } from '../common/saving/saved-once.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
+import { isAgencyAdmin } from '../common/auth/roles.js';
 import { journalScope, readScope, writeBranch } from '../common/auth/scope.js';
 import {
   CreateFinanceDto,
@@ -24,7 +25,7 @@ import {
  * Sign-in and roles are enforced globally (see AppModule); branches by
  * readScope/writeBranch, the entries one may see by journalScope, and
  * rights (src/common/auth/rights.ts). There is no
- * DELETE: entries are voided ('entry.void').
+ * DELETE: entries are voided, by whom void-rules.ts says.
  */
 @Controller('finance')
 export class FinanceController {
@@ -41,6 +42,8 @@ export class FinanceController {
       userId: user.userId,
       agencyId: user.agencyId,
       branchId: writeBranch(user, dto.branchId),
+      // An admin who named no branch: where their till is.
+      anyBranch: isAgencyAdmin(user) && !dto.branchId,
       rights: user.rights,
       refundLimit: user.refundLimit,
     });
@@ -49,7 +52,7 @@ export class FinanceController {
   /** One page of the ledger, filtered and sorted by the database. */
   @Get()
   findPage(@Query() query: ListFinanceQueryDto, @CurrentUser() user: AuthUser) {
-    return this.service.findPage(journalScope(user, query.branchId), query);
+    return this.service.findPage(journalScope(user, query.branchId), query, user);
   }
 
   // --- Static routes (declared before ':id', which would otherwise match them) ---
@@ -68,13 +71,22 @@ export class FinanceController {
 
   /**
    * Bookings with money still due: everyone's, one customer's (the payment
-   * form) or a single one (a printed receipt). The last two ignore an admin's
-   * branch filter, so no booking is missed when a customer pays.
+   * form) or a single one (a printed receipt, a number typed in full). These cover the whole
+   * agency for everyone: a branch may receive money for another one's booking
+   * (decided 2026-12-27), and each debt names its branch.
    */
   @Get('debts')
   debts(@Query() query: FinanceDebtsQueryDto, @CurrentUser() user: AuthUser) {
-    const { customerId, bookingId, branchId } = query;
-    return this.reports.debts(readScope(user, customerId || bookingId ? 'all' : branchId), { customerId, bookingId });
+    const { branchId, customerId, bookingId, reference } = query;
+    const scope = readScope(user, branchId);
+    const named = customerId || bookingId || reference;
+    return this.reports.debts(named ? { agencyId: scope.agencyId } : scope, { customerId, bookingId, reference });
+  }
+
+  /** The balance of one booking, general or Umrah, and what was paid and given back on it, cancelled lines included. */
+  @Get('payments/:bookingId')
+  payments(@Param('bookingId') bookingId: string, @CurrentUser() user: AuthUser) {
+    return this.service.paymentsOf(bookingId, user);
   }
 
   /** Money in and out between two days, by category: it shows what the agency earns. */
@@ -99,7 +111,7 @@ export class FinanceController {
 
   @Get(':id')
   findOne(@Param('id') id: string, @CurrentUser() user: AuthUser) {
-    return this.service.findOne(id, journalScope(user));
+    return this.service.findOne(id, journalScope(user), user);
   }
 
   /** Staff may only edit records of their own branch (404 otherwise). */
@@ -113,14 +125,14 @@ export class FinanceController {
   @Post(':id/settle')
   @HttpCode(200)
   settle(@Param('id') id: string, @Body() dto: SettleFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.settle(id, dto, journalScope(user), user.userId);
+    return this.service.settle(id, dto, journalScope(user), user);
   }
 
-  @Needs('entry.void')
+  /** An entry typed by mistake, or a customer's payment: who may is worked out from the entry (void-rules.ts). */
   @SavedOnce()
   @Post(':id/void')
   @HttpCode(200)
   void(@Param('id') id: string, @Body() dto: VoidFinanceDto, @CurrentUser() user: AuthUser) {
-    return this.service.void(id, dto, journalScope(user), user.userId);
+    return this.service.void(id, dto, user);
   }
 }

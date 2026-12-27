@@ -57,7 +57,7 @@ function Receipt({ booking, settings, logo }: { booking: Booking; settings?: Age
           <Item label={t("total")}>{money(booking.amount)}</Item>
           <Item label={t("paid")}>{money(booking.paidAmount)}</Item>
           {booking.status === "cancelled" ? (
-            <Item label={t("remaining")}>—</Item>
+            <Item label={t(booking.refundDue > 0 ? "toGiveBack" : "remaining")}>{booking.refundDue > 0 ? money(booking.refundDue) : "—"}</Item>
           ) : (
             <Item label={labels(`bookingPaymentStatus.${booking.paymentStatus}`)}>
               {due > 0 ? t("due", { amount: money(due) }) : t("nothingDue")}

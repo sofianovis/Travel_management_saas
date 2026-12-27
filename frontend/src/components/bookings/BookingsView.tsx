@@ -5,27 +5,20 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, Download, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
 import { Pagination } from "@/components/data/Pagination";
 import { useCan } from "@/components/shell/SessionContext";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api/client";
 import { useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
 import { oneOf, pageFrom, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isolated } from "@/lib/format";
+import { useMoney } from "@/lib/i18n/use-money";
 import { editOf } from "@/lib/saving/edit";
 import { currentQuestion } from "@/lib/saving/questions";
-import { BOOKING_KEYS, exportBookingsCsv } from "./booking-utils";
+import { BOOKING_KEYS, exportBookingsCsv, TO_GIVE_BACK } from "./booking-utils";
 import { BookingCancelDialog } from "./BookingCancelDialog";
 import { BookingFilters } from "./BookingFilters";
 import { BookingFormDialog, type BookingFormTarget } from "./BookingFormDialog";
@@ -47,6 +40,7 @@ function useListParams(): [BookingListParams, (next: Partial<BookingListParams>)
     type: oneOf(url.get("type"), BOOKING_TYPES, ""),
     status: oneOf(url.get("status"), BOOKING_STATUSES, ""),
     paymentStatus: oneOf(url.get("payment"), BOOKING_PAYMENT_STATUSES, ""),
+    toGiveBack: url.get("payment") === TO_GIVE_BACK ? "yes" : "",
     period: oneOf(url.get("period"), BOOKING_PERIODS, ""),
     dateField: oneOf(url.get("by"), BOOKING_DATE_FIELDS, "travel"),
     sort: oneOf(url.get("sort"), BOOKING_SORTS, "createdAt"),
@@ -60,7 +54,7 @@ function useListParams(): [BookingListParams, (next: Partial<BookingListParams>)
     if (p.search) qs.set("q", p.search);
     if (p.type) qs.set("type", p.type);
     if (p.status) qs.set("status", p.status);
-    if (p.paymentStatus) qs.set("payment", p.paymentStatus);
+    if (p.paymentStatus || p.toGiveBack) qs.set("payment", p.paymentStatus || TO_GIVE_BACK);
     if (p.period) qs.set("period", p.period);
     if (p.period && p.dateField !== "travel") qs.set("by", p.dateField);
     if (p.sort !== "createdAt") qs.set("sort", p.sort);
@@ -73,13 +67,23 @@ function useListParams(): [BookingListParams, (next: Partial<BookingListParams>)
   return [params, update];
 }
 
-const NO_FILTERS: Partial<BookingListParams> = { search: "", type: "", status: "", paymentStatus: "", period: "", dateField: "travel", page: 1 };
+const NO_FILTERS: Partial<BookingListParams> = {
+  search: "",
+  type: "",
+  status: "",
+  paymentStatus: "",
+  toGiveBack: "",
+  period: "",
+  dateField: "travel",
+  page: 1,
+};
 
 /** The bookings page: numbers, filters, the paged table and the booking dialogs. */
 export function BookingsView() {
   const t = useTranslations("bookings");
   const common = useTranslations("common");
   const can = useCan();
+  const money = useMoney();
   const mayDelete = can("record.delete");
   const run = useApiAction();
   const names = useBookingFieldNames();
@@ -94,8 +98,8 @@ export function BookingsView() {
   const [formTarget, setFormTarget] = useState<BookingFormTarget | null>(null);
   const [paying, setPaying] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
-  // Waiting for confirmation: one row, or the ticked ones.
-  const [deleting, setDeleting] = useState<Booking[] | null>(null);
+  /** Waiting for a yes: deleting, cancelling several, or reopening. */
+  const [asked, setAsked] = useState<Confirmation | null>(null);
   const [printing, setPrinting] = useState<Booking | null>(null);
   const [exporting, setExporting] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,7 +109,7 @@ export function BookingsView() {
   const selection = bookings.filter((b) => ticked.has(b.id));
 
   // F2 opens a new booking, unless a dialog is already open.
-  const dialogOpen = !!(formTarget || paying || cancelling || deleting);
+  const dialogOpen = !!(formTarget || paying || cancelling || asked);
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
     if (e.key !== "F2" || dialogOpen || currentQuestion()) return;
     e.preventDefault();
@@ -127,9 +131,29 @@ export function BookingsView() {
     if (status === booking.status) return;
     // Cancelling asks what happens to the money first.
     if (status === "cancelled") return setCancelling(booking);
+    if (booking.status !== "cancelled") return void (await saveStatus(booking, status));
+    // Reopening is selling again, and gives up what was promised to the customer.
+    const { customerBanned, refundDue } = booking;
+    const banned = customerBanned && can("banned.accept");
+    if (!banned && refundDue <= 0) return void (await saveStatus(booking, status));
+    setAsked({
+      title: t("reopen.title", { reference: booking.reference }),
+      body: [
+        banned && t("reopen.banned", { name: isolated(booking.customerName) }),
+        refundDue > 0 && t("reopen.promised", { amount: money(refundDue) }),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      action: t("reopen.submit"),
+      run: () => saveStatus(booking, status, banned),
+    });
+  };
+
+  const saveStatus = (booking: Booking, status: BookingStatus, acceptBanned = false) => {
     // Read under another status, by a page minutes old: the person is told before going over it.
     const edit = editOf({ status: booking.status }, { status }, booking);
-    await run((save) => save.edit(`/bookings/${booking.id}`, edit, names), {
+    if (acceptBanned) edit.changes.acceptBanned = true;
+    return run((save) => save.edit(`/bookings/${booking.id}`, edit, names), {
       success: t("messages.statusSaved"),
       invalidate: BOOKING_KEYS,
       inWindow: false,
@@ -159,7 +183,7 @@ export function BookingsView() {
     );
   };
 
-  const cancelSelected = async () => {
+  const cancelSelected = () => {
     const open = selection.filter((b) => b.status !== "cancelled");
     const paid = open.filter((b) => b.paidAmount > 0);
     if (paid.length > 0) {
@@ -167,7 +191,19 @@ export function BookingsView() {
       return void toast.warning(t("bulk.paid", { list }));
     }
     if (open.length === 0) return void toast.info(t("bulk.alreadyCancelled"));
-    await forEach(open, (b) => api.post(`/bookings/${b.id}/cancel`, { refundAmount: 0 }), t("bulk.cancelled", { count: open.length }));
+    // Counted in centimes, so decimal prices add up exactly.
+    const total = open.reduce((sum, b) => sum + Math.round(b.amount * 100), 0) / 100;
+    setAsked({
+      title: t("bulk.cancelTitle", { count: open.length }),
+      body: t("bulk.cancelBody", { amount: money(total) }),
+      action: t("bulk.cancel"),
+      run: () =>
+        forEach(
+          open,
+          (b) => api.post(`/bookings/${b.id}/cancel`, { refundAmount: 0, paidAmount: b.paidAmount }),
+          t("bulk.cancelled", { count: open.length }),
+        ),
+    });
   };
 
   const deleteSelected = () => {
@@ -176,17 +212,19 @@ export function BookingsView() {
       const list = paid.map((b) => b.reference).join(common("comma"));
       return void toast.warning(t("bulk.notDeletable", { list }));
     }
-    setDeleting(selection);
+    askDelete(selection);
   };
 
-  const confirmDelete = async () => {
-    if (!deleting) return;
-    await forEach(
-      deleting,
-      (b) => api.del(`/bookings/${b.id}`),
-      deleting.length === 1 ? t("messages.deleted") : t("bulk.deleted", { count: deleting.length }),
-    );
-    setDeleting(null);
+  /** One row, or the ticked ones. */
+  const askDelete = (targets: Booking[]) => {
+    const [only] = targets;
+    const one = targets.length === 1;
+    setAsked({
+      title: one ? t("delete.one", { reference: only.reference }) : t("delete.many", { count: targets.length }),
+      body: t("delete.body"),
+      action: common("delete"),
+      run: () => forEach(targets, (b) => api.del(`/bookings/${b.id}`), one ? t("messages.deleted") : t("bulk.deleted", { count: targets.length })),
+    });
   };
 
   const exportCsv = async () => {
@@ -242,7 +280,7 @@ export function BookingsView() {
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void confirmSelected()}>
                 {t("bulk.confirm")}
               </Button>
-              <Button variant="outline" size="sm" disabled={busy} onClick={() => void cancelSelected()}>
+              <Button variant="outline" size="sm" disabled={busy} onClick={cancelSelected}>
                 {t("bulk.cancel")}
               </Button>
               {mayDelete && (
@@ -266,7 +304,7 @@ export function BookingsView() {
           onPrint={setPrinting}
           onStatus={(booking, status) => void changeStatus(booking, status)}
           onCancel={setCancelling}
-          onDelete={mayDelete ? (booking) => setDeleting([booking]) : undefined}
+          onDelete={mayDelete ? (booking) => askDelete([booking]) : undefined}
         />
 
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
@@ -277,30 +315,7 @@ export function BookingsView() {
       <BookingCancelDialog booking={cancelling} onClose={() => setCancelling(null)} />
       {printing && <BookingReceipt booking={printing} onDone={() => setPrinting(null)} />}
 
-      <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {deleting?.length === 1 ? t("delete.one", { reference: deleting[0].reference }) : t("delete.many", { count: deleting?.length ?? 0 })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>{t("delete.body")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{common("back")}</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={busy}
-              onClick={(e) => {
-                // Keep the dialog open until the API answers.
-                e.preventDefault();
-                void confirmDelete();
-              }}
-            >
-              {common("delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog asked={asked} onClose={() => setAsked(null)} />
     </div>
   );
 }
