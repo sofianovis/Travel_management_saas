@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { Day } from "@/components/data/Day";
 import { useCan } from "@/components/shell/SessionContext";
 import { Latest } from "@/components/form/Latest";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { openPayments, readRows, toRows } from "@/lib/umrah/instalments";
 import { editOf } from "@/lib/saving/edit";
@@ -70,7 +71,7 @@ function Dates({ booking, departure, onDone }: { booking: UmrahBooking; departur
     setBusy(true);
     const edit = editOf({ instalments: open }, { instalments: lines }, { instalments: open });
     const written = (lines: unknown) =>
-      (lines as ReturnType<typeof openPayments>).map(({ dueOn, amount }) => `${isolated(dueOn)} ${isolated(money(amount))}`).join(" · ") || null;
+      (lines as ReturnType<typeof openPayments>).map(({ dueOn, amount }) => `${isolatedDay(dueOn)} ${isolated(money(amount))}`).join(" · ") || null;
     const names = { instalments: { label: t("dialogTitle", { reference: booking.reference }), text: written } };
     const result = await run((save) => save.edit(`/umrah/bookings/${booking.id}/instalments`, edit, names), {
       success: t("saved"),
@@ -95,7 +96,7 @@ function Dates({ booking, departure, onDone }: { booking: UmrahBooking; departur
             {paid.map((line) => (
               <li key={line.dueOn} className="flex items-center gap-2">
                 <Check aria-hidden className="size-4 shrink-0 text-green-700" />
-                <bdi>{line.dueOn}</bdi>
+                <Day date={line.dueOn} />
                 <b className="ms-auto">{money(line.paid)}</b>
               </li>
             ))}

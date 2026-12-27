@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { dayFirst, internationalPhone, whatsappUrl } from "./format.ts";
+import { dayFirst, formatDateTime, internationalPhone, whatsappUrl } from "./format.ts";
 
 test("a date as typed in Algeria", () => {
   assert.equal(dayFirst("1975-03-09"), "09/03/1975");
+  assert.equal(dayFirst("—"), "—");
+  // The day in Algeria, and a space that never breaks the line.
+  assert.equal(formatDateTime("2026-12-31T23:30:00Z"), "01/01/2027\u00a000:30");
 });
 
 test("a phone number with its country", () => {

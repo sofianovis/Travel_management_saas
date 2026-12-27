@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { FollowUpStep, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
-import { dayFirst, internationalPhone } from "@/lib/format";
+import { dayFirst, internationalPhone, isolated } from "@/lib/format";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { cn } from "cn";
 import { NumberField, StateChoice, type SaveStep } from "./StepTables";
@@ -221,7 +221,7 @@ function CopyButton({ label, value, done, onCopy }: { label: string; value: stri
     <button
       type="button"
       onClick={onCopy}
-      aria-label={t("copy", { label, value })}
+      aria-label={t("copy", { label, value: isolated(value) })}
       className={cn(
         "flex max-w-full cursor-pointer items-center gap-2 rounded-lg border bg-card px-2.5 py-1.5 text-start text-sm font-bold hover:bg-gray-100 max-md:py-2.5",
         done && "border-green-200 bg-green-50 text-green-800 hover:bg-green-100",

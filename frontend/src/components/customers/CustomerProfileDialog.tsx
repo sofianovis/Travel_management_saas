@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SecureImage } from "@/components/SecureImage";
+import { Day, DayTime } from "@/components/data/Day";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -32,7 +33,7 @@ import { familyMembersOf } from "@/lib/family";
 import { isPdf, openFile } from "@/lib/files";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import type { StoredFileSummary } from "@/lib/files";
-import { businessToday, formatDateTime, isolated, whatsappUrl } from "@/lib/format";
+import { businessToday, dayFirst, isolated, isolatedDay, whatsappUrl } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
@@ -88,6 +89,7 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
   const totalOf = (type: TransactionType) =>
     customer.financeTransactions.filter((t) => t.type === type && t.status === "confirmed").reduce((sum, t) => sum + t.amount, 0);
   const income = totalOf("income");
+  const passport = passportState(customer.passportExpiry);
   const refunds = totalOf("expense");
   const whatsapp = whatsappUrl(customer.whatsapp || customer.phone);
   const { meningitisDate, passportExpected } = customer;
@@ -152,22 +154,22 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
           <div className="space-y-6 md:col-span-2">
-            <Section icon={<Briefcase className="text-primary" />} title={t("identity")}>
+            <Section icon={<Briefcase className="text-gray-500" />} title={t("identity")}>
               <div className="grid grid-cols-2 gap-x-4 gap-y-6 md:grid-cols-3">
-                <Item label={t("passport")} copy={customer.passport} mono>
+                <Item label={t("passport")} copy={customer.passport} mono ltr>
                   {customer.passport}
                 </Item>
-                <Item label={t("issued")} ltr>
-                  {customer.passportIssue}
+                <Item label={t("issued")}>
+                  <Day date={customer.passportIssue} />
                 </Item>
-                <Item label={t("expires")} ltr danger={passportState(customer.passportExpiry) !== null}>
-                  {customer.passportExpiry}
+                <Item label={t("expires")} tone={passport === "expired" ? "danger" : passport === "soon" ? "warning" : undefined}>
+                  <Day date={customer.passportExpiry} />
                 </Item>
-                <Item label={t("nin")} copy={customer.nin} mono>
+                <Item label={t("nin")} copy={customer.nin} mono ltr>
                   {customer.nin}
                 </Item>
-                <Item label={t("birth")} ltr>
-                  {customer.dateOfBirth}
+                <Item label={t("birth")}>
+                  <Day date={customer.dateOfBirth} />
                 </Item>
                 <Item label={t("nationality")}>{stored.nationality(customer.nationality)}</Item>
                 {(customer.fatherName || customer.fatherNameLatin) && (
@@ -180,7 +182,7 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
               </div>
               {customer.passportRenewing && (
                 <p className="mt-4 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-800">
-                  {passportExpected ? t("renewingBy", { date: isolated(passportExpected) }) : t("renewing")}
+                  {passportExpected ? t("renewingBy", { date: isolatedDay(passportExpected) }) : t("renewing")}
                 </p>
               )}
             </Section>
@@ -193,18 +195,18 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                   {customer.pilgrims.map((trip) => (
                     <li key={trip.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3">
                       <div>
-                        <GoLink
-                          onHere={onClose}
-                          href={`/hajj-umrah/${trip.package.id}`}
-                          className="text-sm font-bold text-gray-800 hover:text-primary"
-                        >
+                        <GoLink onHere={onClose} href={`/hajj-umrah/${trip.package.id}`} className="text-sm font-bold text-gray-800 hover:underline">
                           {trip.package.name}
                         </GoLink>
                         <p className="mt-0.5 text-xs text-gray-500">
                           {t.rich("trip", {
-                            date: trip.package.departure ?? "—",
+                            date: dayFirst(trip.package.departure ?? "—"),
                             room: roomLabel(trip),
-                            d: (chunks) => <span dir="ltr">{chunks}</span>,
+                            d: (chunks) => (
+                              <bdi dir="ltr" className="whitespace-nowrap">
+                                {chunks}
+                              </bdi>
+                            ),
                           })}
                         </p>
                       </div>
@@ -223,7 +225,7 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                   <ul className="space-y-2">
                     {customer.umrahBookings.map((booking) => (
                       <li key={booking.id} className="flex items-center justify-between gap-3 text-sm">
-                        <GoLink onHere={onClose} href={`/hajj-umrah/${booking.package.id}`} className="hover:text-primary">
+                        <GoLink onHere={onClose} href={`/hajj-umrah/${booking.package.id}`} className="hover:underline">
                           <span dir="ltr" className="font-mono font-bold">
                             {booking.reference}
                           </span>{" "}
@@ -232,7 +234,7 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                         {booking.refundDue > 0 ? (
                           <span className="font-bold text-orange-700">{t("toGiveBack", { amount: money(booking.refundDue) })}</span>
                         ) : (
-                          <span className={booking.remaining > 0 ? "font-bold text-red-600" : "text-green-700"}>
+                          <span className={booking.remaining > 0 ? "font-bold text-gray-700" : "text-green-700"}>
                             {booking.remaining > 0 ? t("due", { amount: money(booking.remaining) }) : t("settled")}
                           </span>
                         )}
@@ -248,9 +250,9 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                 <Empty icon={<CreditCard />}>{t("noMoney")}</Empty>
               ) : (
                 <>
-                  <div className="mb-4 grid grid-cols-3 gap-3 text-center">
+                  <div className="mb-4 grid grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))] gap-3 text-center">
                     <Amount label={t("income")} value={money(income)} tone="border-green-100 bg-green-50 text-green-900" />
-                    <Amount label={t("refunds")} value={money(refunds)} tone="border-red-100 bg-red-50 text-red-900" />
+                    <Amount label={t("refunds")} value={money(refunds)} tone="border-gray-200 bg-gray-50 text-gray-900" />
                     <Amount label={t("net")} value={money(income - refunds)} tone="border-blue-100 bg-blue-50 text-blue-900" />
                   </div>
                   <ul className="space-y-2">
@@ -261,8 +263,8 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                             {labels(`transactionCategory.${trx.category}`)}{" "}
                             {notes(trx) && <span className="text-xs font-normal text-gray-500">({notes(trx)})</span>}
                           </p>
-                          <p dir="ltr" className="mt-0.5 text-page-start text-xs text-gray-500">
-                            {[trx.date, labels(`paymentMethod.${trx.method}`), trx.ref].filter(Boolean).join(" • ")}
+                          <p className="mt-0.5 text-xs text-gray-500">
+                            {[isolatedDay(trx.date), labels(`paymentMethod.${trx.method}`), trx.ref && isolated(trx.ref)].filter(Boolean).join(" • ")}
                           </p>
                           {trx.status !== "confirmed" && (
                             <p className="mt-0.5 text-xs font-bold text-orange-700">{labels(`transactionStatus.${trx.status}`)}</p>
@@ -271,7 +273,7 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                         <span
                           className={cn(
                             "rounded-full px-3 py-1 text-sm font-bold",
-                            trx.type === "income" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700",
+                            trx.type === "income" ? "bg-green-100 text-green-700" : "bg-gray-200 text-gray-900",
                             trx.status !== "confirmed" && "bg-gray-100 text-gray-500",
                             trx.status === "voided" && "line-through",
                           )}
@@ -336,7 +338,7 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
               </div>
             </Section>
 
-            <Section icon={<Activity className="text-red-600" />} title={t("health")}>
+            <Section icon={<Activity className="text-gray-500" />} title={t("health")}>
               <div className="space-y-4">
                 <Item label={t("gender")}>{customer.gender ? labels(`gender.${customer.gender}`) : null}</Item>
                 <Item label={t("blood")} ltr mono>
@@ -348,9 +350,9 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                   </Item>
                 )}
                 {vaccineUntil && (
-                  <Item label={t("vaccine")} danger={vaccineUntil < businessToday()}>
-                    <bdi dir="ltr">{meningitisDate}</bdi>
-                    <span className="block text-xs font-normal">{t("vaccineEnd", { date: isolated(vaccineUntil) })}</span>
+                  <Item label={t("vaccine")} tone={vaccineUntil < businessToday() ? "danger" : undefined}>
+                    <Day date={meningitisDate} />
+                    <span className="block text-xs font-normal">{t("vaccineEnd", { date: isolatedDay(vaccineUntil) })}</span>
                   </Item>
                 )}
                 {customer.healthIssues && <Item label={t("healthNotes")}>{customer.healthIssues}</Item>}
@@ -369,7 +371,9 @@ function Profile({ customer, onEdit, onClose }: { customer: CustomerDetail; onEd
                       <CheckCircle size={14} aria-hidden className={`mt-0.5 shrink-0 ${note.isDone ? "text-green-500" : "text-blue-400"}`} />
                       <div>
                         <p className={`text-xs ${note.isDone ? "text-gray-500 line-through" : "font-bold text-gray-800"}`}>{note.text}</p>
-                        <p className="mt-1 text-xs text-gray-500">{formatDateTime(note.date)}</p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          <DayTime at={note.date} />
+                        </p>
                       </div>
                     </li>
                   ))}
@@ -437,30 +441,38 @@ function Section({ icon, title, children }: { icon: ReactNode; title: string; ch
   );
 }
 
+/** What is over in red, what soon will be in orange. */
+const ITEM_TONE = { danger: "text-red-700", warning: "text-orange-700" };
+
 function Item({
   label,
   children,
   copy,
   ltr = false,
   mono = false,
-  danger = false,
+  tone,
 }: {
   label: string;
   children: ReactNode;
   copy?: string | null;
   ltr?: boolean;
   mono?: boolean;
-  danger?: boolean;
+  tone?: keyof typeof ITEM_TONE;
 }) {
   const t = useTranslations("customers.profile");
   const empty = children === null || children === undefined || children === "";
   return (
     <div>
-      <p className={`mb-1 text-xs ${danger ? "text-red-600" : "text-gray-500"}`}>{label}</p>
+      <p className={cn("mb-1 text-xs", tone ? ITEM_TONE[tone] : "text-gray-500")}>{label}</p>
       <div className="flex items-center gap-2">
         <p
           dir={ltr ? "ltr" : undefined}
-          className={`text-sm font-bold ${danger ? "text-red-700" : "text-gray-900"} ${mono ? "font-mono" : ""} ${ltr ? "text-page-start" : ""}`}
+          className={cn(
+            "min-w-0 text-sm font-bold wrap-anywhere",
+            tone ? ITEM_TONE[tone] : "text-gray-900",
+            mono && "font-mono",
+            ltr && "text-page-start",
+          )}
         >
           {empty ? "—" : children}
         </p>

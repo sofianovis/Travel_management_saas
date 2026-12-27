@@ -47,7 +47,7 @@ export function SignedAmount({ type, status, amount }: { type: TransactionType; 
     <span
       className={cn(
         "font-bold whitespace-nowrap",
-        dead ? "text-gray-500 line-through" : status === "pending" ? "text-orange-700" : type === "income" ? "text-green-700" : "text-red-700",
+        dead ? "text-gray-500 line-through" : status === "pending" ? "text-orange-700" : type === "income" ? "text-green-700" : "text-gray-900",
       )}
     >
       {type === "income" ? "+" : "−"}

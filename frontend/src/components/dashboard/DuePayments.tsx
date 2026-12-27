@@ -4,7 +4,7 @@ import Link from "next/link";
 import { CalendarClock } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useDebts } from "@/lib/api/queries";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { askedNow, debtGroups, type DebtFilter } from "@/lib/payments/due";
 import { cn } from "cn";
@@ -31,7 +31,7 @@ export function DuePayments() {
       <PanelStatus query={{ data: followed, isError }} empty={t("empty")} />
       {followed && followed.length > 0 && (
         <>
-          <div className="mb-2 grid grid-cols-2 gap-2">
+          <div className="mb-2 grid grid-cols-[repeat(auto-fit,minmax(8.5rem,1fr))] gap-2">
             {TILES.map(({ filter, tone }) => (
               <Link
                 key={filter}
@@ -52,7 +52,7 @@ export function DuePayments() {
                   <li key={debt.id} className="flex items-center justify-between gap-3 py-3 text-sm">
                     <div className="min-w-0">
                       <p className="font-bold text-gray-900">{debt.customerName}</p>
-                      <p className="text-xs text-gray-600">{t(asked.late ? "since" : "before", { date: isolated(asked.dueOn) })}</p>
+                      <p className="text-xs text-gray-600">{t(asked.late ? "since" : "before", { date: isolatedDay(asked.dueOn) })}</p>
                     </div>
                     <p className={cn("shrink-0 font-bold", asked.late ? "text-red-700" : "text-orange-700")}>{money(asked.amount)}</p>
                   </li>

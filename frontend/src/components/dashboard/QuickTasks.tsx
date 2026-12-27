@@ -77,7 +77,7 @@ export function QuickTasks() {
           aria-label={t("label")}
           autoComplete="off"
         />
-        <Button type="submit" size="icon" aria-label={t("add")} disabled={busy || !text.trim()}>
+        <Button type="submit" variant="outline" size="icon" aria-label={t("add")} disabled={busy || !text.trim()}>
           <Plus aria-hidden />
         </Button>
       </form>

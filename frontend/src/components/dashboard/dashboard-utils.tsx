@@ -48,7 +48,7 @@ export function debtsByCustomer(debts: Debt[]): CustomerDebt[] {
 export function Panel({
   title,
   icon: Icon,
-  tone = "text-primary",
+  tone = "text-gray-500",
   className,
   children,
 }: {

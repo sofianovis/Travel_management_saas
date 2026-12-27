@@ -122,7 +122,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!user || forbidden) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50" role="status" aria-live="polite">
-        <Loader2 className="animate-spin text-primary" size={32} aria-hidden />
+        <Loader2 className="animate-spin text-gray-500" size={32} aria-hidden />
         <span className="sr-only">{t("checkingSession")}</span>
       </div>
     );
@@ -139,18 +139,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             event.preventDefault();
             document.getElementById(MAIN_ID)?.focus();
           }}
-          className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-primary focus:shadow-lg"
+          className="sr-only focus:not-sr-only focus:fixed focus:start-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:font-bold focus:text-gray-900 focus:ring-2 focus:ring-ring focus:shadow-lg"
         >
           {t("skipToContent")}
         </a>
 
-        {/* Desktop: always visible, where lines start (right in Arabic). Phones and tablets: a drawer. */}
+        {/* Always visible where lines start (right in Arabic): whole on large screens, else a narrow strip. Phones: a drawer. */}
         <aside aria-label={t("sidebar")} className="sticky top-0 hidden h-screen shrink-0 md:block print:hidden">
-          <Sidebar user={user} className="flex h-full" />
+          <Sidebar user={user} folds className="flex h-full" />
         </aside>
         <MenuDrawer user={user} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-        <div className="min-w-0 flex-1 p-4 md:p-8 print:p-0">
+        <div className="min-w-0 flex-1 p-4 md:p-6 2xl:p-8 print:p-0">
           <Navbar user={user} drawerOpen={drawerOpen} onMenuClick={() => setDrawerOpen(true)} />
           <main id={MAIN_ID} tabIndex={-1} className="outline-none">
             <ReadingBanner />

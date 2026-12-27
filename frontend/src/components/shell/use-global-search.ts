@@ -3,6 +3,7 @@
 import { useTranslations } from "use-intl";
 import { useBookingSummary, useCustomerSummary, useFinanceSearch, useUmrahBookings, useUmrahSummary } from "@/lib/api/queries";
 import { isTrouble } from "@/lib/api/reading";
+import { isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
 
@@ -46,14 +47,20 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
         kind: "customer",
         id: c.id,
         title: c.name,
-        subtitle: c.phone || t("noPhone"),
+        subtitle: c.phone ? isolated(c.phone) : t("noPhone"),
         url: `/customers?q=${encodeURIComponent(c.name)}`,
       });
     }
   }
   for (const p of packages.data ?? []) {
     if (has(p.name))
-      results.push({ kind: "umrah", id: p.id, title: p.name, subtitle: t("departure", { date: p.departure ?? "—" }), url: `/hajj-umrah/${p.id}` });
+      results.push({
+        kind: "umrah",
+        id: p.id,
+        title: p.name,
+        subtitle: t("departure", { date: isolatedDay(p.departure ?? "—") }),
+        url: `/hajj-umrah/${p.id}`,
+      });
   }
   for (const b of umrahBookings.data ?? []) {
     const url = `/hajj-umrah/${b.package.id}`;
@@ -61,8 +68,8 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
       results.push({
         kind: "umrah",
         id: b.id,
-        title: t("umrahBooking", { reference: b.reference }),
-        subtitle: `${b.customerName} · ${b.package.name}`,
+        title: t("umrahBooking", { reference: isolated(b.reference) }),
+        subtitle: `${isolated(b.customerName)} · ${isolated(b.package.name)}`,
         url,
       });
     }
@@ -78,7 +85,7 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
         kind: "booking",
         id: b.id,
         title: t("bookingOf", { type: labels(`bookingType.${b.type}`), customer: b.customerName }),
-        subtitle: [b.reference, b.pnr].filter(Boolean).join(" · "),
+        subtitle: [b.reference, ...(b.pnr ? [b.pnr] : [])].map(isolated).join(" · "),
         url: `/bookings?q=${b.reference}`,
       });
     }
@@ -88,7 +95,7 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
       kind: "entry",
       id: entry.id,
       title: notes(entry) || labels(`transactionCategory.${entry.category}`),
-      subtitle: `${entry.reference} · ${money(entry.amount)}`,
+      subtitle: `${isolated(entry.reference)} · ${isolated(money(entry.amount))}`,
       url: `/finance?q=${entry.reference}`,
     });
   }

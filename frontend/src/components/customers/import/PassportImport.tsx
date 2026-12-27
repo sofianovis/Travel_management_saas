@@ -13,7 +13,7 @@ import { PASSPORT_FIELDS, sameValue, trustedValues } from "@/lib/forms/passport"
 import type { ImportField } from "@/lib/import/fields";
 import { hasName, namesOf } from "@/lib/import/lines";
 import type { ReviewedLine } from "@/lib/import/review";
-import { PassportPhoto, TrustBadge } from "../passport-parts";
+import { PassportPhoto, TrustBadge, useReadText } from "../passport-parts";
 import { FilePicker } from "./FilePicker";
 import { LoseLinesDialog } from "./LoseLinesDialog";
 import { LineField } from "./LineField";
@@ -142,7 +142,7 @@ export function PassportImport({ batch, onOpenCustomer }: { batch: PassportBatch
                     }}
                     className={cn(
                       "flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-start text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default",
-                      current?.line.id === line.id ? "border-primary bg-primary/5" : "border-gray-200 hover:bg-muted/50",
+                      current?.line.id === line.id ? "border-gray-800 bg-gray-100" : "border-gray-200 hover:bg-muted/50",
                     )}
                   >
                     <span className="min-w-0">
@@ -196,6 +196,7 @@ function PhotoCard({
   const all = useTranslations("imports");
   const reader = useTranslations("customers.reader");
   const labels = useTranslations("labels");
+  const readText = useReadText();
   const { line, status } = reviewed;
   const { photo, reading } = line;
   const change = (edit: (old: PhotoLine) => PhotoLine) => batch.change(line.id, edit);
@@ -214,8 +215,9 @@ function PhotoCard({
     if (!reading || !isRead(field) || line.values[field] !== "") return undefined;
     const { value, trust } = reading[field];
     if (trust !== "doubtful") return undefined;
-    const shown = field === "gender" && (value === "male" || value === "female") ? labels(`gender.${value}`) : value;
-    return shown === null ? reader("unread") : reader.rich("unsure", { value: shown, v: (chunks) => <bdi className="font-bold">{chunks}</bdi> });
+    return value === null
+      ? reader("unread")
+      : reader.rich("unsure", { value: readText(field, value), v: (chunks) => <bdi className="font-bold">{chunks}</bdi> });
   };
   const missing = (field: ImportField) => {
     if (field === "passport") return all("required");

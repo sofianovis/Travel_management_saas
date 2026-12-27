@@ -35,7 +35,7 @@ export function ImportView() {
           </Link>
         </Button>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-          <FileUp className="text-primary" aria-hidden /> {t("title")}
+          <FileUp className="text-gray-500" aria-hidden /> {t("title")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>

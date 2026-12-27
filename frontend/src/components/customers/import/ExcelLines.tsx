@@ -6,7 +6,7 @@ import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { Pagination } from "@/components/data/Pagination";
 import { Section } from "@/components/data/Section";
 import { Button } from "@/components/ui/button";
-import { isolated } from "@/lib/format";
+import { dayFirst, isolated } from "@/lib/format";
 import { IMPORT_FIELDS, type ImportField } from "@/lib/import/fields";
 import { hasName, namesOf } from "@/lib/import/lines";
 import { inGroup, type DraftLine, type LineGroup, type ReviewedLine } from "@/lib/import/review";
@@ -148,8 +148,12 @@ function Line({
               <span key={field}>
                 {t.rich("excel.fact", {
                   field: fieldLabel(field),
-                  value: line.values[field],
-                  v: (chunks) => <bdi className="font-medium text-gray-900">{chunks}</bdi>,
+                  value: field === "dateOfBirth" ? dayFirst(line.values[field]) : line.values[field],
+                  v: (chunks) => (
+                    <bdi dir="ltr" className="font-medium text-gray-900">
+                      {chunks}
+                    </bdi>
+                  ),
                 })}
               </span>
             ))}

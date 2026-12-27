@@ -7,7 +7,7 @@ import { PrintSheet } from "@/components/data/PrintSheet";
 import { useBookingDebt } from "@/lib/api/queries";
 import { isTrouble } from "@/lib/api/reading";
 import type { AgencySettings, Debt, LedgerEntry } from "@/lib/api/types";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
 import { partyOf, twoBranches } from "./finance-utils";
@@ -64,12 +64,12 @@ function LeftToPay({ debt }: { debt: Debt }) {
   const money = useMoney();
   return (
     <div style={{ marginTop: 20, padding: 12, border: "1px solid #e5e7eb", borderRadius: 8, fontSize: 13, breakInside: "avoid" }}>
-      <b>{t("left", { reference: isolated(debt.reference), date: isolated(businessToday()), amount: money(debt.remaining) })}</b>
+      <b>{t("left", { reference: isolated(debt.reference), date: isolatedDay(businessToday()), amount: money(debt.remaining) })}</b>
       {debt.dates.length > 0 && (
         <ul style={{ margin: "8px 0 0", paddingInlineStart: 20 }}>
           {debt.dates.map(({ dueOn, amount }) => (
             <li key={dueOn} style={{ marginTop: 2 }}>
-              {t(dueOn < businessToday() ? "leftLate" : "leftOn", { date: isolated(dueOn), amount: money(amount) })}
+              {t(dueOn < businessToday() ? "leftLate" : "leftOn", { date: isolatedDay(dueOn), amount: money(amount) })}
             </li>
           ))}
         </ul>
@@ -97,7 +97,12 @@ function Voucher({ entry, debt, settings, logo }: { entry: LedgerEntry; debt: De
   ];
 
   return (
-    <FinanceSheet title={income ? t("income") : t("expense")} subtitle={`${entry.reference} · ${entry.date}`} settings={settings} logo={logo}>
+    <FinanceSheet
+      title={income ? t("income") : t("expense")}
+      subtitle={`${isolated(entry.reference)} · ${isolatedDay(entry.date)}`}
+      settings={settings}
+      logo={logo}
+    >
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 15 }}>
         <tbody>
           {rows
@@ -123,7 +128,7 @@ function Voucher({ entry, debt, settings, logo }: { entry: LedgerEntry; debt: De
         <p>{income ? t("customerSign") : t("receiverSign")}</p>
         <p>{t("agencySign")}</p>
       </div>
-      <p style={{ marginTop: 80, fontSize: 11, color: "#6b7280", textAlign: "center" }}>{t("printed", { date: businessToday() })}</p>
+      <p style={{ marginTop: 80, fontSize: 11, color: "#6b7280", textAlign: "center" }}>{t("printed", { date: isolatedDay(businessToday()) })}</p>
     </FinanceSheet>
   );
 }

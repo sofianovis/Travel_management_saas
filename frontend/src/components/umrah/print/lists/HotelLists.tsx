@@ -1,6 +1,6 @@
 import { useTranslations } from "use-intl";
 import type { Pilgrim, UmrahStay } from "@/lib/api/types";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { roomCounts, roomingOf, type ListOptions } from "@/lib/umrah/lists";
@@ -62,7 +62,7 @@ function HotelList({ stay, passports, ...sheet }: SheetProps & { stay: UmrahStay
           </p>
           <Summary
             parts={[
-              stay.arrival && (end ? print("stayDates", { from: isolated(stay.arrival), to: isolated(end) }) : isolated(stay.arrival)),
+              stay.arrival && (end ? print("stayDates", { from: isolatedDay(stay.arrival), to: isolatedDay(end) }) : isolatedDay(stay.arrival)),
               stay.nights && umrah("nights", { count: stay.nights }),
               stay.meals && labels(`stayMeals.${stay.meals}`),
             ]}

@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { MONEY_KEYS, queryKeys, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingPaymentStatus, BookingStatus, BookingType } from "@/lib/api/types";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
-import { businessToday, daysUntil, subtractMoney, whatsappUrl } from "@/lib/format";
+import { businessToday, dayFirst, daysUntil, subtractMoney, whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
@@ -47,11 +47,11 @@ export function BookingTypeIcon({ type, className }: { type: BookingType; classN
 export const STATUS_STYLE: Record<BookingStatus, string> = {
   confirmed: "border-green-200 bg-green-50 text-green-700",
   pending: "border-orange-200 bg-orange-50 text-orange-700",
-  cancelled: "border-red-200 bg-red-50 text-red-700",
+  cancelled: "border-gray-200 bg-gray-100 text-gray-600",
 };
 
 const PAYMENT_STYLE: Record<BookingPaymentStatus, string> = {
-  unpaid: "border-red-200 bg-red-50 text-red-700",
+  unpaid: "border-gray-300 bg-gray-50 text-gray-700",
   partial: "border-yellow-200 bg-yellow-50 text-yellow-800",
   paid: "border-green-200 bg-green-50 text-green-700",
 };
@@ -82,7 +82,7 @@ export function useReminderUrl(): (booking: Booking) => string | null {
       t("reference", { value: booking.reference }),
       t("service", { value: [labels(`bookingType.${booking.type}`), booking.provider].filter(Boolean).join(" - ") }),
       booking.destination && t("destination", { value: booking.destination }),
-      booking.date && t("date", { value: booking.date }),
+      booking.date && t("date", { value: dayFirst(booking.date) }),
       booking.pnr && t("pnr", { value: booking.pnr }),
       due > 0 ? t("due", { amount: money(due) }) : null,
       ...dueLines(booking),

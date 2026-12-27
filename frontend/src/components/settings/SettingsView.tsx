@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
 import { Building2, History, KeyRound, Settings, Store, Users } from "lucide-react";
@@ -32,7 +31,7 @@ function OwnAccount() {
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-        <KeyRound className="text-primary" aria-hidden /> {t("account")}
+        <KeyRound className="text-gray-500" aria-hidden /> {t("account")}
       </h1>
       <AccountPanel />
       {/* Staff cannot list accounts: no filter by person. The API keeps them to their branch. */}
@@ -46,28 +45,17 @@ function AdminSettings() {
   const t = useTranslations("settings");
   const tab = oneOf(useSearchParams().get("tab"), TABS, "agency");
 
-  // On a phone the tabs scroll sideways: a link to a later tab must show it.
-  const tabList = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    tabList.current?.querySelector('[data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [tab]);
-
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
         <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-          <Settings className="text-primary" aria-hidden /> {t("title")}
+          <Settings className="text-gray-500" aria-hidden /> {t("title")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 
       <Tabs value={tab} onValueChange={(next) => replaceQuery(next === "agency" ? {} : { tab: next })}>
-        <TabsList
-          ref={tabList}
-          variant="line"
-          className="mb-4 w-full justify-start gap-1 overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto"
-          aria-label={t("sections")}
-        >
+        <TabsList variant="line" className="mb-4 w-full justify-start gap-1 flex-wrap group-data-horizontal/tabs:h-auto" aria-label={t("sections")}>
           <TabsTrigger value="agency" className="flex-none px-3 py-2">
             <Building2 aria-hidden /> {t("tabs.agency")}
           </TabsTrigger>

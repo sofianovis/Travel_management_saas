@@ -49,7 +49,7 @@ export function RegisterView() {
         <span className="text-muted-foreground">
           {t.rich("register.haveAccount", {
             link: (chunks) => (
-              <Link href="/login" className="font-bold text-primary hover:underline">
+              <Link href="/login" className="font-bold text-blue-700 hover:underline">
                 {chunks}
               </Link>
             ),

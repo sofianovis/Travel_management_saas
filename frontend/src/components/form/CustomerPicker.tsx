@@ -106,6 +106,8 @@ export function CustomerPicker({
       <div className="relative">
         <Input
           id={id}
+          // A phone typed with spaces would read backwards in Arabic.
+          dir={name ? "auto" : undefined}
           value={name}
           onChange={(e) => {
             onNameChange(e.target.value);

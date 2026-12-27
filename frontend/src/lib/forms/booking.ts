@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Booking, BookingType } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
-import { isolated } from "../format";
+import { isolatedDay } from "@/lib/format";
 import { tr } from "../i18n/browser";
 import { payBeforeProblem, type PayDates } from "../payments/due";
 import { amountText, optionalDate, optionalPhone, optionalText, requiredText } from "./fields";
@@ -62,7 +62,7 @@ export const bookingSchema = ({ today, before, mayExtend }: PayBeforeRules) =>
   fields.superRefine((values, context) => {
     const problem = isFullyPaid(values) ? null : payBeforeProblem(values, before, today);
     if (problem === null || (problem === "afterTrip" && mayExtend)) return;
-    const message = problem === "past" ? tr("bookings.form.payBeforePast") : tr("bookings.form.payBeforeRefused", { date: isolated(values.date) });
+    const message = problem === "past" ? tr("bookings.form.payBeforePast") : tr("bookings.form.payBeforeRefused", { date: isolatedDay(values.date) });
     context.addIssue({ code: "custom", path: ["payBefore"], message });
   });
 

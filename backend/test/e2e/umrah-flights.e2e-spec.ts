@@ -144,7 +144,7 @@ describe('a programme on a flight', () => {
     expect((await flightOf(flight)).programmes[0].problem).toBeNull();
     await eventually(async () => {
       const log = (await api.get('/activity', a.token)).json.items.find((e: { action: string }) => e.action === 'تعديل رحلة جوية');
-      expect(log?.details).toContain('2027-02-22 10:00-16:00');
+      expect(log?.details).toContain('22/02/2027 10:00-16:00');
     });
   });
 

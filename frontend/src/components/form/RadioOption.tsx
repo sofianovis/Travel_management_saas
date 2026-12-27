@@ -25,7 +25,7 @@ export function RadioOption<T extends string>({
       className={cn(
         "flex items-start gap-3 rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
         disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-        choice === value ? "border-primary bg-primary/5" : !disabled && "hover:bg-muted",
+        choice === value ? "border-gray-800 bg-gray-100" : !disabled && "hover:bg-muted",
       )}
     >
       <input
@@ -35,7 +35,7 @@ export function RadioOption<T extends string>({
         checked={choice === value}
         disabled={disabled}
         onChange={() => onChoose(value)}
-        className="mt-1 accent-primary"
+        className="mt-1 accent-gray-800"
       />
       <span>
         <span className="font-bold">{title}</span>

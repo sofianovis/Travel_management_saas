@@ -103,7 +103,7 @@ export function FinanceView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 xl:flex-row xl:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Landmark className="text-primary" aria-hidden /> {t("title")}
+            <Landmark className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
           {!can("journal.all") && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("ownOnly")}</p>}

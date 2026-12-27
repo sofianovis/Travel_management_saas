@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
+import { dayFirst } from "@/lib/format";
 import type { ExpiryNotice } from "@/lib/licence";
 import { cn } from "cn";
 
@@ -30,7 +31,7 @@ export function ExpiryNotices({ notices }: { notices: ExpiryNotice[] }) {
           {notices.map(({ document, date, days }) => (
             <p key={document} className="font-bold">
               {t.rich(`${document}.${days < 0 ? "ended" : days === 0 ? "today" : "soon"}`, {
-                date,
+                date: dayFirst(date),
                 days,
                 // The date in one piece, read left to right in both languages.
                 day: (chunks) => (

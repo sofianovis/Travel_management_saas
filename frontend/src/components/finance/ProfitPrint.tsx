@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useLetterhead } from "@/components/data/AgencyPrint";
 import type { AgencySettings, ProfitReport } from "@/lib/api/types";
+import { isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { CELL, FinanceSheet } from "./VoucherPrint";
 import { useLineName, usePercent } from "./profit-utils";
@@ -44,7 +45,7 @@ function ProfitSheet({ report, settings, logo }: { report: ProfitReport; setting
   return (
     <FinanceSheet
       title={sheet("title")}
-      subtitle={`${period("period", { from: report.from, to: report.to })} · ${sheet("groupedBy", { group: t(`groups.${report.groupBy}`) })}`}
+      subtitle={`${period("period", { from: isolatedDay(report.from), to: isolatedDay(report.to) })} · ${sheet("groupedBy", { group: t(`groups.${report.groupBy}`) })}`}
       settings={settings}
       logo={logo}
     >

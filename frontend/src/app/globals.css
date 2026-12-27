@@ -10,6 +10,28 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+ * How a CardTable (components/data/CardTable.tsx) is shown, from the width of
+ * its own container: cards, or a table with columns. A table with many
+ * columns ("wide-table") needs more room before it becomes one.
+ */
+@custom-variant as-cards {
+  @container table (width < 48rem) {
+    @slot;
+  }
+  @container wide-table (width < 60rem) {
+    @slot;
+  }
+}
+@custom-variant as-table {
+  @container table (width >= 48rem) {
+    @slot;
+  }
+  @container wide-table (width >= 60rem) {
+    @slot;
+  }
+}
+
+/*
  * Brand tokens (docs/PROJECT_CONTEXT.md): bold red for main actions,
  * gray-800 for text, white cards on a light gray page.
  * The names follow shadcn/ui, so components in src/components/ui pick them up.
@@ -37,7 +59,8 @@
 
   --border: #e5e7eb; /* gray-200 */
   --input: #e5e7eb;
-  --ring: #dc2626;
+  /* The field being typed in, or reached with the keyboard. Dark: red is for what is wrong. */
+  --ring: #1f2937;
   --radius: 0.75rem;
 
   /* App sidebar (components/shell/Sidebar.tsx) */

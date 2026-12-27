@@ -6,7 +6,7 @@ import { useTranslations } from "use-intl";
 import { cn } from "cn";
 import { FormAlert } from "@/components/form/FormAlert";
 import { Button } from "@/components/ui/button";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, dayFirst, isolated } from "@/lib/format";
 import type { DraftLine, ReviewedLine } from "@/lib/import/review";
 
 /** Numbers, dates and Latin names keep their direction inside an Arabic line. */
@@ -64,7 +64,7 @@ export function LineNotices<L extends DraftLine>({
         <Notice icon={UserSearch} className="border-amber-300 bg-amber-50 text-amber-900">
           <p>
             {t.rich("similar", { name: similar.name, v })} {similar.passport && t.rich("similarPassport", { passport: similar.passport, v: whole })}{" "}
-            {similar.dateOfBirth && t.rich("similarBirth", { date: similar.dateOfBirth, v: whole })}
+            {similar.dateOfBirth && t.rich("similarBirth", { date: dayFirst(similar.dateOfBirth), v: whole })}
           </p>
           <p>{t("similarHint")}</p>
           <div className="flex flex-wrap gap-2">
@@ -79,7 +79,7 @@ export function LineNotices<L extends DraftLine>({
       )}
       {expiry !== "" && expiry < businessToday() && (
         <Notice icon={TriangleAlert} className="border-red-200 bg-red-50 font-bold text-red-700">
-          <p>{t.rich("expired", { date: expiry, v: whole })}</p>
+          <p>{t.rich("expired", { date: dayFirst(expiry), v: whole })}</p>
         </Notice>
       )}
     </div>

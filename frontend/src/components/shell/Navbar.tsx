@@ -8,12 +8,13 @@ import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getServerSessionSnapshot, getSessionSnapshot, signOut, stopImpersonation, subscribeSession, type SessionUser } from "@/lib/session";
 import { backButton } from "@/lib/back-button";
+import { isolated } from "@/lib/format";
 import { askToLeave } from "@/lib/use-back-button";
 import { BranchFilter } from "./BranchFilter";
 import { GlobalSearch } from "./GlobalSearch";
 
 const ICON_BUTTON =
-  "rounded-full bg-gray-50 p-2 text-gray-500 transition hover:bg-red-50 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
+  "rounded-full bg-gray-50 p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
 
 interface NavbarProps {
   user: SessionUser;
@@ -51,21 +52,21 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
         aria-label={t("shell.openMenu")}
         aria-haspopup="dialog"
         aria-expanded={drawerOpen}
-        className="rounded-lg p-2 text-gray-600 hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
+        className="rounded-lg p-2 text-gray-600 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:hidden"
       >
         <Menu size={24} aria-hidden />
       </button>
 
-      <div className="hidden w-full max-w-md min-w-0 md:block">
+      <div className="hidden min-w-56 max-w-md flex-1 md:block">
         <GlobalSearch />
       </div>
 
-      <div className="flex items-center gap-2 md:gap-4">
+      <div className="flex shrink-0 items-center gap-2 lg:gap-4">
         {supportSession && (
           <button
             type="button"
             onClick={handleStopSupport}
-            className="rounded-lg border border-red-100 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900 transition hover:bg-amber-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {t("shell.backToPlatform")}
           </button>
@@ -81,15 +82,22 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
           <Search size={20} aria-hidden />
         </button>
 
-        <BranchFilter user={user} className="hidden max-w-52 md:block" />
-        <LanguageSwitch className="hidden text-gray-600 hover:bg-gray-50 hover:text-primary md:flex" />
-        <div className="mx-1 hidden h-8 w-px bg-gray-200 md:block" />
-        <div className="hidden text-start md:block">
+        <BranchFilter user={user} className="hidden max-w-36 md:block lg:max-w-52" />
+        <LanguageSwitch className="hidden text-gray-600 hover:bg-gray-50 hover:text-gray-900 md:flex" />
+        <div className="mx-1 hidden h-8 w-px bg-gray-200 lg:block" />
+        {/* No room for it on a small tablet, where the search comes first: the name is on the sign-out button. */}
+        <div className="hidden text-start lg:block">
           <p className="max-w-[150px] truncate text-sm font-bold text-gray-900">{user.name}</p>
-          <p className="text-xs font-bold text-primary">{t(`labels.role.${user.role}`)}</p>
+          <p className="max-w-[150px] truncate text-xs text-muted-foreground">{t(`labels.role.${user.role}`)}</p>
         </div>
 
-        <button type="button" onClick={handleLogout} className={ICON_BUTTON} title={t("shell.signOut")} aria-label={t("shell.signOut")}>
+        <button
+          type="button"
+          onClick={handleLogout}
+          className={ICON_BUTTON}
+          title={`${t("shell.signOut")} (${isolated(user.name)})`}
+          aria-label={t("shell.signOut")}
+        >
           <LogOut size={20} aria-hidden />
         </button>
       </div>

@@ -17,7 +17,7 @@ import { useTyped } from "@/components/ui/window-guard";
 import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction, useInvalidate, useTwoFactorStatus } from "@/lib/api/queries";
 import type { TwoFactorSetup } from "@/lib/api/types";
-import { businessToday } from "@/lib/format";
+import { businessToday, dayFirst } from "@/lib/format";
 import { codeSchema, disableTwoFactorSchema, passwordCheckSchema } from "@/lib/forms/auth";
 import { PASSWORD_MAX_LENGTH } from "@/lib/forms/rules";
 import { isImpersonating } from "@/lib/session";
@@ -53,7 +53,7 @@ export function TwoFactorSection() {
           {status.enabled ? <ShieldCheck aria-hidden className="size-5" /> : <ShieldOff aria-hidden className="size-5" />}
           {status.enabled && status.enabledAt
             ? t.rich("twoFactorOn", {
-                date: businessToday(new Date(status.enabledAt)),
+                date: dayFirst(businessToday(new Date(status.enabledAt))),
                 // A date reads left to right in Arabic text too, and never breaks across lines.
                 day: (chunks) => (
                   <bdi dir="ltr" className="whitespace-nowrap">

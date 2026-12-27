@@ -5,7 +5,8 @@ import Link from "next/link";
 import { Calendar, Clock, CreditCard, Plane, Plus, Star, TrendingUp, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
-import { StatCard } from "@/components/data/StatCard";
+import { Day } from "@/components/data/Day";
+import { StatCard, StatGrid } from "@/components/data/StatCard";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import {
@@ -96,7 +97,7 @@ export function DashboardView() {
 
       <ExpiryNotices notices={notices} />
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <StatGrid columns={4} className="mb-6">
         <StatCard
           icon={<TrendingUp aria-hidden />}
           tone="bg-green-50 text-green-700"
@@ -106,7 +107,7 @@ export function DashboardView() {
         />
         <StatCard
           icon={<CreditCard aria-hidden />}
-          tone="bg-red-50 text-red-700"
+          tone="bg-gray-100 text-gray-700"
           failed={debts.isError}
           label={t("dashboard.debts")}
           value={totalDebt === undefined ? undefined : amount(totalDebt)}
@@ -125,24 +126,26 @@ export function DashboardView() {
           label={t("dashboard.pilgrims", periodName)}
           value={pilgrims}
         />
-      </div>
+      </StatGrid>
 
-      <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <RevenueChart days={money?.days} isError={moneyFailed} />
-        <MonthlyTarget
-          collected={money?.collectedThisMonth}
-          target={settings && (settings.monthlyTarget || DEFAULT_MONTHLY_TARGET)}
-          failed={moneyFailed || settingsFailed}
-        />
-      </div>
+      <div className="@container/page">
+        <div className="mb-6 grid grid-cols-1 gap-6 @2xl/page:grid-cols-3">
+          <RevenueChart days={money?.days} isError={moneyFailed} />
+          <MonthlyTarget
+            collected={money?.collectedThisMonth}
+            target={settings && (settings.monthlyTarget || DEFAULT_MONTHLY_TARGET)}
+            failed={moneyFailed || settingsFailed}
+          />
+        </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-        <DuePayments />
-        <QuickTasks />
-        <Departures packages={departures} isError={packages.isError} />
-        <TopDebts debts={customerDebts} isError={debts.isError} />
-        <RecentEntries entries={money?.recent} isError={moneyFailed} />
-        <TopCustomers customers={money?.topCustomers} isError={moneyFailed} />
+        <div className="grid grid-cols-1 gap-6 @xl/page:grid-cols-2 @5xl/page:grid-cols-3">
+          <DuePayments />
+          <QuickTasks />
+          <Departures packages={departures} isError={packages.isError} />
+          <TopDebts debts={customerDebts} isError={debts.isError} />
+          <RecentEntries entries={money?.recent} isError={moneyFailed} />
+          <TopCustomers customers={money?.topCustomers} isError={moneyFailed} />
+        </div>
       </div>
     </div>
   );
@@ -162,7 +165,7 @@ function Departures({ packages, isError }: { packages?: UmrahPackageSummary[]; i
             >
               <span className="block font-bold text-gray-900">{p.name}</span>
               <span className="mt-1 flex justify-between gap-2 text-sm text-gray-600">
-                <bdi>{p.departure}</bdi>
+                <Day date={p.departure} />
                 <span>{t("seats", { booked: p.booked, capacity: p.capacity })}</span>
               </span>
             </Link>
@@ -173,7 +176,7 @@ function Departures({ packages, isError }: { packages?: UmrahPackageSummary[]; i
   );
 }
 
-const MORE_LINK = "mt-auto block pt-4 text-center text-sm font-bold text-primary hover:underline";
+const MORE_LINK = "mt-auto block pt-4 text-center text-sm font-bold text-blue-700 hover:underline";
 
 function TopDebts({ debts, isError }: { debts?: CustomerDebt[]; isError: boolean }) {
   const t = useTranslations("dashboard.topDebts");
@@ -182,7 +185,7 @@ function TopDebts({ debts, isError }: { debts?: CustomerDebt[]; isError: boolean
       <PanelStatus query={{ data: debts, isError }} empty={t("empty")} />
       <ul className="divide-y divide-gray-100">
         {debts?.slice(0, 4).map((c) => (
-          <PersonRow key={c.key} name={c.name} phone={c.phone} amount={c.debt} tone="text-red-700" />
+          <PersonRow key={c.key} name={c.name} phone={c.phone} amount={c.debt} tone="text-gray-900" />
         ))}
       </ul>
       <Link href="/finance?open=debts" className={MORE_LINK}>
@@ -233,7 +236,10 @@ function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent
           <li key={entry.id} className="py-3 text-sm">
             <p className="flex justify-between gap-3 font-bold text-gray-900">
               {entry.type === "income" ? t("income") : t("expense")}
-              <span className={cn("shrink-0", entry.type === "income" ? "text-green-700" : "text-red-700")}>{money(entry.amount)}</span>
+              <span className={cn("shrink-0", entry.type === "income" && "text-green-700")}>
+                {entry.type === "expense" && "−"}
+                {money(entry.amount)}
+              </span>
             </p>
             <p className="mt-0.5 text-gray-600">
               {notes(entry) || labels(`transactionCategory.${entry.category}`)}
@@ -241,7 +247,7 @@ function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent
               {entry.status !== "confirmed" && <span className="font-bold text-orange-700"> ({labels(`transactionStatus.${entry.status}`)})</span>}
             </p>
             <p className="mt-0.5 text-xs text-gray-500">
-              <bdi>{entry.date}</bdi> · <bdi>{entry.reference}</bdi>
+              <Day date={entry.date} /> · <bdi>{entry.reference}</bdi>
             </p>
           </li>
         ))}

@@ -48,7 +48,7 @@ export function FilePicker({
         }}
         className={cn(
           "flex flex-col items-center gap-3 rounded-xl border-2 border-dashed p-8 text-center transition-colors",
-          over ? "border-primary bg-primary/5" : "border-gray-300 bg-muted/30",
+          over ? "border-gray-800 bg-gray-100" : "border-gray-300 bg-muted/30",
         )}
       >
         <FileUp className="size-8 text-muted-foreground" aria-hidden />

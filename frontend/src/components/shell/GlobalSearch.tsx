@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { CreditCard, Plane, Search, Ticket, Users, type LucideIcon } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { cn } from "cn";
+import { isolated } from "@/lib/format";
 import { useGoTo } from "@/lib/use-back-button";
 import { MIN_SEARCH_LENGTH, useGlobalSearch, type SearchKind, type SearchResult } from "./use-global-search";
 
@@ -62,7 +63,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
     e.preventDefault();
   };
 
-  const status = !shown ? "" : pending ? t("searching") : failed ? t("failed") : results.length === 0 ? t("none", { term }) : "";
+  const status = !shown ? "" : pending ? t("searching") : failed ? t("failed") : results.length === 0 ? t("none", { term: isolated(term) }) : "";
 
   return (
     <div
@@ -74,6 +75,8 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
       <input
         type="search"
         role="combobox"
+        // A phone typed with spaces would read backwards in Arabic.
+        dir={query ? "auto" : undefined}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -89,8 +92,8 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
         aria-activedescendant={active >= 0 ? optionId(active) : undefined}
         autoComplete="off"
         className={cn(
-          "w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-base font-medium placeholder:text-gray-500 focus-visible:border-primary focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-primary/30 focus-visible:outline-none md:text-sm",
-          inline ? "px-4" : "ps-10 pe-4",
+          "w-full rounded-xl border border-gray-200 bg-gray-50 py-2.5 text-base font-medium placeholder:text-gray-500 focus-visible:border-ring focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:outline-none md:text-sm",
+          inline ? "px-4 text-page-start" : "px-10 text-page-start",
         )}
       />
 
@@ -124,7 +127,9 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
                     <Icon className={cn("size-4", tone)} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-bold text-gray-900">{result.title}</span>
+                    <span className="block truncate text-sm font-bold text-gray-900">
+                      <bdi>{result.title}</bdi>
+                    </span>
                     <span className="block truncate text-xs text-gray-600">{result.subtitle}</span>
                   </span>
                   <span className="shrink-0 rounded bg-gray-100 px-2 py-1 text-xs font-bold text-gray-600">{t(`kinds.${result.kind}`)}</span>

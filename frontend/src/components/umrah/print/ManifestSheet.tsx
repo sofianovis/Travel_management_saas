@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { Letterhead } from "@/components/data/AgencyPrint";
+import { Day } from "@/components/data/Day";
 import type { UmrahPackageDetail } from "@/lib/api/types";
-import { isolated } from "@/lib/format";
+import { isolated, isolatedDay } from "@/lib/format";
 import { useMahramText } from "@/lib/i18n/use-mahram-text";
 import { useRoomLabel } from "@/lib/i18n/use-room-label";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
@@ -21,7 +22,7 @@ function useStayRows(): (pkg: UmrahPackageDetail) => PairRow[] {
   return ({ stays }) => {
     const pairs = stays.map((stay): [string, ReactNode] => {
       const end = stayEnd({ arrival: stay.arrival ?? "", nights: stay.nights });
-      const dates = stay.arrival && (end ? t("stayDates", { from: isolated(stay.arrival), to: isolated(end) }) : isolated(stay.arrival));
+      const dates = stay.arrival && (end ? t("stayDates", { from: isolatedDay(stay.arrival), to: isolatedDay(end) }) : isolatedDay(stay.arrival));
       const details = [dates, stay.nights && umrah("nights", { count: stay.nights })].filter(Boolean).join(" · ");
       return [
         t("hotelIn", { city: cityOf(stay) }),
@@ -51,7 +52,7 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
     <div style={{ color: "#111", background: "white" }}>
       <Letterhead settings={settings} logo={logo} />
       <h2 style={{ margin: "0 0 15px", fontSize: 18, textAlign: "center" }}>{t("manifest.title", { name: pkg.name })}</h2>
-      {pkg.flight && <FlightTable flight={pkg.flight} writeDate={isolated} />}
+      {pkg.flight && <FlightTable flight={pkg.flight} writeDate={isolatedDay} />}
       <PairTable
         rows={
           pkg.flight
@@ -95,7 +96,9 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
                     <div style={{ fontSize: 11, fontWeight: "normal" }}>{mahramWords(`${mahramWord(p, pkg)}.chosen`, { name: mahram })}</div>
                   )}
                 </td>
-                <td style={CENTER}>{p.dateOfBirth ?? "—"}</td>
+                <td style={CENTER}>
+                  <Day date={p.dateOfBirth} />
+                </td>
                 <td style={CENTER}>{stored.nationality(p.nationality) ?? "—"}</td>
                 <td style={CENTER}>{p.passport ?? "—"}</td>
                 <td style={CENTER}>{p.steps.visa?.number ?? "—"}</td>

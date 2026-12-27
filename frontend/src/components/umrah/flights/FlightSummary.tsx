@@ -1,7 +1,7 @@
 import { PlaneLanding, PlaneTakeoff } from "lucide-react";
 import { useTranslations } from "use-intl";
 import type { FlightLegs } from "@/lib/api/types";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { FLIGHT_DIRECTIONS } from "@/lib/umrah/flight";
 
@@ -21,7 +21,7 @@ export function FlightSummary({ flight }: { flight: FlightLegs }) {
             {flight[direction].map((leg, index) => (
               <dd key={index} className="mt-1.5 text-sm text-gray-600">
                 <p className="font-bold text-gray-900">{route([leg])}</p>
-                <p>{[isolated(leg.date), times(leg)].filter(Boolean).join(" · ")}</p>
+                <p>{[isolatedDay(leg.date), times(leg)].filter(Boolean).join(" · ")}</p>
                 {plane(leg) && <p className="text-xs">{plane(leg)}</p>}
               </dd>
             ))}

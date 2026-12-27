@@ -32,7 +32,7 @@ export function AuthCard({
           <CardContent>{children}</CardContent>
           {footer && <CardFooter className="justify-center border-t bg-muted/50 py-5 text-sm">{footer}</CardFooter>}
         </Card>
-        <LanguageSwitch className="mx-auto mt-6 text-muted-foreground hover:text-primary" />
+        <LanguageSwitch className="mx-auto mt-6 text-muted-foreground hover:text-gray-900" />
       </div>
     </main>
   );

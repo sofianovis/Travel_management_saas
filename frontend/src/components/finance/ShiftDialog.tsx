@@ -1,6 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
+import { DayTime } from "@/components/data/Day";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -234,13 +235,19 @@ function Figures({ shift }: { shift: ShiftDetail }) {
   return (
     <>
       <dl className="grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
-        <Figure label={t("openedAt")}>{formatDateTime(shift.openedAt)}</Figure>
-        {closedAt && <Figure label={t("closedAt")}>{formatDateTime(closedAt)}</Figure>}
+        <Figure label={t("openedAt")}>
+          <DayTime at={shift.openedAt} />
+        </Figure>
+        {closedAt && (
+          <Figure label={t("closedAt")}>
+            <DayTime at={closedAt} />
+          </Figure>
+        )}
         <Figure label={t("startingCash")}>{money(shift.startingCash)}</Figure>
         <Figure label={t("cashIn")} tone="text-green-700">
           {money(shift.cashIn)}
         </Figure>
-        <Figure label={t("cashOut")} tone="text-red-700">
+        <Figure label={t("cashOut")} tone="text-gray-900">
           {money(shift.cashOut)}
         </Figure>
         <Figure label={t("expected")}>{money(shift.expectedCash)}</Figure>
@@ -342,10 +349,12 @@ function History() {
                 <p className="font-bold">{s.user?.name ?? "—"}</p>
                 {s.branch && <p className="text-xs text-gray-500">{s.branch.name}</p>}
               </CardCell>
-              <CardCell label={t("opening")}>{formatDateTime(s.openedAt)}</CardCell>
+              <CardCell label={t("opening")}>
+                <DayTime at={s.openedAt} />
+              </CardCell>
               <CardCell label={t("closing")}>
                 {s.closedAt ? (
-                  formatDateTime(s.closedAt)
+                  <DayTime at={s.closedAt} />
                 ) : (
                   <Badge variant="outline" className="border-green-200 bg-green-50 text-green-700">
                     {t("stillOpen")}
@@ -363,7 +372,7 @@ function History() {
                   variant="ghost"
                   size="icon-sm"
                   onClick={() => setPrinting(s.id)}
-                  aria-label={t("printLabel", { name: s.user?.name ?? "—", date: formatDateTime(s.openedAt) })}
+                  aria-label={t("printLabel", { name: s.user?.name ?? "—", date: isolated(formatDateTime(s.openedAt)) })}
                   title={t("print")}
                 >
                   <Printer aria-hidden />

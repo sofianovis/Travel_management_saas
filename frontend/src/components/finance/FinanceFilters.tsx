@@ -1,12 +1,12 @@
 "use client";
 
 import { useTranslations } from "use-intl";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { DateFilter } from "@/components/data/DateFilter";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { SearchInput } from "@/components/form/SearchInput";
 import type { FinanceListParams } from "@/lib/api/queries";
 import type { PaymentMethod, TransactionStatus, TransactionType } from "@/lib/api/types";
 import { PAYMENT_METHODS, TRANSACTION_STATUSES } from "@/lib/api/values";
@@ -40,19 +40,15 @@ export function FinanceFilters({
 
   return (
     <div className="space-y-4 border-b border-gray-100 bg-muted/50 p-5">
-      <div className="flex flex-col items-center justify-between gap-4 md:flex-row">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <ChoiceButtons label={t("filters.type")} options={types} value={params.type} onChange={(type) => onChange({ type })} />
-        <div className="relative w-full md:w-96">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={searchText}
-            onChange={(e) => onSearchText(e.target.value)}
-            placeholder={t("filters.searchHint")}
-            aria-label={t("filters.search")}
-            className="ps-9"
-          />
-        </div>
+        <SearchInput
+          value={searchText}
+          onChange={onSearchText}
+          label={t("filters.search")}
+          placeholder={t("filters.searchHint")}
+          className="min-w-60 flex-1 sm:max-w-96"
+        />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <FilterSelect

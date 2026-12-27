@@ -1,6 +1,7 @@
+import { dayFirst } from "../format.ts";
 import { ALGERIAN_CODE, cleanDocument, problemOf, readCell, type Cell } from "./cells.ts";
 import type { Mapping, Table } from "./columns.ts";
-import { emptyValues, IMPORT_FIELDS, type CellProblem, type ImportField, type ImportValues } from "./fields.ts";
+import { DATE_FIELDS, emptyValues, IMPORT_FIELDS, type CellProblem, type ImportField, type ImportValues } from "./fields.ts";
 
 /** One person of the file. */
 export interface ImportLine {
@@ -63,7 +64,7 @@ export function withValue<L extends Pick<ImportLine, "values" | "problems">>(lin
   const problems = { ...line.problems };
   delete problems[field];
   const kind = problemOf(field, value.trim());
-  if (kind) problems[field] = { kind, raw: value };
+  if (kind) problems[field] = { kind, raw: DATE_FIELDS.includes(field) ? dayFirst(value) : value };
   return { ...line, values: { ...line.values, [field]: value }, problems };
 }
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { DueSummary } from "@/lib/api/types";
-import { businessToday } from "@/lib/format";
+import { businessToday, dayFirst } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isDueSoon } from "@/lib/payments/due";
 import { cn } from "cn";
@@ -16,12 +16,12 @@ const day = (date: ReactNode) => <bdi className="whitespace-nowrap">{date}</bdi>
 export function DueLines({ late, next, remaining, className }: DueSummary & { remaining: number; className?: string }) {
   const t = useTranslations("payments.lines");
   const money = useMoney();
-  const wrap = cn("mt-1 max-w-44 text-xs whitespace-normal @max-3xl/table:max-w-none", className);
+  const wrap = cn("mt-1 max-w-44 text-xs whitespace-normal as-cards:max-w-none", className);
   const line = (part: "late" | "next", amount: number, date: string) =>
-    amount === remaining ? t.rich(`${part}Whole`, { date, day }) : t.rich(part, { amount: money(amount), date, day });
+    amount === remaining ? t.rich(`${part}Whole`, { date: dayFirst(date), day }) : t.rich(part, { amount: money(amount), date: dayFirst(date), day });
   return (
     <>
-      {late && <p className={cn(wrap, "font-medium text-red-600")}>{line("late", late.amount, late.since)}</p>}
+      {late && <p className={cn(wrap, "font-medium text-red-700")}>{line("late", late.amount, late.since)}</p>}
       {next && (
         <p className={cn(wrap, isDueSoon(next.dueOn, businessToday()) ? "font-medium text-orange-700" : "text-gray-600")}>
           {line("next", next.amount, next.dueOn)}

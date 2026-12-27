@@ -31,7 +31,7 @@ import {
   TOGETHER,
   type CustomerFormValues,
 } from "@/lib/forms/customer";
-import { businessToday, formatDateTime } from "@/lib/format";
+import { businessToday } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { editOf } from "@/lib/saving/edit";
@@ -39,6 +39,7 @@ import type { Save } from "@/lib/saving/save";
 import { DEFAULT_CHILD_AGE_LIMIT } from "@/lib/umrah/travellers";
 import { newId } from "@/lib/uuid";
 import { cn } from "cn";
+import { DayTime } from "@/components/data/Day";
 import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
 import { CustomerFilesPanel } from "./CustomerFilesPanel";
 import { DuplicateWarning } from "./DuplicateWarning";
@@ -206,7 +207,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                       on
                         ? tag === BLACKLIST_TAG
                           ? "bg-red-600 text-white"
-                          : "bg-primary text-white"
+                          : "bg-gray-800 text-white"
                         : "bg-gray-200 text-gray-600 hover:bg-gray-300",
                     )}
                   >
@@ -216,7 +217,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
               })}
             </div>
           </div>
-          <TabsList variant="line" className="w-full justify-start gap-1 overflow-x-auto overflow-y-hidden pb-1.5 group-data-horizontal/tabs:h-auto">
+          <TabsList variant="line" className="w-full justify-start flex-wrap gap-1 group-data-horizontal/tabs:h-auto">
             <TabsTrigger value="profile">
               <User aria-hidden /> {t("form.tabs.profile")}
             </TabsTrigger>
@@ -435,7 +436,9 @@ function FollowUps({ form, text, onText }: { form: UseFormReturn<CustomerFormVal
                 </Button>
                 <div>
                   <p className={cn("text-sm", note.isDone ? "text-gray-500 line-through" : "font-medium text-gray-800")}>{note.text}</p>
-                  <p className="mt-1 text-xs text-gray-500">{formatDateTime(note.date)}</p>
+                  <p className="mt-1 text-xs text-gray-500">
+                    <DayTime at={note.date} />
+                  </p>
                 </div>
               </div>
               <Button

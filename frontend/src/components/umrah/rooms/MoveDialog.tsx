@@ -66,7 +66,7 @@ function Move({ movers, rooms, rule, actions, onMoved }: Omit<MoveProps, "onClos
               // The type they paid for stands out.
               <Button
                 key={type}
-                variant={paid.has(type) ? "default" : "outline"}
+                variant={paid.has(type) ? "chosen" : "outline"}
                 disabled={busy}
                 onClick={() => void go(actions.add(type, ids, done))}
                 className="max-md:h-11"
@@ -106,12 +106,7 @@ function Move({ movers, rooms, rule, actions, onMoved }: Omit<MoveProps, "onClos
       </section>
       <DialogFooter>
         {rooms.some(({ people }) => people.some((p) => ids.includes(p.id))) && (
-          <Button
-            variant="outline"
-            disabled={busy}
-            onClick={() => void go(actions.move(ids, null))}
-            className="text-red-600 hover:bg-red-50 hover:text-red-700"
-          >
+          <Button variant="outline" disabled={busy} onClick={() => void go(actions.move(ids, null))}>
             {t("takeOut")}
           </Button>
         )}

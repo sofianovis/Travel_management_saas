@@ -7,11 +7,11 @@ import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import type { PassportField, PassportReading } from "@/lib/api/types";
 import { isPdf, type StoredFileSummary } from "@/lib/files";
-import { businessToday } from "@/lib/format";
+import { businessToday, dayFirst } from "@/lib/format";
 import type { CustomerFormValues } from "@/lib/forms/customer";
 import { PASSPORT_FIELDS, sameValue, trustedValues } from "@/lib/forms/passport";
 import { isAlgerian } from "@/lib/nationality";
-import { PassportPhoto, TrustBadge } from "./passport-parts";
+import { PassportPhoto, TrustBadge, useReadText } from "./passport-parts";
 import type { CustomerFiles } from "./use-customer-files";
 import type { PassportReaderState } from "./use-passport-reader";
 
@@ -73,7 +73,13 @@ export function PassportReader({
               {t("attached")}
             </Button>
           )}
-          <Button type="button" size="sm" disabled={busy !== null || files.uploading !== null} onClick={() => input.current?.click()}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy !== null || files.uploading !== null}
+            onClick={() => input.current?.click()}
+          >
             {busy !== null && <Loader2 className="animate-spin" aria-hidden />}
             {busy ?? (result ? t("another") : t("choose"))}
           </Button>
@@ -142,8 +148,7 @@ function Result({
   const read = trustedValues(reading, labels("nationality.algerian"));
   const expiry = read.passportExpiry;
 
-  const show = (field: PassportField, value: string) =>
-    field === "gender" && (value === "male" || value === "female") ? labels(`gender.${value}`) : value;
+  const show = useReadText();
   /** Numbers, dates and Latin names keep their direction inside an Arabic line. */
   const v = (chunks: ReactNode) => <bdi className="font-bold">{chunks}</bdi>;
 
@@ -160,7 +165,7 @@ function Result({
       {expiry !== undefined && expiry < businessToday() && (
         <p className="mt-2 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-700">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>{t.rich("expired", { date: expiry, v })}</span>
+          <span>{t.rich("expired", { date: dayFirst(expiry), v })}</span>
         </p>
       )}
       <div className="mt-3 grid gap-4 md:grid-cols-2">

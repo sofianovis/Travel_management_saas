@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Link as LinkIcon, MinusCircle, Plus, Search, Users2 } from "lucide-react";
+import { Link as LinkIcon, MinusCircle, Plus, Users2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { ReadFailed } from "@/components/data/ReadFailed";
+import { SearchInput } from "@/components/form/SearchInput";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { familyToJoin } from "@/lib/api/family";
 import { queryKeys, useApiAction, useCustomerSummary } from "@/lib/api/queries";
@@ -64,10 +64,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
           </div>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
-            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("searchHint")} aria-label={t("search")} className="ps-9" />
-          </div>
+          <SearchInput value={query} onChange={setQuery} label={t("search")} placeholder={t("searchHint")} className="flex-1" />
           <Select value={relation} onValueChange={setRelation}>
             <SelectTrigger className="w-full bg-card data-[size=default]:h-10 sm:w-36" aria-label={t("relation")}>
               <SelectValue />

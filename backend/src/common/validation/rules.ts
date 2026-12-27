@@ -22,7 +22,7 @@ export const MSG = {
   tooLong: (max: number) => later(`النص طويل جداً (الحد الأقصى ${max} حرف)`, `Texte trop long (${max} caractères au maximum)`),
   email: later('البريد الإلكتروني غير صالح', 'Adresse e-mail non valide'),
   phone: later('رقم الهاتف غير صالح', 'Numéro de téléphone non valide'),
-  date: later('التاريخ غير صالح (الصيغة المطلوبة YYYY-MM-DD)', 'Date non valide (format attendu : AAAA-MM-JJ)'),
+  date: later('التاريخ غير صالح', 'Date non valide'),
   invalidChoice: later('القيمة المختارة غير صالحة', 'La valeur choisie n’est pas valide'),
 } as const;
 

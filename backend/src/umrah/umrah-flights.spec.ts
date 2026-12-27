@@ -47,7 +47,7 @@ it('a programme takes its trip from the first and last planes', () => {
     returnDate: dateOnly('2027-03-06'),
     returnTime: '09:00',
   });
-  expect(legsInWords(viaIstanbul.outbound)).toBe('Turkish Airlines TK 654 ALG - IST 2027-02-20 15:00-20:30 / TK 96 IST - JED 2027-02-20 23:10-03:05 +1');
+  expect(legsInWords(viaIstanbul.outbound)).toBe('Turkish Airlines TK 654 ALG - IST 20/02/2027 15:00-20:30 / TK 96 IST - JED 20/02/2027 23:10-03:05 +1');
 });
 
 describe('seats', () => {

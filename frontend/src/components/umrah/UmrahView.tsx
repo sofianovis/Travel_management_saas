@@ -3,14 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Armchair, Moon, PlaneTakeoff, Plus, Search, Users, Wallet } from "lucide-react";
+import { Armchair, Moon, PlaneTakeoff, Plus, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
-import { StatCard } from "@/components/data/StatCard";
+import { StatCard, StatGrid } from "@/components/data/StatCard";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { SearchInput } from "@/components/form/SearchInput";
 import { useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
@@ -106,7 +106,7 @@ export function UmrahView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Moon className="text-primary" aria-hidden /> {t("title")}
+            <Moon className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
@@ -125,7 +125,7 @@ export function UmrahView() {
         </div>
       </div>
 
-      <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
+      <StatGrid columns={4}>
         <StatCard
           failed={statsFailed}
           icon={<PlaneTakeoff aria-hidden />}
@@ -152,25 +152,20 @@ export function UmrahView() {
           icon={<Wallet aria-hidden />}
           label={t("stats.outstanding")}
           value={stats && money(stats.outstanding)}
-          tone="bg-red-50 text-red-600"
-          warn
+          tone="bg-gray-100 text-gray-700"
         />
-      </div>
+      </StatGrid>
 
       <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
-        <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5">
           <ChoiceButtons label={t("status")} options={statuses} value={params.status} onChange={(status) => setParams({ status, page: 1 })} />
-          <div className="relative w-full md:w-96">
-            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder={t("searchHint")}
-              aria-label={t("search")}
-              className="ps-9"
-            />
-          </div>
+          <SearchInput
+            value={searchText}
+            onChange={setSearchText}
+            label={t("search")}
+            placeholder={t("searchHint")}
+            className="min-w-60 flex-1 sm:max-w-96"
+          />
         </div>
 
         <PackageTable

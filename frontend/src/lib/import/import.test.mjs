@@ -38,6 +38,10 @@ test("dates: what is not certain is never guessed", () => {
   assert.equal(problem("passportExpiry", day("1930-01-21")), "dateRange");
   assert.deepEqual(read("dateOfBirth", "1950"), { value: "", problem: { kind: "yearOnly", raw: "1950" } });
   assert.deepEqual(read("dateOfBirth", ""), { value: "" });
+  // What staff are shown is written day first, like every date of the platform.
+  assert.equal(read("dateOfBirth", day("2028-01-21")).problem.raw, "21/01/2028");
+  assert.equal(read("name", day("2026-12-05")).value, "05/12/2026");
+  assert.equal(withValue({ values: {}, problems: {} }, "dateOfBirth", "1890-01-21").problems.dateOfBirth.raw, "21/01/1890");
 });
 
 test("numbers that Excel damaged are never saved in silence", () => {

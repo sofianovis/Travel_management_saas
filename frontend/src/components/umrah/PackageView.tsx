@@ -15,7 +15,7 @@ import { useAgencySettings, useUmrahPackage } from "@/lib/api/queries";
 import type { FollowUpStep, Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { copyText } from "@/lib/clipboard";
 import { tr } from "@/lib/i18n/browser";
-import { isolated } from "@/lib/format";
+import { isolated, isolatedDay } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { usePriceList } from "@/lib/i18n/use-price-list";
@@ -131,8 +131,8 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             <p className="text-sm text-muted-foreground">
               {[
                 umrah("season.name", { season: String(pkg.season) }),
-                pkg.departure && t("departure", { value: isolated(pkg.departure) }),
-                pkg.returnDate && t("return", { value: isolated(pkg.returnDate) }),
+                pkg.departure && t("departure", { value: isolatedDay(pkg.departure) }),
+                pkg.returnDate && t("return", { value: isolatedDay(pkg.returnDate) }),
                 pkg.airline && isolated(pkg.airline),
                 pkg.flight && flight.numbers(pkg.flight),
                 ...pkg.stays.map((stay) => stay.hotel && t("stay", { city: cityOf(stay), value: isolated(stay.hotel) })),
@@ -176,24 +176,26 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             </Button>
           </div>
         </div>
-        <dl className={cn("mt-6 grid grid-cols-2 gap-4 border-t pt-4", seeProfit ? "md:grid-cols-5" : "md:grid-cols-3")}>
-          <Figure label={t("revenue")} value={money.revenue} />
-          <Figure label={t("collected")} value={money.collected} className="text-green-700" />
-          <Figure label={t("outstanding")} value={money.outstanding} className={money.outstanding > 0 ? "text-red-600" : undefined} />
-          {seeProfit && (
-            <>
-              <Figure label={t("cost")} value={money.cost} />
-              <Figure label={t("profit")} value={money.profit} className={money.profit < 0 ? "text-red-600" : "text-green-700"} />
-            </>
-          )}
-        </dl>
+        <div className="@container mt-6 border-t pt-4">
+          <dl className={cn("grid grid-cols-2 gap-4", seeProfit ? "@lg:grid-cols-3 @3xl:grid-cols-5" : "@lg:grid-cols-3")}>
+            <Figure label={t("revenue")} value={money.revenue} />
+            <Figure label={t("collected")} value={money.collected} className="text-green-700" />
+            <Figure label={t("outstanding")} value={money.outstanding} />
+            {seeProfit && (
+              <>
+                <Figure label={t("cost")} value={money.cost} />
+                <Figure label={t("profit")} value={money.profit} className={money.profit < 0 ? "text-red-600" : "text-green-700"} />
+              </>
+            )}
+          </dl>
+        </div>
       </section>
 
       <section ref={lists} className="scroll-mt-4 overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm">
         <Tabs value={tab} onValueChange={setTab}>
           <div className="border-b bg-muted/50 p-4">
-            {/* On a phone the tabs take two lines instead of leaving the screen. */}
-            <TabsList className="max-sm:flex-wrap max-sm:justify-start max-sm:group-data-horizontal/tabs:h-auto">
+            {/* Without room for all of them, the tabs take two lines instead of leaving the screen. */}
+            <TabsList className="flex-wrap justify-start group-data-horizontal/tabs:h-auto">
               <TabsTrigger value="bookings">{t("tabs.bookings", { count: pkg.bookings.length })}</TabsTrigger>
               <TabsTrigger value="manifest">{t("tabs.manifest", { count: pkg.pilgrims.length })}</TabsTrigger>
               {followed.length > 0 && <TabsTrigger value="followUp">{t("tabs.followUp")}</TabsTrigger>}

@@ -36,7 +36,7 @@ export function DropBar({
         ))}
       </div>
       {onTakeOut && (
-        <Spot onDrop={onTakeOut} className="border-red-300 text-red-700">
+        <Spot onDrop={onTakeOut} className="border-gray-400 text-gray-700">
           {t("takeOut")}
         </Spot>
       )}

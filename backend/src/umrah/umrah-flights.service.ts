@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { ActivityService } from '../activity/activity.service.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
 import { describeChanges, textChange } from '../common/changes.js';
-import { dateOnly, dayOf } from '../common/dates.js';
+import { dateOnly, dayFirst, dayOf } from '../common/dates.js';
 import { later, say } from '../common/i18n/language.js';
 import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -150,7 +150,7 @@ const missing = () => new NotFoundException(say('الرحلة الجوية غي�
 
 /** Names a flight in the activity log. */
 const flightName = ({ outbound: [first] }: FlightLegs) =>
-  [first.number ?? `${first.origin} - ${first.destination}`, first.date.toISOString().slice(0, 10)].join(' ');
+  [first.number ?? `${first.origin} - ${first.destination}`, dayFirst(dayOf(first.date))].join(' ');
 
 const legData = (leg: UmrahFlightLegDto) =>
   ({

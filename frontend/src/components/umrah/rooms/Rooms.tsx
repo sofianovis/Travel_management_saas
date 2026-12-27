@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useAgencySettings } from "@/lib/api/queries";
 import type { Pilgrim, UmrahPackageDetail, UmrahRoom, UmrahStay } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
-import { isolated } from "@/lib/format";
+import { isolated, isolatedDay } from "@/lib/format";
 import { useRoomName } from "@/lib/i18n/use-room-name";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { checkRoom, freeBeds, needsCheck, roomsFor, sleepers, stayNames, type AgeRule } from "@/lib/umrah/rooms";
@@ -58,7 +58,7 @@ export function Rooms({ pkg, onAddHotels }: { pkg: UmrahPackageDetail; onAddHote
           onChange={setChosen}
         />
         <p className="text-sm text-muted-foreground">
-          {[stay.hotel && isolated(stay.hotel), stay.arrival && t("rooms.from", { date: isolated(stay.arrival) })].filter(Boolean).join(" · ")}
+          {[stay.hotel && isolated(stay.hotel), stay.arrival && t("rooms.from", { date: isolatedDay(stay.arrival) })].filter(Boolean).join(" · ")}
         </p>
       </div>
       {/* Ticks and windows belong to one hotel. */}

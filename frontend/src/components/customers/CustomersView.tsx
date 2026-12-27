@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileUp, Loader2, Search, UserPlus, Users } from "lucide-react";
+import { Download, FileUp, Loader2, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Pagination } from "@/components/data/Pagination";
 import { useCan } from "@/components/shell/SessionContext";
@@ -19,8 +19,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { SearchInput } from "@/components/form/SearchInput";
 import { api, errorMessage } from "@/lib/api/client";
 import { queryKeys, useApiAction, useCustomerPage, type CustomerListParams } from "@/lib/api/queries";
 import type { Customer, CustomerType } from "@/lib/api/types";
@@ -102,7 +102,7 @@ export function CustomersView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Users className="text-primary" aria-hidden /> {t("title")}
+            <Users className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
@@ -128,19 +128,15 @@ export function CustomersView() {
       <CustomerStats />
 
       <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
-        <div className="flex flex-col items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5 md:flex-row">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5">
           <ChoiceButtons label={t("type")} options={types} value={params.type} onChange={(type) => setParams({ type, page: 1 })} />
-          <div className="relative w-full md:w-96">
-            <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={searchText}
-              onChange={(e) => setSearchText(e.target.value)}
-              placeholder={t("searchHint")}
-              aria-label={t("search")}
-              className="ps-9"
-            />
-          </div>
+          <SearchInput
+            value={searchText}
+            onChange={setSearchText}
+            label={t("search")}
+            placeholder={t("searchHint")}
+            className="min-w-60 flex-1 sm:max-w-96"
+          />
         </div>
 
         <CustomerTable

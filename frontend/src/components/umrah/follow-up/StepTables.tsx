@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Day } from "@/components/data/Day";
 import { Cell, type CellSaved } from "@/components/form/Cell";
 import { Checkbox } from "@/components/ui/checkbox";
 import { TableHead } from "@/components/ui/table";
@@ -181,7 +182,7 @@ export function AllSteps({ pkg, followed, save, ...list }: ListProps & { followe
           const { number, date } = stepOf(p, step);
           return (
             <CardCell key={step} label={labels(`followUpStep.${step}`)}>
-              <div className="inline-flex flex-col items-start @max-3xl/table:items-end">
+              <div className="inline-flex flex-col items-start as-cards:items-end">
                 <StateChoice pilgrim={p} step={step} save={save} />
                 {number && (
                   <p dir="ltr" className="mt-1 max-w-40 truncate font-mono text-xs text-gray-700" title={number}>
@@ -189,8 +190,8 @@ export function AllSteps({ pkg, followed, save, ...list }: ListProps & { followe
                   </p>
                 )}
                 {date && (
-                  <p dir="ltr" className="mt-0.5 text-xs text-muted-foreground">
-                    {date}
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    <Day date={date} />
                   </p>
                 )}
                 {step === "visa" && <VisaWarning pilgrim={p} pkg={pkg} />}

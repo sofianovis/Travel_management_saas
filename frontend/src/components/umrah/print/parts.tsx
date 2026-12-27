@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { AgencySettings, Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
+import { dayFirst } from "@/lib/format";
 
 /** Pieces shared by the printed Umrah documents. Styles are inline (see PrintSheet). */
 
@@ -10,7 +11,14 @@ export const CELL: CSSProperties = { border: "1px solid #111", padding: "4px 6px
 export const HEAD: CSSProperties = { ...CELL, background: "#eee", fontWeight: "bold", textAlign: "center" };
 export const CENTER: CSSProperties = { ...CELL, textAlign: "center" };
 
-export const dateTime = (date: string | null, time: string | null) => (date ? <bdi dir="ltr">{[date, time].filter(Boolean).join(" ")}</bdi> : "—");
+export const dateTime = (date: string | null, time: string | null) =>
+  date ? (
+    <bdi dir="ltr" style={{ whiteSpace: "nowrap" }}>
+      {[dayFirst(date), time].filter(Boolean).join(" ")}
+    </bdi>
+  ) : (
+    "—"
+  );
 
 /** The name on file, with the one in the passport under it. */
 export function PersonName({ person }: { person: Pick<Pilgrim, "name" | "nameLatin"> }) {

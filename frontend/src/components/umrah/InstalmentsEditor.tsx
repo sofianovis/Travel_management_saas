@@ -8,7 +8,7 @@ import { DateInput, DateRead } from "@/components/form/DateInput";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
 import { isPastLastDay, MAX_PAYMENTS, MAX_ROWS, propose, readRows, toRows, type PaymentRow, type PlanRules } from "@/lib/umrah/instalments";
@@ -117,7 +117,7 @@ export function InstalmentsEditor({ rows, onChange, rules, now = 0, checked }: I
               )}
               {shown && (
                 <FieldError id={errorId} className="mt-1.5">
-                  {t(`problems.${shown}`, { date: isolated(lastDay) })}
+                  {t(`problems.${shown}`, { date: isolatedDay(lastDay) })}
                 </FieldError>
               )}
             </li>
@@ -126,7 +126,7 @@ export function InstalmentsEditor({ rows, onChange, rules, now = 0, checked }: I
       </ol>
 
       {rest <= 0 && <FieldError>{t("problems.over", { amount: money(left) })}</FieldError>}
-      {extended && <p className="text-xs text-orange-700">{t("extended", { date: isolated(lastDay) })}</p>}
+      {extended && <p className="text-xs text-orange-700">{t("extended", { date: isolatedDay(lastDay) })}</p>}
       {rows.length < MAX_ROWS && (
         // Before the last one, which goes on taking the rest.
         <Button

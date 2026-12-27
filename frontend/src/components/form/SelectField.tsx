@@ -65,7 +65,8 @@ export function SelectField<T extends FieldValues>({
               onBlur={field.onBlur}
               aria-invalid={fieldState.invalid}
               aria-required={required}
-              className="w-full bg-card data-[size=default]:h-10"
+              // A long choice takes two lines rather than being cut.
+              className="w-full bg-card text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-10 *:data-[slot=select-value]:line-clamp-2"
             >
               <SelectValue placeholder={placeholder} />
             </SelectTrigger>

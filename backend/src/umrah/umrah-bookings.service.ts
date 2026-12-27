@@ -40,7 +40,7 @@ import {
   type CancellationRules,
 } from './umrah-terms.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, bookingPlan, bookingView, pilgrimView } from './umrah-view.js';
-import { businessDate, dayOf, today } from '../common/dates.js';
+import { businessDate, dayFirst, dayOf, today } from '../common/dates.js';
 import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PAYMENT_DATES_ACTION, openPayments } from '../common/payment-due.js';
 import { say } from '../common/i18n/language.js';
@@ -217,8 +217,8 @@ export class UmrahBookingsService {
             `Acompte incomplet : ${booking.paidAmount} DA sur ${deposit}`,
           ),
           extended && say(
-            `أجل دفع بعد آخر أجل: ${extended.dueOn} بدل ${extended.lastDay}`,
-            `Paiement accordé après la date limite : ${extended.dueOn} au lieu de ${extended.lastDay}`,
+            `أجل دفع بعد آخر أجل: ${dayFirst(extended.dueOn)} بدل ${dayFirst(extended.lastDay ?? '—')}`,
+            `Paiement accordé après la date limite : ${dayFirst(extended.dueOn)} au lieu de ${dayFirst(extended.lastDay ?? '—')}`,
           ),
         ].filter(Boolean).join('. ');
       },
@@ -278,7 +278,7 @@ export class UmrahBookingsService {
     });
     this.log(actor, PAYMENT_DATES_ACTION, () => {
       const plan = (lines: Instalment[]) =>
-        lines.length === 0 ? '—' : lines.map(({ dueOn, amount }) => say(`${amount} د.ج في ${dueOn}`, `${amount} DA le ${dueOn}`)).join(say('، ', ', '));
+        lines.length === 0 ? '—' : lines.map(({ dueOn, amount }) => say(`${amount} د.ج في ${dayFirst(dueOn)}`, `${amount} DA le ${dayFirst(dueOn)}`)).join(say('، ', ', '));
       const [from, to] = [plan(before), plan(openPayments(booking.instalments))];
       return say(
         `${booking.reference} (${booking.customer.name}): من [${from}] إلى [${to}]`,
@@ -485,8 +485,8 @@ export class UmrahBookingsService {
     ));
     if (lastDay === null || can(actor, 'payment.extend')) return;
     if (plan.some(({ dueOn }) => dueOn > lastDay && !agreed.has(dueOn))) throw new ForbiddenException(say(
-      `آخر أجل للدفع هو ${lastDay}. يمكن لمدير منح أجل بعده.`,
-      `La date limite est le ${lastDay}. Un responsable peut accorder un délai plus long.`,
+      `آخر أجل للدفع هو ${dayFirst(lastDay)}. يمكن لمدير منح أجل بعده.`,
+      `La date limite est le ${dayFirst(lastDay)}. Un responsable peut accorder un délai plus long.`,
     ));
   }
 

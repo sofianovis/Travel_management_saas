@@ -34,7 +34,7 @@ export function ForgotPasswordView() {
   const [sentTo, setSentTo] = useState<string>();
 
   const back = (
-    <Link href="/login" className="font-bold text-primary hover:underline">
+    <Link href="/login" className="font-bold text-blue-700 hover:underline">
       {t("forgot.back")}
     </Link>
   );

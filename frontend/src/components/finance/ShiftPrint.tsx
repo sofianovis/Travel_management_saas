@@ -8,7 +8,7 @@ import { useLetterhead } from "@/components/data/AgencyPrint";
 import { useShift } from "@/lib/api/queries";
 import { isTrouble } from "@/lib/api/reading";
 import type { AgencySettings, ShiftDetail, ShiftEntry } from "@/lib/api/types";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cancelledIn } from "./finance-utils";
 import { CELL, FinanceSheet } from "./VoucherPrint";
@@ -60,8 +60,8 @@ function ShiftSheet({ shift, settings, logo }: { shift: ShiftDetail; settings?: 
   if (gapReason) summary.push([t("reason"), gapReason]);
   if (cancelled.count > 0) summary.push([t("cancelled"), t("cancelledTotal", { count: cancelled.count, amount: money(cancelled.amount) })]);
   const subtitle = closedAt
-    ? t("openedClosed", { from: formatDateTime(shift.openedAt), to: formatDateTime(closedAt) })
-    : t("opened", { date: formatDateTime(shift.openedAt) });
+    ? t("openedClosed", { from: isolated(formatDateTime(shift.openedAt)), to: isolated(formatDateTime(closedAt)) })
+    : t("opened", { date: isolated(formatDateTime(shift.openedAt)) });
 
   return (
     <FinanceSheet title={t("title")} subtitle={subtitle} settings={settings} logo={logo}>

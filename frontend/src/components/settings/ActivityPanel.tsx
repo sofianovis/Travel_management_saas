@@ -3,14 +3,14 @@
 import { Section } from "@/components/data/Section";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import { DateFilter } from "@/components/data/DateFilter";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Pagination } from "@/components/data/Pagination";
 import { ReadFailed } from "@/components/data/ReadFailed";
+import { SearchInput } from "@/components/form/SearchInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActivityPage, useStaff, type ActivityListParams } from "@/lib/api/queries";
 import { formatDateTime } from "@/lib/format";
@@ -63,17 +63,7 @@ export function ActivityPanel({ people = true }: { people?: boolean }) {
   return (
     <Section title={t("title")} description={t("description")}>
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 p-5">
-        <div className="relative w-full md:w-72">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            placeholder={t("searchHint")}
-            aria-label={t("search")}
-            className="ps-9"
-          />
-        </div>
+        <SearchInput value={searchText} onChange={setSearchText} label={t("search")} placeholder={t("searchHint")} className="md:w-72" />
         {people && (
           <FilterSelect
             label={t("person")}

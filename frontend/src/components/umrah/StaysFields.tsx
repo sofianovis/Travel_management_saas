@@ -13,7 +13,7 @@ import type { StayCity } from "@/lib/api/types";
 import { STAY_CITIES, STAY_MEALS } from "@/lib/api/values";
 import { MAX_STAYS, emptyStay, stayDates, type PackageFormValues, type StayFormValues } from "@/lib/forms/umrah";
 import { usableDay } from "@/lib/forms/typed";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { useOptions } from "@/lib/i18n/use-options";
 import { chainedArrivals, hasHaram, hotelNights, stayEnd, tripDays } from "@/lib/umrah/offer";
 
@@ -170,7 +170,7 @@ function StayRow({
           inputMode="numeric"
           dir="ltr"
           autoComplete="off"
-          description={checkOut && t("checkOut", { date: isolated(checkOut) })}
+          description={checkOut && t("checkOut", { date: isolatedDay(checkOut) })}
         />
         {hasHaram(stay.city) && (
           <TextField

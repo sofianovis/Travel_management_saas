@@ -8,6 +8,7 @@ import { SignedAmount, StatusBadge, twoBranches } from "@/components/finance/fin
 import { Button } from "@/components/ui/button";
 import type { BookingPayments, LedgerEntry } from "@/lib/api/types";
 import { cn } from "cn";
+import { Day } from "@/components/data/Day";
 
 /**
  * The payments and refunds of a booking, latest first. One typed by mistake is
@@ -60,7 +61,7 @@ function PaymentLine({ entry: e, onVoid }: { entry: LedgerEntry; onVoid: () => v
           {e.status !== "confirmed" && <StatusBadge status={e.status} />}
         </p>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          <bdi>{e.date}</bdi> · <bdi>{e.reference}</bdi>
+          <Day date={e.date} /> · <bdi>{e.reference}</bdi>
           {e.createdBy && (
             <>
               {" "}

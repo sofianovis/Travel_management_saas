@@ -37,7 +37,7 @@ export function BadgePrint({
               {failed > 0 ? t("photosFailed", { count: failed }) : t("photosRead", { count: pictures.count, total: pictures.total })}
             </DialogDescription>
           </DialogHeader>
-          <progress value={pictures.count} max={pictures.total || 1} aria-label={t("preparing")} className="h-2 w-full accent-primary" />
+          <progress value={pictures.count} max={pictures.total || 1} aria-label={t("preparing")} className="h-2 w-full accent-gray-800" />
           <DialogFooter>
             <DialogCancel />
             {failed > 0 && <Button onClick={() => setAnyway(true)}>{t("printAnyway")}</Button>}

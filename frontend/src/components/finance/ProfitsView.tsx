@@ -35,7 +35,7 @@ export function ProfitsView() {
         </Link>
       </Button>
       <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-        <TrendingUp className="text-primary" aria-hidden /> {t("title")}
+        <TrendingUp className="text-gray-500" aria-hidden /> {t("title")}
       </h1>
       <p className="mt-1 mb-6 text-sm text-muted-foreground">{t("description")}</p>
       {can("profit.view") ? <Profits /> : <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">{t("noRight")}</p>}
@@ -60,7 +60,13 @@ function Profits() {
       <div className="space-y-3 rounded-xl border bg-white p-4">
         <div className="flex flex-wrap items-center gap-2">
           {periods.map((p) => (
-            <Button key={p.key} size="sm" variant={p.from === from && p.to === to ? "default" : "outline"} onClick={() => setPeriod(p)}>
+            <Button
+              key={p.key}
+              size="sm"
+              variant={p.from === from && p.to === to ? "chosen" : "outline"}
+              aria-pressed={p.from === from && p.to === to}
+              onClick={() => setPeriod(p)}
+            >
               {report(p.key)}
             </Button>
           ))}
@@ -211,7 +217,7 @@ function WithoutCost({ report }: { report: ProfitReport }) {
           <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <Link
               href={b.kind === "umrah" ? `/hajj-umrah/${b.packageId}` : `/bookings?q=${encodeURIComponent(b.reference)}`}
-              className="font-mono text-primary hover:underline"
+              className="font-mono text-blue-700 hover:underline"
               dir="ltr"
             >
               {b.reference}

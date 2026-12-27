@@ -111,7 +111,7 @@ export function QuickCustomer({
       </div>
       <DuplicateWarning passport={passport} except={null} actionLabel={duplicate("use")} onAction={(holder) => void chooseExisting(holder)} />
       <div className="flex gap-2">
-        <Button type="button" size="sm" onClick={() => void save()} disabled={formState.isSubmitting}>
+        <Button type="button" variant="outline" size="sm" onClick={() => void save()} disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />} {t("submit")}
         </Button>
         <Button type="button" size="sm" variant="ghost" onClick={() => (typed ? setAsking(true) : onCancel())}>

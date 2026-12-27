@@ -1,6 +1,7 @@
 "use client";
 
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Day } from "@/components/data/Day";
 import { Ban, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
@@ -13,12 +14,15 @@ import type { BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_STATUSES } from "@/lib/api/values";
 import { openFile } from "@/lib/files";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { cn } from "cn";
 import { BookingTypeIcon, PaymentBadge, STATUS_STYLE, feeOf, isUrgent, remainingOf, useReminderUrl } from "./booking-utils";
 
 const COLUMNS = 9;
+/** The first column to go when a small laptop has no room for all of them. */
+const AGENT_COLUMN = "@min-[60rem]:@max-[66rem]:hidden";
 
 /** What can be done with a row; the page opens the matching dialog. */
 export interface BookingRowActions {
@@ -78,6 +82,7 @@ export function BookingTable({
 
   return (
     <CardTable
+      wide
       className="min-h-[400px]"
       toolbar={
         <>
@@ -96,7 +101,7 @@ export function BookingTable({
         <SortHead column="date" label={t("travelDate")} sort={sort} onSort={onSort} />
         <SortHead column="amount" label={t("money")} sort={sort} onSort={onSort} />
         <TableHead>{t("status")}</TableHead>
-        <TableHead>{t("agent")}</TableHead>
+        <TableHead className={AGENT_COLUMN}>{t("agent")}</TableHead>
         <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
       <CardTableBody>
@@ -130,7 +135,7 @@ function BookingRow({
   const money = useMoney();
   const options = useOptions();
   const reminderUrl = useReminderUrl();
-  const reference = { reference: b.reference };
+  const reference = { reference: isolated(b.reference) };
   const urgent = isUrgent(b);
   const remaining = remainingOf(b);
   const cancelled = b.status === "cancelled";
@@ -139,12 +144,15 @@ function BookingRow({
   const attachment = b.attachmentFile;
 
   return (
-    <CardRow data-state={selected ? "selected" : undefined} className={cn(loading && "opacity-60", urgent && "bg-red-50 hover:bg-red-100")}>
+    <CardRow
+      data-state={selected ? "selected" : undefined}
+      className={cn(loading && "opacity-60", urgent && "bg-red-50 hover:bg-red-100 has-aria-expanded:bg-red-100")}
+    >
       <CardCell layout="corner" className="ps-6">
         <Checkbox checked={selected} onCheckedChange={onToggle} aria-label={t("select", reference)} />
       </CardCell>
       <CardCell layout="title">
-        <button type="button" onClick={() => onEdit(b)} dir="ltr" className="font-mono text-sm font-bold text-gray-800 hover:text-primary">
+        <button type="button" onClick={() => onEdit(b)} dir="ltr" className="font-mono text-sm font-bold text-gray-800 hover:underline">
           {b.reference}
         </button>
         {b.pnr && (
@@ -175,7 +183,7 @@ function BookingRow({
         </div>
       </CardCell>
       <CardCell label={column("travelDate")} className="text-gray-600">
-        <span dir="ltr">{b.date ?? "—"}</span>
+        <Day date={b.date} />
         {urgent && <p className="text-xs font-bold text-red-700">{t("soon")}</p>}
       </CardCell>
       <CardCell label={column("money")}>
@@ -188,7 +196,7 @@ function BookingRow({
         ) : (
           <>
             <PaymentBadge status={b.paymentStatus} />
-            {b.paymentStatus === "partial" && <p className="mt-1 text-xs font-bold text-red-700">{t("due", { amount: money(remaining) })}</p>}
+            {b.paymentStatus === "partial" && <p className="mt-1 text-xs font-bold text-gray-700">{t("due", { amount: money(remaining) })}</p>}
             <DueLines late={b.late} next={b.next} remaining={remaining} />
           </>
         )}
@@ -208,11 +216,11 @@ function BookingRow({
           </SelectContent>
         </Select>
       </CardCell>
-      <CardCell label={column("agent")} className="text-xs text-gray-600">
+      <CardCell label={column("agent")} className={cn("text-xs text-gray-600", AGENT_COLUMN)}>
         {b.createdBy?.name ?? "—"}
       </CardCell>
       <CardCell layout="actions">
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center gap-1 as-cards:flex-wrap">
           <Button
             variant="ghost"
             size="icon-sm"

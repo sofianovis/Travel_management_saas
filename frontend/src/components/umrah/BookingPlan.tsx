@@ -2,8 +2,9 @@
 
 import { CalendarClock, Undo2 } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { Day } from "@/components/data/Day";
 import { Button } from "@/components/ui/button";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { toRows, type PaymentRow, type PlannedPayment, type PlanRules } from "@/lib/umrah/instalments";
 import { InstalmentsEditor } from "./InstalmentsEditor";
@@ -45,7 +46,7 @@ export function BookingPlan({ proposed, rows, onChange, rules, now, checked }: B
           {proposed.map(({ dueOn, amount }) => (
             <li key={dueOn} className="flex justify-between gap-3 py-1.5">
               <span className="text-muted-foreground">
-                <bdi>{dueOn}</bdi>
+                <Day date={dueOn} />
                 {dueOn === rules.today && ` · ${t("today")}`}
               </span>
               <b>{money(amount)}</b>
@@ -53,7 +54,7 @@ export function BookingPlan({ proposed, rows, onChange, rules, now, checked }: B
           ))}
         </ol>
       ) : (
-        <p className="text-xs text-muted-foreground">{rules.lastDay ? t("none", { date: isolated(rules.lastDay) }) : t("noDeparture")}</p>
+        <p className="text-xs text-muted-foreground">{rules.lastDay ? t("none", { date: isolatedDay(rules.lastDay) }) : t("noDeparture")}</p>
       )}
     </section>
   );

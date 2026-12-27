@@ -20,7 +20,7 @@ import { api, ApiError } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { Booking } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
 import {
   askedOnly,
@@ -339,7 +339,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                       : payBefore
                         ? undefined
                         : date
-                          ? t("bookings.form.payBeforeHelp", { date: isolated(date) })
+                          ? t("bookings.form.payBeforeHelp", { date: isolatedDay(date) })
                           : t("bookings.form.payBeforeNone")
                   }
                 />

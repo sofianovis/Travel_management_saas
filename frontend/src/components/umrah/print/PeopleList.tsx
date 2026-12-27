@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { Search } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { SearchInput } from "@/components/form/SearchInput";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import type { Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
 
 /** Everyone on the programme, found by name, passport or booking. */
@@ -44,16 +43,7 @@ export function PeopleList({
           />
           {t("tickShown", { count: shown.length })}
         </label>
-        <div className="relative flex-1">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("searchHint")}
-            aria-label={manifest("search")}
-            className="ps-9"
-          />
-        </div>
+        <SearchInput value={query} onChange={setQuery} label={manifest("search")} placeholder={t("searchHint")} className="flex-1" />
       </div>
       <ul className="max-h-80 divide-y overflow-y-auto">
         {shown.map((p) => (

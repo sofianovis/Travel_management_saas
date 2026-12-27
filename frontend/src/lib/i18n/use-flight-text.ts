@@ -1,6 +1,6 @@
 import { useTranslations } from "use-intl";
 import type { FlightLeg, FlightLegs } from "@/lib/api/types";
-import { isolated } from "@/lib/format";
+import { isolated, isolatedDay } from "@/lib/format";
 import { routeOf } from "@/lib/umrah/flight";
 
 /** "TK 109" is never cut at the end of a line. */
@@ -38,7 +38,7 @@ export function useFlightText() {
 
   /** Names a flight in a list or a message: its day, its route and its first number. */
   const name = ({ outbound }: Pick<FlightLegs, "outbound">) =>
-    [isolated(outbound[0].date), route(outbound), outbound[0].number && flightNumber(outbound[0].number)].filter(Boolean).join(" · ");
+    [isolatedDay(outbound[0].date), route(outbound), outbound[0].number && flightNumber(outbound[0].number)].filter(Boolean).join(" · ");
 
   return { route, journey, times, plane, numbers, name };
 }

@@ -43,7 +43,13 @@ function Report() {
 
       <div className="flex flex-wrap items-center gap-2">
         {periods.map((p) => (
-          <Button key={p.key} size="sm" variant={p.from === from && p.to === to ? "default" : "outline"} onClick={() => setPeriod(p)}>
+          <Button
+            key={p.key}
+            size="sm"
+            variant={p.from === from && p.to === to ? "chosen" : "outline"}
+            aria-pressed={p.from === from && p.to === to}
+            onClick={() => setPeriod(p)}
+          >
             {t(p.key)}
           </Button>
         ))}
@@ -66,7 +72,7 @@ function Report() {
         <div className={cn("space-y-5", isFetching && "opacity-60")}>
           <dl className="grid grid-cols-1 gap-3 text-center sm:grid-cols-3">
             <Total label={finance("income")} value={data.income} tone="bg-green-50 text-green-800" />
-            <Total label={finance("expense")} value={data.expense} tone="bg-red-50 text-red-800" />
+            <Total label={finance("expense")} value={data.expense} tone="bg-muted text-gray-900" />
             <Total label={finance("net")} value={data.net} tone="bg-muted text-gray-900" />
           </dl>
           <div className="grid gap-5 sm:grid-cols-2">
@@ -113,7 +119,7 @@ function Categories({ report, type, title }: { report: FinanceReport; type: Tran
               </p>
               <div aria-hidden className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted">
                 <div
-                  className={cn("h-full rounded-full", type === "income" ? "bg-green-500" : "bg-red-400")}
+                  className={cn("h-full rounded-full", type === "income" ? "bg-green-500" : "bg-gray-500")}
                   style={{ width: `${(c.amount / report[type]) * 100}%` }}
                 />
               </div>

@@ -16,6 +16,7 @@ import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { replaceQuery } from "@/lib/list-params";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { cn } from "cn";
+import { Day } from "@/components/data/Day";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { PackageStatusBadge, SeatsBar, packageHref } from "../PackageTable";
 import { SeasonFilter } from "../SeasonFilter";
@@ -57,7 +58,7 @@ export function FlightsView() {
       <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <PlaneTakeoff className="text-primary rtl:-scale-x-100" aria-hidden /> {t("title")}
+            <PlaneTakeoff className="text-gray-500 rtl:-scale-x-100" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
@@ -136,7 +137,7 @@ function FlightCard({ flight, past, onEdit, onDelete }: { flight: UmrahFlight; p
     <li className={cn("rounded-2xl border border-gray-100 bg-card p-5 shadow-sm", past && "bg-muted/30")}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <h3 className="font-bold text-gray-900">
-          <bdi dir="ltr">{flight.departure}</bdi> · {route(flight.outbound)}
+          <Day date={flight.departure} /> · {route(flight.outbound)}
         </h3>
         <div className="flex shrink-0 gap-1">
           {onEdit && (
@@ -185,7 +186,7 @@ function FlightCard({ flight, past, onEdit, onDelete }: { flight: UmrahFlight; p
             {flight.programmes.map((pkg) => (
               <li key={pkg.id} className="text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:text-primary">
+                  <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:underline">
                     <bdi>{pkg.name}</bdi>
                   </Link>
                   <PackageStatusBadge status={pkg.status} />

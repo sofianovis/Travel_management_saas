@@ -3,7 +3,7 @@ import { useDueMessage } from "@/components/payments/use-due-message";
 import { MONEY_KEYS, queryKeys } from "@/lib/api/queries";
 import type { PackageStatus, FollowUpStep, Pilgrim, StepState, UmrahBooking, UmrahPackage, UmrahPackageDetail } from "@/lib/api/types";
 import { downloadCsv, recordExport, type CsvColumn } from "@/lib/csv";
-import { whatsappUrl } from "@/lib/format";
+import { dayFirst, whatsappUrl } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { isAlgerian } from "@/lib/nationality";
@@ -54,7 +54,7 @@ export function useBookingMessageUrl(): (booking: UmrahBooking, pkg: UmrahPackag
       t("hello", { name: booking.customer.name }),
       t("trip", { value: pkg.name }),
       t("reference", { value: booking.reference }),
-      pkg.departure && t("departure", { value: pkg.departure }),
+      pkg.departure && t("departure", { value: dayFirst(pkg.departure) }),
       t("places", { value: String(booking.places) }),
       t("paid", { value: money(booking.paidAmount) }),
       booking.remaining > 0 && t("due", { value: money(booking.remaining) }),

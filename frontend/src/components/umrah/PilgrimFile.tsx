@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCustomer } from "@/lib/api/queries";
 import type { Customer, Pilgrim, PilgrimDocument, UmrahPackageDetail } from "@/lib/api/types";
-import { businessToday, isolated } from "@/lib/format";
+import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { usePaperText } from "@/lib/i18n/use-paper-text";
 import { isComplete, type DocumentCheck } from "@/lib/umrah/documents";
 import { vaccineEnd } from "@/lib/umrah/papers";
@@ -164,16 +164,17 @@ function PilgrimFile({
       case "passport":
         return date(pilgrim.passport);
       case "passport_validity":
-        return pilgrim.passportExpiry && t("until", { date: isolated(pilgrim.passportExpiry) });
+        return pilgrim.passportExpiry && t("until", { date: isolatedDay(pilgrim.passportExpiry) });
       case "vaccine":
-        return pilgrim.meningitisDate && t("until", { date: isolated(vaccineEnd(pilgrim.meningitisDate, pilgrim.meningitisType)) });
+        return pilgrim.meningitisDate && t("until", { date: isolatedDay(vaccineEnd(pilgrim.meningitisDate, pilgrim.meningitisType)) });
       default:
         return null;
     }
   };
 
   const ticked = (since: string | null, by: string | null) =>
-    since && (by ? t("tickedBy", { date: isolated(businessToday(new Date(since))), name: isolated(by) }) : isolated(businessToday(new Date(since))));
+    since &&
+    (by ? t("tickedBy", { date: isolatedDay(businessToday(new Date(since))), name: isolated(by) }) : isolatedDay(businessToday(new Date(since))));
 
   return (
     <div className="space-y-4">

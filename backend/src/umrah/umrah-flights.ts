@@ -1,3 +1,4 @@
+import { dayFirst, dayOf } from '../common/dates.js';
 import { say } from '../common/i18n/language.js';
 import type { FLIGHT_DIRECTIONS } from './dto/umrah-flight.dto.js';
 
@@ -87,7 +88,7 @@ export function tripOf({ outbound, return: back }: FlightLegs) {
   };
 }
 
-/** One direction in a line, for the activity log: "AH 5480 Algiers - Jeddah 2027-02-20 21:30-04:10 +1". */
+/** One direction in a line, for the activity log: "AH 5480 Algiers - Jeddah 20/02/2027 21:30-04:10 +1". */
 export const legsInWords = (legs: FlightLeg[]): string =>
   legs
     .map(({ airline, number, origin, destination, date, departureTime, arrivalTime, arrivalDays }) =>
@@ -95,7 +96,7 @@ export const legsInWords = (legs: FlightLeg[]): string =>
         airline,
         number,
         `${origin} - ${destination}`,
-        date.toISOString().slice(0, 10),
+        dayFirst(dayOf(date)),
         [departureTime, arrivalTime].filter(Boolean).join('-'),
         arrivalDays ? `+${arrivalDays}` : '',
       ].filter(Boolean).join(' '),

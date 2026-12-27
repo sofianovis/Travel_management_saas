@@ -6,7 +6,7 @@ import { useTranslations } from "use-intl";
 import { Activity, Building2, CheckCircle, Library, LogIn, PauseCircle, PlayCircle, ShieldOff, Trash2, XCircle } from "lucide-react";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { FilterSelect } from "@/components/data/FilterSelect";
-import { StatCard } from "@/components/data/StatCard";
+import { StatCard, StatGrid } from "@/components/data/StatCard";
 import { Cell } from "@/components/form/Cell";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
@@ -39,7 +39,7 @@ export function AgenciesView() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
-            <Building2 className="text-primary" aria-hidden /> {page("shell.nav.platform")}
+            <Building2 className="text-gray-500" aria-hidden /> {page("shell.nav.platform")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
@@ -50,7 +50,7 @@ export function AgenciesView() {
         </Button>
       </div>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <StatGrid columns={2} className="mb-6">
         <StatCard failed={isError} icon={<Building2 aria-hidden />} tone="bg-blue-50 text-blue-700" label={t("all")} value={agencies?.length} />
         <StatCard
           failed={isError}
@@ -59,10 +59,10 @@ export function AgenciesView() {
           label={t("active")}
           value={agencies?.filter((a) => a.isActive).length}
         />
-      </div>
+      </StatGrid>
 
       <section aria-label={t("list")} className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm">
-        <CardTable>
+        <CardTable wide>
           <CardTableHeader>
             <TableHead className="ps-6">{t("columns.agency")}</TableHead>
             <TableHead>{t("columns.subdomain")}</TableHead>

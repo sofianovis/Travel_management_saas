@@ -14,7 +14,7 @@ import { api } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionCategory } from "@/lib/api/types";
 import { categoriesOf, toEditValues, transactionEditSchema, voidSchema, type TransactionEditValues } from "@/lib/forms/finance";
-import { isolated } from "@/lib/format";
+import { isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { useNotes } from "@/lib/notes";
@@ -77,7 +77,7 @@ function EditForm({ entry, onDone }: FormProps) {
     <form onSubmit={onSubmit} noValidate className="space-y-4">
       <DialogHeader>
         <DialogTitle>{t("title", { reference: entry.reference })}</DialogTitle>
-        <DialogDescription>{t("description", { amount: money(entry.amount), date: entry.date })}</DialogDescription>
+        <DialogDescription>{t("description", { amount: money(entry.amount), date: isolatedDay(entry.date) })}</DialogDescription>
       </DialogHeader>
       <SelectField control={control} name="category" label={form("category")} options={options("transactionCategory", categoriesOf(entry.type))} />
       {entry.type === "expense" && <TextField control={control} name="supplierName" label={form("supplier")} maxLength={200} />}

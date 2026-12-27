@@ -2,18 +2,19 @@
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Cell } from "@/components/form/Cell";
+import { SearchInput } from "@/components/form/SearchInput";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText, Search } from "lucide-react";
+import { FileText } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencySettings, useApiAction } from "@/lib/api/queries";
 import type { Pilgrim, UmrahPackageDetail } from "@/lib/api/types";
 import { PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
+import { isolatedDay } from "@/lib/format";
 import { amountText } from "@/lib/forms/fields";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -130,7 +131,7 @@ export function Manifest({
 
   return (
     <div>
-      <div className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("filter")}>
           {(alone > 0 || withoutMahram) && (
             <button
@@ -162,17 +163,7 @@ export function Manifest({
               );
             })}
         </div>
-        <div className="relative w-full md:w-72">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("searchHint")}
-            aria-label={t("search")}
-            className="ps-9"
-          />
-        </div>
+        <SearchInput value={query} onChange={setQuery} label={t("search")} placeholder={t("searchHint")} className="min-w-60 flex-1 sm:max-w-72" />
       </div>
 
       <CardTable>
@@ -190,7 +181,9 @@ export function Manifest({
             <CardRow key={p.id}>
               <CardCell layout="title" className="ps-6">
                 <p className="font-bold text-gray-900">{p.name}</p>
-                <p className="text-xs text-gray-500">{[stored.nationality(p.nationality), p.dateOfBirth].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs text-gray-500">
+                  {[stored.nationality(p.nationality), p.dateOfBirth && isolatedDay(p.dateOfBirth)].filter(Boolean).join(" · ")}
+                </p>
                 <Choice
                   label={t("kindOf", { name: p.name })}
                   value={p.kind}

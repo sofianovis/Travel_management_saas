@@ -32,10 +32,10 @@ describe('password reset emails', () => {
   it('the notice gives the day and time in Algeria', () => {
     const at = new Date('2026-12-22T08:30:00Z');
     const ar = passwordChangedEmail({ email: 'a@b.dz', name: 'سمير', language: 'ar' }, at);
-    expect(ar.text).toContain('يوم 2026-12-22 على الساعة 09:30');
+    expect(ar.text).toContain('يوم 22/12/2026 على الساعة 09:30');
     expect(ar.html).toContain('<bdi dir="ltr">09:30</bdi>');
     const fr = passwordChangedEmail({ email: 'a@b.dz', name: 'Samir', language: 'fr' }, at);
     expect(fr.subject).toBe('Mot de passe changé – Plateforme Elnouzalaa');
-    expect(fr.text).toContain('le 2026-12-22 à 09:30 (heure d’Alger)');
+    expect(fr.text).toContain('le 22/12/2026 à 09:30 (heure d’Alger)');
   });
 });

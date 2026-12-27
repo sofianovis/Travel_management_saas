@@ -20,7 +20,7 @@ import { useApiAction, useBookingPayments } from "@/lib/api/queries";
 import type { BookingPayments, PaymentMethod } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { paymentSchema, type PaymentFormValues } from "@/lib/forms/payment";
-import { isolated, subtractMoney } from "@/lib/format";
+import { isolatedDay, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { CashNotice, useTill } from "./CashNotice";
@@ -110,7 +110,7 @@ function Balance({ payments, ...props }: FormProps & { /** Null when they could 
       <dl className="grid grid-cols-3 gap-2 rounded-xl bg-muted p-3 text-center text-sm">
         <Amount label={t("price")} value={total} />
         <Amount label={t("paid")} value={paidAmount} />
-        <Amount label={t("due")} value={remaining} strong />
+        <Amount label={t("due")} value={remaining} />
       </dl>
 
       {pendingAmount > 0 && <Note>{t("pending", { amount: money(pendingAmount) })}</Note>}
@@ -216,7 +216,7 @@ function MoneyForm({
       {/* The whole rest has its own button. */}
       {!refund && asked && asked.amount < max && (
         <Button type="button" variant="outline" size="sm" onClick={() => fill(asked.amount)}>
-          {t(asked.late ? "payments.late" : "payments.next", { amount: money(asked.amount), date: isolated(asked.dueOn) })}
+          {t(asked.late ? "payments.late" : "payments.next", { amount: money(asked.amount), date: isolatedDay(asked.dueOn) })}
         </Button>
       )}
       <SelectField
@@ -268,12 +268,12 @@ function Note({ children }: { children: string }) {
   return <p className="rounded-lg border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-800">{children}</p>;
 }
 
-function Amount({ label, value, strong = false }: { label: string; value: number; strong?: boolean }) {
+function Amount({ label, value }: { label: string; value: number }) {
   const money = useMoney();
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={strong && value > 0 ? "font-bold text-red-600" : "font-bold"}>{money(value)}</dd>
+      <dd className="font-bold">{money(value)}</dd>
     </div>
   );
 }

@@ -1,13 +1,14 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Day } from "@/components/data/Day";
 import { Edit2, Eye, Phone, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { Customer } from "@/lib/api/types";
 import { cn } from "cn";
-import { whatsappUrl } from "@/lib/format";
+import { dayFirst, whatsappUrl } from "@/lib/format";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
@@ -33,7 +34,7 @@ export function CustomerTable({
   const common = useTranslations("common");
   const stored = useStoredLabels();
   return (
-    <CardTable className="min-h-[400px]">
+    <CardTable wide className="min-h-[400px]">
       <CardTableHeader>
         <TableHead className="px-6">{column("customer")}</TableHead>
         <TableHead>{column("type")}</TableHead>
@@ -53,7 +54,7 @@ export function CustomerTable({
             return (
               <CardRow key={c.id} className={cn(loading && "opacity-60")}>
                 <CardCell layout="title" className="px-6">
-                  <button type="button" onClick={() => onView(c)} className="text-start font-bold text-gray-900 hover:text-primary">
+                  <button type="button" onClick={() => onView(c)} className="text-start font-bold text-gray-900 hover:underline">
                     {c.name}
                   </button>
                   <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs tracking-wider text-gray-500 uppercase">
@@ -77,10 +78,17 @@ export function CustomerTable({
                       <p
                         className={cn(
                           "text-xs font-bold",
-                          passport === "expired" ? "text-red-700" : passport === "soon" ? "text-red-600" : "text-gray-500",
+                          passport === "expired" ? "text-red-700" : passport === "soon" ? "text-orange-700" : "text-gray-500",
                         )}
                       >
-                        {t.rich("expires", { value: c.passportExpiry || "—", v: (chunks) => <span dir="ltr">{chunks}</span> })}
+                        {t.rich("expires", {
+                          value: dayFirst(c.passportExpiry || "—"),
+                          v: (chunks) => (
+                            <bdi dir="ltr" className="whitespace-nowrap">
+                              {chunks}
+                            </bdi>
+                          ),
+                        })}
                         {passport === "expired" && ` ${t("expired")}`}
                       </p>
                       {c.passportRenewing && <p className="font-bold text-orange-700">{t("renewing")}</p>}
@@ -92,11 +100,11 @@ export function CustomerTable({
                     <span className="text-gray-500">—</span>
                   ) : (
                     <>
-                      <p dir="ltr" className="mb-0.5 text-page-start font-bold text-gray-900">
-                        {c.dateOfBirth || "—"}
+                      <p className="mb-0.5 font-bold text-gray-900">
+                        <Day date={c.dateOfBirth} />
                       </p>
                       <p className="mb-0.5 text-gray-600">{stored.nationality(c.nationality) || "—"}</p>
-                      <p className="font-bold text-red-600">
+                      <p className="text-gray-600">
                         {t.rich("blood", {
                           value: c.bloodType || "?",
                           v: (chunks) => (
@@ -126,7 +134,11 @@ export function CustomerTable({
                   ) : (
                     <span className="text-xs text-gray-500">{common("noPhone")}</span>
                   )}
-                  {c.email && <p className="mt-1 max-w-[140px] truncate text-xs text-gray-500">{c.email}</p>}
+                  {c.email && (
+                    <p dir="ltr" title={c.email} className="mt-1 max-w-[140px] truncate text-page-start text-xs text-gray-500 as-cards:max-w-none">
+                      {c.email}
+                    </p>
+                  )}
                 </CardCell>
                 <CardCell layout="actions">
                   <div className="flex items-center justify-center gap-1">

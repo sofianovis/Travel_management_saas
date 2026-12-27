@@ -33,7 +33,7 @@ import { MoneyInput, ZERO, money } from '../common/money.js';
 import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { describeChanges, moneyChange } from '../common/changes.js';
 import type { AuthUser } from '../common/auth/auth-user.js';
-import { addDays, businessDate, businessDayStart, dateOnly, dayOf, endsBeforeStart } from '../common/dates.js';
+import { addDays, businessDate, businessDayStart, dateOnly, dayFirst, dayOf, endsBeforeStart } from '../common/dates.js';
 import { PAYMENT_DATES_ACTION, dueOf } from '../common/payment-due.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { nextReference } from '../common/references.js';
@@ -149,8 +149,8 @@ export class BookingsService {
       [
         say(`تم تسجيل الحجز ${booking.reference} للعميل ${booking.customerName}`, `Réservation ${booking.reference} pour ${booking.customerName}`),
         extended && say(
-          `أجل الدفع ${payDates.payBefore} بعد تاريخ السفر ${payDates.date}`,
-          `Paiement accordé jusqu’au ${payDates.payBefore}, après le voyage du ${payDates.date}`,
+          `أجل الدفع ${dayFirst(payDates.payBefore ?? '—')} بعد تاريخ السفر ${dayFirst(payDates.date ?? '—')}`,
+          `Paiement accordé jusqu’au ${dayFirst(payDates.payBefore ?? '—')}, après le voyage du ${dayFirst(payDates.date ?? '—')}`,
         ),
         acceptedBanned && BANNED_ACCEPTED(),
       ].filter(Boolean).join('. '),
@@ -284,7 +284,7 @@ export class BookingsService {
     if (changes) this.logActivity(user.userId, user.agencyId, booking.branchId, 'تعديل سعر حجز', changes);
     const [oldDates, newDates] = [payDatesOf(before), payDatesOf(booking)];
     if (oldDates.payBefore !== newDates.payBefore) {
-      const [from, to] = [lastDayToPay(oldDates) ?? '—', lastDayToPay(newDates) ?? '—'];
+      const [from, to] = [oldDates, newDates].map((dates) => dayFirst(lastDayToPay(dates) ?? '—'));
       this.logActivity(user.userId, user.agencyId, booking.branchId, PAYMENT_DATES_ACTION, () => say(
         `${booking.reference} (${booking.customerName}): آخر أجل للدفع ${to} (كان ${from})`,
         `${booking.reference} (${booking.customerName}) : à payer avant le ${to} (c’était ${from})`,
@@ -580,8 +580,8 @@ export class BookingsService {
       'La date limite de paiement ne peut pas être passée',
     ));
     if (problem === 'afterTrip' && !can(user, 'payment.extend')) throw new ForbiddenException(say(
-      `آخر أجل للدفع هو تاريخ السفر (${dates.date}). يمكن لمدير منح أجل بعده.`,
-      `Le paiement est attendu au plus tard le jour du voyage (${dates.date}). Un responsable peut accorder un délai plus long.`,
+      `آخر أجل للدفع هو تاريخ السفر (${dayFirst(dates.date ?? '—')}). يمكن لمدير منح أجل بعده.`,
+      `Le paiement est attendu au plus tard le jour du voyage (${dayFirst(dates.date ?? '—')}). Un responsable peut accorder un délai plus long.`,
     ));
     return problem === 'afterTrip';
   }

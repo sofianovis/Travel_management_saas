@@ -128,4 +128,4 @@ export function Cell({
 }
 
 /** Narrow, so a long sentence does not push the columns after it off the screen. */
-const NOTE = "mt-1 max-w-44 text-xs whitespace-normal @max-3xl/table:ms-auto";
+const NOTE = "mt-1 max-w-44 text-xs whitespace-normal as-cards:ms-auto";

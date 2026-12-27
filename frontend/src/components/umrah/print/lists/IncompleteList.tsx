@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { usePaperText } from "@/lib/i18n/use-paper-text";
 import type { Unsuitable } from "@/lib/umrah/documents";
@@ -41,7 +41,7 @@ export function IncompleteList(sheet: SheetProps) {
                 {booking.remaining > 0 && (
                   <div style={{ fontWeight: "bold" }}>
                     {t("left", { amount: money(booking.remaining) })}
-                    {booking.late && ` · ${t("late", { amount: money(booking.late.amount), date: isolated(booking.late.since) })}`}
+                    {booking.late && ` · ${t("late", { amount: money(booking.late.amount), date: isolatedDay(booking.late.since) })}`}
                   </div>
                 )}
                 {people.length === 0 && <div>{t("moneyOnly")}</div>}

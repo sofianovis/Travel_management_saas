@@ -12,25 +12,44 @@ import { ReadFailed } from "./ReadFailed";
  * A table that turns into cards where it has no room for its columns: each
  * row becomes a card, and each cell a "label: value" line.
  *
- * It follows the width of its own container (a CSS container query, under
- * 48rem), not of the screen, so it also works beside the sidebar on tablets
- * and inside dialogs. The markup is written once: nothing is duplicated for
- * screen readers.
+ * It follows the width of its own container, not of the screen, so it also
+ * works beside the sidebar on tablets and inside dialogs: the variants
+ * "as-cards:" and "as-table:" (globals.css). The markup is written once:
+ * nothing is duplicated for screen readers.
+ *
+ * Should a table still be wider than its container, it scrolls sideways and
+ * the buttons at the end of the rows stay in view.
  */
 
-/** `toolbar` is shown only with cards, which have no header row: put sorting and "select all" there. */
-export function CardTable({ toolbar, className, children }: { toolbar?: ReactNode; className?: string; children: ReactNode }) {
+/**
+ * `toolbar` is shown only with cards, which have no header row: put sorting and "select all" there.
+ * `wide`: a table with many columns, shown as cards until there are 60rem for it instead of 48.
+ */
+export function CardTable({
+  toolbar,
+  wide = false,
+  className,
+  children,
+}: {
+  toolbar?: ReactNode;
+  wide?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn("@container/table", className)}>
-      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-3 @3xl/table:hidden">{toolbar}</div>}
-      <Table className="@max-3xl/table:block">{children}</Table>
+    <div className={cn(wide ? "@container/wide-table" : "@container/table", className)}>
+      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-3 as-table:hidden">{toolbar}</div>}
+      {/* The title above the row buttons stays with them. */}
+      <Table className="as-cards:block as-table:[&:has([data-cell=actions])_th:last-child]:sticky as-table:[&:has([data-cell=actions])_th:last-child]:end-0 as-table:[&:has([data-cell=actions])_th:last-child]:bg-card">
+        {children}
+      </Table>
     </div>
   );
 }
 
 export function CardTableHeader({ className, children }: { className?: string; children: ReactNode }) {
   return (
-    <TableHeader className="@max-3xl/table:hidden">
+    <TableHeader className="as-cards:hidden">
       <TableRow className={cn("text-xs text-muted-foreground", className)}>{children}</TableRow>
     </TableHeader>
   );
@@ -38,32 +57,30 @@ export function CardTableHeader({ className, children }: { className?: string; c
 
 /** Cards stand side by side once two fit. */
 export function CardTableBody(props: ComponentProps<typeof TableBody>) {
-  return (
-    <TableBody
-      {...props}
-      className="@max-3xl/table:grid @max-3xl/table:grid-cols-1 @max-3xl/table:items-start @max-3xl/table:gap-3 @max-3xl/table:p-3 @xl/table:grid-cols-2"
-    />
-  );
+  return <TableBody {...props} className="grid-cols-1 as-cards:grid as-cards:items-start as-cards:gap-3 as-cards:p-3 @xl:grid-cols-2" />;
 }
 
 export function CardRow({ className, ...props }: ComponentProps<typeof TableRow>) {
   return (
     <TableRow
       {...props}
-      className={cn("@max-3xl/table:relative @max-3xl/table:block @max-3xl/table:rounded-xl @max-3xl/table:border! @max-3xl/table:p-3", className)}
+      className={cn(
+        "bg-card hover:bg-muted has-aria-expanded:bg-muted as-cards:relative as-cards:block as-cards:rounded-xl as-cards:border! as-cards:p-3",
+        className,
+      )}
     />
   );
 }
 
 const CELL_LAYOUT = {
   /** What the row is about: heads the card, without a label. */
-  title: "@max-3xl/table:block @max-3xl/table:pb-2 @max-3xl/table:pe-8",
-  field: "@max-3xl/table:flex @max-3xl/table:items-start @max-3xl/table:justify-between @max-3xl/table:gap-4 @max-3xl/table:py-1.5",
-  /** Buttons: a line of their own at the bottom, large enough for a finger. */
+  title: "as-cards:block as-cards:pb-2 as-cards:pe-8",
+  field: "as-cards:flex as-cards:items-start as-cards:justify-between as-cards:gap-4 as-cards:py-1.5",
+  /** Buttons: a line of their own at the bottom, large enough for a finger; in a table, always in view. */
   actions:
-    "@max-3xl/table:mt-2 @max-3xl/table:block @max-3xl/table:border-t @max-3xl/table:pt-3 @max-3xl/table:[&_[data-size=icon-sm]]:size-10 @max-3xl/table:[&_[data-size=icon]]:size-10 @max-3xl/table:[&_[data-size=sm]]:h-10",
+    "as-table:sticky as-table:end-0 as-table:bg-inherit as-cards:mt-2 as-cards:block as-cards:border-t as-cards:pt-3 as-cards:[&_[data-size=icon-sm]]:size-10 as-cards:[&_[data-size=icon]]:size-10 as-cards:[&_[data-size=sm]]:h-10",
   /** The row's checkbox: in the card's corner. */
-  corner: "@max-3xl/table:absolute @max-3xl/table:end-3 @max-3xl/table:top-3",
+  corner: "as-cards:absolute as-cards:end-3 as-cards:top-3",
 } as const;
 
 type CardCellProps = Omit<ComponentProps<typeof TableCell>, "title"> &
@@ -74,12 +91,13 @@ export function CardCell({ label, layout = "field", className, children, ...prop
   return (
     <TableCell
       {...props}
-      className={cn("@max-3xl/table:max-w-none @max-3xl/table:p-0 @max-3xl/table:whitespace-normal", CELL_LAYOUT[layout], className)}
+      data-cell={layout}
+      className={cn("as-cards:max-w-none as-cards:p-0 as-cards:whitespace-normal", CELL_LAYOUT[layout], className)}
     >
       {label ? (
         <>
-          <span className="shrink-0 text-xs text-muted-foreground @3xl/table:hidden">{label}</span>
-          <div className="min-w-0 @max-3xl/table:text-end @max-3xl/table:[&_[dir=ltr]]:text-page-end">{children}</div>
+          <span className="shrink-0 text-xs text-muted-foreground as-table:hidden">{label}</span>
+          <div className="min-w-0 as-cards:text-end as-cards:[&_[dir=ltr]]:text-page-end">{children}</div>
         </>
       ) : (
         children
@@ -102,7 +120,7 @@ export function CardTableStatus({
   columns: number;
   rows?: number;
 }) {
-  const full = "@max-3xl/table:col-span-full @max-3xl/table:block";
+  const full = "as-cards:col-span-full as-cards:block";
   if (!loading) {
     return (
       <TableRow className={full}>

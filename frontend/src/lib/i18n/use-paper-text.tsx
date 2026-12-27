@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { Pilgrim } from "@/lib/api/types";
+import { dayFirst } from "@/lib/format";
 import type { Unsuitable } from "@/lib/umrah/documents";
 import { vaccineYears } from "@/lib/umrah/papers";
 
@@ -9,7 +10,7 @@ export function usePaperText(): (reason: Unsuitable, pilgrim: Pilgrim) => ReactN
   const t = useTranslations("umrah.manifest.papers");
   return function paperText(reason, pilgrim) {
     return t.rich(reason, {
-      date: pilgrim.passportExpected ?? "",
+      date: dayFirst(pilgrim.passportExpected ?? ""),
       years: vaccineYears(pilgrim.meningitisType),
       d: (chunks: ReactNode) => (
         <bdi dir="ltr" className="whitespace-nowrap">

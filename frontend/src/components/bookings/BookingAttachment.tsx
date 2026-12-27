@@ -60,7 +60,7 @@ export function BookingAttachment({
       <FieldLabel htmlFor={id}>{t("bookings.form.attachment")}</FieldLabel>
       {file ? (
         <div className="flex h-10 items-center justify-between gap-2 rounded-lg border bg-card ps-3 pe-1 text-sm">
-          <button type="button" onClick={() => void openFile(file)} className="flex min-w-0 items-center gap-2 hover:text-primary">
+          <button type="button" onClick={() => void openFile(file)} className="flex min-w-0 items-center gap-2 hover:underline">
             <Paperclip aria-hidden className="size-4 shrink-0" />
             <span className="truncate" dir="auto">
               {file.originalName}
@@ -77,7 +77,7 @@ export function BookingAttachment({
           accept="image/jpeg,image/png,image/webp,application/pdf"
           disabled={uploading}
           onChange={(e) => void onFile(e)}
-          className="h-10 w-full rounded-lg border bg-card p-1 text-sm text-muted-foreground file:me-3 file:h-full file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:font-semibold file:text-primary disabled:opacity-50"
+          className="h-10 w-full rounded-lg border bg-card p-1 text-sm text-muted-foreground file:me-3 file:h-full file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:font-semibold file:text-gray-800 disabled:opacity-50"
         />
       )}
       <FieldDescription role={uploading ? "status" : undefined}>

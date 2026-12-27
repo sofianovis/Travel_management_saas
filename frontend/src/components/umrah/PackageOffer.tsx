@@ -4,11 +4,12 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { Building2, Check, Edit2, ImageDown, PlaneTakeoff, Printer, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { Day } from "@/components/data/Day";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgreedTerms, ProgrammeFlight, UmrahPackageDetail, UmrahStay } from "@/lib/api/types";
 import { packageDays } from "@/lib/forms/umrah-offer";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useTermsText } from "@/lib/i18n/use-terms-text";
@@ -85,7 +86,7 @@ export function PackageOffer({
           <Services items={pkg.included} icon={<Check aria-hidden className="mt-0.5 size-4 shrink-0 text-green-600" />} />
         </Block>
         <Block title={t("excluded")}>
-          <Services items={pkg.excluded} icon={<X aria-hidden className="mt-0.5 size-4 shrink-0 text-red-600" />} />
+          <Services items={pkg.excluded} icon={<X aria-hidden className="mt-0.5 size-4 shrink-0 text-gray-500" />} />
         </Block>
       </div>
       <Block title={terms("title")} action={onEditTerms && <EditButton onClick={onEditTerms}>{terms("edit")}</EditButton>}>
@@ -150,7 +151,7 @@ function Terms({ terms, departure }: { terms: AgreedTerms; departure: string | n
         <dt className="text-xs text-muted-foreground">{t("balance")}</dt>
         <dd className="mt-1 font-bold text-gray-900">
           {balanceDays === null ? t("none") : t("balanceDays", { days: balanceDays })}
-          {due && <span className="font-normal text-muted-foreground"> · {isolated(due)}</span>}
+          {due && <span className="font-normal text-muted-foreground"> · {isolatedDay(due)}</span>}
           {payments !== null && payments > 1 && <span className="block font-normal text-gray-600">{t("payments", { count: payments })}</span>}
         </dd>
       </div>
@@ -183,7 +184,7 @@ function StayCard({ stay, problem }: { stay: UmrahStay; problem?: StayProblem })
   const { arrival, nights, distance, meals } = stay;
   const end = stayEnd({ arrival: arrival ?? "", nights });
   const facts = [
-    arrival && (end ? t("offer.dates", { from: isolated(arrival), to: isolated(end) }) : t("offer.arrival", { date: isolated(arrival) })),
+    arrival && (end ? t("offer.dates", { from: isolatedDay(arrival), to: isolatedDay(end) }) : t("offer.arrival", { date: isolatedDay(arrival) })),
     nights && t("nights", { count: nights }),
     distance !== null && t("offer.distance", { metres: distance }),
     meals && labels(`stayMeals.${meals}`),
@@ -216,12 +217,12 @@ function DayList({ pkg }: { pkg: UmrahPackageDetail }) {
       {pkg.days.map(({ day, details }) => {
         const date = dateOfDay(pkg.departure, day);
         return (
-          <li key={day} className="flex flex-col gap-1 border-s-2 border-primary/30 ps-4 md:flex-row md:gap-4">
+          <li key={day} className="flex flex-col gap-1 border-s-2 border-gray-300 ps-4 md:flex-row md:gap-4">
             <div className="shrink-0 md:w-36">
               <p className="text-sm font-bold text-gray-800">{t("day", { day })}</p>
               {date && (
                 <p className="text-xs text-muted-foreground">
-                  <bdi dir="ltr">{date}</bdi>
+                  <Day date={date} />
                 </p>
               )}
               {/* The trip was shortened after this was written. */}

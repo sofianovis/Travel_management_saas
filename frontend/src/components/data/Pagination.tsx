@@ -48,7 +48,7 @@ export function Pagination({
             ) : (
               <Button
                 key={p}
-                variant={p === page ? "default" : "ghost"}
+                variant={p === page ? "chosen" : "ghost"}
                 size="icon"
                 onClick={() => onPageChange(p)}
                 aria-label={t("page", { page: String(p) })}

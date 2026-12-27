@@ -4,8 +4,9 @@ import { cn } from "cn";
 import { SecureImage } from "@/components/SecureImage";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { PassportTrust } from "@/lib/api/types";
+import type { PassportField, PassportTrust } from "@/lib/api/types";
 import { openFile, type StoredFileSummary } from "@/lib/files";
+import { dayFirst } from "@/lib/format";
 
 /** What the customer form and the import of many photos show of a passport that was read. */
 
@@ -24,6 +25,15 @@ export function TrustBadge({ trust }: { trust: PassportTrust }) {
       <Icon aria-hidden /> {t(trust)}
     </Badge>
   );
+}
+
+/** A value of the passport as people read it: the gender in words, the dates as day/month/year. */
+export function useReadText() {
+  const labels = useTranslations("labels");
+  return (field: PassportField, value: string) => {
+    if (field === "gender" && (value === "male" || value === "female")) return labels(`gender.${value}`);
+    return field === "dateOfBirth" || field === "passportExpiry" ? dayFirst(value) : value;
+  };
 }
 
 /** Degrees clockwise -> classes that turn the photo inside its box. */

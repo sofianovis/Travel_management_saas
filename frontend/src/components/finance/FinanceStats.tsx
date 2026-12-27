@@ -1,6 +1,6 @@
 import { ArrowDownToLine, ArrowUpToLine, Clock, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { StatCard } from "@/components/data/StatCard";
+import { StatCard, StatGrid } from "@/components/data/StatCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useFinanceStats } from "@/lib/api/queries";
 import { useMoney } from "@/lib/i18n/use-money";
@@ -13,7 +13,7 @@ export function FinanceStats() {
   const { data, isError } = useFinanceStats();
 
   return (
-    <div className="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4 md:gap-6">
+    <StatGrid columns="3+wide">
       <StatCard
         failed={isError}
         icon={<ArrowDownToLine aria-hidden />}
@@ -26,7 +26,7 @@ export function FinanceStats() {
         icon={<ArrowUpToLine aria-hidden />}
         label={t("expense")}
         value={data && money(data.expense)}
-        tone="bg-red-50 text-red-600"
+        tone="bg-gray-100 text-gray-700"
       />
       <StatCard
         failed={isError}
@@ -35,7 +35,7 @@ export function FinanceStats() {
         value={data && money(data.pending.amount)}
         tone="bg-orange-50 text-orange-700"
       />
-      <div className="relative overflow-hidden rounded-2xl bg-primary p-4 text-primary-foreground shadow-sm md:p-5">
+      <div className="relative overflow-hidden rounded-2xl bg-gray-800 p-4 text-white shadow-sm md:p-5">
         <Wallet aria-hidden className="absolute end-2 -bottom-4 size-24 opacity-10" />
         <p className="text-sm">{t("net")}</p>
         {data ? (
@@ -45,13 +45,13 @@ export function FinanceStats() {
         ) : (
           <Skeleton className="h-8 w-28 bg-white/20" />
         )}
-        <dl className="relative mt-3 grid grid-cols-3 gap-2 border-t border-white/20 pt-2 text-xs">
+        <dl className="relative mt-3 flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-white/20 pt-2 text-xs whitespace-nowrap">
           <Balance label={t("cash")} value={data?.balances.cash} />
           <Balance label={t("bank")} value={data?.balances.bank} />
           <Balance label={t("baridiMob")} value={data?.balances.baridiMob} />
         </dl>
       </div>
-    </div>
+    </StatGrid>
   );
 }
 

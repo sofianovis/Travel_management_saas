@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { formatDateTime, isolated } from "@/lib/format";
+import { dayFirst, formatDateTime, isolated } from "@/lib/format";
 import { currentQuestion, subscribeQuestions, type Question } from "@/lib/saving/questions";
 
 /**
@@ -136,4 +136,8 @@ function Changed({ question: { conflict, hasWindow, answer } }: Of<"changed">) {
   );
 }
 
-const plainText = (value: unknown): string | null => (typeof value === "string" || typeof value === "number" ? String(value) : null);
+const plainText = (value: unknown): string | null => {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const text = String(value);
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) ? dayFirst(text) : text;
+};

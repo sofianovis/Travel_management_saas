@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CalendarClock, FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
+import { Day } from "@/components/data/Day";
 import { DueLines } from "@/components/payments/DueLines";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ export function PackageBookings({
   if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
   return (
-    <CardTable>
+    <CardTable wide>
       <CardTableHeader>
         <TableHead className="ps-6">{t("reference")}</TableHead>
         <TableHead>{t("payer")}</TableHead>
@@ -68,7 +69,7 @@ export function PackageBookings({
                   {b.reference}
                 </p>
                 <p className="mt-0.5 text-xs text-gray-500">
-                  <span dir="ltr">{businessToday(new Date(b.createdAt))}</span>
+                  <Day date={businessToday(new Date(b.createdAt))} />
                   {b.createdBy && ` · ${b.createdBy.name}`}
                 </p>
               </CardCell>
@@ -94,7 +95,7 @@ export function PackageBookings({
               <CardCell label={t("total")}>
                 <p className="font-bold text-gray-900">{money(b.total)}</p>
                 {fees > 0 && (
-                  <p className="max-w-32 text-xs whitespace-normal text-gray-500 @max-3xl/table:max-w-none">{t("fees", { amount: money(fees) })}</p>
+                  <p className="max-w-32 text-xs whitespace-normal text-gray-500 as-cards:max-w-none">{t("fees", { amount: money(fees) })}</p>
                 )}
               </CardCell>
               <CardCell label={t("paid")} className="text-green-700">
@@ -104,14 +105,14 @@ export function PackageBookings({
                 )}
                 {b.refundDue > 0 && <p className="mt-1 text-xs font-bold text-orange-700">{terms("refundDue", { amount: money(b.refundDue) })}</p>}
                 {missingDeposit(b) > 0 && (
-                  <p className="mt-1 max-w-36 text-xs font-medium whitespace-normal text-orange-700 @max-3xl/table:max-w-none">
+                  <p className="mt-1 max-w-36 text-xs font-medium whitespace-normal text-orange-700 as-cards:max-w-none">
                     {terms("missing", { amount: money(subtractMoney(b.deposit, missingDeposit(b))), deposit: money(b.deposit) })}
                   </p>
                 )}
               </CardCell>
               <CardCell label={t("due")}>
                 {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
-                {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-red-600">{money(b.remaining)}</p>}
+                {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-gray-700">{money(b.remaining)}</p>}
                 <DueLines late={b.late} next={b.next} remaining={b.remaining} />
                 {b.remaining > 0 && (
                   <Button
@@ -126,7 +127,7 @@ export function PackageBookings({
                 )}
               </CardCell>
               <CardCell layout="actions">
-                <div className="flex items-center justify-center gap-1">
+                <div className="flex flex-wrap items-center justify-center gap-1 as-table:max-w-60">
                   <Button variant="outline" size="sm" onClick={() => onPay(b)} aria-label={t("payLabel", { reference: b.reference })}>
                     <Wallet aria-hidden /> {t("pay")}
                   </Button>

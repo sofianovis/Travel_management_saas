@@ -20,7 +20,7 @@ export function CustomerFilesPanel({ files: { files, uploading, error, upload, r
 
   const preview = (file: StoredFileSummary, alt: string) =>
     isPdf(file) ? (
-      <FileText className="mb-2 text-red-400" size={32} aria-hidden />
+      <FileText className="mb-2 text-gray-500" size={32} aria-hidden />
     ) : (
       <SecureImage fileId={file.id} alt={alt} className="mb-2 h-16 w-auto rounded border-2 border-green-500 object-contain" />
     );
@@ -136,7 +136,7 @@ function Slot({
           accept={accept}
           disabled={disabled}
           onChange={onChange}
-          className="text-xs file:me-2 file:rounded-md file:border-0 file:bg-primary file:px-3 file:py-1.5 file:text-white"
+          className="text-xs file:me-2 file:rounded-md file:border-0 file:bg-gray-100 file:px-3 file:py-1.5 file:text-gray-800"
         />
       </label>
     </div>

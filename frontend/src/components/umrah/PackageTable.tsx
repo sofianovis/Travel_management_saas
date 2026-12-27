@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Day } from "@/components/data/Day";
 import { Building2, CalendarDays, Edit2, FolderOpen, Lock, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
@@ -12,7 +13,7 @@ import { TableHead } from "@/components/ui/table";
 import type { PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage, UmrahStay } from "@/lib/api/types";
 import { ROOM_TYPES } from "@/lib/api/values";
-import { isolated } from "@/lib/format";
+import { dayFirst, isolated } from "@/lib/format";
 import { useFlightText } from "@/lib/i18n/use-flight-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
@@ -55,7 +56,7 @@ export function SeatsBar({ taken, seats }: { taken: number; seats: number }) {
       </p>
       <div aria-hidden className="h-2 overflow-hidden rounded-full bg-gray-100">
         <div
-          className={cn("h-full rounded-full", percent >= 100 ? "bg-red-500" : percent > 80 ? "bg-orange-500" : "bg-green-500")}
+          className={cn("h-full rounded-full", percent >= 100 ? "bg-gray-800" : percent > 80 ? "bg-orange-500" : "bg-green-500")}
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -101,7 +102,7 @@ export function PackageTable({
     { value: "name", label: t("name") },
   ];
   return (
-    <CardTable className="min-h-[300px]" toolbar={<CardSort columns={sorts} sort={sort} onSort={onSort} />}>
+    <CardTable wide className="min-h-[300px]" toolbar={<CardSort columns={sorts} sort={sort} onSort={onSort} />}>
       <CardTableHeader>
         <SortHead column="name" label={t("package")} sort={sort} onSort={onSort} className="ps-6" />
         <SortHead column="departure" label={t("travelDate")} sort={sort} onSort={onSort} />
@@ -142,7 +143,7 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
       <CardCell layout="title" className="ps-6">
         <PackageStatusBadge status={pkg.status} />
         <p className="mt-1">
-          <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:text-primary">
+          <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:underline">
             {pkg.name}
           </Link>
         </p>
@@ -154,10 +155,19 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
       </CardCell>
       <CardCell label={t("travelDate")}>
         <p className="flex items-center gap-1 font-bold text-gray-800">
-          <CalendarDays aria-hidden className="size-4 text-primary" /> <span dir="ltr">{pkg.departure ?? "—"}</span>
+          <CalendarDays aria-hidden className="size-4 text-gray-500" /> <Day date={pkg.departure} />
         </p>
         {pkg.returnDate && (
-          <p className="mt-0.5 text-xs text-gray-500">{t.rich("return", { date: pkg.returnDate, d: (chunks) => <span dir="ltr">{chunks}</span> })}</p>
+          <p className="mt-0.5 text-xs text-gray-500">
+            {t.rich("return", {
+              date: dayFirst(pkg.returnDate),
+              d: (chunks) => (
+                <bdi dir="ltr" className="whitespace-nowrap">
+                  {chunks}
+                </bdi>
+              ),
+            })}
+          </p>
         )}
       </CardCell>
       <CardCell label={t("hotels")} className="text-xs text-gray-600">
@@ -185,8 +195,8 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
         <Occupancy pkg={pkg} />
       </CardCell>
       <CardCell layout="actions">
-        <div className="flex items-center justify-center gap-1">
-          <Button size="sm" onClick={() => onBook(pkg)} disabled={blocked !== null} title={blocked ?? undefined}>
+        <div className="flex flex-wrap items-center justify-center gap-1 as-table:max-w-64">
+          <Button variant="outline" size="sm" onClick={() => onBook(pkg)} disabled={blocked !== null} title={blocked ?? undefined}>
             <UserPlus aria-hidden /> {t("book")}
           </Button>
           <Button variant="outline" size="sm" asChild>

@@ -14,7 +14,7 @@ import { api } from "@/lib/api/client";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
 import type { UmrahPackageDetail } from "@/lib/api/types";
 import { MAX_DAYS, offerSchema, packageDays, toOfferFormValues, toOfferPayload, type OfferFormValues } from "@/lib/forms/umrah-offer";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { editOf } from "@/lib/saving/edit";
 import { dateOfDay, linesOf } from "@/lib/umrah/offer";
 
@@ -83,7 +83,7 @@ function OfferForm({ pkg, onDone }: { pkg: UmrahPackageDetail; onDone: () => voi
                   key={field.id}
                   control={control}
                   name={`days.${index}.details`}
-                  label={date ? `${day} · ${isolated(date)}` : day}
+                  label={date ? `${day} · ${isolatedDay(date)}` : day}
                   rows={1}
                   className="min-h-10"
                 />

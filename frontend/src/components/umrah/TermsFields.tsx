@@ -10,7 +10,7 @@ import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SHARE_UNITS } from "@/lib/api/values";
 import { EXAMPLE_TERMS, MAX_DATED_STEPS, isBlank, type WithTerms } from "@/lib/forms/umrah-terms";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { balanceDate } from "@/lib/umrah/terms";
 
 /**
@@ -47,7 +47,7 @@ export function TermsFields({ departure = null }: { departure?: string | null })
             inputMode="numeric"
             dir="ltr"
             autoComplete="off"
-            description={due ? t("form.balanceDate", { date: isolated(due) }) : t("form.balanceHelp")}
+            description={due ? t("form.balanceDate", { date: isolatedDay(due) }) : t("form.balanceHelp")}
           />
           <TextField
             control={control}

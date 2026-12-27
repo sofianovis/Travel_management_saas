@@ -40,8 +40,8 @@ export function ChoiceButtons<T extends string>({
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex-auto rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-              on ? "bg-primary text-primary-foreground" : "text-gray-600 hover:bg-gray-100",
+              "flex-auto rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+              on ? "bg-gray-800 text-white" : "text-gray-600 hover:bg-gray-100",
             )}
           >
             {option.label}

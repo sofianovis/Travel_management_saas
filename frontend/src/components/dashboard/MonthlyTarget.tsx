@@ -20,7 +20,7 @@ export function MonthlyTarget({
   // The real percentage is written, the ring stops at full.
   const percent = known ? Math.max(0, Math.round((collected / target) * 100)) : 0;
   return (
-    <section aria-label={t("dashboard.target.label")} className="rounded-2xl bg-linear-to-br from-primary to-primary-hover p-6 text-white shadow-lg">
+    <section aria-label={t("dashboard.target.label")} className="rounded-2xl bg-linear-to-br from-gray-700 to-gray-900 p-6 text-white shadow-lg">
       <h2 className="mb-5 flex items-center gap-2 text-lg font-bold">
         <Target aria-hidden className="size-5" /> {t("dashboard.target.title")}
       </h2>

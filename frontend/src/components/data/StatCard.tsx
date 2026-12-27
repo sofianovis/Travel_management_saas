@@ -3,13 +3,34 @@ import { useTranslations } from "use-intl";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
 
-/** One number on top of a page: icon, label and value (a placeholder while it loads). */
+const COLUMNS = {
+  /** Short counts: two beside each other fit on a phone. */
+  counts: "grid-cols-2 @4xl/stats:grid-cols-4",
+  2: "@md/stats:grid-cols-2",
+  3: "@xl/stats:grid-cols-3",
+  4: "@md/stats:grid-cols-2 @4xl/stats:grid-cols-4",
+  /** Three cards, then a wider one that holds several amounts. */
+  "3+wide": "@md/stats:grid-cols-2 @4xl/stats:grid-cols-[1fr_1fr_1fr_1.5fr]",
+} as const;
+
+/**
+ * The number cards on top of a page. Their columns follow the room beside the
+ * menu, not the width of the screen, so that an amount is never cut.
+ */
+export function StatGrid({ columns, className, children }: { columns: keyof typeof COLUMNS; className?: string; children: ReactNode }) {
+  return (
+    <div className={cn("@container/stats mb-8", className)}>
+      <div className={cn("grid grid-cols-1 gap-4 @7xl/stats:gap-6", COLUMNS[columns])}>{children}</div>
+    </div>
+  );
+}
+
+/** One number on top of a page: icon, label and value (a placeholder while it loads). Put them in a StatGrid. */
 export function StatCard({
   icon,
   label,
   value,
   tone,
-  warn = false,
   failed = false,
 }: {
   icon: ReactNode;
@@ -17,23 +38,26 @@ export function StatCard({
   value?: number | string;
   /** Icon colours, e.g. "bg-blue-50 text-blue-600". */
   tone: string;
-  warn?: boolean;
   /** The number could not be read: says so instead of waiting for ever. */
   failed?: boolean;
 }) {
   const t = useTranslations("common.reading");
   return (
-    <div className={cn("flex items-center gap-4 rounded-2xl border bg-card p-4 shadow-sm md:p-6", warn ? "border-red-100" : "border-gray-100")}>
-      <div className={cn("rounded-xl p-3 md:p-4 [&_svg]:size-6", tone)}>{icon}</div>
-      <div>
-        <p className={cn("mb-1 text-sm", warn ? "font-medium text-red-600" : "text-muted-foreground")}>{label}</p>
-        {value === undefined && failed ? (
-          <p className="text-sm text-muted-foreground">{t("noNumber")}</p>
-        ) : value === undefined ? (
-          <Skeleton className="h-8 w-12" />
-        ) : (
-          <p className={cn("text-2xl font-bold", warn ? "text-red-700" : "text-gray-900")}>{value}</p>
-        )}
+    <div className="@container/card rounded-2xl border border-gray-100 bg-card shadow-sm">
+      {/* Beside the icon when there is room for the whole number, else under it. */}
+      <div className="flex h-full flex-col gap-3 p-4 @[13.5rem]/card:flex-row @[13.5rem]/card:flex-wrap @[13.5rem]/card:items-center @[18rem]/card:gap-4 @[18rem]/card:p-6">
+        <div className={cn("w-fit rounded-xl p-2.5 @[18rem]/card:p-4 [&_svg]:size-5 @[18rem]/card:[&_svg]:size-6", tone)}>{icon}</div>
+        <div className="grow">
+          {/* Takes the width of the number, or of what is left: it never pushes the number away from the icon. */}
+          <p className="mb-1 w-0 min-w-full text-sm text-muted-foreground">{label}</p>
+          {value === undefined && failed ? (
+            <p className="w-0 min-w-full text-sm text-muted-foreground">{t("noNumber")}</p>
+          ) : value === undefined ? (
+            <Skeleton className="h-8 w-12" />
+          ) : (
+            <p className="text-xl font-bold whitespace-nowrap text-gray-900 @[18rem]/card:text-2xl">{value}</p>
+          )}
+        </div>
       </div>
     </div>
   );

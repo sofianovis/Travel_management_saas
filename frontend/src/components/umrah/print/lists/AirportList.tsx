@@ -1,5 +1,5 @@
 import { useTranslations } from "use-intl";
-import { isolated } from "@/lib/format";
+import { isolatedDay } from "@/lib/format";
 import { byBooking } from "@/lib/umrah/lists";
 import { FlightTable } from "../FlightTable";
 import { CELL, CENTER, dateTime, HEAD, PairTable, TABLE, type SheetProps } from "../parts";
@@ -24,7 +24,7 @@ export function AirportList(sheet: SheetProps) {
       details={
         <>
           {pkg.flight ? (
-            <FlightTable flight={pkg.flight} writeDate={isolated} />
+            <FlightTable flight={pkg.flight} writeDate={isolatedDay} />
           ) : (
             <PairTable
               rows={[

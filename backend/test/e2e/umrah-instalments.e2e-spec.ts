@@ -3,7 +3,7 @@
  * from the programme's terms, settled by payments oldest first, changed by
  * staff up to the balance date and by a manager after it.
  */
-import { addMonths } from '../../src/common/dates.js';
+import { addMonths, dayFirst } from '../../src/common/dates.js';
 import { Api, Session, businessToday, eventually, startApi } from './support/api.js';
 
 let api: Api;
@@ -88,7 +88,7 @@ describe('when booking', () => {
     expect(extended.status).toBe(201);
     await eventually(async () => {
       const log = (await api.get('/activity', admin.token)).json.items.find((e: { details: string }) => e.details.includes(extended.json.reference));
-      expect(log.details).toContain(`أجل دفع بعد آخر أجل: ${inDays(71)} بدل ${BALANCE}`);
+      expect(log.details).toContain(`أجل دفع بعد آخر أجل: ${dayFirst(inDays(71))} بدل ${dayFirst(BALANCE)}`);
     });
   });
 });
@@ -135,7 +135,7 @@ describe('changing the dates', () => {
     const later = [{ dueOn: inDays(30), amount: 150000 }, { dueOn: inDays(85), amount: 60000 }];
     const refused = await plan(id, later);
     expect(refused.status).toBe(403);
-    expect(refused.json.message).toContain(BALANCE);
+    expect(refused.json.message).toContain(dayFirst(BALANCE));
     expect((await plan(id, later, manager)).status).toBe(200);
     // Once accepted, an employee can change the other line and leave this one.
     expect((await plan(id, [{ dueOn: inDays(40), amount: 150000 }, later[1]])).status).toBe(200);
@@ -145,7 +145,7 @@ describe('changing the dates', () => {
         (e: { action: string; details: string }) => e.action === 'تعديل آجال الدفع' && e.details.includes(reference),
       );
       expect(entries).toHaveLength(3);
-      expect(entries[0].details).toContain(`من [150000 د.ج في ${inDays(30)}، 60000 د.ج في ${inDays(85)}] إلى [150000 د.ج في ${inDays(40)}، 60000 د.ج في ${inDays(85)}]`);
+      expect(entries[0].details).toContain(`من [150000 د.ج في ${dayFirst(inDays(30))}، 60000 د.ج في ${dayFirst(inDays(85))}] إلى [150000 د.ج في ${dayFirst(inDays(40))}، 60000 د.ج في ${dayFirst(inDays(85))}]`);
     });
   });
 

@@ -195,14 +195,20 @@ as in phase 2.
 
 ### Piece 2: what the screen shows is right
 
+**Step A: the screen itself.** No decision needed. *Built on 2026-12-28: [SCREENS.md](SCREENS.md).*
+
 - Amounts always fit their card, on every width.
 - On tablets the menu folds, the search box is readable and no button is hidden.
 - Phone numbers in the right order, dates never cut, one format: day/month/year.
 - Red only for the main button, the page you are on, and real alarms. The field being typed
   in gets a dark frame.
+
+**Step B: the meaning of the money.** Decision 8.
+
 - "Still to collect" in grey, "late" in red, late first.
 - Four fixed words: money in, money out, given back to a customer, given back by a supplier.
-- "Enter the costs first" instead of a false profit. Profits readable on a phone.
+- "Enter the costs first" instead of a false profit. Profits, and the totals by payment
+  method, readable on a phone.
 - The branch is written above the lists and on the printed reports. The target shows only
   where it means something.
 

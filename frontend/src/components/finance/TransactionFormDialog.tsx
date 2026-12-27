@@ -280,7 +280,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
                 checked={field.value}
                 onChange={(e) => field.onChange(e.target.checked)}
                 onBlur={field.onBlur}
-                className="size-4 accent-primary"
+                className="size-4 accent-gray-800"
               />
               {t("waiting")}
             </label>
@@ -393,7 +393,7 @@ function DebtChoice({
             key={value}
             className={cn(
               "flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring/50",
-              field.value === value ? "border-primary bg-primary/5" : "hover:bg-muted",
+              field.value === value ? "border-gray-800 bg-gray-100" : "hover:bg-muted",
             )}
           >
             <input
@@ -405,7 +405,7 @@ function DebtChoice({
                 field.onChange(value);
                 onChoose();
               }}
-              className="accent-primary"
+              className="accent-gray-800"
             />
             <span className="min-w-0 flex-1">
               <span className="font-bold">{label}</span>
@@ -415,7 +415,7 @@ function DebtChoice({
               )}
               {debt && <DueLines late={debt.late} next={debt.next} remaining={debt.remaining} className="max-w-none" />}
             </span>
-            {debt && <span className="shrink-0 font-bold text-red-600">{money(debt.remaining)}</span>}
+            {debt && <span className="shrink-0 font-bold text-gray-900">{money(debt.remaining)}</span>}
           </label>
         );
         return (

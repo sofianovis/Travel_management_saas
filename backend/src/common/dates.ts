@@ -23,6 +23,9 @@ export function dayOf(date: Date | null): string | null {
   return date && date.toISOString().slice(0, 10);
 }
 
+/** A "YYYY-MM-DD" day as people read it: "27/12/2026". For messages and the activity log only: the API keeps the first form. */
+export const dayFirst = (day: string): string => day.split('-').reverse().join('/');
+
 /** True for a real calendar day in YYYY-MM-DD form (refuses 2026-02-31), in the years people mean (refuses 0026). */
 export function isCalendarDate(value: unknown): boolean {
   if (typeof value !== 'string' || !DATE_ONLY_PATTERN.test(value)) return false;

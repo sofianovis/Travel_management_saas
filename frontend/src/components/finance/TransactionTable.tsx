@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useTranslations } from "use-intl";
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { Day } from "@/components/data/Day";
 import { Ban, Edit2, Landmark, Printer } from "lucide-react";
 import { SortHead } from "@/components/data/SortHead";
 import { Button } from "@/components/ui/button";
@@ -74,17 +75,17 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
   const final = e.status === "voided" || e.status === "bounced";
 
   return (
-    <CardRow className={cn(loading && "opacity-60", final && "bg-muted/40")}>
+    <CardRow className={cn(loading && "opacity-60", final && "bg-muted")}>
       <CardCell layout="title" className="ps-6">
         <p dir="ltr" className="text-page-start font-mono text-sm font-bold text-gray-900">
           {e.reference}
         </p>
-        <p dir="ltr" className="text-page-start text-xs text-gray-500">
-          {e.date}
+        <p className="text-xs text-gray-500">
+          <Day date={e.date} />
         </p>
       </CardCell>
       <CardCell label={t("kind")}>
-        <p className={cn("text-xs font-bold", e.type === "income" ? "text-green-700" : "text-red-700")}>{labels(`transactionType.${e.type}`)}</p>
+        <p className={cn("text-xs font-bold", e.type === "income" ? "text-green-700" : "text-gray-700")}>{labels(`transactionType.${e.type}`)}</p>
         <p className="text-sm text-gray-700">{labels(`transactionCategory.${e.category}`)}</p>
       </CardCell>
       <CardCell label={t("amount")}>
@@ -98,7 +99,7 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
         {party && <p className="text-sm font-bold text-gray-800">{party}</p>}
         {e.ref &&
           (href ? (
-            <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-primary hover:underline">
+            <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-blue-700 hover:underline">
               {e.ref}
             </Link>
           ) : (

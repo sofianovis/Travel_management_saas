@@ -58,7 +58,7 @@ export function passwordChangedEmail(to: Recipient, at: Date): Email {
 }
 
 // Day and time in Algeria, written as everywhere else on the platform.
-const algiersDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Algiers', year: 'numeric', month: '2-digit', day: '2-digit' });
+const algiersDay = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', year: 'numeric', month: '2-digit', day: '2-digit' });
 const algiersTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Algiers', hour: '2-digit', minute: '2-digit' });
 
 type Block = string | { link: string; label: string };

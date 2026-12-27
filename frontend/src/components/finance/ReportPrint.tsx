@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useLetterhead } from "@/components/data/AgencyPrint";
 import type { AgencySettings, FinanceReport } from "@/lib/api/types";
+import { isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { CELL, FinanceSheet } from "./VoucherPrint";
 
@@ -27,7 +28,12 @@ function ReportSheet({ report, settings, logo }: { report: FinanceReport; settin
   const labels = useTranslations("labels");
   const money = useMoney();
   return (
-    <FinanceSheet title={t("title")} subtitle={t("period", { from: report.from, to: report.to })} settings={settings} logo={logo}>
+    <FinanceSheet
+      title={t("title")}
+      subtitle={t("period", { from: isolatedDay(report.from), to: isolatedDay(report.to) })}
+      settings={settings}
+      logo={logo}
+    >
       <table style={TABLE}>
         <tbody>
           {SECTIONS.map((type) => (

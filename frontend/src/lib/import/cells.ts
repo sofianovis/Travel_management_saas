@@ -1,5 +1,5 @@
 import { BLOOD_TYPES } from "../api/values.ts";
-import { businessToday } from "../format.ts";
+import { businessToday, dayFirst } from "../format.ts";
 import { PHONE_PATTERN } from "../forms/rules.ts";
 import { DATE_FIELDS, MAX_LENGTHS, PHONE_FIELDS, type CellProblem, type ImportField, type ProblemKind } from "./fields.ts";
 
@@ -105,7 +105,7 @@ function readDate(field: ImportField, cell: Cell, today: string): ReadCell {
   const read =
     cell instanceof Date ? { value: raw } : typeof cell === "number" && cell >= 3000 ? { value: fromSerial(cell) } : readDateText(field, raw, today);
   if ("kind" in read) return { value: "", problem: { kind: read.kind, raw } };
-  if (outOfRange(field, read.value, today)) return { value: "", problem: { kind: "dateRange", raw: raw.includes("-") ? raw : read.value } };
+  if (outOfRange(field, read.value, today)) return { value: "", problem: { kind: "dateRange", raw: dayFirst(read.value) } };
   return { value: read.value };
 }
 
@@ -205,7 +205,7 @@ export function readCell(field: ImportField, cell: Cell, today = businessToday()
   if (field === "passport" || field === "nin") return readDocument(field, cell);
   if (isPhone(field)) return readPhone(field, cell);
 
-  const raw = cell instanceof Date ? cell.toISOString().slice(0, 10) : plainText(String(cell ?? ""));
+  const raw = cell instanceof Date ? dayFirst(cell.toISOString().slice(0, 10)) : plainText(String(cell ?? ""));
   if (raw === "") return { value: "" };
   if (field === "gender") {
     const value = GENDER_WORDS[wordKey(raw)];

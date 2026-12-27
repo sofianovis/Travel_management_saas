@@ -1,14 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Search } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import type { FollowUpStep, StepState, UmrahPackageDetail } from "@/lib/api/types";
 import { STEP_STATES } from "@/lib/api/values";
+import { dayFirst } from "@/lib/format";
 import { earliestVisa, stepOf, waitingFor } from "@/lib/umrah/steps";
 import { cn } from "cn";
+import { SearchInput } from "@/components/form/SearchInput";
 import { STEP_STATE_STYLE } from "../umrah-utils";
 import { ChangeStepDialog } from "./ChangeStepDialog";
 import { PilgrimDetailsDialog } from "./PilgrimDetails";
@@ -67,7 +67,7 @@ export function FollowUp({ pkg, followed }: { pkg: UmrahPackageDetail; followed:
 
   return (
     <div>
-      <div className="flex flex-col justify-between gap-3 p-4 md:flex-row md:items-center">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("steps")}>
           {followed.length > 1 && (
             <Pill pressed={step === null} onClick={() => show(null, null)}>
@@ -83,16 +83,13 @@ export function FollowUp({ pkg, followed }: { pkg: UmrahPackageDetail; followed:
             );
           })}
         </div>
-        <div className="relative w-full md:w-72">
-          <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("searchHint")}
-            aria-label={manifest("search")}
-            className="ps-9"
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          label={manifest("search")}
+          placeholder={t("searchHint")}
+          className="min-w-60 flex-1 sm:max-w-72"
+        />
       </div>
       {step && (
         <div className="flex flex-wrap items-center gap-2 px-4 pb-4" role="group" aria-label={t("filter")}>
@@ -173,7 +170,7 @@ function VisaHint({ pkg }: { pkg: UmrahPackageDetail }) {
     <p className="px-4 pb-4 text-xs text-muted-foreground">
       {from
         ? t.rich("visaHintFrom", {
-            from,
+            from: dayFirst(from),
             d: (chunks) => (
               <bdi dir="ltr" className="whitespace-nowrap">
                 {chunks}

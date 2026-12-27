@@ -132,7 +132,7 @@ function PasswordStep({
         <span className="text-muted-foreground">
           {t.rich("login.newAgency", {
             link: (chunks) => (
-              <Link href="/register" className="font-bold text-primary hover:underline">
+              <Link href="/register" className="font-bold text-blue-700 hover:underline">
                 {chunks}
               </Link>
             ),
@@ -163,7 +163,7 @@ function PasswordStep({
             placeholder="••••••••"
             dir="ltr"
             description={
-              <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+              <Link href="/forgot-password" className="font-medium text-blue-700 hover:underline">
                 {t("login.forgotLink")}
               </Link>
             }

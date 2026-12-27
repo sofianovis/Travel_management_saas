@@ -3,6 +3,7 @@
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState } from "react";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { Day } from "@/components/data/Day";
 import { useTranslations } from "use-intl";
 import { MessageCircle, Wallet } from "lucide-react";
 import { DueLines } from "@/components/payments/DueLines";
@@ -127,11 +128,7 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
           {/* Isolated, so the date keeps its order next to a title in the other direction. */}
           {d.title && <bdi>{d.title}</bdi>}
           {d.title && d.date && " · "}
-          {d.date && (
-            <span dir="ltr" className="inline-block">
-              {d.date}
-            </span>
-          )}
+          {d.date && <Day date={d.date} />}
         </p>
       </CardCell>
       <CardCell label={t("price")}>{money(d.total)}</CardCell>
@@ -140,7 +137,7 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
         {d.pendingAmount > 0 && <p className="text-xs text-orange-700">{finance("pending", { amount: money(d.pendingAmount) })}</p>}
       </CardCell>
       <CardCell label={t("due")}>
-        <p className="font-bold text-red-600">{money(d.remaining)}</p>
+        <p className="font-bold text-gray-900">{money(d.remaining)}</p>
         <DueLines late={d.late} next={d.next} remaining={d.remaining} />
       </CardCell>
       <CardCell layout="actions">

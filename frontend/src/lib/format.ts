@@ -10,6 +10,16 @@ export const subtractMoney = (a: number, b: number) => (Math.round(a * 100) - Ma
  */
 export const isolated = (text: string) => `\u2068${text}\u2069`;
 
+/**
+ * A "YYYY-MM-DD" date as people read and write it here: "DD/MM/YYYY". Every
+ * date shown goes through it (in the page, with <Day>), except in words
+ * (use-long-date.ts). The API, date fields and exported lists keep the first form.
+ */
+export const dayFirst = (date: string) => date.split("-").reverse().join("/");
+
+/** The same inside a sentence. */
+export const isolatedDay = (date: string) => isolated(dayFirst(date));
+
 /** en-CA formats dates as YYYY-MM-DD. */
 const algiersDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Algiers", year: "numeric", month: "2-digit", day: "2-digit" });
 
@@ -18,10 +28,10 @@ const algiersTime = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Algiers
 /** Today in Algeria as "YYYY-MM-DD", whatever the computer's time zone (the API counts days the same way). */
 export const businessToday = (now: Date = new Date()) => algiersDay.format(now);
 
-/** A timestamp as Algerian day and time: "2026-12-16 09:30". */
+/** A timestamp as Algerian day and time: "16/12/2026 09:30", never cut between the two. */
 export const formatDateTime = (timestamp: string) => {
   const at = new Date(timestamp);
-  return `${algiersDay.format(at)} ${algiersTime.format(at)}`;
+  return `${dayFirst(algiersDay.format(at))}\u00a0${algiersTime.format(at)}`;
 };
 
 /** An account number in its printed groups: bank, branch, account, key. */
@@ -39,9 +49,6 @@ export function addMonths(date: string, months: number): string {
   const lastDay = new Date(Date.UTC(year, month + months, 0)).getUTCDate();
   return new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay))).toISOString().slice(0, 10);
 }
-
-/** A "YYYY-MM-DD" date as it is typed in Algeria: "DD/MM/YYYY". */
-export const dayFirst = (date: string) => date.split("-").reverse().join("/");
 
 /**
  * A phone number with its country, digits only: the Algerian 0XXXXXXXXX becomes

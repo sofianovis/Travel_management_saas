@@ -56,7 +56,7 @@ export function RoomCard({
       )}
     >
       <div className="flex items-center gap-2">
-        <BedDouble aria-hidden className="size-4 shrink-0 text-primary" />
+        <BedDouble aria-hidden className="size-4 shrink-0 text-gray-500" />
         <h3 className="min-w-0 flex-1 text-sm font-bold">{name}</h3>
         <span className={cn("text-xs whitespace-nowrap", free > 0 ? "text-orange-700" : "text-green-700")}>
           {free > 0 ? t("free", { count: free }) : t("full")}
