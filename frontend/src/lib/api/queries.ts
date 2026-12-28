@@ -44,6 +44,7 @@ import type {
   CustomerType,
   Debt,
   Departure,
+  FinanceDay,
   FinanceOverview,
   FinanceReport,
   FinanceStats,
@@ -366,6 +367,10 @@ export const useFinanceOverview = (period: OverviewPeriod) =>
     queryFn: () => api.get<FinanceOverview>("/finance/overview", { query: { period } }),
     placeholderData: keepPreviousData,
   });
+
+/** What each person sold, collected and gave back on one day. Today when no date is given: the API's, so a page left open overnight moves on. */
+export const useFinanceDay = (date?: string) =>
+  useQuery({ queryKey: [...queryKeys.finance, "day", date ?? "today"], queryFn: () => api.get<FinanceDay>("/finance/day", { query: { date } }) });
 
 /** Money in and out between two days (the 'profit.view' right). */
 export const useFinanceReport = (from: string, to: string, enabled: boolean) =>

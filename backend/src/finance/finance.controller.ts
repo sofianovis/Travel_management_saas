@@ -1,4 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { DayReportService } from './day-report.service.js';
 import { FinanceService } from './finance.service.js';
 import { FinanceReportsService } from './finance-reports.service.js';
 import { PaymentRemindersService } from './payment-reminders.service.js';
@@ -11,6 +12,7 @@ import { isAgencyAdmin } from '../common/auth/roles.js';
 import { journalScope, readScope, writeBranch } from '../common/auth/scope.js';
 import {
   CreateFinanceDto,
+  FinanceDayQueryDto,
   FinanceDebtsQueryDto,
   FinanceOverviewQueryDto,
   FinanceReportQueryDto,
@@ -35,6 +37,7 @@ export class FinanceController {
     private readonly service: FinanceService,
     private readonly reports: FinanceReportsService,
     private readonly profitReport: ProfitReportService,
+    private readonly dayReport: DayReportService,
     private readonly reminders: PaymentRemindersService,
   ) {}
 
@@ -70,6 +73,12 @@ export class FinanceController {
   @Get('overview')
   overview(@Query() query: FinanceOverviewQueryDto, @CurrentUser() user: AuthUser) {
     return this.reports.overview(journalScope(user, query.branchId), query.period ?? 'all');
+  }
+
+  /** What each person sold, collected and gave back in a day, with their tills; one's own line without the right to the whole journal. */
+  @Get('day')
+  day(@Query() query: FinanceDayQueryDto, @CurrentUser() user: AuthUser) {
+    return this.dayReport.report(journalScope(user, query.branchId), query.date);
   }
 
   /**

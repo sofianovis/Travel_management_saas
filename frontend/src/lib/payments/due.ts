@@ -22,9 +22,9 @@ export function askedNow({ late, next }: DueSummary): { dueOn: string; amount: n
 // ---------------------------------------------------------------------------
 // The debts list
 
-export type DebtFilter = "all" | "late" | "soon";
+export type DebtFilter = "all" | "late" | "soon" | "leaving";
 
-type DatedDebt = Pick<Debt, "remaining" | "late" | "dates">;
+type DatedDebt = Pick<Debt, "remaining" | "late" | "dates" | "date">;
 
 const centimes = (amount: number) => Math.round(amount * 100);
 
@@ -42,6 +42,8 @@ export function debtGroups<T extends DatedDebt>(debts: readonly T[], today: stri
     all: group(({ remaining }) => centimes(remaining)),
     late: group(({ late }) => centimes(late?.amount ?? 0)),
     soon: group(({ dates }) => dates.filter(({ dueOn }) => isDueSoon(dueOn, today)).reduce((sum, { amount }) => sum + centimes(amount), 0)),
+    // Whatever the last day to pay: after they have left, it is hard to collect.
+    leaving: group(({ date, remaining }) => (date !== null && date >= today && date <= addDays(today, 1) ? centimes(remaining) : 0)),
   };
 }
 

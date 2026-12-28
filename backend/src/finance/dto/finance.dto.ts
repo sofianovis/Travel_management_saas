@@ -162,6 +162,14 @@ export class FinanceOverviewQueryDto extends FinanceStatsQueryDto {
   @OptionalRequiredChoice(OVERVIEW_PERIODS) period?: OverviewPeriod;
 }
 
+/** `GET /finance/day`: today in Algeria, unless another day is asked for. */
+export class FinanceDayQueryDto extends FinanceStatsQueryDto {
+  @IsOptional()
+  @TrimToUndefined()
+  @CalendarDate()
+  date?: string;
+}
+
 /** `GET /finance/debts`: everyone's, one customer's, or what is left on one booking (general or Umrah). */
 export class FinanceDebtsQueryDto extends FinanceStatsQueryDto {
   @IsOptional()

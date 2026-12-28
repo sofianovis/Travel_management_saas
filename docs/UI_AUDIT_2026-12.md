@@ -231,8 +231,7 @@ The payment window lists the earlier payments, each with its receipt, also for U
 
 ![Home page on a phone, today and proposed](ui-audit/2-phone-home.webp)
 
-*Step A, the day's work and the reminders, built on 2026-12-28: [TODAY.md](TODAY.md). Step B,
-"the day" of each employee and the debts window, is still to do.*
+*Built on 2026-12-28: [TODAY.md](TODAY.md).*
 
 - Who to call: late, and due within 7 days, with call, WhatsApp, collect, and "reminded on
   26/12 by Amine".

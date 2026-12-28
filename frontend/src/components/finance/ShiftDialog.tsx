@@ -35,7 +35,7 @@ import { closeTillSchema, type CloseTillValues } from "@/lib/forms/finance";
 import { formatDateTime, isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
-import { cancelledIn, SignedAmount, StatusBadge } from "./finance-utils";
+import { cancelledIn, SignedAmount, StatusBadge, Gap } from "./finance-utils";
 import { SavedShiftPrint, ShiftPrint } from "./ShiftPrint";
 
 /** The caller's till shift (open it, follow it, close it on a counted amount) and the shift history. */
@@ -62,18 +62,6 @@ export function ShiftDialog({ open, onClose }: { open: boolean; onClose: () => v
         </Tabs>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** Counted cash compared with what was expected. */
-function Gap({ value }: { value: number }) {
-  const t = useTranslations("finance.shift");
-  const money = useMoney();
-  if (value === 0) return <span className="font-bold text-green-700">{t("even")}</span>;
-  return (
-    <span className={cn("font-bold whitespace-nowrap", value < 0 ? "text-red-600" : "text-orange-700")}>
-      {t(value < 0 ? "short" : "over", { amount: money(Math.abs(value)) })}
-    </span>
   );
 }
 

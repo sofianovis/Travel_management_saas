@@ -12,7 +12,7 @@ import { useDebts, useDepartures, useUmrahSummary } from "@/lib/api/queries";
 import type { Debt, Departure } from "@/lib/api/types";
 import { addDays, businessToday, daysUntil, isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
-import { DUE_SOON_DAYS } from "@/lib/payments/due";
+import { debtGroups, DUE_SOON_DAYS } from "@/lib/payments/due";
 import { leavesUnpaid, travelOrder } from "@/lib/payments/travel";
 import { passportWarning } from "@/lib/umrah/papers";
 import { cn } from "cn";
@@ -38,6 +38,7 @@ export function Travelling() {
     // Infants travel too, without a seat. A group with nobody in it does not leave.
     .map((p) => ({ ...p, travellers: p.booked + p.infants, unpaid: debts.data?.filter((debt) => debt.packageId === p.id) }))
     .filter((p) => p.travellers > 0);
+  const leaving = debtGroups(debts.data ?? [], today).leaving.debts.length;
   const people = departures.data && travelOrder(departures.data, today);
   const row = (b: Departure) => <TravelRow key={b.id} booking={b} debt={debts.data?.find(({ id }) => id === b.id)} onPay={setPaying} />;
   // Both lists, or neither: half of it would look like all of it.
@@ -63,6 +64,11 @@ export function Travelling() {
         <button type="button" aria-expanded={showAll} onClick={() => setShowAll(!showAll)} className={cn(MORE_LINK, "w-full hover:underline")}>
           {showAll ? t("less") : t("more", { count: rows.length })}
         </button>
+      )}
+      {leaving > 0 && (
+        <Link href="/finance?open=debts&due=leaving" className={cn(MORE_LINK, "text-red-700 hover:underline")}>
+          {t("unpaidNow", { count: leaving })}
+        </Link>
       )}
       <PaymentDialog target={paying && debtPaymentTarget(paying)} invalidate={FINANCE_KEYS} onClose={() => setPaying(null)} />
     </Panel>

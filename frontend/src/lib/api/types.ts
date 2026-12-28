@@ -669,6 +669,37 @@ export interface FinanceOverview {
   recent: Array<Pick<FinanceTransaction, "id" | "reference" | "type" | "category" | "status" | "amount" | "date" | "notes" | "notesFr">>;
 }
 
+export interface DayTill {
+  id: string;
+  openedAt: Timestamp;
+  /** Null: not closed that day; `gap` too. */
+  closedAt: Timestamp | null;
+  /** Counted less expected: below zero, money is missing. */
+  gap: number | null;
+  gapReason: string | null;
+  branch: BranchName | null;
+}
+
+export interface DayFigures {
+  /** Confirmed bookings made that day, Umrah included. */
+  bookings: number;
+  sales: number;
+  /** Bookings made that day and not confirmed yet: not in `sales`. */
+  toConfirm: number;
+  collected: number;
+  /** Cheques and transfers the bank has not cleared: not in `collected`. */
+  waiting: number;
+  givenBack: number;
+}
+
+/** GET /finance/day: what each person did in a day. */
+export interface FinanceDay {
+  date: DateOnly;
+  /** `employee` is null for an account that is gone. */
+  lines: Array<DayFigures & { employee: { id: string; name: string } | null; tills: DayTill[] }>;
+  total: DayFigures & { missing: number; extra: number };
+}
+
 // --- Umrah ----------------------------------------------------------------
 
 /** One hotel stay of a programme. Everything but the city may be unknown. */

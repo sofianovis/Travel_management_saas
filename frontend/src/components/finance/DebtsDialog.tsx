@@ -12,17 +12,19 @@ import { Wallet } from "lucide-react";
 import { DebtContact, RemindedLine } from "@/components/payments/DebtContact";
 import { DueLines } from "@/components/payments/DueLines";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
+import { SearchInput } from "@/components/form/SearchInput";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableHead } from "@/components/ui/table";
 import { useDebts } from "@/lib/api/queries";
 import type { Debt } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
+import { textMatcher } from "@/lib/search-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { debtGroups, type DebtFilter } from "@/lib/payments/due";
 import { FINANCE_KEYS, debtPaymentTarget } from "./finance-utils";
 
-const FILTERS = ["all", "late", "soon"] as const satisfies readonly DebtFilter[];
+const FILTERS = ["all", "late", "soon", "leaving"] as const satisfies readonly DebtFilter[];
 
 /** The filter the dashboard asks for in its link; everything otherwise. */
 export const debtFilter = (value: string | null): DebtFilter => FILTERS.find((filter) => filter === value) ?? "all";
@@ -37,12 +39,24 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
   const { data: debts, isError } = useDebts({}, open);
   const [paying, setPaying] = useState<Debt | null>(null);
   const [filter, setFilter] = useState(startWith);
-  const groups = debtGroups(debts ?? [], businessToday());
+  const [term, setTerm] = useState("");
+  const matches = textMatcher(term);
+  const found = (debts ?? []).filter((d) => !term.trim() || matches([d.customerName, d.reference, d.title], [d.phone]));
+  // The numbers on the filters and the sums are those of what was searched.
+  const groups = debtGroups(found, businessToday());
   const shown = groups[filter];
 
   return (
     <>
-      <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (next) return;
+          // The next opening shows everything that is owed.
+          setTerm("");
+          onClose();
+        }}
+      >
         <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] overflow-hidden sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
@@ -55,12 +69,15 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
             </DialogDescription>
             <BranchShown shared="umrah" className="mt-0" />
           </DialogHeader>
-          <ChoiceButtons
-            label={t("filter")}
-            options={FILTERS.map((value) => ({ value, label: t(`filters.${value}`, { count: groups[value].debts.length }) }))}
-            value={filter}
-            onChange={setFilter}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <ChoiceButtons
+              label={t("filter")}
+              options={FILTERS.map((value) => ({ value, label: t(`filters.${value}`, { count: groups[value].debts.length }) }))}
+              value={filter}
+              onChange={setFilter}
+            />
+            <SearchInput value={term} onChange={setTerm} label={t("search")} placeholder={t("searchHint")} className="min-w-56 flex-1" />
+          </div>
           <div className="overflow-y-auto">
             <CardTable>
               <CardTableHeader>
@@ -73,7 +90,13 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
               </CardTableHeader>
               <CardTableBody>
                 {!shown.debts.length ? (
-                  <CardTableStatus loading={!debts && !isError} columns={6} rows={3} failed={!debts} empty={t(`empty.${filter}`)} />
+                  <CardTableStatus
+                    loading={!debts && !isError}
+                    columns={6}
+                    rows={3}
+                    failed={!debts}
+                    empty={debts?.length && term.trim() ? t("noMatch") : t(`empty.${filter}`)}
+                  />
                 ) : (
                   shown.debts.map((d) => <DebtRow key={d.id} debt={d} onPay={() => setPaying(d)} />)
                 )}

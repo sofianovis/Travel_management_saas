@@ -11,6 +11,7 @@ import { ExpiryNotices } from "./ExpiryNotices";
 import { NextGroups } from "./NextGroups";
 import { QuickEntries } from "./QuickEntries";
 import { QuickTasks } from "./QuickTasks";
+import { TeamDay } from "./TeamDay";
 import { Totals } from "./Totals";
 import { Travelling } from "./Travelling";
 import { WhoToCall } from "./WhoToCall";
@@ -48,6 +49,7 @@ export function DashboardView() {
         </div>
       </div>
 
+      <TeamDay />
       <Totals />
     </div>
   );

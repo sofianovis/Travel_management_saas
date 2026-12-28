@@ -120,3 +120,15 @@ export const debtPaymentTarget = (debt: Debt): PaymentTarget => ({
   method: debt.paymentMethod,
   endpoint: paymentEndpoint(debt),
 });
+
+/** Counted cash compared with what was expected. */
+export function Gap({ value }: { value: number }) {
+  const t = useTranslations("finance.shift");
+  const money = useMoney();
+  if (value === 0) return <span className="font-bold text-green-700">{t("even")}</span>;
+  return (
+    <span className={cn("font-bold whitespace-nowrap", value < 0 ? "text-red-600" : "text-orange-700")}>
+      {t(value < 0 ? "short" : "over", { amount: money(Math.abs(value)) })}
+    </span>
+  );
+}

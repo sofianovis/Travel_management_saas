@@ -44,8 +44,33 @@ branch. Umrah programmes and customers are shared by the agency.
 
 Tests: `backend/test/e2e/today.e2e-spec.ts`, `due.test.mjs`, `travel.test.mjs`.
 
-## Step B (to do)
+## Step B (2026-12-28): the day of each employee
 
-"The day" of each employee: sold, collected, given back, till gap. Those who may see
-the whole journal (`journal.all`) see everyone; the others only themselves. And in the
-debts window: a search, and "leaves today without paying".
+### "The day" (`TeamDay.tsx`, `GET /finance/day?date`)
+
+Between the day's work and the figures, for today or yesterday. One line for each person
+who did something, and a total:
+
+- **Sold**: bookings they made that day, ordinary and Umrah, once confirmed. A cancelled
+  one counts for the fee kept, as in the profit report. Those still to confirm are
+  counted apart.
+- **Collected** and **given back**: money that counts that day (`countedOn`), for the
+  person who recorded it. Collected less given back is the figure of the card
+  "collected (today)". Cheques dated that day wait beside it, uncounted; once the bank
+  clears one, it counts on that day, for the person who received it.
+- **Till**: the gap of each till closed that day, with its reason, or since when it is
+  open. In the total, what is missing and what is too much are kept apart: one does not
+  make up for the other.
+
+Decided with the user on 2026-12-28: those with the right to see the whole journal
+(`journal.all`) see everyone, in the branches they may read. The others see only their
+own line (`journalScope`), even when it is empty.
+
+### Debts window
+
+A search by name, phone, booking number, destination or programme; the counts on the
+filters and the sums are those of what was found. A fourth filter, "leaving today or
+tomorrow" (`debtGroups().leaving`), whatever the last day to pay. "Travelling within
+7 days" on the home page links to it.
+
+Tests: `backend/test/e2e/day.e2e-spec.ts`, `due.test.mjs`.

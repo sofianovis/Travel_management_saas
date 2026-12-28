@@ -20,7 +20,7 @@ test("due soon is from today to a week from now", () => {
 });
 
 test("each filter counts its own part of a debt", () => {
-  const debt = (id, remaining, late, dates) => ({ id, remaining, late: late && { amount: late, since: "2027-01-01" }, dates });
+  const debt = (id, remaining, late, dates) => ({ id, date: null, remaining, late: late && { amount: late, since: "2027-01-01" }, dates });
   const debts = [
     debt("both", 300.3, 100.1, [
       { dueOn: "2027-01-01", amount: 100.1 },
@@ -38,9 +38,17 @@ test("each filter counts its own part of a debt", () => {
   assert.deepEqual(debtGroups([], TODAY).late, { debts: [], amount: 0 });
 });
 
+test("leaving is a trip today or tomorrow, whatever the last day to pay", () => {
+  const debt = (date) => ({ remaining: 12.5, late: null, dates: [], date });
+  const debts = ["2027-01-04", TODAY, "2027-01-06", "2027-01-07", null].map(debt);
+  const { leaving } = debtGroups(debts, TODAY);
+  assert.deepEqual([leaving.debts.map((d) => d.date), leaving.amount], [[TODAY, "2027-01-06"], 25]);
+});
+
 test("someone reminded lately comes after the others, for three days", () => {
   const debt = (id, day, at) => ({
     id,
+    date: null,
     remaining: 10,
     late: null,
     dates: [{ dueOn: day, amount: 10 }],
