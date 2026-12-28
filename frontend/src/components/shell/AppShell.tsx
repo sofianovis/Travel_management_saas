@@ -13,6 +13,7 @@ import { SessionContext } from "./SessionContext";
 import { MenuDrawer } from "./MenuDrawer";
 import { Sidebar } from "./Sidebar";
 import { Navbar } from "./Navbar";
+import { BottomBar } from "./BottomBar";
 import { ReadingBanner } from "./ReadingBanner";
 
 /** Pages only platform admins may open. */
@@ -22,7 +23,8 @@ const isPlatformPath = (path: string) => PLATFORM_PATHS.some((p) => path === p |
 
 /**
  * The signed-in frame shared by every page in the (dashboard) route group:
- * sidebar (fixed on desktop, a drawer on phones), navbar, and the auth guard.
+ * sidebar (fixed on desktop, a drawer on phones), navbar, the bar at the bottom
+ * of phones, and the auth guard.
  *
  * The guard:
  * 1. On page load, restores the session from the httpOnly refresh cookie
@@ -150,13 +152,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </aside>
         <MenuDrawer user={user} open={drawerOpen} onClose={() => setDrawerOpen(false)} />
 
-        <div className="min-w-0 flex-1 p-4 md:p-6 2xl:p-8 print:p-0">
+        {/* On phones, the end of the page clears the bar at the bottom. */}
+        <div className="min-w-0 flex-1 p-4 max-md:pb-[calc(var(--bottom-bar)+1rem)] md:p-6 2xl:p-8 print:p-0">
           <Navbar user={user} drawerOpen={drawerOpen} onMenuClick={() => setDrawerOpen(true)} />
           <main id={MAIN_ID} tabIndex={-1} className="outline-none">
             <ReadingBanner />
             {children}
           </main>
         </div>
+        <BottomBar />
       </div>
     </SessionContext.Provider>
   );

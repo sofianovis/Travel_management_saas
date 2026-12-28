@@ -8,6 +8,7 @@ import { useTranslations } from "use-intl";
 import { BranchShown } from "@/components/data/BranchShown";
 import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
 import { Pagination } from "@/components/data/Pagination";
+import { useListTop } from "@/components/data/use-list-top";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api/client";
@@ -26,7 +27,7 @@ import { BookingFormDialog, type BookingFormTarget } from "./BookingFormDialog";
 import { BookingPaymentDialog } from "./BookingPaymentDialog";
 import { BookingReceipt } from "./BookingReceipt";
 import { BookingStats } from "./BookingStats";
-import { BookingTable } from "./BookingTable";
+import { BookingSortChoice, BookingTable } from "./BookingTable";
 import { useBookingFieldNames } from "./use-booking-field-names";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
@@ -89,8 +90,14 @@ export function BookingsView() {
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending, isError } = useBookingPage(params);
   const bookings = data?.items ?? [];
+  const [section, toTop] = useListTop();
+  /** Shows something else in the list, from its first row. */
+  const show = (next: Partial<BookingListParams>) => {
+    setParams(next);
+    toTop();
+  };
 
-  const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
+  const [searchText, setSearchText] = useSearchText(params.search, (search) => show({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
   const [formTarget, setFormTarget] = useState<BookingFormTarget | null>(null);
@@ -109,7 +116,8 @@ export function BookingsView() {
   // F2 opens a new booking, unless a dialog is already open.
   const dialogOpen = !!(formTarget || paying || cancelling || asked);
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key !== "F2" || dialogOpen || currentQuestion()) return;
+    // Any window: the phone's "+" and menu have theirs.
+    if (e.key !== "F2" || dialogOpen || currentQuestion() || document.querySelector("[role=dialog],[role=alertdialog]")) return;
     e.preventDefault();
     setFormTarget({ kind: "create" });
   });
@@ -122,7 +130,7 @@ export function BookingsView() {
   const sortBy = (sort: BookingSort) => {
     const first = sort === "customerName" ? "asc" : "desc"; // names A→Z, biggest amounts and latest dates first
     const same = params.sort === sort;
-    setParams({ sort, direction: same ? (params.direction === "asc" ? "desc" : "asc") : first, page: 1 });
+    show({ sort, direction: same ? (params.direction === "asc" ? "desc" : "asc") : first, page: 1 });
   };
 
   const changeStatus = async (booking: Booking, status: BookingStatus) => {
@@ -236,22 +244,25 @@ export function BookingsView() {
     }
   };
 
+  const exportButton = can("list.export") && (
+    <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+      {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
+    </Button>
+  );
+
   return (
     <div>
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+      {/* On phones: the name of the page is in the top bar, "new" behind the "+", the export with the filters. */}
+      <div className="mb-3 flex flex-col items-start justify-between gap-4 md:mb-6 md:flex-row md:items-center">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
             <CalendarCheck className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
           <BranchShown />
         </div>
-        <div className="flex flex-wrap gap-3">
-          {can("list.export") && (
-            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-              {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
-            </Button>
-          )}
+        <div className="flex flex-wrap gap-3 max-md:hidden">
+          {exportButton}
           <Button onClick={() => setFormTarget({ kind: "create" })} aria-keyshortcuts="F2">
             <Plus aria-hidden /> {t("new")} (F2)
           </Button>
@@ -260,20 +271,29 @@ export function BookingsView() {
 
       <BookingStats />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
+      <section ref={section} className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
         <BookingFilters
           params={params}
           searchText={searchText}
           onSearchText={setSearchText}
-          onChange={(next) => setParams({ ...next, page: 1 })}
+          onChange={(next) => show({ ...next, page: 1 })}
           onClear={() => {
             setSearchText("");
-            setParams(NO_FILTERS);
+            show(NO_FILTERS);
           }}
-        />
+        >
+          <div className="flex flex-wrap gap-2 md:hidden">
+            <BookingSortChoice sort={params} onSort={sortBy} />
+            {exportButton}
+          </div>
+        </BookingFilters>
 
+        {/* In view while the rows are ticked; on phones, under the search. */}
         {selection.length > 0 && (
-          <div role="status" className="flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 bg-blue-50 px-6 py-3">
+          <div
+            role="status"
+            className="sticky top-14 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 bg-blue-50 px-4 py-3 md:top-0 md:px-6"
+          >
             <span className="text-sm font-bold text-blue-800">{t("bulk.selected", { count: selection.length })}</span>
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" disabled={busy} onClick={() => void confirmSelected()}>
@@ -293,6 +313,7 @@ export function BookingsView() {
 
         <BookingTable
           bookings={bookings}
+          total={data?.total}
           loading={isPending || isFetching}
           failed={isError}
           sort={params}
@@ -307,7 +328,7 @@ export function BookingsView() {
           onDelete={mayDelete ? (booking) => askDelete([booking]) : undefined}
         />
 
-        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
+        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => show({ page })} />}
       </section>
 
       <BookingFormDialog target={formTarget} onClose={() => setFormTarget(null)} />

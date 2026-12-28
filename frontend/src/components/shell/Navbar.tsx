@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LogOut, Menu, Search } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
@@ -12,6 +12,7 @@ import { isolated } from "@/lib/format";
 import { askToLeave } from "@/lib/use-back-button";
 import { BranchFilter } from "./BranchFilter";
 import { GlobalSearch } from "./GlobalSearch";
+import { MENU } from "./menu";
 
 const ICON_BUTTON =
   "rounded-full bg-gray-50 p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -23,10 +24,12 @@ interface NavbarProps {
   drawerOpen: boolean;
 }
 
-/** The top bar. On phones the branch filter, the language and the user's name are in the menu. */
+/** The top bar. On phones it names the page; the branch filter, the language and the user's name are in the menu. */
 export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const t = useTranslations();
   const router = useRouter();
+  const pathname = usePathname();
+  const page = MENU.find((item) => item.href === pathname);
   const [searching, setSearching] = useState(false);
   const session = useSyncExternalStore(subscribeSession, getSessionSnapshot, getServerSessionSnapshot);
   const supportSession = (session.status === "signedIn" && session.support) || !!user.impersonated;
@@ -45,7 +48,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
     });
 
   return (
-    <header className="relative z-40 mb-6 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm md:mb-8 md:p-4 print:hidden">
+    <header className="relative z-40 mb-4 flex items-center justify-between gap-3 rounded-2xl border border-gray-100 bg-white p-2 shadow-sm md:mb-8 md:p-4 print:hidden">
       <button
         type="button"
         onClick={onMenuClick}
@@ -56,6 +59,13 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
       >
         <Menu size={24} aria-hidden />
       </button>
+
+      {/* The page's own title is still read out: it is only out of sight on phones. */}
+      {page && (
+        <p aria-hidden className="min-w-0 flex-1 truncate text-lg font-bold text-gray-900 md:hidden">
+          {t(`shell.nav.${page.name}`)}
+        </p>
+      )}
 
       <div className="hidden min-w-56 max-w-md flex-1 md:block">
         <GlobalSearch />

@@ -1,5 +1,5 @@
-import type { ComponentProps, ReactNode } from "react";
-import { ArrowDownUp } from "lucide-react";
+import { useState, type ComponentProps, type ReactNode } from "react";
+import { ArrowDownUp, ChevronDown, Square, SquareCheck } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -16,6 +16,9 @@ import { ReadFailed } from "./ReadFailed";
  * works beside the sidebar on tablets and inside dialogs: the variants
  * "as-cards:" and "as-table:" (globals.css). The markup is written once:
  * nothing is duplicated for screen readers.
+ *
+ * A long list gives its rows a `short` form: two lines each instead of a card,
+ * and the card's lines under them once the row is pressed.
  *
  * Should a table still be wider than its container, it scrolls sideways and
  * the buttons at the end of the rows stay in view.
@@ -41,7 +44,7 @@ export function CardTable({
 }) {
   return (
     <div className={cn(wide ? "@container/wide-table" : small ? "@container/small-table" : "@container/table", className)}>
-      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-3 as-table:hidden">{toolbar}</div>}
+      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-3 py-1.5 as-table:hidden">{toolbar}</div>}
       {/* The title above the row buttons stays with them. */}
       <Table className="as-cards:block as-table:[&:has([data-cell=actions])_th:last-child]:sticky as-table:[&:has([data-cell=actions])_th:last-child]:end-0 as-table:[&:has([data-cell=actions])_th:last-child]:bg-card">
         {children}
@@ -58,9 +61,64 @@ export function CardTableHeader({ className, children }: { className?: string; c
   );
 }
 
-/** Cards stand side by side once two fit. */
-export function CardTableBody(props: ComponentProps<typeof TableBody>) {
-  return <TableBody {...props} className="grid-cols-1 as-cards:grid as-cards:items-start as-cards:gap-3 as-cards:p-3 @xl:grid-cols-2" />;
+/** Cards stand side by side once two fit; `short`: the rows have a short form, one under the other. */
+export function CardTableBody({ short = false, ...props }: ComponentProps<typeof TableBody> & { short?: boolean }) {
+  return (
+    <TableBody
+      {...props}
+      className={short ? "as-cards:block" : "grid-cols-1 as-cards:grid as-cards:items-start as-cards:gap-3 as-cards:p-3 @xl:grid-cols-2"}
+    />
+  );
+}
+
+/** A row in two lines: who and how much, then what, when and what is wrong with the money. */
+export interface ShortRow {
+  icon: ReactNode;
+  title: ReactNode;
+  amount: ReactNode;
+  line: ReactNode;
+  note?: ReactNode;
+  /** While rows are being ticked, a press ticks this one instead of opening it. */
+  tick?: { on: boolean; toggle: () => void };
+}
+
+/** A row with a `short` form. In a table, its columns as usual. */
+export function ShortCardRow({ short, className, children, ...props }: ComponentProps<typeof TableRow> & { short: ShortRow }) {
+  const [opened, setOpened] = useState(false);
+  const { tick } = short;
+  const open = opened && !tick;
+  return (
+    <TableRow
+      {...props}
+      className={cn(
+        "bg-card hover:bg-muted has-aria-expanded:bg-muted as-cards:block as-cards:px-4",
+        // What the keyboard goes to is not left under the search, which stays at the top (ListFilters).
+        "max-md:[&_:is(a,button)]:scroll-mt-16",
+        open ? "as-cards:pb-4" : "as-cards:[&>td:not([data-cell=short])]:hidden",
+        className,
+      )}
+    >
+      <TableCell data-cell="short" className="as-table:hidden as-cards:-mx-4 as-cards:block as-cards:p-0 as-cards:whitespace-normal">
+        <button
+          type="button"
+          {...(tick ? { "aria-pressed": tick.on, onClick: tick.toggle } : { "aria-expanded": open, onClick: () => setOpened(!open) })}
+          className="flex w-full items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        >
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
+            {tick ? tick.on ? <SquareCheck aria-hidden className="size-5 text-gray-900" /> : <Square aria-hidden className="size-5" /> : short.icon}
+          </span>
+          <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
+            <span className="truncate text-sm font-bold text-gray-900">{short.title}</span>
+            <span className="text-end text-sm whitespace-nowrap text-gray-900">{short.amount}</span>
+            <span className="truncate text-xs text-gray-600">{short.line}</span>
+            <span className="text-end text-xs whitespace-nowrap text-gray-600">{short.note}</span>
+          </span>
+          {!tick && <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-gray-400 transition-transform", open && "rotate-180")} />}
+        </button>
+      </TableCell>
+      {children}
+    </TableRow>
+  );
 }
 
 export function CardRow({ className, ...props }: ComponentProps<typeof TableRow>) {
@@ -147,16 +205,18 @@ export function CardSort<T extends string>({
   columns,
   sort,
   onSort,
+  className,
 }: {
   columns: ReadonlyArray<{ value: T; label: string }>;
   sort: { sort: T; direction: "asc" | "desc" };
   onSort: (sort: T) => void;
+  className?: string;
 }) {
   const t = useTranslations("common.sort");
   // A column without a header of its own (e.g. "newest first") is kept as a choice while it is the current one.
   const options = columns.some((c) => c.value === sort.sort) ? columns : [{ value: sort.sort, label: t("default") }, ...columns];
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn("flex items-center gap-2", className)}>
       <FilterSelect label={t("label")} value={sort.sort} options={options} onChange={(value) => value !== sort.sort && onSort(value as T)} />
       <Button type="button" variant="outline" onClick={() => onSort(sort.sort)}>
         <ArrowDownUp aria-hidden /> {sort.direction === "asc" ? t("ascending") : t("descending")}

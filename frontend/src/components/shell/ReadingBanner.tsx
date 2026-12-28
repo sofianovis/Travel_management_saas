@@ -22,7 +22,7 @@ export function ReadingBanner({ inWindow = false }: { inWindow?: boolean }) {
         // The shadow hides what scrolls by under it, in the window's own margin.
         inWindow
           ? "sticky bottom-0 z-20 shrink-0 rounded-lg border shadow-[0_1rem_0_var(--color-popover)]"
-          : "sticky top-2 z-20 mb-4 rounded-xl border shadow-sm",
+          : "sticky top-2 z-30 mb-4 rounded-xl border shadow-sm",
       )}
     >
       <WifiOff aria-hidden className="size-5 shrink-0" />

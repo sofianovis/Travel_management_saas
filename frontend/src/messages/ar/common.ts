@@ -23,6 +23,14 @@ export default {
   saveChanges: "حفظ التعديلات",
   all: "الكل",
   noPhone: "بدون هاتف",
+  /** Above and beside the rows of a list. */
+  list: {
+    filters: "التصفية",
+    filtersOn: "التصفية ({count, number})",
+    select: "تحديد",
+    stopSelecting: "إنهاء التحديد",
+    more: "المزيد",
+  },
   sort: {
     label: "الترتيب حسب",
     default: "الترتيب الافتراضي",

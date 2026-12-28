@@ -2,35 +2,13 @@
 
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
-import { Building2, CalendarCheck, LayoutDashboard, Phone, Plane, Settings, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Building2, Phone } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SUPPORT_PHONE } from "@/lib/config";
-import type { Messages } from "@/lib/i18n/messages";
 import type { SessionUser } from "@/lib/session";
 import { cn } from "cn";
 import { GoLink } from "./GoLink";
-
-interface MenuItem {
-  /** Its name, under "shell.nav" in the texts. */
-  name: keyof Messages["shell"]["nav"];
-  icon: LucideIcon;
-  href: string;
-  /** Shown only to platform admins. */
-  platformOnly?: boolean;
-}
-
-const MENU: MenuItem[] = [
-  { name: "dashboard", icon: LayoutDashboard, href: "/" },
-  { name: "bookings", icon: CalendarCheck, href: "/bookings" },
-  { name: "customers", icon: Users, href: "/customers" },
-  { name: "umrah", icon: Plane, href: "/hajj-umrah" },
-  { name: "finance", icon: Wallet, href: "/finance" },
-  { name: "settings", icon: Settings, href: "/settings" },
-  { name: "platform", icon: Building2, href: "/system-admin", platformOnly: true },
-];
-
-/** "/" matches only itself; other items also match their sub-pages (/system-admin/lookups). */
-const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+import { isActive, MENU } from "./menu";
 
 interface SidebarProps {
   user: SessionUser;

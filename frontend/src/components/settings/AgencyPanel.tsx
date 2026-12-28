@@ -208,7 +208,7 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
         </div>
       </Section>
 
-      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-gray-100 bg-card/95 p-4 shadow-sm backdrop-blur">
+      <div className="sticky bottom-(--bottom-bar) z-10 flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-gray-100 bg-card/95 p-4 shadow-sm backdrop-blur">
         {isDirty && <p className="text-sm text-muted-foreground">{t("unsaved")}</p>}
         {isDirty && (
           <Button type="button" variant="outline" disabled={isSubmitting} onClick={() => reset()}>

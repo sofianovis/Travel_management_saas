@@ -9,6 +9,9 @@ export default {
     today: "حجوزات سُجلت اليوم",
     outstanding: "المتبقي على العملاء",
     pending: "حجوزات قيد الانتظار",
+    todayShort: "سُجلت اليوم",
+    outstandingShort: "المتبقي على العملاء",
+    pendingShort: "قيد الانتظار",
   },
   filters: {
     search: "البحث في الحجوزات",
@@ -30,6 +33,7 @@ export default {
     clear: "مسح التصفية",
   },
   table: {
+    count: "عدد الحجوزات: {count, number}",
     reference: "رقم الحجز",
     customer: "العميل",
     service: "الخدمة",
@@ -66,6 +70,17 @@ export default {
     cancel: "إلغاء الحجز {reference}",
     cancelTitle: "إلغاء الحجز",
     delete: "حذف الحجز {reference}",
+    more: "المزيد للحجز {reference}",
+  },
+  /** One word on each button of an opened row, on phones. */
+  words: { payments: "مدفوعات", print: "إيصال", remind: "تذكير", file: "المرفق" },
+  /** The row in two lines, on phones. */
+  short: {
+    left: "بقي {amount}",
+    lateSince: "متأخر منذ {date}",
+    before: "قبل {date}",
+    toCollect: "قيد التحصيل",
+    giveBack: "للإرجاع {amount}",
   },
   bulk: {
     selected: "عدد الحجوزات المحددة: {count, number}",

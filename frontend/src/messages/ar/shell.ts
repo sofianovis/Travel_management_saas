@@ -22,6 +22,15 @@ export default {
     settings: "الإعدادات",
     platform: "إدارة المنصة",
   },
+  bar: {
+    label: "أهم الصفحات",
+    today: "اليوم",
+    bookings: "الحجوزات",
+    umrah: "العمرة",
+    customers: "العملاء",
+    add: "إضافة جديدة",
+    addHint: "اختر ما تريد تسجيله.",
+  },
   branches: { label: "تصفية حسب الفرع", all: "كافة الفروع", closed: "{name} (مغلق)" },
   language: { saveFailed: "تعذر حفظ اللغة المختارة" },
   search: {

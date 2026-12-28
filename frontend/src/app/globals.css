@@ -73,6 +73,18 @@
   /* App sidebar (components/shell/Sidebar.tsx) */
   --sidebar-bg: #1f2937;
   --sidebar-text: #ffffff;
+
+  /* Height of the bar at the bottom of phones (components/shell/BottomBar.tsx): what sticks to the bottom stays above it. */
+  --bottom-bar: 0px;
+}
+@media (width < 48rem) {
+  :root {
+    --bottom-bar: calc(4rem + env(safe-area-inset-bottom));
+  }
+  /* What the keyboard or a link goes to is not left under the bar. */
+  html {
+    scroll-padding-bottom: var(--bottom-bar);
+  }
 }
 
 @theme inline {

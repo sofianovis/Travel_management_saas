@@ -48,7 +48,7 @@ function AdminSettings() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
           <Settings className="text-gray-500" aria-hidden /> {t("title")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>

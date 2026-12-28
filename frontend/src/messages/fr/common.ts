@@ -24,6 +24,13 @@ export default {
   saveChanges: "Enregistrer",
   all: "Tout",
   noPhone: "Sans téléphone",
+  list: {
+    filters: "Filtres",
+    filtersOn: "Filtres ({count, number})",
+    select: "Sélectionner",
+    stopSelecting: "Fin de la sélection",
+    more: "Plus",
+  },
   sort: {
     label: "Trier par",
     default: "Ordre par défaut",

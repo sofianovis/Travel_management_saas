@@ -38,7 +38,7 @@ export function AgenciesView() {
     <div className="mx-auto max-w-7xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
             <Building2 className="text-gray-500" aria-hidden /> {page("shell.nav.platform")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>

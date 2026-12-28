@@ -11,6 +11,9 @@ export default {
     today: "Réservations enregistrées aujourd’hui",
     outstanding: "Reste à payer par les clients",
     pending: "Réservations en attente",
+    todayShort: "Aujourd’hui",
+    outstandingShort: "Reste à payer",
+    pendingShort: "En attente",
   },
   filters: {
     search: "Rechercher dans les réservations",
@@ -32,6 +35,7 @@ export default {
     clear: "Effacer les filtres",
   },
   table: {
+    count: "{count, plural, one {# réservation} other {# réservations}}",
     reference: "Référence",
     customer: "Client",
     service: "Service",
@@ -68,6 +72,17 @@ export default {
     cancel: "Annuler la réservation {reference}",
     cancelTitle: "Annuler la réservation",
     delete: "Supprimer la réservation {reference}",
+    more: "Plus d’actions pour la réservation {reference}",
+  },
+  /** One word on each button of an opened row, on phones. */
+  words: { payments: "Paiements", print: "Reçu", remind: "Rappel", file: "Pièce jointe" },
+  /** The row in two lines, on phones. */
+  short: {
+    left: "Reste {amount}",
+    lateSince: "En retard, {date}",
+    before: "avant le {date}",
+    toCollect: "À encaisser",
+    giveBack: "À rendre {amount}",
   },
   bulk: {
     selected: "{count, plural, one {# réservation sélectionnée} other {# réservations sélectionnées}}",

@@ -32,7 +32,7 @@ export function DashboardView() {
     <div>
       <div className="mb-4">
         <h1 className="flex flex-wrap items-baseline gap-x-3 text-2xl font-bold text-gray-900">
-          {t("dashboard")} <span className="text-base font-normal text-gray-600">{inWords(today)}</span>
+          <span className="max-md:sr-only">{t("dashboard")}</span> <span className="text-base font-normal text-gray-600">{inWords(today)}</span>
         </h1>
         <BranchShown shared="customers" />
       </div>

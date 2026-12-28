@@ -1,7 +1,9 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { X } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { ListFilters } from "@/components/data/ListFilters";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Button } from "@/components/ui/button";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
@@ -12,13 +14,14 @@ import { BOOKING_PAYMENT_STATUSES, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib
 import { useOptions } from "@/lib/i18n/use-options";
 import { TO_GIVE_BACK } from "./booking-utils";
 
-/** Service tabs, search box and the filter dropdowns above the bookings table. */
+/** Service tabs, search box and the filter dropdowns above the bookings table; on phones, the filters are behind a button. */
 export function BookingFilters({
   params,
   searchText,
   onSearchText,
   onChange,
   onClear,
+  children,
 }: {
   params: BookingListParams;
   searchText: string;
@@ -26,6 +29,8 @@ export function BookingFilters({
   /** Filters changed; the caller goes back to page 1. */
   onChange: (next: Partial<BookingListParams>) => void;
   onClear: () => void;
+  /** More for phones, where the page has no room for it: sorting, exporting. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("bookings.filters");
   const common = useTranslations("common");
@@ -45,60 +50,53 @@ export function BookingFilters({
   ];
   const filtered = !!(params.search || params.type || params.status || params.paymentStatus || params.toGiveBack || params.period);
 
+  const active = [params.status, params.paymentStatus || params.toGiveBack, params.period].filter(Boolean).length;
+
   return (
-    <div className="space-y-4 border-b border-gray-100 bg-muted/50 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <ChoiceButtons label={table("service")} options={types} value={params.type} onChange={(type) => onChange({ type })} />
-        <SearchInput
-          value={searchText}
-          onChange={onSearchText}
-          label={t("search")}
-          placeholder={t("searchHint")}
-          className="min-w-60 flex-1 sm:max-w-96"
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
+    <ListFilters
+      active={active}
+      search={<SearchInput value={searchText} onChange={onSearchText} label={t("search")} placeholder={t("searchHint")} />}
+      choices={<ChoiceButtons label={table("service")} options={types} value={params.type} onChange={(type) => onChange({ type })} />}
+    >
+      <FilterSelect
+        label={t("period")}
+        allLabel={t("allDates")}
+        value={params.period}
+        options={periods}
+        onChange={(value) => onChange({ period: value as BookingPeriod | "" })}
+      />
+      {params.period && (
         <FilterSelect
-          label={t("period")}
-          allLabel={t("allDates")}
-          value={params.period}
-          options={periods}
-          onChange={(value) => onChange({ period: value as BookingPeriod | "" })}
+          label={t("dateField")}
+          value={params.dateField}
+          options={dateFields}
+          onChange={(value) => onChange({ dateField: value as BookingDateField })}
         />
-        {params.period && (
-          <FilterSelect
-            label={t("dateField")}
-            value={params.dateField}
-            options={dateFields}
-            onChange={(value) => onChange({ dateField: value as BookingDateField })}
-          />
-        )}
-        <FilterSelect
-          label={t("payment")}
-          allLabel={t("allPayments")}
-          value={params.toGiveBack ? TO_GIVE_BACK : params.paymentStatus}
-          options={[...options("bookingPaymentStatus", BOOKING_PAYMENT_STATUSES), { value: TO_GIVE_BACK, label: t("toGiveBack") }]}
-          onChange={(value) =>
-            onChange(
-              value === TO_GIVE_BACK
-                ? { paymentStatus: "", toGiveBack: "yes" }
-                : { paymentStatus: value as BookingPaymentStatus | "", toGiveBack: "" },
-            )
-          }
-        />
-        <FilterSelect
-          label={t("status")}
-          allLabel={t("allStatuses")}
-          value={params.status}
-          options={options("bookingStatus", BOOKING_STATUSES)}
-          onChange={(value) => onChange({ status: value as BookingStatus | "" })}
-        />
-        {filtered && (
-          <Button variant="ghost" size="sm" onClick={onClear}>
-            <X aria-hidden /> {t("clear")}
-          </Button>
-        )}
-      </div>
-    </div>
+      )}
+      <FilterSelect
+        label={t("payment")}
+        allLabel={t("allPayments")}
+        value={params.toGiveBack ? TO_GIVE_BACK : params.paymentStatus}
+        options={[...options("bookingPaymentStatus", BOOKING_PAYMENT_STATUSES), { value: TO_GIVE_BACK, label: t("toGiveBack") }]}
+        onChange={(value) =>
+          onChange(
+            value === TO_GIVE_BACK ? { paymentStatus: "", toGiveBack: "yes" } : { paymentStatus: value as BookingPaymentStatus | "", toGiveBack: "" },
+          )
+        }
+      />
+      <FilterSelect
+        label={t("status")}
+        allLabel={t("allStatuses")}
+        value={params.status}
+        options={options("bookingStatus", BOOKING_STATUSES)}
+        onChange={(value) => onChange({ status: value as BookingStatus | "" })}
+      />
+      {children}
+      {filtered && (
+        <Button variant="ghost" size="sm" onClick={onClear} className="max-md:h-10">
+          <X aria-hidden /> {t("clear")}
+        </Button>
+      )}
+    </ListFilters>
   );
 }

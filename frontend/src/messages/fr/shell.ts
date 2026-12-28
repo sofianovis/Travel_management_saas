@@ -24,6 +24,15 @@ export default {
     settings: "Paramètres",
     platform: "Gestion de la plateforme",
   },
+  bar: {
+    label: "Pages principales",
+    today: "Aujourd’hui",
+    bookings: "Réservations",
+    umrah: "Omra",
+    customers: "Clients",
+    add: "Ajouter",
+    addHint: "Choisissez ce que vous voulez enregistrer.",
+  },
   branches: { label: "Filtrer par succursale", all: "Toutes les succursales", closed: "{name} (fermée)" },
   language: { saveFailed: "La langue choisie n’a pas pu être enregistrée" },
   search: {

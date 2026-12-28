@@ -23,7 +23,7 @@ export function DropBar({
   const t = useTranslations("umrah.rooms");
   const labels = useTranslations("labels");
   return (
-    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-3 border-t border-blue-100 bg-blue-50 px-4 py-3">
+    <div className="sticky bottom-(--bottom-bar) z-10 flex flex-wrap items-center gap-3 border-t border-blue-100 bg-blue-50 px-4 py-3">
       <p role="status" className="text-sm font-bold text-blue-800">
         {t("dropping", { count })}
       </p>

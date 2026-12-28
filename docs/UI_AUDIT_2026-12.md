@@ -253,6 +253,8 @@ This brings forward item 7 of phase 3.
 - Buttons with words. Cancel and delete last, in a menu.
 - On the computer: lower rows, and column names that stay in view.
 
+*Step A (the bar, the shared parts, bookings) built on 2026-12-28: `PHONE_LISTS.md`.*
+
 ### Piece 6: the programme page
 
 ![Programme page, today and proposed](ui-audit/4-computer-programme.webp)
@@ -315,6 +317,6 @@ None is needed for step A of piece 1. The first six are for step B: *all six dec
 6. **May employees see the till history of their colleagues?** We propose no: only managers,
    as phase 1 says.
 7. **The bar at the bottom of the phone:** are Today, Bookings, Umrah and Customers the right
-   four? (piece 5)
+   four? (piece 5) *Confirmed on 2026-12-28.*
 8. **The Arabic money words** need someone from the trade: «المقبوضات», «المصروفات»,
    «إرجاع المال للعميل», «ما أعاده المورد». (piece 2) *Confirmed on 2026-12-28.*

@@ -22,7 +22,10 @@ export function SaveBar<L extends DraftLine>({ list, onAgain }: { list: ImportLi
   return (
     <section
       aria-label={t("save.title")}
-      className={cn("sticky bottom-3 z-30 mt-6 rounded-2xl border border-gray-200 bg-card p-4 shadow-lg", counts.todo > 0 && "max-md:static")}
+      className={cn(
+        "sticky bottom-[calc(var(--bottom-bar)+0.75rem)] z-30 mt-6 rounded-2xl border border-gray-200 bg-card p-4 shadow-lg",
+        counts.todo > 0 && "max-md:static",
+      )}
     >
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="min-w-0 space-y-1 text-sm">
