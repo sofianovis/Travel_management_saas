@@ -529,6 +529,15 @@ export interface BookingPayments {
   entries: LedgerEntry[];
 }
 
+/** GET /bookings/departures: a booking that leaves within seven days, today included. */
+export interface Departure extends Pick<Booking, "id" | "reference" | "customerId" | "customerName" | "type" | "destination" | "returnDate" | "status"> {
+  date: DateOnly;
+  remaining: number;
+  /** On the customer's file; null without one. */
+  passportExpiry: DateOnly | null;
+  passportRenewing: boolean;
+}
+
 /** Sums over entries that count (confirmed ones). */
 export interface FinanceTotals {
   income: number;
@@ -587,6 +596,14 @@ export interface ProfitReport {
 }
 
 /** GET /finance/debts: a booking with money still due, general or Umrah. The most urgent come first. */
+/** The last time a customer was reminded of what they owe on a booking. */
+export interface Reminded {
+  at: Timestamp;
+  channel: "call" | "whatsapp";
+  /** Null once that person's account is gone. */
+  by: { id: string; name: string } | null;
+}
+
 export interface Debt extends DueSummary {
   kind: "booking" | "umrah";
   id: string;
@@ -610,6 +627,7 @@ export interface Debt extends DueSummary {
   paymentMethod: PaymentMethod | null;
   /** The booking's branch: any other may receive the money. */
   branch: BranchName | null;
+  reminded: Reminded | null;
 }
 
 /** One booking on a customer's account, owed or not. */
@@ -795,7 +813,7 @@ export interface UmrahPackage {
 }
 
 /** GET /umrah/summary: what the dashboard and the search need. */
-export type UmrahPackageSummary = Pick<UmrahPackage, "id" | "name" | "status" | "departure" | "capacity" | "booked">;
+export type UmrahPackageSummary = Pick<UmrahPackage, "id" | "name" | "status" | "departure" | "capacity" | "booked" | "infants">;
 
 /** One line of the manifest; personal details come from the pilgrim's own customer file. */
 export interface Pilgrim {

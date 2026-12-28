@@ -115,6 +115,7 @@ export default {
     flightDeleted: "Vol supprimé",
     umrahBooked: "Réservation Omra",
     paymentDatesChanged: "Dates de paiement modifiées",
+    paymentReminder: "Rappel de paiement",
     pilgrimWithdrawn: "Désistement",
     pilgrimPapers: "Documents d’un pèlerin",
     pilgrimFollowUp: "Suivi d’un pèlerin",

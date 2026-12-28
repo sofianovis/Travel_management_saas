@@ -43,6 +43,7 @@ import type {
   CustomerSummary,
   CustomerType,
   Debt,
+  Departure,
   FinanceOverview,
   FinanceReport,
   FinanceStats,
@@ -229,6 +230,8 @@ export interface CustomerListParams {
   page: number;
   search: string;
   type: CustomerType | "";
+  /** Only those whose passport ends soon, the first to end on top. */
+  passport: "ending" | "";
 }
 
 /** One page of the customers table. The previous page stays on screen while the next loads. */
@@ -237,7 +240,7 @@ export const useCustomerPage = (params: CustomerListParams) =>
     useQuery({
       queryKey: [...queryKeys.customers, "page", params],
       queryFn: ({ signal }) =>
-        api.get<Page<Customer>>("/customers", { query: { page: params.page, search: params.search, type: params.type }, signal }),
+        api.get<Page<Customer>>("/customers", { query: { ...params }, signal }),
       placeholderData: keepPreviousData,
     }),
   );
@@ -314,6 +317,9 @@ export const useBookingPage = (params: BookingListParams) =>
 /** Every booking with light fields, for the dashboard and the navbar search. */
 export const useBookingSummary = (enabled = true) =>
   useQuery({ queryKey: queryKeys.bookingSummary, queryFn: list<BookingSummary>("/bookings/summary"), enabled });
+
+/** Who travels within seven days, today included. */
+export const useDepartures = () => useQuery({ queryKey: [...queryKeys.bookings, "departures"], queryFn: list<Departure>("/bookings/departures") });
 
 export const useBookingStats = () =>
   useQuery({ queryKey: queryKeys.bookingStats, queryFn: () => api.get<BookingStats>("/bookings/stats") });

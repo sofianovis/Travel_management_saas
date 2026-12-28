@@ -36,6 +36,12 @@ export class BookingsController {
     return this.service.stats(readScope(user, branchId));
   }
 
+  /** Who travels today or in the next days, the first to leave first. */
+  @Get('departures')
+  departures(@Query('branchId') branchId: string, @CurrentUser() user: AuthUser) {
+    return this.service.departures(readScope(user, branchId));
+  }
+
   // Static routes above must stay before ':id'.
 
   @Get(':id')

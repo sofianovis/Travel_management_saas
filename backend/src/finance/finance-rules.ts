@@ -114,3 +114,7 @@ export function assertPeriod(from: string, to: string) {
     'La date de fin ne peut pas précéder la date de début',
   ));
 }
+
+/** How a customer was reminded of what they owe. */
+export const REMINDER_CHANNELS = ['call', 'whatsapp'] as const;
+export type ReminderChannel = (typeof REMINDER_CHANNELS)[number];

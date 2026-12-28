@@ -1,4 +1,4 @@
-import { addDays } from "../format.ts";
+import { addDays, businessToday } from "../format.ts";
 import type { Debt, DueSummary } from "../api/types";
 
 /**
@@ -43,6 +43,22 @@ export function debtGroups<T extends DatedDebt>(debts: readonly T[], today: stri
     late: group(({ late }) => centimes(late?.amount ?? 0)),
     soon: group(({ dates }) => dates.filter(({ dueOn }) => isDueSoon(dueOn, today)).reduce((sum, { amount }) => sum + centimes(amount), 0)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// Who to call
+
+/** Someone reminded is left alone this long; then, still not paid, they come back up (decided 2026-12-28). The texts name it too. */
+export const REMINDED_DAYS = 3;
+
+const remindedLately = ({ reminded }: Pick<Debt, "reminded">, today: string) =>
+  reminded !== null && businessToday(new Date(reminded.at)) > addDays(today, -REMINDED_DAYS);
+
+/** Late or due soon, in the same order (the most urgent first); those reminded lately after the others. */
+export function callOrder<T extends DatedDebt & Pick<Debt, "reminded">>(debts: readonly T[], today: string): T[] {
+  const { late, soon } = debtGroups(debts, today);
+  const toCall = debts.filter((debt) => late.debts.includes(debt) || soon.debts.includes(debt));
+  return [...toCall.filter((debt) => !remindedLately(debt, today)), ...toCall.filter((debt) => remindedLately(debt, today))];
 }
 
 // ---------------------------------------------------------------------------

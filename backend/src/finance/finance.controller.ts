@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { FinanceService } from './finance.service.js';
 import { FinanceReportsService } from './finance-reports.service.js';
+import { PaymentRemindersService } from './payment-reminders.service.js';
 import { ProfitReportService } from './profit-report.service.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { Needs } from '../common/auth/access.decorators.js';
@@ -16,6 +17,7 @@ import {
   FinanceStatsQueryDto,
   ListFinanceQueryDto,
   ProfitReportQueryDto,
+  ReminderDto,
   SettleFinanceDto,
   UpdateFinanceDto,
   VoidFinanceDto,
@@ -33,6 +35,7 @@ export class FinanceController {
     private readonly service: FinanceService,
     private readonly reports: FinanceReportsService,
     private readonly profitReport: ProfitReportService,
+    private readonly reminders: PaymentRemindersService,
   ) {}
 
   @SavedOnce()
@@ -81,6 +84,13 @@ export class FinanceController {
     const scope = readScope(user, branchId);
     const named = customerId || bookingId || reference;
     return this.reports.debts(named ? { agencyId: scope.agencyId } : scope, { customerId, bookingId, reference });
+  }
+
+  /** The customer of a booking, general or Umrah, was reminded of what is left to pay. */
+  @SavedOnce()
+  @Post('reminders/:bookingId')
+  remind(@Param('bookingId') bookingId: string, @Body() dto: ReminderDto, @CurrentUser() user: AuthUser) {
+    return this.reminders.record(bookingId, dto.channel, user);
   }
 
   /** The balance of one booking, general or Umrah, and what was paid and given back on it, cancelled lines included. */

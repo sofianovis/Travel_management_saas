@@ -16,7 +16,7 @@ export default {
   backToPlatform: "Revenir au compte d’administration",
   signOut: "Se déconnecter",
   nav: {
-    dashboard: "Tableau de bord",
+    dashboard: "Aujourd’hui",
     bookings: "Réservations",
     customers: "Clients",
     umrah: "Programmes Omra",

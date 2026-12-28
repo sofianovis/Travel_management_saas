@@ -192,6 +192,8 @@ export class ListCustomersQueryDto extends PageQueryDto {
   search?: string;
 
   @OptionalChoice(CUSTOMER_TYPES) type?: string;
+  /** Only those whose passport ends soon, the first to end on top: the ones the page counts. */
+  @OptionalRequiredChoice(['ending']) passport?: 'ending';
 }
 
 /**

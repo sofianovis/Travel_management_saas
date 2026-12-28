@@ -10,6 +10,7 @@ import { agencyRules } from '../umrah/umrah-agency.js';
 import { bookingTotals } from '../umrah/umrah-rules.js';
 import { bookingPlan } from '../umrah/umrah-view.js';
 import type { FinanceReportQueryDto } from './dto/finance.dto.js';
+import { LAST_REMINDER, lastReminder } from './payment-reminders.service.js';
 import { assertPeriod, balancesOf, COUNTED, periodStart, REFUND_CATEGORY, totalsOf, type OverviewPeriod } from './finance-rules.js';
 
 const TOP_CUSTOMERS = 3;
@@ -126,7 +127,7 @@ export class FinanceReportsService {
    * Every booking with money still due, the most urgent first (byUrgency):
    * general bookings the caller may see, and Umrah bookings (shared by the
    * agency's branches). `dates` is what is left to pay on each day, summed up
-   * in `late` and `next`. A cheque not cleared yet counts as paid until it
+   * in `late` and `next`; `reminded` is the last reminder. A cheque not cleared yet counts as paid until it
    * bounces. `reference`: a booking of another branch, known by the number on
    * the customer's receipt.
    */
@@ -185,6 +186,7 @@ export class FinanceReportsService {
           createdAt: true,
           branch: BRANCH_NAME,
           ledgerEntries: PENDING_ENTRIES,
+          reminders: LAST_REMINDER,
         },
       }),
       this.prisma.umrahBooking.findMany({
@@ -205,13 +207,14 @@ export class FinanceReportsService {
           instalments: { select: { dueOn: true, amount: true, withBalance: true } },
           branch: BRANCH_NAME,
           ledgerEntries: PENDING_ENTRIES,
+          reminders: LAST_REMINDER,
         },
       }),
     ]);
     const today = businessDate();
     const byDate = (expected: ExpectedPayment[]) => ({ dates: openPayments(expected), ...dueOf(expected, today) });
     return [
-      ...bookings.map(({ amount, type, destination, customer, ledgerEntries, status, payBefore, ...b }) => ({
+      ...bookings.map(({ amount, type, destination, customer, ledgerEntries, reminders, status, payBefore, ...b }) => ({
         ...b,
         // The booking's own contact number first, then the customer file's.
         phone: b.phone || (customer?.phone ?? null),
@@ -225,9 +228,10 @@ export class FinanceReportsService {
         // What was kept on a cancelled one is a fee: nothing is owed.
         remaining: status === 'cancelled' ? ZERO : amount.minus(b.paidAmount),
         pendingAmount: sumOf(ledgerEntries),
+        reminded: lastReminder(reminders),
         ...byDate(expectedPayments({ status, amount, paidAmount: b.paidAmount, payBefore, date: b.date })),
       })),
-      ...umrah.map(({ ledgerEntries, ...booking }) => {
+      ...umrah.map(({ ledgerEntries, reminders, ...booking }) => {
         const { id, reference, customerId, paidAmount, refundDue, paymentMethod, createdAt, customer, branch, package: pkg } = booking;
         const { total, remaining } = bookingTotals(booking);
         return {
@@ -251,6 +255,7 @@ export class FinanceReportsService {
           total,
           remaining,
           pendingAmount: sumOf(ledgerEntries),
+        reminded: lastReminder(reminders),
           ...byDate(bookingPlan(booking, rules).expected),
         };
       }),

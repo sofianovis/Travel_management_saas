@@ -41,6 +41,7 @@ function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams
     page: pageFrom(searchParams.get("page")),
     search: searchParams.get("q") ?? "",
     type: oneOf(searchParams.get("type"), CUSTOMER_TYPES, ""),
+    passport: oneOf(searchParams.get("passport"), ["ending"], ""),
   };
 
   const update = (next: Partial<CustomerListParams>) => {
@@ -48,6 +49,7 @@ function useListParams(): [CustomerListParams, (next: Partial<CustomerListParams
     const qs = new URLSearchParams();
     if (merged.search) qs.set("q", merged.search);
     if (merged.type) qs.set("type", merged.type);
+    if (merged.passport) qs.set("passport", merged.passport);
     if (merged.page > 1) qs.set("page", String(merged.page));
     replaceQuery(qs);
   };
@@ -88,7 +90,7 @@ export function CustomersView() {
   const exportCsv = async () => {
     setExporting(true);
     try {
-      const count = await exportCustomersCsv({ search: params.search, type: params.type });
+      const count = await exportCustomersCsv({ search: params.search, type: params.type, passport: params.passport });
       toast.success(t("exported", { count }));
     } catch (err) {
       toast.error(errorMessage(err, t("exportFailed")));
@@ -138,6 +140,18 @@ export function CustomersView() {
             className="min-w-60 flex-1 sm:max-w-96"
           />
         </div>
+
+        {params.passport && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-200 bg-orange-50 px-5 py-3 text-sm font-medium text-orange-900"
+          >
+            {t("endingOnly")}
+            <Button size="sm" variant="outline" onClick={() => setParams({ passport: "", page: 1 })}>
+              {t("showAll")}
+            </Button>
+          </p>
+        )}
 
         <CustomerTable
           customers={data?.items ?? []}

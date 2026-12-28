@@ -65,6 +65,20 @@ export default {
     void: "إلغاء الدفعة",
     voidLabel: "إلغاء الدفعة {reference}",
   },
+  /** Calling or writing to someone who owes money, then: were they reminded? */
+  contact: {
+    call: "اتصال",
+    callLabel: "الاتصال بـ {name}",
+    whatsapp: "تذكير على واتساب",
+    whatsappLabel: "تذكير {name} على واتساب",
+    ask: "هل تم تذكير {name}؟",
+    askBody: "يُكتب اليوم واسمك تحت المبلغ، وينزل العميل في قائمة الاتصال لمدة {days, plural, zero {# يوم} one {يوم واحد} two {يومين} few {# أيام} many {# يومًا} other {# يوم}}.",
+    yes: "نعم، تم تذكيره",
+    no: "لا",
+    saved: "تم تسجيل التذكير",
+    remindedBy: "تم التذكير يوم {date} من طرف {name}",
+    reminded: "تم التذكير يوم {date}",
+  },
   /** After money was received or given back: its receipt, printed or sent. */
   done: {
     booked: "تم تسجيل الحجز {reference}",

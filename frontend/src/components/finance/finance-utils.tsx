@@ -7,6 +7,8 @@ import { isolated } from "@/lib/format";
 import { currentLanguage, tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { notesIn } from "@/lib/notes";
+import { askedNow } from "@/lib/payments/due";
+import type { PaymentTarget } from "@/components/payments/PaymentDialog";
 import { cn } from "cn";
 
 /** Ready-made periods of the reports, from today's date in Algeria. */
@@ -106,3 +108,15 @@ const csvColumns = (): CsvColumn<LedgerEntry>[] => [
 export function exportFinanceCsv({ search, type, status, method, from, to, sort, direction }: FinanceListParams) {
   return exportPagedCsv("/finance", { search, type, status, method, from, to, sort, direction }, csvColumns(), "finance");
 }
+
+/** The payment window of a debt, ordinary booking or Umrah, wherever it is listed. */
+export const debtPaymentTarget = (debt: Debt): PaymentTarget => ({
+  id: debt.id,
+  reference: debt.reference,
+  customerName: debt.customerName,
+  phone: debt.phone,
+  shown: debt,
+  asked: askedNow(debt),
+  method: debt.paymentMethod,
+  endpoint: paymentEndpoint(debt),
+});

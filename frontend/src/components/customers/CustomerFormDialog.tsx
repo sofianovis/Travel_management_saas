@@ -170,7 +170,7 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
       success: editing ? t("form.saved") : t("form.created"),
       // The lists of pilgrims show what is on their customer files.
       // Their account too: its receipts carry their name.
-      invalidate: [queryKeys.customers, queryKeys.umrah, [...queryKeys.finance, "customer"]],
+      invalidate: [queryKeys.customers, queryKeys.umrah, queryKeys.bookings, queryKeys.finance],
       fallback: t("form.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.

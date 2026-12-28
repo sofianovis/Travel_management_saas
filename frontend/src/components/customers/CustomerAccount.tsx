@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { MessageCircle, Printer, Wallet } from "lucide-react";
+import { Printer, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { STATUS_STYLE as BOOKING_STATUS_STYLE } from "@/components/bookings/booking-utils";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
@@ -11,7 +11,7 @@ import { ReadFailed } from "@/components/data/ReadFailed";
 import { Section } from "@/components/data/Section";
 import { VoucherPrint } from "@/components/finance/VoucherPrint";
 import { SignedAmount, StatusBadge } from "@/components/finance/finance-utils";
-import { useDebtReminder } from "@/components/finance/use-debt-reminder";
+import { DebtContact, RemindedLine } from "@/components/payments/DebtContact";
 import { DueLines } from "@/components/payments/DueLines";
 import { useSessionUser } from "@/components/shell/SessionContext";
 import { useSelectedBranch } from "@/components/shell/use-shown-branch";
@@ -83,7 +83,6 @@ function BookingRow({ booking: b, onPay }: { booking: AccountBooking; onPay: () 
   const money = useMoney();
   const serviceName = useServiceName();
   const page = useBookingPage()(b);
-  const reminder = useDebtReminder()(b);
   const bookings = useTranslations("bookings.row");
   const fee = b.status === "cancelled" ? subtractMoney(b.paidAmount, b.refundDue) : 0;
   const reference = "block w-fit font-mono text-xs font-bold";
@@ -123,6 +122,7 @@ function BookingRow({ booking: b, onPay }: { booking: AccountBooking; onPay: () 
         {/* Kept by the agency: with it, the rows add up to the total above. */}
         {fee > 0 && <p className="text-xs text-gray-600">{bookings("fee", { amount: money(fee) })}</p>}
         <DueLines late={b.late} next={b.next} remaining={b.remaining} />
+        {b.remaining > 0 && <RemindedLine reminded={b.reminded} />}
       </CardCell>
       <CardCell label={table("status")}>
         {b.status ? (
@@ -140,13 +140,7 @@ function BookingRow({ booking: b, onPay }: { booking: AccountBooking; onPay: () 
             <Button size="sm" variant="outline" onClick={onPay} aria-label={debts("payLabel", { reference: b.reference })}>
               <Wallet aria-hidden /> {debts("pay")}
             </Button>
-            {reminder && (
-              <Button asChild variant="ghost" size="icon-sm" title={debts("remind")} className="hover:bg-green-50 hover:text-green-700">
-                <a href={reminder} target="_blank" rel="noreferrer" aria-label={debts("remindLabel", { name: b.customerName })}>
-                  <MessageCircle aria-hidden />
-                </a>
-              </Button>
-            )}
+            <DebtContact debt={b} />
           </div>
         )}
       </CardCell>

@@ -27,7 +27,7 @@ export default {
     nis: "Identification statistique (NIS)",
     nai: "Article d’imposition (AI)",
     licence: "Licence et assurance",
-    licenceHelp: "Le numéro et la catégorie de la licence sont imprimés sous le nom de l’agence. Le tableau de bord vous prévient {days} jours avant la fin de la licence ou de l’assurance.",
+    licenceHelp: "Le numéro et la catégorie de la licence sont imprimés sous le nom de l’agence. La page « Aujourd’hui » vous prévient {days} jours avant la fin de la licence ou de l’assurance.",
     licenceNumber: "Numéro de licence d’agence de voyages",
     licenceCategory: "Catégorie de licence",
     licenceExpiry: "Fin de validité de la licence",
@@ -47,7 +47,7 @@ export default {
     cashWithoutTillHelp:
       "S’applique à tous, administrateur compris. Aucun avertissement si l’agence n’a ouvert aucune caisse depuis 30 jours.",
     target: "Objectif de ventes mensuel (DA)",
-    targetHelp: "Comparé aux encaissements du mois de toute l’agence, sur le tableau de bord de l’administrateur. Laissez vide pour ne pas l’afficher.",
+    targetHelp: "Comparé aux encaissements du mois de toute l’agence, sur la page « Aujourd’hui » de l’administrateur. Laissez vide pour ne pas l’afficher.",
     umrah: "Omra",
     umrahHelp: "Règles de tous les programmes Omra. Un nouveau programme commence avec les conditions écrites ici ; elles se modifient ensuite sur sa page.",
     cancellationBase: "Un pourcentage d’annulation se calcule sur",

@@ -93,6 +93,9 @@ const BANNED_ACCEPTED = later('قُبل الحجز رغم أن العميل في
 /** Said with a payment: see BookingPaymentDto. */
 type PaymentAbout = Partial<Pick<BookingPaymentDto, 'note' | 'alreadyCounted'>>;
 
+/** How far ahead the home page looks at who travels. */
+const DEPARTURE_DAYS = 7;
+
 /** Payment method when none was recorded. */
 const DEFAULT_METHOD = 'Cash';
 
@@ -222,6 +225,39 @@ export class BookingsService {
       outstanding: money(open._sum.amount ?? 0).minus(open._sum.paidAmount ?? 0),
       late: unpaid.reduce((sum, booking) => sum.plus(dueOf(expectedPayments(booking), today).late?.amount ?? 0), ZERO),
     };
+  }
+
+  /**
+   * The bookings that leave within DEPARTURE_DAYS days, today included, for the home
+   * page: what is left to pay, and the passport on the customer's file, which
+   * many countries refuse in its last six months.
+   */
+  async departures(scope: ReadScope, now = new Date()) {
+    const today = businessDate(now);
+    const bookings = await this.prisma.generalBooking.findMany({
+      where: { ...scopeWhere(scope), status: { not: 'cancelled' }, date: { gte: dateOnly(today), lte: dateOnly(addDays(today, DEPARTURE_DAYS)) } },
+      select: {
+        id: true,
+        reference: true,
+        customerId: true,
+        customerName: true,
+        type: true,
+        destination: true,
+        date: true,
+        returnDate: true,
+        status: true,
+        amount: true,
+        paidAmount: true,
+        customer: { select: { passportExpiry: true, passportRenewing: true } },
+      },
+      orderBy: [{ date: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+    });
+    return bookings.map(({ amount, paidAmount, customer, ...booking }) => ({
+      ...booking,
+      remaining: amount.minus(paidAmount),
+      passportExpiry: customer?.passportExpiry ?? null,
+      passportRenewing: customer?.passportRenewing ?? false,
+    }));
   }
 
   async findOne(id: string, scope: ReadScope) {

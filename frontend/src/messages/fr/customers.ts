@@ -17,7 +17,10 @@ export default {
     body: "La fiche, la photo, le scan du passeport et le certificat de vaccination sont supprimés définitivement. Un client qui a des réservations, des paiements ou des places d’Omra ne peut pas être supprimé.",
     done: "{name} : client supprimé",
   },
+  endingOnly: "Clients dont le passeport expire dans les 6 mois, le plus proche en premier.",
+  showAll: "Afficher tous les clients",
   stats: {
+    showExpiring: "Les afficher",
     total: "Total des clients",
     vip: "Clients VIP",
     corporate: "Entreprises (B2B)",

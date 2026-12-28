@@ -8,7 +8,8 @@ import { CustomerLink } from "@/components/customers/CustomerLink";
 import { Day } from "@/components/data/Day";
 import { PhoneLink } from "@/components/data/PhoneLink";
 import { useTranslations } from "use-intl";
-import { MessageCircle, Wallet } from "lucide-react";
+import { Wallet } from "lucide-react";
+import { DebtContact, RemindedLine } from "@/components/payments/DebtContact";
 import { DueLines } from "@/components/payments/DueLines";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
 import { Button } from "@/components/ui/button";
@@ -18,9 +19,8 @@ import { useDebts } from "@/lib/api/queries";
 import type { Debt } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
-import { askedNow, debtGroups, type DebtFilter } from "@/lib/payments/due";
-import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
-import { useDebtReminder } from "./use-debt-reminder";
+import { debtGroups, type DebtFilter } from "@/lib/payments/due";
+import { FINANCE_KEYS, debtPaymentTarget } from "./finance-utils";
 
 const FILTERS = ["all", "late", "soon"] as const satisfies readonly DebtFilter[];
 
@@ -83,22 +83,7 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
         </DialogContent>
       </Dialog>
 
-      <PaymentDialog
-        target={
-          paying && {
-            id: paying.id,
-            reference: paying.reference,
-            customerName: paying.customerName,
-            phone: paying.phone,
-            shown: paying,
-            asked: askedNow(paying),
-            method: paying.paymentMethod,
-            endpoint: paymentEndpoint(paying),
-          }
-        }
-        invalidate={FINANCE_KEYS}
-        onClose={() => setPaying(null)}
-      />
+      <PaymentDialog target={paying && debtPaymentTarget(paying)} invalidate={FINANCE_KEYS} onClose={() => setPaying(null)} />
     </>
   );
 }
@@ -106,7 +91,6 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
 function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
   const t = useTranslations("finance.debts");
   const finance = useTranslations("finance");
-  const reminder = useDebtReminder()(d);
   const labels = useTranslations("labels");
   const money = useMoney();
   return (
@@ -137,19 +121,14 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
       <CardCell label={t("due")}>
         <p className="font-bold text-gray-900">{money(d.remaining)}</p>
         <DueLines late={d.late} next={d.next} remaining={d.remaining} />
+        <RemindedLine reminded={d.reminded} />
       </CardCell>
       <CardCell layout="actions">
         <div className="flex items-center justify-center gap-1">
           <Button size="sm" variant="outline" onClick={onPay} aria-label={t("payLabel", { reference: d.reference })}>
             <Wallet aria-hidden /> {t("pay")}
           </Button>
-          {reminder && (
-            <Button asChild variant="ghost" size="icon-sm" title={t("remind")} className="hover:bg-green-50 hover:text-green-700">
-              <a href={reminder} target="_blank" rel="noreferrer" aria-label={t("remindLabel", { name: d.customerName })}>
-                <MessageCircle aria-hidden />
-              </a>
-            </Button>
-          )}
+          <DebtContact debt={d} />
         </div>
       </CardCell>
     </CardRow>

@@ -113,6 +113,7 @@ export default {
     flightDeleted: "حذف رحلة جوية",
     umrahBooked: "حجز عمرة",
     paymentDatesChanged: "تعديل آجال الدفع",
+    paymentReminder: "تذكير بالدفع",
     pilgrimWithdrawn: "انسحاب معتمر",
     pilgrimPriceEdited: "تعديل سعر معتمر",
     pilgrimPapers: "وثائق معتمر",

@@ -13,6 +13,7 @@ export const ACTION_KEYS = {
   "حذف رحلة جوية": "flightDeleted",
   "حجز عمرة": "umrahBooked",
   "تعديل آجال الدفع": "paymentDatesChanged",
+  "تذكير بالدفع": "paymentReminder",
   "انسحاب معتمر": "pilgrimWithdrawn",
   "تعديل سعر معتمر": "pilgrimPriceEdited",
   "وثائق معتمر": "pilgrimPapers",

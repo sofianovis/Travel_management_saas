@@ -184,8 +184,6 @@ export default {
     loadFailed: "تعذر تحميل المبالغ المتبقية.",
     pay: "دفعة",
     payLabel: "تسجيل دفعة على الحجز {reference}",
-    remind: "تذكير عبر واتساب",
-    remindLabel: "تذكير {name} عبر واتساب",
   },
   reminder: {
     hello: "مرحباً بك {name}،",

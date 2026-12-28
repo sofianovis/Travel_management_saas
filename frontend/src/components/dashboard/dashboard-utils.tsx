@@ -48,25 +48,44 @@ export function debtsByCustomer(debts: Debt[]): CustomerDebt[] {
   return [...centimes.values()].map((c) => ({ ...c, debt: c.debt / 100, late: c.late / 100 })).sort((a, b) => b.late - a.late || b.debt - a.debt);
 }
 
+/** The link under a list, to all of it. */
+export const MORE_LINK = "mt-auto block pt-4 text-center text-sm font-bold text-blue-700";
+
+/** "today", "tomorrow" or "in 5 days". */
+export function useDaysAhead(): (days: number) => string {
+  const t = useTranslations("dashboard.ahead");
+  return (days) => (days <= 0 ? t("today") : days === 1 ? t("tomorrow") : t("days", { days }));
+}
+
+/** How many are in a list, beside its title; nothing for none. */
+export const CountBadge = ({ count, tone }: { count?: number; tone: string }) =>
+  count ? <span className={cn("min-w-7 rounded-full px-2 py-0.5 text-center text-sm font-bold", tone)}>{count}</span> : null;
+
 /** A titled block of the dashboard. */
 export function Panel({
   title,
   icon: Icon,
   tone = "text-gray-500",
+  aside,
   className,
   children,
 }: {
   title: string;
   icon: LucideIcon;
   tone?: string;
+  /** Beside the title. */
+  aside?: ReactNode;
   className?: string;
   children: ReactNode;
 }) {
   return (
     <section aria-label={title} className={cn("flex flex-col rounded-2xl border border-gray-100 bg-card p-5 shadow-sm md:p-6", className)}>
-      <h2 className="mb-4 flex items-center gap-2 text-lg font-bold text-gray-900">
-        <Icon aria-hidden className={cn("size-5 shrink-0", tone)} /> {title}
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="flex items-center gap-2 text-lg font-bold text-gray-900">
+          <Icon aria-hidden className={cn("size-5 shrink-0", tone)} /> {title}
+        </h2>
+        {aside && <div className="flex items-center gap-2">{aside}</div>}
+      </div>
       {children}
     </section>
   );

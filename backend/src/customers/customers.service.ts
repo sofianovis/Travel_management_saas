@@ -7,7 +7,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateCustomerDto, CustomerMatchQueryDto, ListCustomersQueryDto, MAX_FOLLOW_UPS, MAX_TAGS, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { FILE_SUMMARY, FilesService, replacedFile } from '../files/files.service.js';
-import { dateOnly, dayOf } from '../common/dates.js';
+import { addDays, businessDate, dateOnly, dayOf } from '../common/dates.js';
 import { textMatcher } from '../common/search-text.js';
 import { assertRight } from '../common/auth/rights.js';
 import { isBanned } from './banned.js';
@@ -109,6 +109,9 @@ function withMergedLists(dto: UpdateCustomerDto, stored: { tags: string[]; follo
 /** A passport expiring within this many days counts as "expiring soon". */
 export const PASSPORT_WARNING_DAYS = 180;
 
+/** Still valid today, and over within that time. */
+const endingSoon = (today = businessDate()) => ({ gte: dateOnly(today), lte: dateOnly(addDays(today, PASSPORT_WARNING_DAYS)) });
+
 /** Look-alikes named to a form; staff go through them one by one. */
 const MAX_SIMILAR = 5;
 
@@ -160,9 +163,10 @@ export class CustomersService {
    * compare names without their hamzas and accents (common/search-text.ts).
    */
   async findPage(agencyId: string, query: ListCustomersQueryDto): Promise<Page<unknown>> {
-    const where: Prisma.CustomerWhereInput = { agencyId, ...(query.type ? { type: query.type } : {}) };
+    const ending = query.passport === 'ending';
+    const where: Prisma.CustomerWhereInput = { agencyId, ...(query.type ? { type: query.type } : {}), ...(ending && { passportExpiry: endingSoon() }) };
     // id breaks ties, so rows never move between pages.
-    const orderBy: Prisma.CustomerOrderByWithRelationInput[] = [{ joined: 'desc' }, { id: 'asc' }];
+    const orderBy: Prisma.CustomerOrderByWithRelationInput[] = [ending ? { passportExpiry: 'asc' } : { joined: 'desc' }, { id: 'asc' }];
     if (query.search) {
       const matches = textMatcher(query.search);
       const everyone = await this.prisma.customer.findMany({
@@ -201,13 +205,11 @@ export class CustomersService {
   }
 
   /** The numbers on top of the customers page, counted by the database. */
-  async stats(agencyId: string, today = new Date()) {
-    const soon = new Date(today);
-    soon.setUTCDate(soon.getUTCDate() + PASSPORT_WARNING_DAYS);
+  async stats(agencyId: string) {
     const [total, byType, passportsExpiring] = await this.prisma.$transaction([
       this.prisma.customer.count({ where: { agencyId } }),
       this.prisma.customer.groupBy({ by: ['type'], where: { agencyId }, orderBy: { type: 'asc' }, _count: { _all: true } }),
-      this.prisma.customer.count({ where: { agencyId, passportExpiry: { gte: dateOnly(today.toISOString().slice(0, 10)), lte: soon } } }),
+      this.prisma.customer.count({ where: { agencyId, passportExpiry: endingSoon() } }),
     ]);
     const countOf = (type: string) => {
       const row = byType.find((r) => r.type === type);

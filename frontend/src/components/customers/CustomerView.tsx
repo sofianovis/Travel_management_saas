@@ -21,7 +21,7 @@ import { BookingFormDialog, type BookingFormTarget } from "@/components/bookings
 import { Day } from "@/components/data/Day";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
-import { FINANCE_KEYS, paymentEndpoint } from "@/components/finance/finance-utils";
+import { FINANCE_KEYS, debtPaymentTarget } from "@/components/finance/finance-utils";
 import { LateNote } from "@/components/payments/LateNote";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
 import { Badge } from "@/components/ui/badge";
@@ -138,22 +138,7 @@ function CustomerContent({ customer }: { customer: CustomerDetail }) {
         }}
         onClose={() => setChoosing(false)}
       />
-      <PaymentDialog
-        target={
-          paying && {
-            id: paying.id,
-            reference: paying.reference,
-            customerName: paying.customerName,
-            phone: paying.phone,
-            shown: paying,
-            asked: askedNow(paying),
-            method: paying.paymentMethod,
-            endpoint: paymentEndpoint(paying),
-          }
-        }
-        invalidate={FINANCE_KEYS}
-        onClose={() => setPaying(null)}
-      />
+      <PaymentDialog target={paying && debtPaymentTarget(paying)} invalidate={FINANCE_KEYS} onClose={() => setPaying(null)} />
       <BookingFormDialog target={booking} onClose={() => setBooking(null)} />
       <CustomerFormDialog target={form} onClose={() => setForm(null)} onOpenCustomer={(id) => goTo(`/customers/${id}`)} />
     </>

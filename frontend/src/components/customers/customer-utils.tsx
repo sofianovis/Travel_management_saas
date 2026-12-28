@@ -62,4 +62,4 @@ const csvColumns = (): CsvColumn<Customer>[] => [
 
 /** Downloads the customers matching the current search and type as CSV. */
 export const exportCustomersCsv = (filters: Omit<CustomerListParams, "page">) =>
-  exportPagedCsv("/customers", { search: filters.search, type: filters.type }, csvColumns(), "customers");
+  exportPagedCsv("/customers", { ...filters }, csvColumns(), "customers");

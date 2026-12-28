@@ -47,8 +47,8 @@ export type PaperTrip = Pick<UmrahPackage, "departure" | "returnDate" | "flight"
 export const landingOf = ({ departure, flight }: Pick<UmrahPackage, "departure" | "flight">) => groupLanding(flight) || departure;
 
 export function passportWarning(
-  { passportExpiry, passportRenewing, passportExpected }: Papers,
-  { departure, returnDate }: PaperTrip,
+  { passportExpiry, passportRenewing, passportExpected }: Pick<Papers, "passportExpiry" | "passportRenewing" | "passportExpected">,
+  { departure, returnDate }: Pick<PaperTrip, "departure" | "returnDate">,
 ): PaperWarning | null {
   if (passportRenewing) {
     // The passport on file is about to be replaced: its own dates no longer matter.

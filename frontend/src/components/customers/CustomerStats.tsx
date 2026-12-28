@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Briefcase, Crown, ShieldAlert, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
@@ -21,6 +22,13 @@ export function CustomerStats() {
         label={t("expiring")}
         value={data?.passportsExpiring}
         tone="bg-orange-50 text-orange-700"
+        note={
+          !!data?.passportsExpiring && (
+            <Link href="/customers?passport=ending" className="font-bold text-blue-700 hover:underline">
+              {t("showExpiring")}
+            </Link>
+          )
+        }
       />
     </StatGrid>
   );

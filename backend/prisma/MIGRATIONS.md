@@ -149,6 +149,10 @@ Prisma ignores these database objects, so they live only in migration SQL.
   `20270113000000_money_windows`, which also added the `payment.cancel` and
   `banned.accept` rights to `User_rights_check` and gave them to branch
   managers whose rights had been chosen one by one.
+- **`PaymentReminder_channel_check`**: `REMINDER_CHANNELS` in
+  `src/finance/finance-rules.ts` (db-guards.spec.ts compares them).
+  **`PaymentReminder_booking_check`**: a reminder names one booking, ordinary or
+  Umrah, never both. Created in `20270114000000_payment_reminders`.
 - **`User_twoFactor_check`**: two-step sign-in is on (`twoFactorEnabledAt`)
   only with a secret to check the codes against. Created in
   `20261228000000_two_factor_sign_in`, which also ended the platform admin's

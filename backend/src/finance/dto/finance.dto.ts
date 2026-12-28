@@ -12,7 +12,16 @@ import {
   OptionalText,
   RequiredAmount,
 } from '../../common/validation/fields.js';
-import { OVERVIEW_PERIODS, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES, type OverviewPeriod } from '../finance-rules.js';
+import {
+  OVERVIEW_PERIODS,
+  PAYMENT_METHODS,
+  REMINDER_CHANNELS,
+  TRANSACTION_CATEGORIES,
+  TRANSACTION_STATUSES,
+  TRANSACTION_TYPES,
+  type OverviewPeriod,
+  type ReminderChannel,
+} from '../finance-rules.js';
 import { later } from '../../common/i18n/language.js';
 import { OptionalBase, type Base } from '../../common/saving/record-edits.js';
 import { PROFIT_GROUPS, type ProfitGroup } from '../profit-rules.js';
@@ -171,4 +180,10 @@ export class FinanceDebtsQueryDto extends FinanceStatsQueryDto {
   @IsString({ message: MSG.string })
   @MaxLength(30, { message: MSG.tooLong(30) })
   reference?: string;
+}
+
+/** `POST /finance/reminders/:bookingId`: the customer was called, or sent a message. */
+export class ReminderDto {
+  @IsIn(REMINDER_CHANNELS, { message: later('طريقة التذكير غير صالحة', 'Moyen de rappel non valide') })
+  channel: ReminderChannel;
 }

@@ -22,7 +22,7 @@ import { CASH_RULES } from '../../shifts/till.js';
 import { MAHRAM_RELATIONS, MAHRAM_RULES } from '../../umrah/umrah-mahram.js';
 import { FOLLOW_UP_STEPS, STEP_STATES } from '../../umrah/umrah-steps.js';
 import { CANCELLATION_BASES, CANCELLATION_CLAIMS } from '../../umrah/umrah-terms.js';
-import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES } from '../../finance/finance-rules.js';
+import { LEDGER_SOURCES, PAYMENT_METHODS, TRANSACTION_CATEGORIES, TRANSACTION_STATUSES, TRANSACTION_TYPES, REMINDER_CHANNELS } from '../../finance/finance-rules.js';
 import { BOOKING_STATUSES, BOOKING_TYPES, PAYMENT_STATUSES } from '../../bookings/dto/booking.dto.js';
 import { SHIFT_CLOSED, SHIFT_OPEN } from '../../shifts/till.js';
 import { FILE_PURPOSES } from '../../files/file-types.js';
@@ -82,6 +82,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   UmrahRoom_roomType_check: ROOM_TYPES,
   // Interface audit, piece 1, step B.
   AgencySettings_cashWithoutTill_check: CASH_RULES,
+  // Piece 4, step A.
+  PaymentReminder_channel_check: REMINDER_CHANNELS,
 };
 const TIME_CHECKS = [
   'UmrahPackage_departureTime_check',
@@ -106,6 +108,7 @@ const RANGES: Record<string, { min: number; max: number }> = {
 /** Rules that are not a list of values: e2e covers them. */
 const OTHER_CHECKS = [
   'Branch_main_open_check',
+  'PaymentReminder_booking_check',
   'User_refundLimit_check',
   'User_twoFactor_check',
   'UmrahStay_otherCity_check',

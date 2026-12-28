@@ -187,8 +187,6 @@ export default {
     loadFailed: "Impossible de charger les restes à payer.",
     pay: "Paiement",
     payLabel: "Enregistrer un paiement sur la réservation {reference}",
-    remind: "Rappel par WhatsApp",
-    remindLabel: "Envoyer un rappel à {name} par WhatsApp",
   },
   reminder: {
     hello: "Bonjour {name},",

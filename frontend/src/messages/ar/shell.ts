@@ -14,7 +14,7 @@ export default {
   backToPlatform: "العودة لحساب الإدارة",
   signOut: "تسجيل الخروج",
   nav: {
-    dashboard: "لوحة التحكم",
+    dashboard: "اليوم",
     bookings: "الحجوزات",
     customers: "العملاء",
     umrah: "برامج العمرة",

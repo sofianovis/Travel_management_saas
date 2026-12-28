@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askedNow, debtGroups, isDueSoon, lastDayToPay, payBeforeProblem } from "./due.ts";
+import { askedNow, callOrder, debtGroups, isDueSoon, lastDayToPay, payBeforeProblem } from "./due.ts";
 
 const TODAY = "2027-01-05";
 const TRIP = "2027-02-01";
@@ -36,6 +36,28 @@ test("each filter counts its own part of a debt", () => {
   assert.deepEqual([late.debts.map((d) => d.id), late.amount], [["both"], 100.1]);
   assert.deepEqual([soon.debts.map((d) => d.id), soon.amount], [["both", "soon"], 150.1]);
   assert.deepEqual(debtGroups([], TODAY).late, { debts: [], amount: 0 });
+});
+
+test("someone reminded lately comes after the others, for three days", () => {
+  const debt = (id, day, at) => ({
+    id,
+    remaining: 10,
+    late: null,
+    dates: [{ dueOn: day, amount: 10 }],
+    reminded: at && { at, channel: "call", by: null },
+  });
+  const debts = [
+    debt("today", TODAY, "2027-01-05T08:00:00Z"),
+    // 00:30 on the 3rd in Algeria.
+    debt("two days ago", TODAY, "2027-01-02T23:30:00Z"),
+    debt("three days ago", TODAY, "2027-01-02T12:00:00Z"),
+    debt("never", "2027-01-06", null),
+    debt("not soon", "2027-03-01", null),
+  ];
+  assert.deepEqual(
+    callOrder(debts, TODAY).map((d) => d.id),
+    ["three days ago", "never", "today", "two days ago"],
+  );
 });
 
 test("the travel date is the last day when none was agreed", () => {
