@@ -1,4 +1,4 @@
-# Lists on the phone
+# Lists on the phone and the computer
 
 Interface audit, piece 5 (`UI_AUDIT_2026-12.md`). Step A, built on 2026-12-28: the bar at the
 bottom, the shared parts, and the bookings page. No database or API change.
@@ -62,6 +62,32 @@ Built on 2026-12-28. No database or API change. Rows are 54 px, as in the bookin
 - At every size: deleting a customer or a programme, cancelling an entry, withdrawing from a
   booking and closing a programme are in "more".
 
-## Next
+## Step C: the computer
 
-- Step C, on the computer: lower rows, and column names that stay in view.
+Built on 2026-12-28. No database or API change. Usual height of a row at 1366 × 768 (Arabic / French):
+
+| List | Before | After |
+|---|---|---|
+| Bookings | 82 / 82 px | 57 / 56 px |
+| Customers | 71 / 69 px | 55 px |
+| Finance | 73 px | 58 px |
+| Debts | 57 / 73 px | 53 px |
+| Bookings of a programme | 106 / 122 px | 61 px |
+| Pilgrims of a programme | 109 px | 77 px |
+
+The programmes themselves are as before (65 px), except the longest: 97 px before, 65 / 81 now.
+
+- **Column names stay** at the top of the screen in every `CardTable`. Nothing around the table may
+  hide its overflow: use `overflow-clip`. `useFits` measures the table: one too wide for its box
+  scrolls sideways in it, and there the names cannot stay. `namesStay={false}` is for a window that
+  scrolls as a whole (report, till).
+- **`--list-top`** (globals.css): where the names stop. Lower while "could not be read" is shown.
+- **`LINE`** (`payments/DueLines.tsx`): in a table, what was under each other stands side by side
+  when there is room, and wraps when there is not. Cards are unchanged.
+- The bar for ticked bookings is at the foot of the list, on phones too: ticking no longer moves the
+  rows, and the names stay above them.
+- In a table, a customer's NIN shows only when there is one.
+- French: "Échéance : 20/02/2027" in place of "À payer au plus tard le", which took two lines.
+
+What is above the lists still fills more than half of a 1366 × 768 screen, so the first screen only
+gains one or two rows. The programme's page is piece 6 of the audit.

@@ -76,6 +76,15 @@
 
   /* Height of the bar at the bottom of phones (components/shell/BottomBar.tsx): what sticks to the bottom stays above it. */
   --bottom-bar: 0px;
+  /* Where the column names of a list stop: under the line that says something could not be read. */
+  --list-top: 0px;
+}
+:root:has([data-reading=page]) {
+  --list-top: 4.5rem;
+}
+/* A window has no such line at its top. */
+[role="dialog"] {
+  --list-top: 0px;
 }
 @media (width < 48rem) {
   :root {

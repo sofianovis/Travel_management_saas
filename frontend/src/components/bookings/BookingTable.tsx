@@ -18,7 +18,7 @@ import { CustomerLink } from "@/components/customers/CustomerLink";
 import { Ban, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
-import { DueLines } from "@/components/payments/DueLines";
+import { DueLines, LINE } from "@/components/payments/DueLines";
 import { useShortDue } from "@/components/payments/use-short-due";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -263,20 +263,28 @@ function BookingRow({
         {urgent && <p className="text-xs font-bold text-red-700">{t("soon")}</p>}
       </CardCell>
       <CardCell label={column("money")}>
-        <p className="mb-1 font-bold text-gray-900">{money(b.amount)}</p>
-        {cancelled ? (
-          <>
-            {b.refundDue > 0 && <p className="text-xs font-bold text-orange-700">{t("toGiveBack", { amount: money(b.refundDue) })}</p>}
-            {fee > 0 && <p className="text-xs text-gray-600">{t("fee", { amount: money(fee) })}</p>}
-          </>
-        ) : (
-          <>
-            <PaymentBadge status={b.paymentStatus} />
-            {b.paymentStatus === "partial" && <p className="mt-1 text-xs font-bold text-gray-700">{t("due", { amount: money(remaining) })}</p>}
-            <DueLines late={b.late} next={b.next} remaining={remaining} />
-          </>
-        )}
-        {b.pendingAmount > 0 && <p className="mt-1 text-xs font-medium text-orange-700">{t("pending", { amount: money(b.pendingAmount) })}</p>}
+        <div className={LINE}>
+          <p className="font-bold text-gray-900 as-cards:mb-1">{money(b.amount)}</p>
+          {!cancelled && <PaymentBadge status={b.paymentStatus} />}
+        </div>
+        <div className={LINE}>
+          {cancelled ? (
+            <>
+              {b.refundDue > 0 && <p className="text-xs font-bold text-orange-700">{t("toGiveBack", { amount: money(b.refundDue) })}</p>}
+              {fee > 0 && <p className="text-xs text-gray-600">{t("fee", { amount: money(fee) })}</p>}
+            </>
+          ) : (
+            <>
+              {b.paymentStatus === "partial" && (
+                <p className="text-xs as-cards:mt-1 font-bold text-gray-700">{t("due", { amount: money(remaining) })}</p>
+              )}
+              <DueLines late={b.late} next={b.next} remaining={remaining} />
+            </>
+          )}
+          {b.pendingAmount > 0 && (
+            <p className="text-xs font-medium text-orange-700 as-cards:mt-1">{t("pending", { amount: money(b.pendingAmount) })}</p>
+          )}
+        </div>
       </CardCell>
       <CardCell label={column("status")}>
         <Select value={b.status} onValueChange={(value) => onStatus(b, value as BookingStatus)}>

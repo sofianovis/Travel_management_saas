@@ -98,29 +98,34 @@ export function CustomerTable({
                     <span className="text-gray-500">{t("company")}</span>
                   ) : (
                     <>
-                      <p className="mb-0.5 font-bold text-gray-900">
-                        {t.rich("passport", { value: c.passport || "—", v: (chunks) => <span className="font-mono">{chunks}</span> })}
-                      </p>
-                      <p className="mb-0.5 text-gray-500">
-                        {t.rich("nin", { value: c.nin || "—", v: (chunks) => <span className="font-mono">{chunks}</span> })}
-                      </p>
-                      <p
-                        className={cn(
-                          "text-xs font-bold",
-                          passport === "expired" ? "text-red-700" : passport === "soon" ? "text-orange-700" : "text-gray-500",
-                        )}
-                      >
-                        {t.rich("expires", {
-                          value: dayFirst(c.passportExpiry || "—"),
-                          v: (chunks) => (
-                            <bdi dir="ltr" className="whitespace-nowrap">
-                              {chunks}
-                            </bdi>
-                          ),
-                        })}
-                        {passport === "expired" && ` ${t("expired")}`}
-                      </p>
-                      {c.passportRenewing && <p className="font-bold text-orange-700">{t("renewing")}</p>}
+                      <div className="as-table:flex as-table:flex-wrap as-table:gap-x-3">
+                        <p className="font-bold text-gray-900 as-cards:mb-0.5">
+                          {t.rich("passport", { value: c.passport || "—", v: (chunks) => <span className="font-mono">{chunks}</span> })}
+                        </p>
+                        {/* In a table, only when there is one: the rows stay low. */}
+                        <p className={cn("text-gray-500 as-cards:mb-0.5", !c.nin && "as-table:hidden")}>
+                          {t.rich("nin", { value: c.nin || "—", v: (chunks) => <span className="font-mono">{chunks}</span> })}
+                        </p>
+                      </div>
+                      <div className="as-table:flex as-table:flex-wrap as-table:gap-x-3">
+                        <p
+                          className={cn(
+                            "text-xs font-bold",
+                            passport === "expired" ? "text-red-700" : passport === "soon" ? "text-orange-700" : "text-gray-500",
+                          )}
+                        >
+                          {t.rich("expires", {
+                            value: dayFirst(c.passportExpiry || "—"),
+                            v: (chunks) => (
+                              <bdi dir="ltr" className="whitespace-nowrap">
+                                {chunks}
+                              </bdi>
+                            ),
+                          })}
+                          {passport === "expired" && ` ${t("expired")}`}
+                        </p>
+                        {c.passportRenewing && <p className="font-bold text-orange-700">{t("renewing")}</p>}
+                      </div>
                     </>
                   )}
                 </CardCell>
@@ -129,20 +134,22 @@ export function CustomerTable({
                     <span className="text-gray-500">—</span>
                   ) : (
                     <>
-                      <p className="mb-0.5 font-bold text-gray-900">
+                      <p className="font-bold text-gray-900 as-cards:mb-0.5">
                         <Day date={c.dateOfBirth} />
                       </p>
-                      <p className="mb-0.5 text-gray-600">{stored.nationality(c.nationality) || "—"}</p>
-                      <p className="text-gray-600">
-                        {t.rich("blood", {
-                          value: c.bloodType || "?",
-                          v: (chunks) => (
-                            <span dir="ltr" className="font-mono">
-                              {chunks}
-                            </span>
-                          ),
-                        })}
-                      </p>
+                      <div className="as-table:flex as-table:gap-x-2">
+                        <p className="text-gray-600 as-cards:mb-0.5">{stored.nationality(c.nationality) || "—"}</p>
+                        <p className="text-gray-600">
+                          {t.rich("blood", {
+                            value: c.bloodType || "?",
+                            v: (chunks) => (
+                              <span dir="ltr" className="font-mono">
+                                {chunks}
+                              </span>
+                            ),
+                          })}
+                        </p>
+                      </div>
                     </>
                   )}
                 </CardCell>
@@ -151,7 +158,7 @@ export function CustomerTable({
                     <div className="flex w-max items-center gap-1 as-cards:w-auto as-cards:flex-wrap as-cards:justify-end">
                       <a
                         href={call}
-                        className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-sm text-gray-600 transition hover:bg-blue-50 hover:text-blue-700"
+                        className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-1 text-sm as-cards:py-1.5 text-gray-600 transition hover:bg-blue-50 hover:text-blue-700"
                         aria-label={common("callLabel", { name: c.name, phone: c.phone || c.whatsapp || "" })}
                       >
                         <Phone aria-hidden className="size-3.5" />
@@ -174,7 +181,11 @@ export function CustomerTable({
                     <span className="text-xs text-gray-500">{common("noPhone")}</span>
                   )}
                   {c.email && (
-                    <p dir="ltr" title={c.email} className="mt-1 max-w-[140px] truncate text-page-start text-xs text-gray-500 as-cards:max-w-none">
+                    <p
+                      dir="ltr"
+                      title={c.email}
+                      className="max-w-[140px] truncate as-cards:mt-1 text-page-start text-xs text-gray-500 as-cards:max-w-none"
+                    >
                       {c.email}
                     </p>
                   )}

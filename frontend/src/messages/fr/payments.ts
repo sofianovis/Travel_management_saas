@@ -35,7 +35,7 @@ export default {
     late: "En retard : {amount} depuis le <day>{date}</day>",
     next: "Prochain paiement : {amount} le <day>{date}</day>",
     lateWhole: "En retard depuis le <day>{date}</day>",
-    nextWhole: "À payer au plus tard le <day>{date}</day>",
+    nextWhole: "Échéance : <day>{date}</day>",
   },
   total: { late: "Dont en retard : {amount}", onTime: "Rien en retard" },
   message: {

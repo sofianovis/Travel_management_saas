@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { cn } from "cn";
 import { FilterSelect } from "./FilterSelect";
 import { ReadFailed } from "./ReadFailed";
+import { useFits } from "./use-fits";
 
 /*
  * A table that turns into cards where it has no room for its columns: each
@@ -23,18 +24,27 @@ import { ReadFailed } from "./ReadFailed";
  *
  * Should a table still be wider than its container, it scrolls sideways and
  * the buttons at the end of the rows stay in view.
+ *
+ * The column names stay at the top of the screen while the rows scroll. For
+ * that, nothing around the table may hide its overflow ("overflow-clip" is fine).
  */
+
+/** The column names, once they stay: over the rows, with a line of their own under them. One pixel up, or a row shows above them on some screens. */
+const NAMES_STAY =
+  "as-table:data-fits:[&_[data-slot=table-container]]:overflow-x-clip as-table:data-fits:[&_thead_th]:sticky as-table:data-fits:[&_thead_th]:top-[calc(var(--list-top)-1px)] as-table:data-fits:[&_thead_th]:z-10 as-table:data-fits:[&_thead_th]:bg-card as-table:data-fits:[&_thead_th]:shadow-[inset_0_-1px_0_var(--color-border)]";
 
 /**
  * `toolbar` is shown only with cards, which have no header row: put sorting and "select all" there.
  * `wide`: a table with many columns, shown as cards until there are 60rem for it instead of 48;
  * `small`: one with few, which only needs 32.
+ * `namesStay`: false in a window that scrolls as a whole, whose margin the rows would show through.
  */
 export function CardTable({
   toolbar,
   toolbarClassName,
   wide = false,
   small = false,
+  namesStay = true,
   className,
   children,
 }: {
@@ -43,20 +53,24 @@ export function CardTable({
   toolbarClassName?: string;
   wide?: boolean;
   small?: boolean;
+  namesStay?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const [box, fits] = useFits();
   return (
-    <div className={cn(wide ? "@container/wide-table" : small ? "@container/small-table" : "@container/table", className)}>
-      {toolbar && (
-        <div className={cn("flex flex-wrap items-center gap-3 border-b border-gray-100 px-3 py-1.5 as-table:hidden", toolbarClassName)}>
-          {toolbar}
-        </div>
-      )}
-      {/* The title above the row buttons stays with them. */}
-      <Table className="as-cards:block as-table:[&:has([data-cell=actions])_th:last-child]:sticky as-table:[&:has([data-cell=actions])_th:last-child]:end-0 as-table:[&:has([data-cell=actions])_th:last-child]:bg-card">
-        {children}
-      </Table>
+    <div ref={box} className={cn(wide ? "@container/wide-table" : small ? "@container/small-table" : "@container/table", className)}>
+      <div data-fits={(namesStay && fits) || undefined} className={NAMES_STAY}>
+        {toolbar && (
+          <div className={cn("flex flex-wrap items-center gap-3 border-b border-gray-100 px-3 py-1.5 as-table:hidden", toolbarClassName)}>
+            {toolbar}
+          </div>
+        )}
+        {/* The title above the row buttons stays with them. */}
+        <Table className="as-cards:block as-table:[&:has([data-cell=actions])_th:last-child]:sticky as-table:[&:has([data-cell=actions])_th:last-child]:end-0 as-table:[&:has([data-cell=actions])_th:last-child]:bg-card">
+          {children}
+        </Table>
+      </div>
     </div>
   );
 }
@@ -74,7 +88,11 @@ export function CardTableBody({ short = false, ...props }: ComponentProps<typeof
   return (
     <TableBody
       {...props}
-      className={short ? "as-cards:block" : "grid-cols-1 as-cards:grid as-cards:items-start as-cards:gap-3 as-cards:p-3 @xl:grid-cols-2"}
+      className={cn(
+        // What the keyboard goes to is not left under the column names.
+        "as-table:[&_:is(a,button,input)]:scroll-mt-[calc(var(--list-top)+3rem)]",
+        short ? "as-cards:block" : "grid-cols-1 as-cards:grid as-cards:items-start as-cards:gap-3 as-cards:p-3 @xl:grid-cols-2",
+      )}
     />
   );
 }

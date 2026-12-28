@@ -39,7 +39,7 @@ export function ListFilters({
   }, [open]);
   return (
     // On phones these boxes are not there for the layout ("contents"): each part is a line of the list's section.
-    <div className="max-md:contents md:space-y-4 md:border-b md:border-gray-100 md:bg-muted/50 md:p-5">
+    <div className="max-md:contents md:space-y-3 md:border-b md:border-gray-100 md:bg-muted/50 md:px-5 md:py-3">
       <div className="max-md:contents md:flex md:flex-wrap md:items-center md:justify-between md:gap-4">
         <div className="flex items-center gap-2 max-md:sticky max-md:top-0 max-md:z-20 max-md:border-b max-md:bg-card max-md:px-3 max-md:py-2 md:order-last md:max-w-96 md:min-w-60 md:flex-1">
           {search}

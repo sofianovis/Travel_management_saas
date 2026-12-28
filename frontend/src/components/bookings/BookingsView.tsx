@@ -29,6 +29,7 @@ import { BookingReceipt } from "./BookingReceipt";
 import { BookingStats } from "./BookingStats";
 import { BookingSortChoice, BookingTable } from "./BookingTable";
 import { useBookingFieldNames } from "./use-booking-field-names";
+import { cn } from "cn";
 
 /** Reads the table filters from the URL, so a reload or a shared link shows the same view. */
 function useListParams(): [BookingListParams, (next: Partial<BookingListParams>) => void] {
@@ -288,11 +289,31 @@ export function BookingsView() {
           </div>
         </BookingFilters>
 
-        {/* In view while the rows are ticked; on phones, under the search. */}
+        {/* What the keyboard goes to is not left under the bar below. */}
+        <div className={cn(selection.length > 0 && "[&_tbody_:is(a,button,input)]:scroll-mb-32 md:[&_tbody_:is(a,button,input)]:scroll-mb-20")}>
+          <BookingTable
+            bookings={bookings}
+            total={data?.total}
+            loading={isPending || isFetching}
+            failed={isError}
+            sort={params}
+            onSort={sortBy}
+            selected={ticked}
+            onSelect={setTicked}
+            onEdit={(booking) => setFormTarget({ kind: "edit", booking })}
+            onPay={setPaying}
+            onPrint={setPrinting}
+            onStatus={(booking, status) => void changeStatus(booking, status)}
+            onCancel={setCancelling}
+            onDelete={mayDelete ? (booking) => askDelete([booking]) : undefined}
+          />
+        </div>
+
+        {/* In view while rows are ticked, at the foot of the list: the rows do not move, and the column names stay above them. */}
         {selection.length > 0 && (
           <div
             role="status"
-            className="sticky top-14 z-10 flex flex-wrap items-center justify-between gap-3 border-b border-blue-100 bg-blue-50 px-4 py-3 md:top-0 md:px-6"
+            className="sticky bottom-(--bottom-bar) z-10 flex flex-wrap items-center justify-between gap-3 border-t border-blue-100 bg-blue-50 px-4 py-3 md:px-6"
           >
             <span className="text-sm font-bold text-blue-800">{t("bulk.selected", { count: selection.length })}</span>
             <div className="flex flex-wrap gap-2">
@@ -310,23 +331,6 @@ export function BookingsView() {
             </div>
           </div>
         )}
-
-        <BookingTable
-          bookings={bookings}
-          total={data?.total}
-          loading={isPending || isFetching}
-          failed={isError}
-          sort={params}
-          onSort={sortBy}
-          selected={ticked}
-          onSelect={setTicked}
-          onEdit={(booking) => setFormTarget({ kind: "edit", booking })}
-          onPay={setPaying}
-          onPrint={setPrinting}
-          onStatus={(booking, status) => void changeStatus(booking, status)}
-          onCancel={setCancelling}
-          onDelete={mayDelete ? (booking) => askDelete([booking]) : undefined}
-        />
 
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => show({ page })} />}
       </section>

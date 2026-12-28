@@ -320,7 +320,7 @@ function History() {
   return (
     <div className={cn(isFetching && "opacity-60")}>
       {!seesAll && <p className="mb-3 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("ownHistory")}</p>}
-      <CardTable>
+      <CardTable namesStay={false}>
         <CardTableHeader>
           <TableHead>{t("user")}</TableHead>
           <TableHead>{t("opening")}</TableHead>

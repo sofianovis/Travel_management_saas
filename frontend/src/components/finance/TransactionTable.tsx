@@ -14,6 +14,7 @@ import { TableHead } from "@/components/ui/table";
 import type { FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { isolated } from "@/lib/format";
+import { LINE } from "@/components/payments/DueLines";
 import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
 import { bookingHref, isEditable, partyOf, SignedAmount, StatusBadge, twoBranches } from "./finance-utils";
@@ -143,23 +144,30 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
         <SignedAmount type={e.type} status={e.status} amount={e.amount} />
       </CardCell>
       <CardCell label={t("method")}>
-        <p className="mb-1 text-sm text-gray-700">{labels(`paymentMethod.${e.method}`)}</p>
+        <p className="text-sm text-gray-700 as-cards:mb-1">{labels(`paymentMethod.${e.method}`)}</p>
         <StatusBadge status={e.status} />
       </CardCell>
-      <CardCell label={t("details")} className="max-w-64 whitespace-normal">
-        {party && <CustomerLink id={e.customer?.id} name={party} className="text-sm text-gray-800 as-cards:ms-auto" />}
-        {e.ref &&
-          (href ? (
-            <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-blue-700 hover:underline">
-              {e.ref}
-            </Link>
-          ) : (
-            <span dir="ltr" className="font-mono text-xs text-gray-600">
-              {e.ref}
-            </span>
-          ))}
+      <CardCell label={t("details")} className="max-w-80 whitespace-normal">
+        <div className={LINE}>
+          {party && <CustomerLink id={e.customer?.id} name={party} className="text-sm text-gray-800 as-cards:ms-auto" />}
+          {e.ref &&
+            (href ? (
+              <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-blue-700 hover:underline">
+                {e.ref}
+              </Link>
+            ) : (
+              <span dir="ltr" className="font-mono text-xs text-gray-600">
+                {e.ref}
+              </span>
+            ))}
+        </div>
         {branches && <p className="text-xs text-blue-800">{t("branches", branches)}</p>}
-        {notes && <p className="line-clamp-2 text-xs text-gray-500">{notes}</p>}
+        {/* One line where a mouse can show the rest. */}
+        {notes && (
+          <p title={notes} className="line-clamp-2 text-xs text-gray-500 as-table:pointer-fine:line-clamp-1">
+            {notes}
+          </p>
+        )}
         {e.statusNote && (
           <p className="mt-1 text-xs font-medium text-gray-700">
             {t(e.status === "voided" ? "voidReason" : "bankNote", { note: e.statusNote })}

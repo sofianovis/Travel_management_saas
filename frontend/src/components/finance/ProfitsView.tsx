@@ -178,7 +178,7 @@ function Lines({ report }: { report: ProfitReport }) {
     </>
   );
   return (
-    <section className="overflow-hidden rounded-xl border bg-white" aria-label={t("title")}>
+    <section className="overflow-clip rounded-xl border bg-white" aria-label={t("title")}>
       <CardTable>
         <CardTableHeader>
           {[t(`groups.${report.groupBy}`), t("bookings"), t("sales"), t("costs"), t("profit"), t("margin")].map((head) => (

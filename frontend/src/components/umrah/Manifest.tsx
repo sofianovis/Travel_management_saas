@@ -180,20 +180,25 @@ export function Manifest({
           {shown.map((p) => (
             <CardRow key={p.id}>
               <CardCell layout="title" className="ps-6">
-                <p className="font-bold text-gray-900">{p.name}</p>
-                <p className="text-xs text-gray-500">
-                  {[stored.nationality(p.nationality), p.dateOfBirth && isolatedDay(p.dateOfBirth)].filter(Boolean).join(" · ")}
-                </p>
-                <Choice
-                  label={t("kindOf", { name: p.name })}
-                  value={p.kind}
-                  options={options("pilgrimKind", PILGRIM_KINDS)}
-                  onChange={(value) => void save(p, { kind: value as Pilgrim["kind"] })}
-                  className={cn(
-                    "mt-1 w-36 text-xs",
-                    p.kind === "adult" ? "text-muted-foreground" : "border-blue-200 bg-blue-50 font-bold text-blue-800",
-                  )}
-                />
+                {/* In a table, the choice stands beside the name when there is room. */}
+                <div className="as-table:flex as-table:flex-wrap as-table:items-center as-table:justify-between as-table:gap-x-3">
+                  <div>
+                    <p className="font-bold text-gray-900">{p.name}</p>
+                    <p className="text-xs text-gray-500">
+                      {[stored.nationality(p.nationality), p.dateOfBirth && isolatedDay(p.dateOfBirth)].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <Choice
+                    label={t("kindOf", { name: p.name })}
+                    value={p.kind}
+                    options={options("pilgrimKind", PILGRIM_KINDS)}
+                    onChange={(value) => void save(p, { kind: value as Pilgrim["kind"] })}
+                    className={cn(
+                      "w-36 text-xs as-cards:mt-1",
+                      p.kind === "adult" ? "text-muted-foreground" : "border-blue-200 bg-blue-50 font-bold text-blue-800",
+                    )}
+                  />
+                </div>
                 <MahramLine pilgrim={p} status={statusOf(p)} trip={pkg} onChoose={() => setChoosingFor(p)} />
               </CardCell>
               <CardCell label={t("passport")}>

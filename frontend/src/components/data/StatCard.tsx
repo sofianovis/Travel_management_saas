@@ -19,7 +19,7 @@ const COLUMNS = {
  */
 export function StatGrid({ columns, className, children }: { columns: keyof typeof COLUMNS; className?: string; children: ReactNode }) {
   return (
-    <div className={cn("@container/stats mb-8", className)}>
+    <div className={cn("@container/stats mb-5", className)}>
       <div className={cn("grid grid-cols-1 gap-4 @7xl/stats:gap-6", COLUMNS[columns])}>{children}</div>
     </div>
   );

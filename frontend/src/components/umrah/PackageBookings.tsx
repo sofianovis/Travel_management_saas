@@ -9,7 +9,7 @@ import { Day } from "@/components/data/Day";
 import { RowAction, RowMenu } from "@/components/data/RowAction";
 import { PhoneLink } from "@/components/data/PhoneLink";
 import { CustomerLink } from "@/components/customers/CustomerLink";
-import { DueLines } from "@/components/payments/DueLines";
+import { DueLines, LINE } from "@/components/payments/DueLines";
 import { useShortDue } from "@/components/payments/use-short-due";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -98,7 +98,14 @@ export function PackageBookings({
                 )}
               </CardCell>
               <CardCell label={t("pilgrims")} className="max-w-64 text-xs whitespace-normal text-gray-600">
-                {names.length > 0 ? names.join(common("comma")) : <Badge variant="outline">{t("allLeft")}</Badge>}
+                {names.length > 0 ? (
+                  <p>
+                    {names.length > 1 && <b className="font-bold text-gray-900 as-cards:hidden">{names.length} · </b>}
+                    {names.join(common("comma"))}
+                  </p>
+                ) : (
+                  <Badge variant="outline">{t("allLeft")}</Badge>
+                )}
                 {followContracts && names.length > 0 && (
                   <SignedContract booking={b} signed={pilgrims.filter((p) => p.contractSignedAt).length} total={names.length} />
                 )}
@@ -122,23 +129,29 @@ export function PackageBookings({
                 )}
               </CardCell>
               <CardCell label={t("due")}>
-                {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
-                {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-gray-700">{money(b.remaining)}</p>}
-                <DueLines late={b.late} next={b.next} remaining={b.remaining} />
-                {b.remaining > 0 && (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    onClick={() => onDates(b)}
-                    aria-label={terms("datesLabel", { reference: b.reference })}
-                    className="px-0 text-xs text-gray-700"
-                  >
-                    <CalendarClock aria-hidden /> {terms("dates")}
-                  </Button>
-                )}
+                <div className={LINE}>
+                  {b.remaining > 0 && <p className="font-bold text-gray-900 as-cards:hidden">{money(b.remaining)}</p>}
+                  {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
+                  {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-gray-700 as-table:hidden">{money(b.remaining)}</p>}
+                </div>
+                <div className={LINE}>
+                  <DueLines late={b.late} next={b.next} remaining={b.remaining} />
+                  {b.remaining > 0 && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={() => onDates(b)}
+                      aria-label={terms("datesLabel", { reference: b.reference })}
+                      title={terms("dates")}
+                      className="px-0 text-xs text-gray-700 as-table:size-6"
+                    >
+                      <CalendarClock aria-hidden /> <span className="as-table:hidden">{terms("dates")}</span>
+                    </Button>
+                  )}
+                </div>
               </CardCell>
               <CardCell layout="actions">
-                <div className="flex flex-wrap items-center justify-center gap-1 as-table:max-w-60">
+                <div className="flex items-center justify-center gap-1 as-cards:flex-wrap">
                   <Button variant="outline" size="sm" onClick={() => onPay(b)} aria-label={t("payLabel", { reference: b.reference })}>
                     <Wallet aria-hidden /> {t("pay")}
                   </Button>
@@ -188,7 +201,7 @@ function SignedContract({ booking, signed, total }: { booking: UmrahBooking; sig
     setBusy(false);
   };
   return (
-    <label className="mt-1.5 flex w-fit cursor-pointer items-center gap-2 py-1 text-gray-800">
+    <label className="flex w-fit cursor-pointer items-center gap-2 py-0.5 text-gray-800 as-cards:mt-1.5 as-cards:py-1">
       <Checkbox
         checked={signed === total}
         disabled={busy}

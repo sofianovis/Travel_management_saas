@@ -147,7 +147,7 @@ function Methods({ report }: { report: FinanceReport }) {
   return (
     <section aria-label={t("byMethod")}>
       <h3 className="mb-2 text-sm font-bold text-gray-800">{t("byMethod")}</h3>
-      <CardTable small className="rounded-xl border">
+      <CardTable small namesStay={false} className="rounded-xl border">
         <CardTableHeader>
           {[t("method"), finance("income"), finance("expense"), finance("net")].map((head) => (
             <TableHead key={head}>{head}</TableHead>

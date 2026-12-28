@@ -13,7 +13,7 @@ export function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={title}>
+    <section className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={title}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-muted/50 p-5">
         <div>
           <h2 className="text-base font-bold text-gray-800">{title}</h2>

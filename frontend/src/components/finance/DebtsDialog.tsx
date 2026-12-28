@@ -59,7 +59,7 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
           onClose();
         }}
       >
-        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] overflow-hidden sm:max-w-4xl">
+        <DialogContent className="max-h-[92dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_auto_1fr] overflow-hidden sm:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
             <DialogDescription>

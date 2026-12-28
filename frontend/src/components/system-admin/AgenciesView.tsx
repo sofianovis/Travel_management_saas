@@ -61,7 +61,7 @@ export function AgenciesView() {
         />
       </StatGrid>
 
-      <section aria-label={t("list")} className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm">
+      <section aria-label={t("list")} className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm">
         <CardTable wide>
           <CardTableHeader>
             <TableHead className="ps-6">{t("columns.agency")}</TableHead>

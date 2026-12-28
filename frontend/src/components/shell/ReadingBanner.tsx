@@ -17,6 +17,7 @@ export function ReadingBanner({ inWindow = false }: { inWindow?: boolean }) {
   return (
     <div
       role="alert"
+      data-reading={inWindow ? "window" : "page"}
       className={cn(
         "flex flex-wrap items-center gap-3 border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 print:hidden",
         // The shadow hides what scrolls by under it, in the window's own margin.

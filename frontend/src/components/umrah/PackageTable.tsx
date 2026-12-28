@@ -181,17 +181,19 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
       }}
     >
       <CardCell layout="title" className="ps-6">
-        <PackageStatusBadge status={pkg.status} />
-        <p className="mt-1">
+        <p>
           <Link href={packageHref(pkg.id)} className="font-bold text-gray-900 hover:underline">
             {pkg.name}
           </Link>
         </p>
-        {plane && (
-          <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
-            <PlaneTakeoff aria-hidden className="size-3" /> {plane}
-          </p>
-        )}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2">
+          <PackageStatusBadge status={pkg.status} />
+          {plane && (
+            <p className="flex items-center gap-1 text-xs text-gray-500">
+              <PlaneTakeoff aria-hidden className="size-3" /> {plane}
+            </p>
+          )}
+        </div>
       </CardCell>
       <CardCell label={t("travelDate")}>
         <p className="flex items-center gap-1 font-bold text-gray-800">
@@ -220,29 +222,31 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
         {prices.length === 0 ? (
           <span className="text-muted-foreground">—</span>
         ) : (
-          prices.map(([room, price]) => (
-            <p key={room} className="text-xs text-gray-500">
-              {t.rich("labelled", {
-                label: labels(`roomType.${room}`),
-                value: money(price ?? 0),
-                v: (chunks) => <span className="font-bold text-gray-900">{chunks}</span>,
-              })}
-            </p>
-          ))
+          <div className="as-table:flex as-table:max-w-64 as-table:flex-wrap as-table:gap-x-3">
+            {prices.map(([room, price]) => (
+              <p key={room} className="text-xs text-gray-500">
+                {t.rich("labelled", {
+                  label: labels(`roomType.${room}`),
+                  value: money(price ?? 0),
+                  v: (chunks) => <span className="font-bold text-gray-900">{chunks}</span>,
+                })}
+              </p>
+            ))}
+          </div>
         )}
       </CardCell>
       <CardCell label={t("seats")}>
         <Occupancy pkg={pkg} />
       </CardCell>
       <CardCell layout="actions">
-        <div className="flex flex-wrap items-center justify-center gap-1 as-table:max-w-64">
+        <div className="flex items-center justify-center gap-1 as-cards:flex-wrap">
           <Button variant="outline" size="sm" onClick={() => onBook(pkg)} disabled={blocked !== null} title={blocked ?? undefined}>
             <UserPlus aria-hidden /> {t("book")}
           </Button>
           {/* On cards, the row itself goes there. */}
-          <Button variant="outline" size="sm" asChild className="as-cards:hidden">
+          <Button variant="ghost" size="icon-sm" asChild title={t("open")} className="as-cards:hidden">
             <Link href={packageHref(pkg.id)} aria-label={t("openLabel", { name: pkg.name })}>
-              <FolderOpen aria-hidden /> {t("open")}
+              <FolderOpen aria-hidden />
             </Link>
           </Button>
           {onEdit && (
