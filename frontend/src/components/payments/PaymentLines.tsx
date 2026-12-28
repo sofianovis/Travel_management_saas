@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Printer } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { VoidEntryDialog } from "@/components/finance/EntryDialogs";
+import { VoucherPrint } from "@/components/finance/VoucherPrint";
 import { SignedAmount, StatusBadge, twoBranches } from "@/components/finance/finance-utils";
 import { Button } from "@/components/ui/button";
 import type { BookingPayments, LedgerEntry } from "@/lib/api/types";
@@ -11,13 +12,15 @@ import { cn } from "cn";
 import { Day } from "@/components/data/Day";
 
 /**
- * The payments and refunds of a booking, latest first. One typed by mistake is
- * cancelled here with a reason: the line stays, crossed out.
+ * The payments and refunds of a booking, latest first, each with its receipt.
+ * One typed by mistake is cancelled here with a reason: the line stays,
+ * crossed out.
  */
-export function PaymentLines({ payments, startOpen }: { payments: BookingPayments; startOpen: boolean }) {
+export function PaymentLines({ payments }: { payments: BookingPayments }) {
   const t = useTranslations("payments.entries");
-  const [open, setOpen] = useState(startOpen);
+  const [open, setOpen] = useState(true);
   const [voiding, setVoiding] = useState<LedgerEntry | null>(null);
+  const [printing, setPrinting] = useState<LedgerEntry | null>(null);
   const { entries, everPaid } = payments;
   if (!everPaid) return null;
   if (entries.length === 0) return <p className="text-xs text-muted-foreground">{t("hidden")}</p>;
@@ -35,26 +38,27 @@ export function PaymentLines({ payments, startOpen }: { payments: BookingPayment
       {open && (
         <>
           {entries.some((entry) => entry.mayVoid) && <p className="px-3 pb-2 text-xs text-muted-foreground">{t("help")}</p>}
-          <ul className="max-h-56 divide-y overflow-y-auto border-t">
+          <ul className="max-h-48 divide-y overflow-y-auto border-t">
             {entries.map((entry) => (
-              <PaymentLine key={entry.id} entry={entry} onVoid={() => setVoiding(entry)} />
+              <PaymentLine key={entry.id} entry={entry} onPrint={() => setPrinting(entry)} onVoid={() => setVoiding(entry)} />
             ))}
           </ul>
         </>
       )}
       <VoidEntryDialog entry={voiding} onClose={() => setVoiding(null)} />
+      {printing && <VoucherPrint key={printing.id} entry={printing} onDone={() => setPrinting(null)} />}
     </section>
   );
 }
 
-function PaymentLine({ entry: e, onVoid }: { entry: LedgerEntry; onVoid: () => void }) {
+function PaymentLine({ entry: e, onPrint, onVoid }: { entry: LedgerEntry; onPrint: () => void; onVoid: () => void }) {
   const t = useTranslations("payments.entries");
   const table = useTranslations("finance.table");
   const labels = useTranslations("labels");
   const branches = twoBranches(e);
   return (
-    <li className="flex items-start gap-3 px-3 py-2 text-sm">
-      <div className="min-w-0 flex-1">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 text-sm">
+      <div className="min-w-40 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <SignedAmount type={e.type} status={e.status} amount={e.amount} />
           <span className="text-xs text-gray-700">{labels(`paymentMethod.${e.method}`)}</span>
@@ -77,18 +81,26 @@ function PaymentLine({ entry: e, onVoid }: { entry: LedgerEntry; onVoid: () => v
           </p>
         )}
       </div>
-      {e.mayVoid && (
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={onVoid}
-          aria-label={t("voidLabel", { reference: e.reference })}
-          className="hover:bg-red-50 hover:text-red-600"
-        >
-          {t("void")}
-        </Button>
-      )}
+      <div className="flex shrink-0 gap-1">
+        {/* One that bounced or was cancelled brought no money: it has no receipt. */}
+        {(e.status === "confirmed" || e.status === "pending") && (
+          <Button type="button" size="sm" variant="outline" onClick={onPrint} aria-label={table("printLabel", { reference: e.reference })}>
+            <Printer aria-hidden /> {t("receipt")}
+          </Button>
+        )}
+        {e.mayVoid && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onVoid}
+            aria-label={t("voidLabel", { reference: e.reference })}
+            className="hover:bg-red-50 hover:text-red-600"
+          >
+            {t("void")}
+          </Button>
+        )}
+      </div>
     </li>
   );
 }

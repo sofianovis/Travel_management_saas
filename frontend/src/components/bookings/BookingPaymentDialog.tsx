@@ -13,6 +13,7 @@ export function BookingPaymentDialog({ booking, onClose }: { booking: Booking | 
           id: booking.id,
           reference: booking.reference,
           customerName: booking.customerName,
+          phone: booking.phone || booking.customerPhone,
           shown: {
             total: booking.amount,
             paidAmount: booking.paidAmount,

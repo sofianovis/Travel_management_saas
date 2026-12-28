@@ -254,6 +254,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
             id: paying.id,
             reference: paying.reference,
             customerName: paying.customer.name,
+            phone: paying.customer.phone,
             shown: paying,
             asked: askedNow(paying),
             method: paying.paymentMethod,

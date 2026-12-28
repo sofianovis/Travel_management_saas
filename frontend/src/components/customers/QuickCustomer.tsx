@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, type KeyboardEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type KeyboardEvent } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { DuplicateWarning, SimilarWarning, type DocumentHolder } from "@/components/customers/DuplicateWarning";
+import { DuplicateWarning, SimilarWarning, type DocumentHolder } from "./DuplicateWarning";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -23,22 +23,25 @@ import { quickCustomerSchema, type QuickCustomerValues } from "@/lib/forms/umrah
 
 /**
  * Creates a customer file without leaving the booking. With a payer, the new
- * file joins their family. Not a <form>: it sits inside the booking's form,
- * and HTML does not allow one form in another.
+ * file joins their family. `start`: what was typed before it opened. Not a
+ * <form>: it sits inside the booking's form, and HTML does not allow one form
+ * in another.
  */
 export function QuickCustomer({
   payer,
+  start,
   onCreated,
   onCancel,
   onTyped,
 }: {
   payer: Pick<Customer, "id" | "name" | "familyId"> | null;
+  start?: { name: string; phone: string };
   onCreated: (customer: Customer) => void;
   onCancel: () => void;
-  /** Whether something typed here is not saved: the booking cannot be saved without it. */
-  onTyped: (typed: boolean) => void;
+  /** Whether something typed here is not saved. */
+  onTyped?: (typed: boolean) => void;
 }) {
-  const t = useTranslations("umrah.quick");
+  const t = useTranslations("customers.quick");
   const common = useTranslations("common");
   const duplicate = useTranslations("customers.duplicate");
   const familyNames = { familyId: { label: useTranslations("customers.form")("tabs.family"), text: null } };
@@ -48,12 +51,12 @@ export function QuickCustomer({
   const run = useApiAction();
   const { control, handleSubmit, formState, setValue } = useForm<QuickCustomerValues>({
     resolver: zodResolver(quickCustomerSchema),
-    defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", gender: "", familyRelation: "قريب" },
+    defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", gender: "", familyRelation: "قريب", ...start },
   });
   const [name, phone, passport, dateOfBirth] = useWatch({ control, name: ["name", "phone", "passport", "dateOfBirth"] });
   const typed = formState.isDirty;
   useTyped(typed, formState.isSubmitting);
-  const tell = useEffectEvent(onTyped);
+  const tell = useEffectEvent((typed: boolean) => onTyped?.(typed));
   useEffect(() => {
     tell(typed);
     return () => tell(false);
@@ -63,10 +66,11 @@ export function QuickCustomer({
   /** The person typed is already on file: that customer is used, and no file is created. */
   const chooseExisting = async (holder: DocumentHolder) => {
     const result = await run(() => api.get<Customer>(`/customers/${holder.id}`), { fallback: t("failed") });
-    if (result.ok) onCreated(result.data);
+    // The number just typed serves this booking when the file has none.
+    if (result.ok) onCreated({ ...result.data, phone: result.data.phone || phone.trim() || null });
   };
 
-  const save = handleSubmit(async ({ familyRelation, ...person }) => {
+  const submit = handleSubmit(async ({ familyRelation, ...person }) => {
     const result = await run(
       async (save) => {
         // The payer's family first: if the file is then refused, nothing is left half done.
@@ -80,6 +84,18 @@ export function QuickCustomer({
     else if (result.over) onCancel();
   });
 
+  // Enter pressed twice, or held, creates one file.
+  const saving = useRef(false);
+  const save = async () => {
+    if (saving.current) return;
+    saving.current = true;
+    try {
+      await submit();
+    } finally {
+      saving.current = false;
+    }
+  };
+
   // Enter saves this file instead of submitting the booking around it.
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
@@ -89,7 +105,7 @@ export function QuickCustomer({
 
   return (
     <div role="group" aria-label={t("label")} onKeyDown={onKeyDown} className="space-y-4 rounded-xl border border-dashed bg-muted/50 p-4">
-      <p className="text-sm font-bold">{payer ? t("inFamily", { name: payer.name }) : t("forPayer")}</p>
+      <p className="text-sm font-bold">{payer ? t("inFamily", { name: payer.name }) : t("label")}</p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <TextField control={control} name="name" required label={t("name")} autoComplete="off" autoFocus />
         <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" placeholder="055..." autoComplete="off" />

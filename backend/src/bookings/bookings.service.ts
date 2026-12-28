@@ -6,6 +6,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
 import { assertPaidAsShown } from '../finance/paid-moved.js';
+import { receiptOf } from '../finance/receipt.js';
 import { assertRight, can } from '../common/auth/rights.js';
 import { isAgencyAdmin } from '../common/auth/roles.js';
 import { assertMayBook, isBanned } from '../customers/banned.js';
@@ -45,7 +46,7 @@ const BOOKING_DETAILS = {
   createdBy: { select: { id: true, name: true } },
   ledgerEntries: { where: { status: 'pending' }, select: { amount: true } },
   _count: { select: { ledgerEntries: true } },
-  customer: { select: { tags: true } },
+  customer: { select: { tags: true, phone: true } },
 } as const satisfies Prisma.GeneralBookingInclude;
 
 /**
@@ -55,12 +56,14 @@ const BOOKING_DETAILS = {
  * - `late` and `next`: what is still owed, once its last day to pay is past,
  *   or before.
  * - `customerBanned`: the customer is on the blacklist today.
+ * - `customerPhone`: the number on their file, for a booking that has none.
  */
 const bookingView = ({ ledgerEntries, _count, customer, ...booking }: Prisma.GeneralBookingGetPayload<{ include: typeof BOOKING_DETAILS }>) => ({
   ...booking,
   pendingAmount: ledgerEntries.reduce((sum, entry) => sum.plus(entry.amount), ZERO),
   everPaid: _count.ledgerEntries > 0 || booking.paidAmount.gt(0),
   customerBanned: customer !== null && isBanned(customer),
+  customerPhone: customer?.phone ?? null,
   ...dueOf(expectedPayments(booking), businessDate()),
 });
 
@@ -123,7 +126,7 @@ export class BookingsService {
     const attachment = await this.filesService.prepareLink(agencyId, 'booking_attachment', dto.attachmentFileId, null);
 
     // Booking, its number and its payment are written together, or not at all.
-    const booking = await this.prisma.$transaction(async (tx) => {
+    const { booking, receipt } = await this.prisma.$transaction(async (tx) => {
       const created = await tx.generalBooking.create({
         data: {
           ...this.toData(dto),
@@ -141,8 +144,8 @@ export class BookingsService {
       });
 
       // Dated today (the day the money is received), not the travel date.
-      await this.recordPaymentChange(tx, this.actorFor(user, branchId), created, ZERO, created.paymentMethod);
-      return this.readBack(tx, created.id);
+      const entry = await this.recordPaymentChange(tx, this.actorFor(user, branchId), created, ZERO, created.paymentMethod);
+      return { booking: await this.readBack(tx, created.id), receipt: await receiptOf(tx, entry) };
     });
 
     this.logActivity(userId, agencyId, branchId, 'حجز جديد', () =>
@@ -155,7 +158,7 @@ export class BookingsService {
         acceptedBanned && BANNED_ACCEPTED(),
       ].filter(Boolean).join('. '),
     );
-    return booking;
+    return { ...booking, receipt };
   }
 
   /** One page of bookings, newest first unless another order is asked for. */
@@ -316,10 +319,11 @@ export class BookingsService {
    * cash and by transfer must reach the till correctly). A branch may receive
    * money for another one's booking (decided 2026-12-27): the entry is filed
    * where the money is, and the answer holds only the booking's summary.
+   * `receipt`: the entry, to print at once.
    */
   async recordPayment(id: string, dto: BookingPaymentDto, scope: ReadScope, user: AuthUser) {
     const refund = dto.direction === 'refund';
-    const { booking, receivedIn } = await this.prisma.$transaction(async (tx) => {
+    const { booking, receipt, receivedIn } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockInScope(tx, id, refund ? scope : { agencyId: scope.agencyId });
       if (!refund && existing.status === 'cancelled') {
         throw new ConflictException(say(
@@ -337,6 +341,7 @@ export class BookingsService {
       const elsewhere = entry?.branchId && entry.branchId !== existing.branchId;
       return {
         booking,
+        receipt: await receiptOf(tx, entry),
         receivedIn: elsewhere ? await tx.branch.findUniqueOrThrow({ where: { id: entry.branchId! }, select: { name: true } }) : null,
       };
     });
@@ -354,7 +359,7 @@ export class BookingsService {
       },
     );
     const mine = scope.branchId === undefined || scope.branchId === booking.branchId;
-    return mine ? booking : summaryOf(booking);
+    return { ...(mine ? booking : summaryOf(booking)), receipt };
   }
 
   /**

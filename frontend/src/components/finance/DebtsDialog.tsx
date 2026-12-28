@@ -89,6 +89,7 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
             id: paying.id,
             reference: paying.reference,
             customerName: paying.customerName,
+            phone: paying.phone,
             shown: paying,
             asked: askedNow(paying),
             method: paying.paymentMethod,

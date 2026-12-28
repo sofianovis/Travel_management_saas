@@ -398,10 +398,11 @@ export const useCustomerAccount = (id: string) =>
   });
 
 /** One booking's balance and its payments. Read again each time a payment window opens: money moves behind it. */
-export const useBookingPayments = (bookingId: string) =>
+export const useBookingPayments = (bookingId: string | null) =>
   useQuery({
     queryKey: [...queryKeys.finance, "payments", bookingId],
     queryFn: () => api.get<BookingPayments>(`/finance/payments/${bookingId}`),
+    enabled: bookingId !== null,
     gcTime: 0,
   });
 
@@ -411,6 +412,8 @@ export const useBookingDebt = (bookingId: string | null) =>
     queryKey: [...queryKeys.finance, "debt", bookingId],
     queryFn: async () => (await api.get<Debt[]>("/finance/debts", { query: { bookingId: bookingId ?? undefined } }))[0] ?? null,
     enabled: bookingId !== null,
+    // A receipt prints what is left now, never what was left when an earlier one was printed.
+    gcTime: 0,
   });
 
 /** Filters of the Umrah packages table; they also live in the page URL. "" means "all". */

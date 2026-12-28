@@ -508,21 +508,6 @@ export default {
     noPrice: "لا سعر للغرفة ال{room} في البرنامج",
     listed: "سعر البرنامج: {amount}",
   },
-  quick: {
-    label: "ملف عميل جديد",
-    inFamily: "ملف جديد في عائلة {name}",
-    forPayer: "ملف جديد للعميل الدافع",
-    created: "تم إنشاء ملف العميل",
-    failed: "تعذر إنشاء الملف",
-    name: "الاسم الكامل",
-    phone: "الهاتف",
-    passport: "رقم الجواز",
-    birth: "تاريخ الميلاد",
-    gender: "الجنس",
-    genderUnknown: "غير مسجل",
-    relation: "صلة القرابة",
-    submit: "إنشاء وإضافة",
-  },
   /** Who a pilgrim travels with: a woman's mahram, or a minor's adult (lib/umrah/mahram.ts). */
   mahram: {
     minor: {

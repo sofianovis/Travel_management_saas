@@ -510,21 +510,6 @@ export default {
     noPrice: "Pas de prix au programme (chambre : {room})",
     listed: "Prix du programme : {amount}",
   },
-  quick: {
-    label: "Nouvelle fiche client",
-    inFamily: "Nouvelle fiche dans la famille de {name}",
-    forPayer: "Nouvelle fiche pour le client payeur",
-    created: "Fiche client créée",
-    failed: "La fiche n’a pas pu être créée",
-    name: "Nom complet",
-    phone: "Téléphone",
-    passport: "N° de passeport",
-    birth: "Date de naissance",
-    gender: "Sexe",
-    genderUnknown: "Non renseigné",
-    relation: "Lien de parenté",
-    submit: "Créer et ajouter",
-  },
   mahram: {
     minor: {
       chosen: "Adulte responsable : {name}",

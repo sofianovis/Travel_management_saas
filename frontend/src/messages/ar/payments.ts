@@ -57,12 +57,39 @@ export default {
   },
   /** What was already recorded on the booking. */
   entries: {
+    receipt: "الوصل",
     title: "الحركات المسجلة ({count, number})",
     help: "دفعة سُجلت خطأً تُلغى هنا مع كتابة السبب، وتبقى مشطوبة.",
     hidden: "مدفوعات هذا الحجز يراها فرعه.",
     loadFailed: "تعذر تحميل مدفوعات الحجز. قد تكون المبالغ أعلاه قديمة.",
     void: "إلغاء الدفعة",
     voidLabel: "إلغاء الدفعة {reference}",
+  },
+  /** After money was received or given back: its receipt, printed or sent. */
+  done: {
+    booked: "تم تسجيل الحجز {reference}",
+    printReceipt: "طباعة الوصل",
+    printVoucher: "طباعة السند",
+    whatsapp: "إرسال على واتساب",
+    noPhone: "لا يوجد رقم هاتف، فلا يمكن الإرسال على واتساب.",
+    left: "المتبقي على الحجز {reference}: {amount}",
+    nothingLeft: "لم يبق شيء للدفع على الحجز {reference}.",
+    pending: "قيد التحصيل حتى يؤكد البنك.",
+    waiting: "في الحجز {amount} قيد التحصيل حتى يؤكد البنك.",
+    /** The WhatsApp message to the customer. */
+    message: {
+      hello: "مرحباً بك {name}،",
+      received: "استلمنا منكم {amount} ({method}) يوم {date}.",
+      gaveBack: "أرجعنا لكم {amount} ({method}) يوم {date}.",
+      booking: "رقم الحجز: {reference}",
+      receipt: "رقم الوصل: {reference}",
+      voucher: "رقم السند: {reference}",
+      pending: "يُؤكد هذا المبلغ بعد أن يصرفه البنك.",
+      waiting: "مبلغ ينتظر أن يصرفه البنك: {amount}.",
+      left: "المتبقي: {amount}.",
+      nothingLeft: "الحجز مدفوع بالكامل.",
+      bye: "شكراً لكم.",
+    },
   },
   choice: {
     label: "المبلغ المدفوع",

@@ -126,6 +126,7 @@ export default {
     description: "Client, service et prix.",
     customer: "Client",
     customerName: "Nom du client",
+    newCustomer: "Nouveau client",
     phone: "Téléphone / WhatsApp",
     details: "Détails de la réservation",
     type: "Type de service",

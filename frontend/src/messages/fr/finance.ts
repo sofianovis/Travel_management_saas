@@ -118,7 +118,6 @@ export default {
     debtHelp: "Le paiement est enregistré à la date du jour et déduit du reste à payer de la réservation.",
     submitDebt: "Enregistrer le paiement",
     submit: "Enregistrer l’opération",
-    savedDebt: "Paiement enregistré sur la réservation {reference}",
     saved: "Opération enregistrée",
     byNumber: "Ou n° de réservation (facultatif)",
     byNumberHelp: "Le numéro écrit sur le reçu du client, même s’il a réservé dans une autre succursale.",

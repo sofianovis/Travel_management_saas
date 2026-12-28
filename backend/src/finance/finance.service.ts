@@ -15,6 +15,7 @@ import { bookingTotals, keptAfterBounce, keptAfterVoid, less, smaller } from '..
 import { CreateFinanceDto, ListFinanceQueryDto, SettleFinanceDto, UpdateFinanceDto, VoidFinanceDto } from './dto/finance.dto.js';
 import { categoriesOf, categoryName, initialStatus, REFUND_CATEGORY } from './finance-rules.js';
 import type { LedgerActor } from './ledger.service.js';
+import { ENTRY_NAMES } from './receipt.js';
 import { assertCanRefund } from './refund-limit.js';
 import { voidProblem, type VoidProblem } from './void-rules.js';
 import { assertRight, missingRight, type Right } from '../common/auth/rights.js';
@@ -26,14 +27,7 @@ import { ZERO } from '../common/money.js';
 
 /** What the ledger table shows with each entry. */
 const ENTRY_DETAILS = {
-  customer: { select: { id: true, name: true } },
-  createdBy: { select: { id: true, name: true } },
-  statusChangedBy: { select: { id: true, name: true } },
-  /** Where the money was received, and the branch of the booking it pays: they may differ. */
-  branch: { select: { id: true, name: true } },
-  // Names the payer when a booking was made without a customer file.
-  booking: { select: { customerName: true, branch: { select: { id: true, name: true } } } },
-  umrahBooking: { select: { packageId: true, branch: { select: { id: true, name: true } } } },
+  ...ENTRY_NAMES,
   shift: { select: { status: true } },
 } as const satisfies Prisma.FinanceTransactionInclude;
 type DetailedEntry = Prisma.FinanceTransactionGetPayload<{ include: typeof ENTRY_DETAILS }>;

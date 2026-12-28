@@ -17,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { useTyped } from "@/components/ui/window-guard";
 import { useApiAction, useBookingPayments } from "@/lib/api/queries";
-import type { BookingPayments, PaymentMethod } from "@/lib/api/types";
+import type { BookingPayments, PaymentMethod, Receipt, WithReceipt } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { paymentSchema, type PaymentFormValues } from "@/lib/forms/payment";
 import { isolatedDay, subtractMoney } from "@/lib/format";
@@ -25,6 +25,7 @@ import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { CashNotice, useTill } from "./CashNotice";
 import { PaymentLines } from "./PaymentLines";
+import { PaymentSaved } from "./PaymentSaved";
 
 type Direction = "payment" | "refund";
 
@@ -36,6 +37,8 @@ export interface PaymentTarget {
   id: string;
   reference: string;
   customerName: string;
+  /** For the WhatsApp message with the receipt. */
+  phone: string | null;
   shown: ShownBalance;
   /** What to ask for now, when the booking has payment dates: all that is late, or the next payment. */
   asked?: { amount: number; dueOn: string; late: boolean } | null;
@@ -45,7 +48,11 @@ export interface PaymentTarget {
   endpoint: string;
 }
 
-/** Records money received on a booking, or given back to the customer; a payment typed by mistake is cancelled there too. */
+/**
+ * Records money received on a booking, or given back to the customer, then
+ * offers the receipt. Earlier payments are listed with theirs; one typed by
+ * mistake is cancelled there too.
+ */
 export function PaymentDialog({ target, invalidate, onClose }: { target: PaymentTarget | null; invalidate: QueryKey[]; onClose: () => void }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
@@ -56,9 +63,17 @@ export function PaymentDialog({ target, invalidate, onClose }: { target: Payment
   );
 }
 
-type FormProps = { target: PaymentTarget; invalidate: QueryKey[]; onDone: () => void };
+type PaymentProps = { target: PaymentTarget; invalidate: QueryKey[]; onDone: () => void };
+type FormProps = PaymentProps & { onSaved: (receipt: Receipt) => void };
 
-function Payment(props: FormProps) {
+function Payment(props: PaymentProps) {
+  const [saved, setSaved] = useState<Receipt | null>(null);
+  const { customerName, phone } = props.target;
+  if (saved) return <PaymentSaved receipt={saved} customerName={customerName} phone={phone} onClose={props.onDone} />;
+  return <PaymentForm {...props} onSaved={setSaved} />;
+}
+
+function PaymentForm(props: FormProps) {
   const t = useTranslations("payments");
   const common = useTranslations("common");
   const { target } = props;
@@ -116,7 +131,7 @@ function Balance({ payments, ...props }: FormProps & { /** Null when they could 
       {pendingAmount > 0 && <Note>{t("pending", { amount: money(pendingAmount) })}</Note>}
       {refundDue > 0 && <Note>{t("owed", { amount: money(refundDue) })}</Note>}
 
-      {payments && <PaymentLines payments={payments} startOpen={!open.payment && !open.refund} />}
+      {payments && <PaymentLines payments={payments} />}
 
       {!mayRefund && refundable > 0 && <p className="text-xs text-muted-foreground">{t("noRefundRight")}</p>}
       {open[direction] ? (
@@ -160,6 +175,7 @@ function MoneyForm({
   proposed,
   invalidate,
   onDone,
+  onSaved,
 }: FormProps & {
   asked: PaymentTarget["asked"];
   direction: Direction;
@@ -191,11 +207,10 @@ function MoneyForm({
 
   const onSubmit = handleSubmit(async ({ amount, method, note }) => {
     const body = { direction, amount: Number(amount), method, note, ...(alreadyCounted && { alreadyCounted }) };
-    const result = await run((save) => save.post(target.endpoint, body), {
-      success: refund ? t("payments.refundSaved") : t("payments.saved"),
-      invalidate,
-    });
-    if (result.over) onDone();
+    const result = await run((save) => save.post<WithReceipt>(target.endpoint, body), { invalidate });
+    // The window then says it was saved, with the receipt.
+    if (result.ok && result.data.receipt) onSaved(result.data.receipt);
+    else if (result.over) onDone();
   });
 
   return (

@@ -328,4 +328,18 @@ export default {
     copy: "Copier : {label}",
     copied: "Copié",
   },
+  quick: {
+    label: "Nouvelle fiche client",
+    inFamily: "Nouvelle fiche dans la famille de {name}",
+    created: "Fiche client créée",
+    failed: "La fiche n’a pas pu être créée",
+    name: "Nom complet",
+    phone: "Téléphone",
+    passport: "N° de passeport",
+    birth: "Date de naissance",
+    gender: "Sexe",
+    genderUnknown: "Non renseigné",
+    relation: "Lien de parenté",
+    submit: "Créer et ajouter",
+  },
 } satisfies Translation<typeof ar>;

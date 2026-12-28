@@ -7,7 +7,7 @@ import { PrintSheet } from "@/components/data/PrintSheet";
 import type { ShownBranch } from "@/components/shell/use-shown-branch";
 import { useBookingDebt } from "@/lib/api/queries";
 import { isTrouble } from "@/lib/api/reading";
-import type { AgencySettings, Debt, LedgerEntry } from "@/lib/api/types";
+import type { AgencySettings, Debt, Receipt } from "@/lib/api/types";
 import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
@@ -63,7 +63,7 @@ export function PrintedScope({ branch, own }: { branch: ShownBranch | null; own?
  * Prints a receipt (money in) or a payment voucher (money out), then calls
  * `onDone`. The receipt of a booking also says what is left to pay, and when.
  */
-export function VoucherPrint({ entry, onDone }: { entry: LedgerEntry; onDone: () => void }) {
+export function VoucherPrint({ entry, onDone }: { entry: Receipt; onDone: () => void }) {
   const { settings, logo, ready } = useLetterhead();
   const received = entry.type === "income" && (entry.status === "confirmed" || entry.status === "pending");
   const bookingId = received ? (entry.bookingId ?? entry.umrahBookingId) : null;
@@ -97,7 +97,7 @@ function LeftToPay({ debt }: { debt: Debt }) {
   );
 }
 
-function Voucher({ entry, debt, settings, logo }: { entry: LedgerEntry; debt: Debt | null; settings?: AgencySettings; logo: string | null }) {
+function Voucher({ entry, debt, settings, logo }: { entry: Receipt; debt: Debt | null; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("print.voucher");
   const notes = useNotes()(entry);
   const labels = useTranslations("labels");

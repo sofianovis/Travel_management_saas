@@ -123,6 +123,7 @@ export default {
     description: "بيانات العميل والخدمة والسعر.",
     customer: "العميل",
     customerName: "اسم العميل",
+    newCustomer: "عميل جديد",
     phone: "الهاتف / واتساب",
     details: "تفاصيل الحجز",
     type: "نوع الخدمة",

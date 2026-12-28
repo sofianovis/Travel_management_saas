@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, useWatch, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle, Loader2 } from "lucide-react";
+import { CheckCircle, Loader2, UserPlus } from "lucide-react";
 import { useLocale, useTranslations } from "use-intl";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { Latest } from "@/components/form/Latest";
 import { SelectField } from "@/components/form/SelectField";
+import { QuickCustomer } from "@/components/customers/QuickCustomer";
 import { CashNotice } from "@/components/payments/CashNotice";
+import { PaymentSaved } from "@/components/payments/PaymentSaved";
 import { useCan } from "@/components/shell/SessionContext";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -18,7 +20,7 @@ import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { useTyped } from "@/components/ui/window-guard";
 import { api, ApiError } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
-import type { Booking, Customer } from "@/lib/api/types";
+import type { Booking, Customer, WithReceipt } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
@@ -34,6 +36,7 @@ import {
   type BookingFormValues,
 } from "@/lib/forms/booking";
 import { usableDay } from "@/lib/forms/typed";
+import { westernDigits } from "@/lib/forms/typed";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { payBeforeProblem } from "@/lib/payments/due";
@@ -49,17 +52,27 @@ export type BookingFormTarget = { kind: "create"; customer?: BookingCustomer } |
 type BookingCustomer = Pick<Customer, "id" | "name" | "phone" | "tags">;
 const isBanned = (customer: Pick<Customer, "tags">) => customer.tags.includes(BLACKLIST_TAG);
 
-/** Creates or edits a booking. Payments of an existing booking have their own dialog. */
+type SavedBooking = Booking & WithReceipt;
+
+/**
+ * Creates or edits a booking. One made with a payment offers its receipt;
+ * payments of an existing booking have their own dialog.
+ */
 export function BookingFormDialog({ target, onClose }: { target: BookingFormTarget | null; onClose: () => void }) {
   const t = useTranslations("bookings.form");
+  const [saved, setSaved] = useState<SavedBooking | null>(null);
+  const close = () => {
+    onClose();
+    setSaved(null);
+  };
   return (
-    <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={target !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent
         // Escape closes the customer suggestions first, then the dialog.
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
         }}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className={saved ? "sm:max-w-md" : "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"}
       >
         {/* Keyed so every opening starts from that booking's saved values. */}
         {target?.kind === "edit" && (
@@ -68,18 +81,44 @@ export function BookingFormDialog({ target, onClose }: { target: BookingFormTarg
             title={t("edit", { reference: target.booking.reference })}
             read={() => api.get<Booking>(`/bookings/${target.booking.id}`)}
           >
-            {(booking) => <BookingForm target={{ kind: "edit", booking }} onDone={onClose} />}
+            {(booking) => <BookingForm target={{ kind: "edit", booking }} onDone={close} />}
           </Latest>
         )}
-        {target?.kind === "create" && <BookingForm target={target} onDone={onClose} />}
+        {target?.kind === "create" &&
+          (saved?.receipt ? (
+            <PaymentSaved
+              booked
+              receipt={saved.receipt}
+              customerName={saved.customerName}
+              phone={saved.phone || saved.customerPhone}
+              onClose={close}
+            />
+          ) : (
+            <BookingForm target={target} onDone={close} onPaid={setSaved} />
+          ))}
       </DialogContent>
     </Dialog>
   );
 }
 
+/** The search box takes a name or a phone: a number typed there is not somebody's name. */
+function typedPerson(text: string, phone: string) {
+  const number = westernDigits(text).trim();
+  return /^[+\d\s().-]{6,}$/.test(number) ? { name: "", phone: phone || number } : { name: text, phone };
+}
+
 const UPPER = (value: string) => value.toUpperCase();
 
-function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: () => void }) {
+function BookingForm({
+  target,
+  onDone,
+  onPaid,
+}: {
+  target: BookingFormTarget;
+  onDone: () => void;
+  /** A new booking saved with a payment: its receipt is offered. */
+  onPaid?: (booking: SavedBooking) => void;
+}) {
   const t = useTranslations();
   const money = useMoney();
   const options = useOptions();
@@ -114,9 +153,23 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   });
   const { control, setValue, formState } = form;
   useTyped(formState.isDirty || uploading, formState.isSubmitting);
-  const [type, customerId, customerName, pnr, cost, amount, paidAmount, typedDate, returnDate, payBefore, status, method] = useWatch({
+  const [type, customerId, customerName, phone, pnr, cost, amount, paidAmount, typedDate, returnDate, payBefore, status, method] = useWatch({
     control,
-    name: ["type", "customerId", "customerName", "pnr", "cost", "amount", "paidAmount", "date", "returnDate", "payBefore", "status", "paymentMethod"],
+    name: [
+      "type",
+      "customerId",
+      "customerName",
+      "phone",
+      "pnr",
+      "cost",
+      "amount",
+      "paidAmount",
+      "date",
+      "returnDate",
+      "payBefore",
+      "status",
+      "paymentMethod",
+    ],
   });
   // A cancelled booking given a status runs again: its cost of before comes back, unless another one is typed.
   const reopening = cancelled && status !== "";
@@ -127,6 +180,27 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
     new Set(chosen && isBanned(chosen) ? [chosen.id] : editing?.customerBanned && editing.customerId !== null ? [editing.customerId] : []),
   );
   const [acceptedFor, setAcceptedFor] = useState("");
+  /** The number the linked customer brought: it leaves with them. One typed by hand stays. */
+  const theirPhone = useRef(chosen?.phone ?? editing?.customerPhone ?? null);
+  const unlinkCustomer = () => {
+    setValue("customerId", "", { shouldDirty: true });
+    if (theirPhone.current && phone === theirPhone.current) setValue("phone", "", { shouldDirty: true });
+    theirPhone.current = null;
+  };
+  const chooseCustomer = (customer: BookingCustomer) => {
+    theirPhone.current = customer.phone;
+    setBanned((before) => {
+      const next = new Set(before);
+      if (isBanned(customer)) next.add(customer.id);
+      else next.delete(customer.id);
+      return next;
+    });
+    setValue("customerId", customer.id, { shouldDirty: true });
+    setValue("customerName", customer.name, { shouldDirty: true, shouldValidate: true });
+    setValue("phone", customer.phone ?? "", { shouldDirty: true, shouldValidate: true });
+  };
+  /** A new customer file is being typed: the booking waits for it. */
+  const [newFile, setNewFile] = useState(false);
   // Selling to them needs a manager's word; a booking already running is still edited and paid by everyone.
   const selling = !editing || reopening || customerId !== (editing.customerId ?? "");
   const bannedSale = selling && customerId !== "" && banned.has(customerId);
@@ -145,11 +219,11 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const onSubmit = form.handleSubmit(async (values) => {
     const payload = toBookingPayload(values, editing !== null, seeCost);
     const acceptBanned = bannedSale && accepted ? { acceptBanned: true } : {};
-    const send = async (save: Save) => {
+    const send = async (save: Save): Promise<(Booking & Partial<WithReceipt>) | null> => {
       try {
-        if (!editing) return await save.post("/bookings", { ...payload, ...acceptBanned });
+        if (!editing) return await save.post<SavedBooking>("/bookings", { ...payload, ...acceptBanned });
         const edit = editOf(toBookingPayload(toBookingFormValues(editing), true, seeCost), payload, editing, TOGETHER);
-        return await save.edit(`/bookings/${editing.id}`, { ...edit, changes: { ...edit.changes, ...acceptBanned } }, names);
+        return await save.edit<Booking>(`/bookings/${editing.id}`, { ...edit, changes: { ...edit.changes, ...acceptBanned } }, names);
       } catch (error) {
         // Banned since this window read the customer: the notice asks for a manager's word.
         if (error instanceof ApiError && (error.body as { code?: unknown } | null)?.code === "customer_banned")
@@ -157,13 +231,16 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
         throw error;
       }
     };
+    const paidNow = !editing && Number(payload.paidAmount) > 0;
     const result = await run(send, {
-      success: editing ? t("bookings.messages.saved") : t("bookings.messages.created"),
+      success: editing ? t("bookings.messages.saved") : paidNow ? undefined : t("bookings.messages.created"),
       invalidate: BOOKING_KEYS,
       fallback: t("bookings.messages.saveFailed"),
     });
+    // The window then says it was saved, with the receipt.
+    if (paidNow && result.ok && result.data?.receipt) onPaid?.({ ...result.data, receipt: result.data.receipt });
     // On a refusal the dialog stays open with what was typed.
-    if (result.over) onDone();
+    else if (result.over) onDone();
   });
 
   return (
@@ -179,39 +256,48 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
         <FieldGroup>
           <FieldSet>
             <FieldLegend>{t("bookings.form.customer")}</FieldLegend>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="md:col-span-2">
-                <CustomerPicker
-                  required
-                  label={t("bookings.form.customer")}
-                  name={customerName}
-                  linked={customerId !== ""}
-                  error={formState.errors.customerName}
-                  onNameChange={(name) => setValue("customerName", name, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
-                  onPick={(customer) => {
-                    setBanned((before) => {
-                      const next = new Set(before);
-                      if (isBanned(customer)) next.add(customer.id);
-                      else next.delete(customer.id);
-                      return next;
-                    });
-                    setValue("customerId", customer.id, { shouldDirty: true });
-                    setValue("customerName", customer.name, { shouldDirty: true, shouldValidate: true });
-                    setValue("phone", customer.phone ?? "", { shouldDirty: true, shouldValidate: true });
-                  }}
-                  onUnlink={() => setValue("customerId", "", { shouldDirty: true })}
+            {newFile ? (
+              <QuickCustomer
+                payer={null}
+                start={typedPerson(customerName, phone)}
+                onCancel={() => setNewFile(false)}
+                onCreated={(customer) => {
+                  setNewFile(false);
+                  chooseCustomer(customer);
+                }}
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start md:col-span-2">
+                  <div className="flex-1">
+                    <CustomerPicker
+                      required
+                      label={t("bookings.form.customer")}
+                      name={customerName}
+                      linked={customerId !== ""}
+                      error={formState.errors.customerName}
+                      onNameChange={(name) => setValue("customerName", name, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
+                      onPick={chooseCustomer}
+                      onUnlink={unlinkCustomer}
+                    />
+                  </div>
+                  {customerId === "" && (
+                    <Button type="button" variant="outline" className="h-10 sm:mt-8" onClick={() => setNewFile(true)}>
+                      <UserPlus aria-hidden /> {t("bookings.form.newCustomer")}
+                    </Button>
+                  )}
+                </div>
+                <TextField
+                  control={control}
+                  name="phone"
+                  label={t("bookings.form.phone")}
+                  type="tel"
+                  dir="ltr"
+                  placeholder="055..."
+                  autoComplete="off"
                 />
               </div>
-              <TextField
-                control={control}
-                name="phone"
-                label={t("bookings.form.phone")}
-                type="tel"
-                dir="ltr"
-                placeholder="055..."
-                autoComplete="off"
-              />
-            </div>
+            )}
             {bannedSale && (
               <div role="alert" className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
                 <p className="font-bold">{t("bookings.banned.title", { name: isolated(customerName) })}</p>
@@ -372,7 +458,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
 
       <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
         <DialogCancel />
-        <Button type="submit" disabled={formState.isSubmitting || uploading || (bannedSale && !accepted)}>
+        <Button type="submit" disabled={formState.isSubmitting || uploading || newFile || (bannedSale && !accepted)}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
           {editing ? t("common.saveChanges") : t("bookings.form.submit")}
         </Button>

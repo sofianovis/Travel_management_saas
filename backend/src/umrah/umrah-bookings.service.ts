@@ -4,6 +4,7 @@ import { ActivityService, type LogDetails } from '../activity/activity.service.j
 import { PrismaService } from '../prisma/prisma.service.js';
 import { LedgerActor, LedgerService } from '../finance/ledger.service.js';
 import { assertPaidAsShown } from '../finance/paid-moved.js';
+import { receiptOf } from '../finance/receipt.js';
 import { Money, MoneyInput, ZERO, money } from '../common/money.js';
 import { nextReference } from '../common/references.js';
 import { CreateUmrahBookingDto, InstalmentsDto, UmrahPaymentDto, UpdatePilgrimDto, WithdrawPilgrimsDto } from './dto/umrah.dto.js';
@@ -121,7 +122,7 @@ export class UmrahBookingsService {
     const people = await this.loadPeople(actor.agencyId, [dto.customerId, ...dto.pilgrims.map((p) => p.customerId)]);
     const rules = await agencyRules(this.prisma, actor.agencyId);
 
-    const { booking, packageName, discounts, deposit, extended } = await this.prisma.$transaction(async (tx) => {
+    const { booking, receipt, packageName, discounts, deposit, extended } = await this.prisma.$transaction(async (tx) => {
       const pkg = await lockPackage(tx, packageId, actor.agencyId);
       if (pkg.status !== 'open') throw new ConflictException(say(
         'هذا البرنامج غير مفتوح للتسجيل',
@@ -187,9 +188,10 @@ export class UmrahBookingsService {
         },
         include: { customer: { select: { name: true } }, package: { select: { name: true } } },
       });
-      await this.recordPaymentChange(tx, actor, created, ZERO, created.paymentMethod);
+      const entry = await this.recordPaymentChange(tx, actor, created, ZERO, created.paymentMethod);
       return {
         booking: await this.readBack(tx, created.id, rules),
+        receipt: await receiptOf(tx, entry),
         packageName: pkg.name,
         deposit,
         /** Accepted by a manager after the last day. */
@@ -223,14 +225,14 @@ export class UmrahBookingsService {
         ].filter(Boolean).join('. ');
       },
     );
-    return booking;
+    return { ...booking, receipt };
   }
 
-  /** Adds an instalment to, or gives a refund from, what the payer has paid. */
+  /** Adds an instalment to, or gives a refund from, what the payer has paid. `receipt`: the entry, to print at once. */
   async recordPayment(id: string, dto: UmrahPaymentDto, actor: LedgerActor) {
     const refund = dto.direction === 'refund';
     const rules = await agencyRules(this.prisma, actor.agencyId);
-    const booking = await this.prisma.$transaction(async (tx) => {
+    const { booking, receipt } = await this.prisma.$transaction(async (tx) => {
       const existing = await this.lockBooking(tx, id, actor.agencyId);
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
       if (paidAmount.lt(0)) throw new BadRequestException(say(
@@ -240,7 +242,8 @@ export class UmrahBookingsService {
       if (refund) await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.amount);
       else this.assertPaidWithinTotal(bookingTotals({ ...existing, paidAmount }).remaining);
       const kept = refund ? keptAfterRefund(existing, dto.amount) : {};
-      return this.settle(tx, actor, existing, rules, { paidAmount, ...kept }, dto.method, dto);
+      const { booking, entry } = await this.settle(tx, actor, existing, rules, { paidAmount, ...kept }, dto.method, dto);
+      return { booking, receipt: await receiptOf(tx, entry) };
     });
     this.log(
       actor, refund ? 'استرجاع دفعة' : 'دفعة حجز',
@@ -251,7 +254,7 @@ export class UmrahBookingsService {
           : say(`دفعة ${dto.amount} د.ج على حجز العمرة ${about}`, `Paiement de ${dto.amount} DA sur la réservation Omra ${about}`);
       },
     );
-    return booking;
+    return { ...booking, receipt };
   }
 
   /**
@@ -346,7 +349,7 @@ export class UmrahBookingsService {
       const method = dto.method ?? existing.paymentMethod;
       return {
         alone: alone.map((p) => p.customer.name),
-        booking: await this.settle(tx, actor, existing, rules, settleWithdrawal(staying, { refund: dto.refundAmount, added, later }), method),
+        booking: (await this.settle(tx, actor, existing, rules, settleWithdrawal(staying, { refund: dto.refundAmount, added, later }), method)).booking,
         names: leaving.map((p) => p.customer.name),
         agreed,
         added,
@@ -618,8 +621,8 @@ export class UmrahBookingsService {
       data: { ...balance, paymentMethod: method },
       include: { customer: { select: { name: true } } },
     });
-    await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method, about);
-    return this.readBack(tx, existing.id, rules);
+    const entry = await this.recordPaymentChange(tx, actor, { ...updated, package: existing.package }, existing.paidAmount, method, about);
+    return { booking: await this.readBack(tx, existing.id, rules), entry };
   }
 
   /** The booking as the API returns it, after its ledger entry was written. */

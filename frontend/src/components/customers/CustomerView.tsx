@@ -144,6 +144,7 @@ function CustomerContent({ customer }: { customer: CustomerDetail }) {
             id: paying.id,
             reference: paying.reference,
             customerName: paying.customerName,
+            phone: paying.phone,
             shown: paying,
             asked: askedNow(paying),
             method: paying.paymentMethod,

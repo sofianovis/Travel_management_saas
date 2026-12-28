@@ -10,6 +10,7 @@ import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { CashNotice } from "@/components/payments/CashNotice";
+import { PaymentSaved } from "@/components/payments/PaymentSaved";
 import { DueLines } from "@/components/payments/DueLines";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogCancel, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -20,7 +21,7 @@ import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { useTyped } from "@/components/ui/window-guard";
 import { isAgencyAdmin, useApiAction, useBranches, useDebts } from "@/lib/api/queries";
-import type { Branch, Debt, TransactionType } from "@/lib/api/types";
+import type { Branch, Debt, Receipt, TransactionType, WithReceipt } from "@/lib/api/types";
 import { PAYMENT_METHODS } from "@/lib/api/values";
 import { askedOnly, categoriesOf, emptyTransaction, OTHER, transactionSchema, type TransactionFormValues } from "@/lib/forms/finance";
 import { businessToday, isolated } from "@/lib/format";
@@ -33,24 +34,36 @@ import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
 const NO_DEBTS: Debt[] = [];
 const NO_BRANCHES: Branch[] = [];
 
+/** Money received, with whom its receipt goes to: `phone` is undefined when nobody was named. */
+interface Received {
+  receipt: Receipt;
+  customerName: string;
+  phone?: string | null;
+}
+
 /** Records money in or out. A customer with unpaid bookings pays one of them, or says the money is for something else. */
 export function TransactionFormDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [saved, setSaved] = useState<Received | null>(null);
+  const close = () => {
+    onClose();
+    setSaved(null);
+  };
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={open} onOpenChange={(next) => !next && close()}>
       <DialogContent
         // Escape closes the customer suggestions first, then the dialog.
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
         }}
-        className="max-h-[92dvh] overflow-y-auto sm:max-w-xl"
+        className={saved ? "sm:max-w-md" : "max-h-[92dvh] overflow-y-auto sm:max-w-xl"}
       >
-        {open && <TransactionForm onDone={onClose} />}
+        {open && (saved ? <PaymentSaved {...saved} onClose={close} /> : <TransactionForm onDone={close} onReceived={setSaved} />)}
       </DialogContent>
     </Dialog>
   );
 }
 
-function TransactionForm({ onDone }: { onDone: () => void }) {
+function TransactionForm({ onDone, onReceived }: { onDone: () => void; onReceived: (received: Received) => void }) {
   const t = useTranslations("finance.form");
   const common = useTranslations("common");
   const payments = useTranslations("payments");
@@ -90,6 +103,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
   const branchUnknown = isAgencyAdmin(user) && !knownBranches;
 
   const income = type === "income";
+  const [phone, setPhone] = useState<string | null>(null);
   // A customer's unpaid bookings, or one booking by the number on its receipt: any branch may receive its money.
   const [typed, setTyped] = useState("");
   /** The number last searched: "" while another one is being typed. */
@@ -112,8 +126,9 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
     setValue("target", "", { shouldDirty: true });
     setValue("waiting", false, { shouldDirty: true });
   };
-  const linkCustomer = (id: string, name: string) => {
+  const linkCustomer = (id: string, name: string, phone: string | null) => {
     clearErrors();
+    setPhone(phone);
     setValue("customerId", id, { shouldDirty: true });
     setValue("customerName", name, { shouldDirty: true });
     setValue("target", "", { shouldDirty: true });
@@ -129,10 +144,11 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
 
   const onSubmit = handleSubmit(async (v) => {
     const result = await run(
-      (save) =>
+      async (save): Promise<Receipt | null> =>
         debt
-          ? save.post(paymentEndpoint(debt), { direction: "payment", amount: Number(v.amount), method: v.method, note: v.notes })
-          : save.post("/finance", {
+          ? (await save.post<WithReceipt>(paymentEndpoint(debt), { direction: "payment", amount: Number(v.amount), method: v.method, note: v.notes }))
+              .receipt
+          : save.post<Receipt>("/finance", {
               type: v.type,
               category: v.category,
               amount: Number(v.amount),
@@ -145,9 +161,13 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
               supplierName: income ? "" : v.supplierName,
               branchId: v.branchId,
             }),
-      { success: debt ? t("savedDebt", { reference: debt.reference }) : t("saved"), invalidate: FINANCE_KEYS },
+      { success: income ? undefined : t("saved"), invalidate: FINANCE_KEYS },
     );
-    if (result.over) onDone();
+    // Money received: the window then says it was saved, with the receipt.
+    if (income && result.ok && result.data) {
+      const about = debt ?? (v.customerId ? { customerName: v.customerName, phone } : { customerName: "", phone: undefined });
+      onReceived({ receipt: result.data, customerName: about.customerName, phone: about.phone });
+    } else if (result.over) onDone();
   });
 
   return (
@@ -188,8 +208,8 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
             linked={customerId !== ""}
             error={formState.errors.customerName}
             onNameChange={(name) => setValue("customerName", name, { shouldDirty: true, shouldValidate: formState.isSubmitted })}
-            onPick={(customer) => linkCustomer(customer.id, customer.name)}
-            onUnlink={() => linkCustomer("", customerName)}
+            onPick={(customer) => linkCustomer(customer.id, customer.name, customer.phone)}
+            onUnlink={() => linkCustomer("", customerName, null)}
             hint={t("customerHint")}
             linkedHint={t("customerLinked")}
           />

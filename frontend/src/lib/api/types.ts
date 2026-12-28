@@ -415,6 +415,8 @@ export interface Booking extends DueSummary {
   refundDue: number;
   /** The customer is on the blacklist today. */
   customerBanned: boolean;
+  /** The number on the customer's file; null without a file or a number. */
+  customerPhone: string | null;
   notes: string | null;
   /** Method of the last payment or refund. */
   paymentMethod: PaymentMethod | null;
@@ -496,6 +498,14 @@ export interface LedgerEntry extends FinanceTransaction {
   umrahBooking: { packageId: string; branch: BranchName | null } | null;
   /** This person may cancel it now. */
   mayVoid: boolean;
+}
+
+/** The entry a payment or a refund wrote, sent back with it so its receipt can be printed at once. */
+export type Receipt = Omit<LedgerEntry, "mayVoid">;
+
+/** The answer of a payment, and of a booking made with one; null when no money moved. */
+export interface WithReceipt {
+  receipt: Receipt | null;
 }
 
 export interface BranchName {

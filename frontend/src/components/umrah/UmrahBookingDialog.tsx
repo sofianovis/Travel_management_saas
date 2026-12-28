@@ -7,6 +7,8 @@ import { CheckCircle, Loader2, Plus, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { CashNotice } from "@/components/payments/CashNotice";
+import { PaymentSaved } from "@/components/payments/PaymentSaved";
+import { QuickCustomer } from "@/components/customers/QuickCustomer";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { CustomerPicker } from "@/components/form/CustomerPicker";
 import { SelectField } from "@/components/form/SelectField";
@@ -19,7 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTyped } from "@/components/ui/window-guard";
 import { useAgencySettings, useApiAction, useCustomerSummary, useUmrahPackage } from "@/lib/api/queries";
-import type { Customer, PilgrimKind, RoomType, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
+import type { Customer, PilgrimKind, RoomType, UmrahBooking, UmrahPackageDetail, WithReceipt } from "@/lib/api/types";
 import { PAYMENT_METHODS, PILGRIM_KINDS, ROOM_TYPES } from "@/lib/api/values";
 import { familyMembersOf } from "@/lib/family";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
@@ -44,33 +46,50 @@ import { propose, readRows, type PaymentRow } from "@/lib/umrah/instalments";
 import { balanceDate, depositFor } from "@/lib/umrah/terms";
 import { cn } from "cn";
 import { BookingPlan } from "./BookingPlan";
-import { QuickCustomer } from "./QuickCustomer";
 import { UMRAH_KEYS } from "./umrah-utils";
 
-/** Books places on a package for a payer and their travellers, with the first payment. */
+type SavedBooking = UmrahBooking & WithReceipt;
+
+/** Books places on a package for a payer and their travellers, with the first payment and its receipt. */
 export function UmrahBookingDialog({ packageId, onClose }: { packageId: string | null; onClose: () => void }) {
+  const [saved, setSaved] = useState<SavedBooking | null>(null);
+  const close = () => {
+    onClose();
+    setSaved(null);
+  };
   return (
-    <Dialog open={packageId !== null} onOpenChange={(open) => !open && onClose()}>
+    <Dialog open={packageId !== null} onOpenChange={(open) => !open && close()}>
       <DialogContent
         // Escape closes the customer suggestions first, then the dialog.
         onEscapeKeyDown={(e) => {
           if (document.activeElement?.getAttribute("aria-expanded") === "true") e.preventDefault();
         }}
-        className="flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"
+        className={saved ? "sm:max-w-md" : "flex max-h-[92dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-4xl"}
       >
-        {packageId && <Loader key={packageId} packageId={packageId} onDone={onClose} />}
+        {packageId &&
+          (saved?.receipt ? (
+            <PaymentSaved booked receipt={saved.receipt} customerName={saved.customer.name} phone={saved.customer.phone} onClose={close} />
+          ) : (
+            <Loader key={packageId} packageId={packageId} onDone={close} onPaid={setSaved} />
+          ))}
       </DialogContent>
     </Dialog>
   );
 }
 
 /** The package with its pilgrims (the form needs to know who is already on the trip) and the agency's age limit of a child. */
-function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }) {
+type FormProps = {
+  onDone: () => void;
+  /** Saved with a payment: its receipt is offered. */
+  onPaid: (booking: SavedBooking) => void;
+};
+
+function Loader({ packageId, ...done }: { packageId: string } & FormProps) {
   const t = useTranslations("umrah.booking");
   const common = useTranslations("common.reading");
   const { data: pkg, error: noPackage } = useUmrahPackage(packageId);
   const { data: settings, error: noSettings } = useAgencySettings();
-  if (pkg && settings) return <BookingForm pkg={pkg} childAgeLimit={settings.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT} onDone={onDone} />;
+  if (pkg && settings) return <BookingForm pkg={pkg} childAgeLimit={settings.childAgeLimit ?? DEFAULT_CHILD_AGE_LIMIT} {...done} />;
   const error = noPackage ?? noSettings;
   return (
     <div className="space-y-4 p-6">
@@ -83,7 +102,7 @@ function Loader({ packageId, onDone }: { packageId: string; onDone: () => void }
 
 type Person = Pick<Customer, "id" | "name" | "tags" | "dateOfBirth">;
 
-function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; childAgeLimit: number; onDone: () => void }) {
+function BookingForm({ pkg, childAgeLimit, onDone, onPaid }: { pkg: UmrahPackageDetail; childAgeLimit: number } & FormProps) {
   const t = useTranslations("umrah.booking");
   const terms = useTranslations("umrahTerms.booking");
   const payments = useTranslations("payments");
@@ -188,10 +207,11 @@ function BookingForm({ pkg, childAgeLimit, onDone }: { pkg: UmrahPackageDetail; 
     if (plan && !plan.valid) return setPlanChecked(true);
     // Left out, the API proposes the dates shown here.
     const body = { ...toUmrahBookingPayload(values), instalments: plan?.lines };
-    const result = await run((save) => save.post<UmrahBooking>(`/umrah/${pkg.id}/bookings`, body), {
+    const result = await run((save) => save.post<SavedBooking>(`/umrah/${pkg.id}/bookings`, body), {
       invalidate: UMRAH_KEYS,
       fallback: t("saveFailed"),
     });
+    if (result.ok && result.data.receipt) return onPaid(result.data);
     if (result.ok) toast.success(t("saved", { reference: result.data.reference }));
     if (result.over) onDone();
   });

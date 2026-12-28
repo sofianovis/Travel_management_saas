@@ -223,7 +223,7 @@ Below: every booking of every kind, every payment with its receipt, the notes. T
 the top opens it, accepts «اسماء» for «أسماء», and keeps places for bookings. A new file that
 looks like an existing one is announced.
 
-**Step B: from the sale to the receipt.** "New customer" inside the booking window, with the
+**Step B: from the sale to the receipt.** *Built on 2026-12-28: [MONEY_WINDOWS.md](MONEY_WINDOWS.md), part 3.* "New customer" inside the booking window, with the
 small form Umrah already has. After each payment: "Saved", with print, WhatsApp and close.
 The payment window lists the earlier payments, each with its receipt, also for Umrah.
 

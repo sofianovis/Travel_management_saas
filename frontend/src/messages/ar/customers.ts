@@ -327,4 +327,18 @@ export default {
     copy: "نسخ: {label}",
     copied: "تم النسخ",
   },
+  quick: {
+    label: "ملف عميل جديد",
+    inFamily: "ملف جديد في عائلة {name}",
+    created: "تم إنشاء ملف العميل",
+    failed: "تعذر إنشاء الملف",
+    name: "الاسم الكامل",
+    phone: "الهاتف",
+    passport: "رقم الجواز",
+    birth: "تاريخ الميلاد",
+    gender: "الجنس",
+    genderUnknown: "غير مسجل",
+    relation: "صلة القرابة",
+    submit: "إنشاء وإضافة",
+  },
 } as const;
