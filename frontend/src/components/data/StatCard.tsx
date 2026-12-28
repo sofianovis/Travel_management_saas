@@ -36,7 +36,7 @@ export function StatCard({
 }: {
   icon: ReactNode;
   label: string;
-  value?: number | string;
+  value?: ReactNode;
   /** Icon colours, e.g. "bg-blue-50 text-blue-600". */
   tone: string;
   /** A line under the value. */

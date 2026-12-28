@@ -105,13 +105,13 @@ describe('the check while typing', () => {
   it('names who already holds each number, cleaned like a save', async () => {
     const res = await match(a, 'passport=chk%201&nin=5-5-5');
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ passport: { id: holder, name: 'حامل الرقم' }, nin: { id: holder, name: 'حامل الرقم' } });
+    expect(res.json).toEqual({ passport: { id: holder, name: 'حامل الرقم' }, nin: { id: holder, name: 'حامل الرقم' }, similar: [] });
   });
 
   it('leaves out the customer being edited, unknown numbers and other agencies', async () => {
-    expect((await match(a, `passport=CHK1&except=${holder}`)).json).toEqual({ passport: null, nin: null });
-    expect((await match(a, 'passport=NOBODY')).json).toEqual({ passport: null, nin: null });
-    expect((await match(b, 'passport=CHK1&nin=555')).json).toEqual({ passport: null, nin: null });
+    expect((await match(a, `passport=CHK1&except=${holder}`)).json).toEqual({ passport: null, nin: null, similar: [] });
+    expect((await match(a, 'passport=NOBODY')).json).toEqual({ passport: null, nin: null, similar: [] });
+    expect((await match(b, 'passport=CHK1&nin=555')).json).toEqual({ passport: null, nin: null, similar: [] });
   });
 
   it('needs a signed-in user', async () => {

@@ -1,3 +1,5 @@
+import { westernDigits } from "./search-text.ts";
+
 /** Small display helpers shared by the pages. */
 
 /** `a - b` counted in centimes, so decimal amounts subtract exactly. */
@@ -61,6 +63,12 @@ export function internationalPhone(phone: string, country = "213"): string {
   if (digits.startsWith("0")) return `${country}${digits.slice(1)}`;
   // Its first 0 left out: with a country, a number has more digits than this.
   return digits && digits.length <= 9 ? `${country}${digits}` : digits;
+}
+
+/** Link that calls a phone number; null without one. */
+export function telUrl(phone: string | null): string | null {
+  const number = westernDigits(phone ?? "").replace(/[^\d+]/g, "");
+  return number ? `tel:${number}` : null;
 }
 
 /** wa.me link for a phone number, with an optional message. */

@@ -2,14 +2,16 @@
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Day } from "@/components/data/Day";
-import { Edit2, Eye, Phone, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Edit2, Eye, MessageCircle, Phone, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { TableHead } from "@/components/ui/table";
 import type { Customer } from "@/lib/api/types";
 import { cn } from "cn";
-import { dayFirst, whatsappUrl } from "@/lib/format";
+import { dayFirst, telUrl, whatsappUrl } from "@/lib/format";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { CustomerLink } from "./CustomerLink";
 import { CustomerTypeBadge, passportState } from "./customer-utils";
 
 /** One page of customers. Actions are always visible (touch screens, keyboards). */
@@ -17,14 +19,12 @@ export function CustomerTable({
   customers,
   loading,
   failed,
-  onView,
   onEdit,
   onDelete,
 }: {
   customers: Customer[];
   loading: boolean;
   failed: boolean;
-  onView: (customer: Customer) => void;
   onEdit: (customer: Customer) => void;
   /** Left out for users who may not delete (the 'record.delete' right). */
   onDelete?: (customer: Customer) => void;
@@ -50,13 +50,12 @@ export function CustomerTable({
           customers.map((c) => {
             const corporate = c.type === "Corporate";
             const passport = passportState(c.passportExpiry);
+            const call = telUrl(c.phone || c.whatsapp);
             const whatsapp = whatsappUrl(c.whatsapp || c.phone);
             return (
               <CardRow key={c.id} className={cn(loading && "opacity-60")}>
                 <CardCell layout="title" className="px-6">
-                  <button type="button" onClick={() => onView(c)} className="text-start font-bold text-gray-900 hover:underline">
-                    {c.name}
-                  </button>
+                  <CustomerLink id={c.id} name={c.name} />
                   <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs tracking-wider text-gray-500 uppercase">
                     {c.nameLatin || "—"}
                   </p>
@@ -118,19 +117,32 @@ export function CustomerTable({
                   )}
                 </CardCell>
                 <CardCell label={column("contact")}>
-                  {whatsapp ? (
-                    <a
-                      href={whatsapp}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex w-max items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-sm text-gray-600 transition hover:bg-green-50 hover:text-green-700"
-                      aria-label={t("whatsapp", { name: c.name })}
-                    >
-                      <Phone aria-hidden className="size-3.5" />
-                      <span dir="ltr" className="font-mono">
-                        {c.phone || c.whatsapp}
-                      </span>
-                    </a>
+                  {call ? (
+                    <div className="flex w-max items-center gap-1 as-cards:ms-auto">
+                      <a
+                        href={call}
+                        className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-sm text-gray-600 transition hover:bg-blue-50 hover:text-blue-700"
+                        aria-label={common("callLabel", { name: c.name, phone: c.phone || c.whatsapp || "" })}
+                      >
+                        <Phone aria-hidden className="size-3.5" />
+                        <span dir="ltr" className="font-mono">
+                          {c.phone || c.whatsapp}
+                        </span>
+                      </a>
+                      {whatsapp && (
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon-sm"
+                          className="hover:bg-green-50 hover:text-green-700"
+                          title={t("whatsapp", { name: c.name })}
+                        >
+                          <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={t("whatsapp", { name: c.name })}>
+                            <MessageCircle aria-hidden />
+                          </a>
+                        </Button>
+                      )}
+                    </div>
                   ) : (
                     <span className="text-xs text-gray-500">{common("noPhone")}</span>
                   )}
@@ -142,8 +154,10 @@ export function CustomerTable({
                 </CardCell>
                 <CardCell layout="actions">
                   <div className="flex items-center justify-center gap-1">
-                    <Button variant="ghost" size="icon-sm" onClick={() => onView(c)} aria-label={t("view", { name: c.name })} title={t("viewTitle")}>
-                      <Eye aria-hidden />
+                    <Button asChild variant="ghost" size="icon-sm" title={t("viewTitle")}>
+                      <Link href={`/customers/${c.id}`} aria-label={t("view", { name: c.name })}>
+                        <Eye aria-hidden />
+                      </Link>
                     </Button>
                     <Button variant="ghost" size="icon-sm" onClick={() => onEdit(c)} aria-label={t("edit", { name: c.name })} title={common("edit")}>
                       <Edit2 aria-hidden />

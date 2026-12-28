@@ -35,6 +35,7 @@ import type {
   BookingType,
   BranchRow,
   Customer,
+  CustomerAccount,
   CustomerDetail,
   CustomerMatch,
   CustomerStats,
@@ -251,7 +252,7 @@ export const useCustomerSummary = (enabled = true) =>
 export const useCustomerStats = () =>
   useQuery({ queryKey: queryKeys.customerStats, queryFn: () => api.get<CustomerStats>("/customers/stats") });
 
-/** One customer with their payments and trips; idle while `id` is null. */
+/** One customer with their trips; idle while `id` is null. */
 export const useCustomer = (id: string | null) =>
   useQuery({
     queryKey: [...queryKeys.customers, "detail", id],
@@ -260,16 +261,20 @@ export const useCustomer = (id: string | null) =>
   });
 
 /**
- * Who already holds this passport or national number in the agency, for the
- * forms to warn before saving; `except` is the customer being edited. The API
- * cleans the numbers as it does on save, and refuses such a number anyway.
+ * For the forms to warn before saving: who already holds this passport or
+ * national number in the agency, and who looks like the same person. `except`
+ * is the customer being edited. The API cleans the numbers as it does on save,
+ * and refuses such a number anyway.
  */
-export const useCustomerMatch = (passport: string, nin: string, except: string | null) =>
+export const useCustomerMatch = (typed: TypedPerson, except: string | null) =>
   useQuery({
-    queryKey: [...queryKeys.customers, "match", passport, nin, except],
-    queryFn: ({ signal }) => api.get<CustomerMatch>("/customers/match", { query: { passport, nin, except }, signal }),
-    enabled: passport !== "" || nin !== "",
+    queryKey: [...queryKeys.customers, "match", typed, except],
+    queryFn: ({ signal }) => api.get<CustomerMatch>("/customers/match", { query: { ...typed, except }, signal }),
+    enabled: Object.values(typed).some((value) => value !== ""),
   });
+
+/** What a form knows of the person being added; "" when not typed. */
+export type TypedPerson = { passport?: string; nin?: string; name?: string; nameLatin?: string; phone?: string; dateOfBirth?: string };
 
 /** Suggestions while typing a customer's name, phone or passport; idle under two characters. */
 export const useCustomerSearch = (search: string) =>
@@ -383,6 +388,13 @@ export const useDebts = (about: { customerId?: string; reference?: string } = {}
     queryKey: [...queryKeys.finance, "debts", about],
     queryFn: () => api.get<Debt[]>("/finance/debts", { query: about }),
     enabled,
+  });
+
+/** Everything one customer booked, owes and paid. */
+export const useCustomerAccount = (id: string) =>
+  useQuery({
+    queryKey: [...queryKeys.finance, "customer", id],
+    queryFn: () => api.get<CustomerAccount>(`/finance/customers/${id}`),
   });
 
 /** One booking's balance and its payments. Read again each time a payment window opens: money moves behind it. */

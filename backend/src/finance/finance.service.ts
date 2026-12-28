@@ -156,6 +156,33 @@ export class FinanceService {
     return { ...balance, entries: entries.map((entry) => entryView(entry, user, branchId)) };
   }
 
+  /**
+   * Everything a customer paid or was given back, latest first, with what a
+   * receipt needs. The same rule as paymentsOf: the lines of another branch
+   * only for those who may read them; `hidden` says how many are left out.
+   */
+  async paymentsOfCustomer(customerId: string, user: AuthUser) {
+    const { agencyId, branchId } = readScope(user);
+    const known = await this.prisma.customer.count({ where: { id: customerId, agencyId } });
+    if (known === 0) throw new NotFoundException(say('العميل غير موجود', 'Client introuvable'));
+    // A booking moved to another customer takes its payments along, though their lines keep the first name.
+    const theirs: Prisma.FinanceTransactionWhereInput = {
+      agencyId,
+      OR: [{ customerId, bookingId: null, umrahBookingId: null }, { booking: { customerId } }, { umrahBooking: { customerId } }],
+    };
+    const readable: Prisma.FinanceTransactionWhereInput[] = [scopeWhere(journalScope(user)), { umrahBookingId: { not: null } }];
+    if (branchId) readable.push({ booking: { branchId } });
+    const [count, entries] = await Promise.all([
+      this.prisma.financeTransaction.count({ where: theirs }),
+      this.prisma.financeTransaction.findMany({
+        where: { AND: [theirs, { OR: readable }] },
+        include: ENTRY_DETAILS,
+        orderBy: [{ date: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+      }),
+    ]);
+    return { entries: entries.map((entry) => entryView(entry, user, branchId)), hidden: count - entries.length };
+  }
+
   /** `shared`: a booking of the reader's own branch, or an Umrah one, which all branches share. */
   private async balanceOf(id: string, agencyId: string, branchId: string | undefined) {
     const read = { ledgerEntries: { where: { status: 'pending' }, select: { amount: true } }, _count: { select: { ledgerEntries: true } } } as const;

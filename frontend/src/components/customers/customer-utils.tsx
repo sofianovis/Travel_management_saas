@@ -4,15 +4,15 @@ import { Badge } from "@/components/ui/badge";
 import type { Customer, CustomerType } from "@/lib/api/types";
 import type { CustomerListParams } from "@/lib/api/queries";
 import { exportPagedCsv, type CsvColumn } from "@/lib/csv";
+import { daysUntil } from "@/lib/format";
 import { tr } from "@/lib/i18n/browser";
 import { isAlgerian } from "@/lib/nationality";
 import { cn } from "cn";
 
-const DAY = 86_400_000;
-/** "expired" / "soon" (within 180 days) / null, for colouring the passport expiry. */
-export function passportState(expiry: string | null, now = Date.now()): "expired" | "soon" | null {
+/** "expired" / "soon" (within 180 days) / null, for colouring the passport expiry. Its last day still counts. */
+export function passportState(expiry: string | null): "expired" | "soon" | null {
   if (!expiry) return null;
-  const days = (Date.parse(expiry) - now) / DAY;
+  const days = daysUntil(expiry);
   if (days < 0) return "expired";
   return days <= 180 ? "soon" : null;
 }

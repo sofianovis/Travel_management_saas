@@ -1,7 +1,10 @@
+import { fold } from '../common/search-text.js';
+
 /**
- * Whether a line of an import may be a customer the agency already has, when
- * no passport or national number proves it (phase 2, piece 1, step C). It only
- * warns: staff decide, because two people can share a name.
+ * Whether someone being added (a line of an import, a new file) may be a
+ * customer the agency already has, when no passport or national number proves
+ * it (phase 2, piece 1, step C). It only warns: staff decide, because two
+ * people can share a name.
  */
 export interface Person {
   name?: string | null;
@@ -17,11 +20,7 @@ export interface Person {
  * فاطمة / فاطمه, منى / مني). "" for a missing name.
  */
 export function nameKey(name: string | null | undefined): string {
-  return (name ?? '')
-    .normalize('NFKD')
-    .replace(/[\p{M}\u0640]/gu, '') // accents, hamzas, vowel marks and the Arabic stretch
-    .replace(/ى/g, 'ي')
-    .replace(/ة/g, 'ه')
+  return fold(name ?? '')
     .toUpperCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean)
@@ -36,10 +35,16 @@ const phoneKey = (phone: string | null | undefined) => (phone ?? '').replace(/\D
  * The same name, and nothing that says otherwise: the birth dates decide when
  * both are known, else the phones, else the name alone is enough to warn.
  */
-export function maybeSamePerson(a: Person, b: Person): boolean {
-  const sameName = (x: string | null | undefined, y: string | null | undefined) => nameKey(x) !== '' && nameKey(x) === nameKey(y);
-  if (!sameName(a.name, b.name) && !sameName(a.nameLatin, b.nameLatin)) return false;
-  if (a.dateOfBirth && b.dateOfBirth) return a.dateOfBirth === b.dateOfBirth;
-  if (phoneKey(a.phone) && phoneKey(b.phone)) return phoneKey(a.phone) === phoneKey(b.phone);
-  return true;
+export const maybeSamePerson = (a: Person, b: Person): boolean => samePersonAs(a)(b);
+
+/** The same test for a whole list of customers: what identifies `a` is worked out once. */
+export function samePersonAs(a: Person): (b: Person) => boolean {
+  const [name, nameLatin, phone] = [nameKey(a.name), nameKey(a.nameLatin), phoneKey(a.phone)];
+  return (b) => {
+    const sameName = (name !== '' && name === nameKey(b.name)) || (nameLatin !== '' && nameLatin === nameKey(b.nameLatin));
+    if (!sameName) return false;
+    if (a.dateOfBirth && b.dateOfBirth) return a.dateOfBirth === b.dateOfBirth;
+    if (phone && phoneKey(b.phone)) return phone === phoneKey(b.phone);
+    return true;
+  };
 }

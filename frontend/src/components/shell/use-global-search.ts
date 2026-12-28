@@ -6,6 +6,7 @@ import { isTrouble } from "@/lib/api/reading";
 import { isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
+import { shareOut, textMatcher } from "@/lib/search-text";
 
 export type SearchKind = "customer" | "umrah" | "pilgrim" | "booking" | "entry";
 
@@ -17,14 +18,16 @@ export interface SearchResult {
   url: string;
 }
 
-const MAX_RESULTS = 10;
+const MAX_RESULTS = 12;
 export const MIN_SEARCH_LENGTH = 2;
 
 /**
  * Looks for `term` in every section. Ledger entries are searched by the
  * server; the other lists come from the shared cache (fetched on first use).
+ * `found` counts those there was no room for too, except ledger entries the
+ * server kept back.
  */
-export function useGlobalSearch(term: string): { results: SearchResult[]; pending: boolean; failed: boolean } {
+export function useGlobalSearch(term: string): { results: SearchResult[]; found: number; pending: boolean; failed: boolean } {
   const t = useTranslations("shell.search");
   const labels = useTranslations("labels");
   const money = useMoney();
@@ -35,26 +38,26 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
   const umrahBookings = useUmrahBookings(enabled);
   const bookings = useBookingSummary(enabled);
   const finance = useFinanceSearch(term, enabled);
-  if (!enabled) return { results: [], pending: false, failed: false };
+  if (!enabled) return { results: [], found: 0, pending: false, failed: false };
 
-  const lower = term.toLowerCase();
-  const has = (value: string | null | undefined) => !!value && value.toLowerCase().includes(lower);
-  const results: SearchResult[] = [];
+  const matches = textMatcher(term);
+  // One list for each section, in the order they are shown.
+  const [people, programmes, pilgrimages, sales, entries]: SearchResult[][] = [[], [], [], [], []];
 
   for (const c of customers.data ?? []) {
-    if (has(c.name) || has(c.phone) || has(c.passport)) {
-      results.push({
+    if (matches([c.name, c.nameLatin, c.passport], [c.phone])) {
+      people.push({
         kind: "customer",
         id: c.id,
         title: c.name,
         subtitle: c.phone ? isolated(c.phone) : t("noPhone"),
-        url: `/customers?q=${encodeURIComponent(c.name)}`,
+        url: `/customers/${c.id}`,
       });
     }
   }
   for (const p of packages.data ?? []) {
-    if (has(p.name))
-      results.push({
+    if (matches([p.name]))
+      programmes.push({
         kind: "umrah",
         id: p.id,
         title: p.name,
@@ -64,8 +67,8 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
   }
   for (const b of umrahBookings.data ?? []) {
     const url = `/hajj-umrah/${b.package.id}`;
-    if (has(b.reference)) {
-      results.push({
+    if (matches([b.reference, b.customerName])) {
+      pilgrimages.push({
         kind: "umrah",
         id: b.id,
         title: t("umrahBooking", { reference: isolated(b.reference) }),
@@ -74,14 +77,14 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
       });
     }
     b.pilgrims.forEach((pilgrim, i) => {
-      if (has(pilgrim.name) || has(pilgrim.passport)) {
-        results.push({ kind: "pilgrim", id: `${b.id}-${i}`, title: pilgrim.name, subtitle: t("onTrip", { name: b.package.name }), url });
+      if (matches([pilgrim.name, pilgrim.passport])) {
+        pilgrimages.push({ kind: "pilgrim", id: `${b.id}-${i}`, title: pilgrim.name, subtitle: t("onTrip", { name: b.package.name }), url });
       }
     });
   }
   for (const b of bookings.data ?? []) {
-    if (has(b.customerName) || has(b.pnr) || has(b.reference)) {
-      results.push({
+    if (matches([b.customerName, b.pnr, b.reference], [b.phone])) {
+      sales.push({
         kind: "booking",
         id: b.id,
         title: t("bookingOf", { type: labels(`bookingType.${b.type}`), customer: b.customerName }),
@@ -91,7 +94,7 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
     }
   }
   for (const entry of finance.data?.items ?? []) {
-    results.push({
+    entries.push({
       kind: "entry",
       id: entry.id,
       title: notes(entry) || labels(`transactionCategory.${entry.category}`),
@@ -100,11 +103,13 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; pendin
     });
   }
 
-  const lists = [customers, packages, umrahBookings, bookings, finance];
+  const lists = [people, programmes, pilgrimages, sales, entries];
+  const queries = [customers, packages, umrahBookings, bookings, finance];
   return {
-    results: results.slice(0, MAX_RESULTS),
-    pending: lists.some((query) => query.isPending),
+    results: shareOut(lists, MAX_RESULTS),
+    found: lists.reduce((sum, list) => sum + list.length, 0),
+    pending: queries.some((query) => query.isPending),
     /** Not every section could be read: nothing found does not mean there is nothing. */
-    failed: lists.some((query) => query.data === undefined && isTrouble(query.error)),
+    failed: queries.some((query) => query.data === undefined && isTrouble(query.error)),
   };
 }

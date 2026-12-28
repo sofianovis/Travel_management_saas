@@ -4,21 +4,23 @@ import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTable
 import { useState } from "react";
 import { BranchShown } from "@/components/data/BranchShown";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { CustomerLink } from "@/components/customers/CustomerLink";
 import { Day } from "@/components/data/Day";
+import { PhoneLink } from "@/components/data/PhoneLink";
 import { useTranslations } from "use-intl";
 import { MessageCircle, Wallet } from "lucide-react";
 import { DueLines } from "@/components/payments/DueLines";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
-import { useDueMessage } from "@/components/payments/use-due-message";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TableHead } from "@/components/ui/table";
 import { useDebts } from "@/lib/api/queries";
 import type { Debt } from "@/lib/api/types";
-import { businessToday, whatsappUrl } from "@/lib/format";
+import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { askedNow, debtGroups, type DebtFilter } from "@/lib/payments/due";
 import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
+import { useDebtReminder } from "./use-debt-reminder";
 
 const FILTERS = ["all", "late", "soon"] as const satisfies readonly DebtFilter[];
 
@@ -103,25 +105,14 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
 function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
   const t = useTranslations("finance.debts");
   const finance = useTranslations("finance");
+  const reminder = useDebtReminder()(d);
   const labels = useTranslations("labels");
   const money = useMoney();
-  const dueLines = useDueMessage();
-  const reminder = whatsappUrl(
-    d.phone,
-    [
-      finance("reminder.hello", { name: d.customerName }),
-      finance("reminder.due", { reference: d.reference, amount: money(d.remaining) }),
-      ...dueLines(d),
-      finance("reminder.bye"),
-    ].join("\n"),
-  );
   return (
     <CardRow>
       <CardCell layout="title">
-        <p className="font-bold text-gray-900">{d.customerName}</p>
-        <p dir="ltr" className="text-page-start font-mono text-xs text-gray-500">
-          {d.phone ?? "—"}
-        </p>
+        <CustomerLink id={d.customerId} name={d.customerName} />
+        <PhoneLink phone={d.phone} name={d.customerName} />
       </CardCell>
       <CardCell label={t("booking")}>
         <p className="text-sm">

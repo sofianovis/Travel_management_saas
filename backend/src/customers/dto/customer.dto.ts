@@ -197,10 +197,15 @@ export class ListCustomersQueryDto extends PageQueryDto {
 /**
  * `GET /customers/match`: which customer already holds this passport or
  * national number, checked by the form while typing. Same cleaning as on save.
+ * With a name: also who looks like the same person (same-person.ts).
  */
 export class CustomerMatchQueryDto {
   @OptionalDocumentNumber(PASSPORT_LABEL, 30) passport?: string | null;
   @OptionalDocumentNumber(NIN_LABEL, 30) nin?: string | null;
+  @OptionalText(200) name?: string | null;
+  @OptionalText(200) nameLatin?: string | null;
+  @OptionalText(50) phone?: string | null;
+  @OptionalDate() dateOfBirth?: string | null;
   /** The customer being edited, who may keep their own numbers. */
   @OptionalId(later('معرّف العميل غير صالح', 'Identifiant du client non valide')) except?: string | null;
 }

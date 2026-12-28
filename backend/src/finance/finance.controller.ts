@@ -89,6 +89,19 @@ export class FinanceController {
     return this.service.paymentsOf(bookingId, user);
   }
 
+  /**
+   * One customer's account: every booking of theirs with its balance, in any
+   * branch (any may receive the money), what they owe in all and since when,
+   * and their payments, for those who may read them.
+   */
+  @Get('customers/:customerId')
+  async customerAccount(@Param('customerId') customerId: string, @CurrentUser() user: AuthUser) {
+    const { agencyId } = readScope(user);
+    // First: it refuses a customer of another agency (404).
+    const payments = await this.service.paymentsOfCustomer(customerId, user);
+    return { ...(await this.reports.customerAccount(agencyId, customerId)), ...payments };
+  }
+
   /** Money in and out between two days, by category: it shows what the agency earns. */
   @Needs('profit.view')
   @Get('report')

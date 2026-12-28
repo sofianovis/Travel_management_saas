@@ -123,8 +123,9 @@ describe('booking a family', () => {
     const wifeFile = (await api.get(`/customers/${wife}`, a.token)).json;
     expect(wifeFile.pilgrims).toHaveLength(1);
     expect(wifeFile.pilgrims[0].package.id).toBe(pkg);
-    expect(wifeFile.umrahBookings).toEqual([]);
-    expect((await api.get(`/customers/${payer}`, a.token)).json.umrahBookings[0]).toMatchObject({ reference: bk.reference, places: 2, total: 220000, remaining: 0 });
+    const account = async (id: string) => (await api.get(`/finance/customers/${id}`, a.token)).json;
+    expect((await account(wife)).bookings).toEqual([]);
+    expect((await account(payer)).bookings[0]).toMatchObject({ reference: bk.reference, places: 2, total: 220000, remaining: 0 });
   });
 
   it('a traveller or payer cannot be deleted', async () => {

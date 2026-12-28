@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ReadScope, scopeWhere } from '../common/auth/scope.js';
-import { ZERO } from '../common/money.js';
+import { type Money, ZERO } from '../common/money.js';
 import { addDays, businessDate, dateOnly } from '../common/dates.js';
 import { byUrgency, dueOf, openPayments, type ExpectedPayment } from '../common/payment-due.js';
 import { expectedPayments } from '../bookings/booking-rules.js';
@@ -23,6 +23,9 @@ const FROM_CUSTOMERS: Prisma.FinanceTransactionWhereInput = { ...COUNTED, OR: [{
 const BRANCH_NAME = { select: { id: true, name: true } } as const;
 const PENDING_ENTRIES = { where: { status: 'pending' }, select: { amount: true } } as const;
 const sumOf = (entries: Array<{ amount: Prisma.Decimal }>) => entries.reduce((sum, entry) => sum.plus(entry.amount), ZERO);
+
+/** Which bookings: one customer's, or a single one. */
+type BookingFilter = { customerId?: string; bookingId?: string; reference?: string };
 
 /** Read-only sums over the ledger, worked out by the database (audit P3). Only entries that count are added up. */
 @Injectable()
@@ -127,11 +130,42 @@ export class FinanceReportsService {
    * bounces. `reference`: a booking of another branch, known by the number on
    * the customer's receipt.
    */
-  async debts(scope: ReadScope, { customerId, bookingId: id, reference }: { customerId?: string; bookingId?: string; reference?: string } = {}) {
+  async debts(scope: ReadScope, about: BookingFilter = {}) {
+    return (await this.balances(scope, about, 'open')).filter((debt) => debt.remaining.gt(0)).sort(byUrgency);
+  }
+
+  /**
+   * Everything one customer booked and pays for, in every branch: what they
+   * still owe first, the most urgent on top, then the rest, newest first.
+   * `total` is what they pay in all, fees kept on a cancelled booking included.
+   */
+  async customerAccount(agencyId: string, customerId: string) {
+    const all = await this.balances({ agencyId }, { customerId }, 'all');
+    const owed = all.filter(({ remaining }) => remaining.gt(0)).sort(byUrgency);
+    const settled = all.filter(({ remaining }) => !remaining.gt(0)).sort((x, y) => y.createdAt.getTime() - x.createdAt.getTime());
+    const sum = (field: 'paidAmount' | 'pendingAmount' | 'remaining' | 'refundDue') => all.reduce((total, booking) => total.plus(booking[field]), ZERO);
+    const [paid, remaining, refundDue] = [sum('paidAmount'), sum('remaining'), sum('refundDue')];
+    // One line for each day: a flight and a hotel of the same trip are due together.
+    const byDay = new Map<string, Money>();
+    for (const { dueOn, amount } of owed.flatMap(({ dates }) => dates)) byDay.set(dueOn, (byDay.get(dueOn) ?? ZERO).plus(amount));
+    const open = [...byDay].sort(([x], [y]) => (x < y ? -1 : 1)).map(([dueOn, amount]) => ({ dueOn, amount, paid: ZERO }));
+    return {
+      bookings: [...owed, ...settled],
+      total: paid.plus(remaining).minus(refundDue),
+      paid,
+      pending: sum('pendingAmount'),
+      remaining,
+      refundDue,
+      ...dueOf(open, businessDate()),
+    };
+  }
+
+  /** Bookings of both kinds with what is paid and left on each. `open`: leaves out the general ones that are paid or cancelled. */
+  private async balances(scope: ReadScope, { customerId, bookingId: id, reference }: BookingFilter, which: 'open' | 'all') {
     const [rules, bookings, umrah] = await Promise.all([
       agencyRules(this.prisma, scope.agencyId),
       this.prisma.generalBooking.findMany({
-        where: { ...scopeWhere(scope), id, customerId, reference, status: { not: 'cancelled' }, paymentStatus: { not: 'paid' } },
+        where: { ...scopeWhere(scope), id, customerId, reference, ...(which === 'open' && { status: { not: 'cancelled' }, paymentStatus: { not: 'paid' } }) },
         select: {
           id: true,
           reference: true,
@@ -147,6 +181,8 @@ export class FinanceReportsService {
           amount: true,
           paidAmount: true,
           paymentMethod: true,
+          refundDue: true,
+          createdAt: true,
           branch: BRANCH_NAME,
           ledgerEntries: PENDING_ENTRIES,
         },
@@ -159,6 +195,7 @@ export class FinanceReportsService {
           customerId: true,
           paidAmount: true,
           cancellationFees: true,
+          refundDue: true,
           paymentMethod: true,
           createdAt: true,
           terms: true,
@@ -183,20 +220,27 @@ export class FinanceReportsService {
         title: destination,
         packageId: null,
         total: amount,
-        remaining: amount.minus(b.paidAmount),
+        status: status as string | null,
+        places: null as number | null,
+        // What was kept on a cancelled one is a fee: nothing is owed.
+        remaining: status === 'cancelled' ? ZERO : amount.minus(b.paidAmount),
         pendingAmount: sumOf(ledgerEntries),
         ...byDate(expectedPayments({ status, amount, paidAmount: b.paidAmount, payBefore, date: b.date })),
       })),
       ...umrah.map(({ ledgerEntries, ...booking }) => {
-        const { id, reference, customerId, paidAmount, paymentMethod, customer, branch, package: pkg } = booking;
+        const { id, reference, customerId, paidAmount, refundDue, paymentMethod, createdAt, customer, branch, package: pkg } = booking;
         const { total, remaining } = bookingTotals(booking);
         return {
           id,
           reference,
           customerId,
           paidAmount,
+          refundDue,
           paymentMethod,
+          createdAt,
           branch,
+          status: null,
+          places: booking.pilgrims.length,
           kind: 'umrah' as const,
           customerName: customer.name,
           phone: customer.phone,
@@ -210,8 +254,6 @@ export class FinanceReportsService {
           ...byDate(bookingPlan(booking, rules).expected),
         };
       }),
-    ]
-      .filter((debt) => debt.remaining.gt(0))
-      .sort(byUrgency);
+    ];
   }
 }

@@ -18,7 +18,7 @@ import { FieldGroup, FieldLegend, FieldSet } from "@/components/ui/field";
 import { useTyped } from "@/components/ui/window-guard";
 import { api, ApiError } from "@/lib/api/client";
 import { useApiAction } from "@/lib/api/queries";
-import type { Booking } from "@/lib/api/types";
+import type { Booking, Customer } from "@/lib/api/types";
 import { BOOKING_TYPES, OPEN_BOOKING_STATUSES, PAYMENT_METHODS } from "@/lib/api/values";
 import { businessToday, isolated, isolatedDay } from "@/lib/format";
 import { BLACKLIST_TAG } from "@/lib/forms/customer";
@@ -43,7 +43,11 @@ import { BOOKING_KEYS } from "./booking-utils";
 import { useBookingFieldNames } from "./use-booking-field-names";
 import { BookingAttachment } from "./BookingAttachment";
 
-export type BookingFormTarget = { kind: "create" } | { kind: "edit"; booking: Booking };
+/** `customer`: whose booking it is, already chosen. */
+export type BookingFormTarget = { kind: "create"; customer?: BookingCustomer } | { kind: "edit"; booking: Booking };
+
+type BookingCustomer = Pick<Customer, "id" | "name" | "phone" | "tags">;
+const isBanned = (customer: Pick<Customer, "tags">) => customer.tags.includes(BLACKLIST_TAG);
 
 /** Creates or edits a booking. Payments of an existing booking have their own dialog. */
 export function BookingFormDialog({ target, onClose }: { target: BookingFormTarget | null; onClose: () => void }) {
@@ -80,6 +84,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
   const money = useMoney();
   const options = useOptions();
   const editing = target.kind === "edit" ? target.booking : null;
+  const chosen = target.kind === "create" ? target.customer : undefined;
   const cancelled = editing?.status === "cancelled";
   const [uploading, setUploading] = useState(false);
   const run = useApiAction();
@@ -98,7 +103,13 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
       const check = zodResolver(bookingSchema(payRules));
       return (values, context, options) => check(askedOnly(values), context, options);
     }, [payRules]),
-    defaultValues: editing ? toBookingFormValues(editing) : seeCost ? emptyBooking : { ...emptyBooking, cost: "0" },
+    defaultValues: editing
+      ? toBookingFormValues(editing)
+      : {
+          ...emptyBooking,
+          ...(seeCost ? {} : { cost: "0" }),
+          ...(chosen && { customerId: chosen.id, customerName: chosen.name, phone: chosen.phone ?? "" }),
+        },
     mode: "onTouched",
   });
   const { control, setValue, formState } = form;
@@ -113,7 +124,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
 
   // Banned customers, as far as this window knows: those picked in it, the booking's own, and one the API refused.
   const [banned, setBanned] = useState<ReadonlySet<string>>(
-    new Set(editing?.customerBanned && editing.customerId !== null ? [editing.customerId] : []),
+    new Set(chosen && isBanned(chosen) ? [chosen.id] : editing?.customerBanned && editing.customerId !== null ? [editing.customerId] : []),
   );
   const [acceptedFor, setAcceptedFor] = useState("");
   // Selling to them needs a manager's word; a booking already running is still edited and paid by everyone.
@@ -180,7 +191,7 @@ function BookingForm({ target, onDone }: { target: BookingFormTarget; onDone: ()
                   onPick={(customer) => {
                     setBanned((before) => {
                       const next = new Set(before);
-                      if (customer.tags.includes(BLACKLIST_TAG)) next.add(customer.id);
+                      if (isBanned(customer)) next.add(customer.id);
                       else next.delete(customer.id);
                       return next;
                     });

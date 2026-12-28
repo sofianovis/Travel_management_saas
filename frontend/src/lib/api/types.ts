@@ -315,6 +315,17 @@ export type CustomerSummary = Pick<
 export interface CustomerMatch {
   passport: { id: string; name: string } | null;
   nin: { id: string; name: string } | null;
+  /** Other customers who look like the same person, the latest added first: staff decide. */
+  similar: SimilarCustomer[];
+}
+
+/** What tells whether it is the same person. */
+export interface SimilarCustomer {
+  id: string;
+  name: string;
+  phone: string | null;
+  passport: string | null;
+  dateOfBirth: string | null;
 }
 
 /** POST /customers/import/check: what the agency already has about one line of a list. */
@@ -349,24 +360,9 @@ export interface CustomerTrip {
   package: { id: string; name: string; departure: DateOnly | null; returnDate: DateOnly | null; status: PackageStatus };
 }
 
-/** An Umrah booking the customer pays for (GET /customers/:id). */
-export interface CustomerUmrahBooking {
-  id: string;
-  reference: string;
-  places: number;
-  total: number;
-  paidAmount: number;
-  remaining: number;
-  /** Owed to the customer after a withdrawal. */
-  refundDue: number;
-  package: { id: string; name: string };
-}
-
-/** GET /customers/:id: the customer with their own payments and trips. */
+/** GET /customers/:id: the customer with the trips they travel on. Their money: CustomerAccount. */
 export interface CustomerDetail extends Customer {
-  financeTransactions: FinanceTransaction[];
   pilgrims: CustomerTrip[];
-  umrahBookings: CustomerUmrahBooking[];
 }
 
 /** GET /customers/stats: the customers page header. */
@@ -604,6 +600,34 @@ export interface Debt extends DueSummary {
   paymentMethod: PaymentMethod | null;
   /** The booking's branch: any other may receive the money. */
   branch: BranchName | null;
+}
+
+/** One booking on a customer's account, owed or not. */
+export interface AccountBooking extends Debt {
+  /** Null for Umrah, which has no status of its own. */
+  status: BookingStatus | null;
+  /** Pilgrims still on an Umrah booking; null for the others. */
+  places: number | null;
+  /** Promised to the customer and not given back yet. */
+  refundDue: number;
+  createdAt: Timestamp;
+}
+
+/** GET /finance/customers/:id: everything one customer booked and paid, in every branch. `late` and `next` add up all their bookings. */
+export interface CustomerAccount extends DueSummary {
+  /** What is still owed first, the most urgent on top; then the rest, newest first. */
+  bookings: AccountBooking[];
+  /** What they pay in all, fees kept on cancelled bookings included. */
+  total: number;
+  paid: number;
+  /** The part of `paid` the bank has not cleared yet. */
+  pending: number;
+  remaining: number;
+  refundDue: number;
+  /** Their payments and refunds, latest first: those this person may read. */
+  entries: LedgerEntry[];
+  /** How many are left out: recorded in another branch or by a colleague. */
+  hidden: number;
 }
 
 /** GET /finance/overview: the dashboard's money. Refunds are taken off what was collected. */

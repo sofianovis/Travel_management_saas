@@ -4,15 +4,15 @@ import type { AuthUser } from '../common/auth/auth-user.js';
 import { assertUnchanged, mergeList, noteEdit } from '../common/saving/record-edits.js';
 import { ActivityService } from '../activity/activity.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { CreateCustomerDto, ListCustomersQueryDto, MAX_FOLLOW_UPS, MAX_TAGS, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
+import { CreateCustomerDto, CustomerMatchQueryDto, ListCustomersQueryDto, MAX_FOLLOW_UPS, MAX_TAGS, NIN_LABEL, PASSPORT_LABEL, UpdateCustomerDto } from './dto/customer.dto.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { FILE_SUMMARY, FilesService, replacedFile } from '../files/files.service.js';
-import { dateOnly } from '../common/dates.js';
+import { dateOnly, dayOf } from '../common/dates.js';
+import { textMatcher } from '../common/search-text.js';
 import { assertRight } from '../common/auth/rights.js';
 import { isBanned } from './banned.js';
-import { bookingTotals } from '../umrah/umrah-rules.js';
+import { samePersonAs, type Person } from './same-person.js';
 import { say, type Text } from '../common/i18n/language.js';
-import { DOCUMENT_NUMBER_PATTERN, normalizeDocumentNumber } from '../common/validation/fields.js';
 
 /** File metadata returned with a customer; the bytes come from GET /files/:id. */
 const CUSTOMER_FILES = {
@@ -109,6 +109,9 @@ function withMergedLists(dto: UpdateCustomerDto, stored: { tags: string[]; follo
 /** A passport expiring within this many days counts as "expiring soon". */
 export const PASSPORT_WARNING_DAYS = 180;
 
+/** Look-alikes named to a form; staff go through them one by one. */
+const MAX_SIMILAR = 5;
+
 @Injectable()
 export class CustomersService {
   private readonly logger = new Logger(CustomersService.name);
@@ -151,26 +154,36 @@ export class CustomersService {
     );
   }
 
-  /** One page of the agency's customers, newest first, filtered by search and type. */
+  /**
+   * One page of the agency's customers, newest first, filtered by search and
+   * type. A search reads the light fields of all of them: the database cannot
+   * compare names without their hamzas and accents (common/search-text.ts).
+   */
   async findPage(agencyId: string, query: ListCustomersQueryDto): Promise<Page<unknown>> {
     const where: Prisma.CustomerWhereInput = { agencyId, ...(query.type ? { type: query.type } : {}) };
+    // id breaks ties, so rows never move between pages.
+    const orderBy: Prisma.CustomerOrderByWithRelationInput[] = [{ joined: 'desc' }, { id: 'asc' }];
     if (query.search) {
-      const contains = { contains: query.search, mode: 'insensitive' as const };
-      where.OR = (['name', 'nameLatin', 'phone', 'whatsapp', 'email', 'passport', 'nin'] as const).map((field) => ({
-        [field]: contains,
-      }));
-      // Numbers are stored clean: "ab 12-34" also finds AB1234.
-      const number = normalizeDocumentNumber(query.search);
-      if (number && number !== query.search && DOCUMENT_NUMBER_PATTERN.test(number)) {
-        where.OR.push({ passport: { contains: number } }, { nin: { contains: number } });
-      }
+      const matches = textMatcher(query.search);
+      const everyone = await this.prisma.customer.findMany({
+        where,
+        select: { id: true, name: true, nameLatin: true, phone: true, whatsapp: true, email: true, passport: true, nin: true },
+        orderBy,
+      });
+      const found = everyone.filter((c) => matches([c.name, c.nameLatin, c.email, c.passport, c.nin], [c.phone, c.whatsapp]));
+      const { skip, take } = pageArgs(query);
+      const items = await this.prisma.customer.findMany({
+        where: { agencyId, id: { in: found.slice(skip, skip + take).map(({ id }) => id) } },
+        include: CUSTOMER_FILES,
+        orderBy,
+      });
+      return { items, total: found.length, page: query.page, pageSize: query.pageSize };
     }
     const [items, total] = await this.prisma.$transaction([
       this.prisma.customer.findMany({
         where,
         include: CUSTOMER_FILES,
-        // id breaks ties, so rows never move between pages.
-        orderBy: [{ joined: 'desc' }, { id: 'asc' }],
+        orderBy,
         ...pageArgs(query),
       }),
       this.prisma.customer.count({ where }),
@@ -204,10 +217,29 @@ export class CustomersService {
   }
 
   /**
-   * Who already holds this passport or national number in the agency, for
-   * the form to warn while typing. `except` is the customer being edited.
+   * For the form to warn while typing: who already holds this passport or
+   * national number, and who else looks like the same person. `except` is the
+   * customer being edited.
    */
-  async findMatches(agencyId: string, numbers: DocumentNumbers, except: string | null | undefined) {
+  async findMatches(agencyId: string, { except, ...typed }: CustomerMatchQueryDto) {
+    const holders = await this.findHolders(agencyId, typed, except);
+    const known = [except, holders.passport?.id, holders.nin?.id].filter((id) => typeof id === 'string');
+    return { ...holders, similar: await this.findSimilar(agencyId, typed, known) };
+  }
+
+  /** Customers with the same name whom neither the birth date nor the phone tells apart, the latest added first. */
+  private async findSimilar(agencyId: string, typed: Person, known: string[]) {
+    if (!typed.name && !typed.nameLatin) return [];
+    const everyone = await this.prisma.customer.findMany({
+      where: { agencyId, id: { notIn: known } },
+      select: { id: true, name: true, nameLatin: true, phone: true, dateOfBirth: true, passport: true },
+      orderBy: [{ joined: 'desc' }, { id: 'asc' }],
+    });
+    const isSame = samePersonAs(typed);
+    return everyone.filter((customer) => isSame({ ...customer, dateOfBirth: dayOf(customer.dateOfBirth) })).slice(0, MAX_SIMILAR);
+  }
+
+  private async findHolders(agencyId: string, numbers: DocumentNumbers, except: string | null | undefined) {
     const holders: Record<DocumentField, DocumentHolder | null> = { passport: null, nin: null };
     for (const field of DOCUMENT_FIELDS) {
       const value = numbers[field];
@@ -221,16 +253,14 @@ export class CustomersService {
   }
 
   /**
-   * One customer with their own history: payments (newest first), the Umrah
-   * trips they travel on (`pilgrims`, whoever pays) and the Umrah bookings
-   * they pay for (`umrahBookings`, with their balance).
+   * One customer, with the Umrah trips they travel on (`pilgrims`, whoever
+   * pays). Their bookings and payments: GET /finance/customers/:id.
    */
   async findOne(id: string, agencyId: string) {
     const customer = await this.prisma.customer.findFirst({
       where: { id, agencyId },
       include: {
         ...CUSTOMER_FILES,
-        financeTransactions: { orderBy: [{ date: 'desc' }, { createdAt: 'desc' }] },
         pilgrims: {
           select: {
             id: true,
@@ -241,18 +271,6 @@ export class CustomersService {
           },
           orderBy: [{ package: { departure: { sort: 'desc', nulls: 'last' } } }, { id: 'asc' }],
         },
-        umrahBookings: {
-          select: {
-            id: true,
-            reference: true,
-            paidAmount: true,
-            cancellationFees: true,
-            refundDue: true,
-            package: { select: { id: true, name: true } },
-            pilgrims: { select: { price: true } },
-          },
-          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        },
       },
     });
     if (!customer) throw missing();
@@ -260,11 +278,6 @@ export class CustomersService {
       ...customer,
       // Null: not started.
       pilgrims: customer.pilgrims.map(({ steps: [visa], ...trip }) => ({ ...trip, visa: visa?.state ?? null })),
-      umrahBookings: customer.umrahBookings.map(({ pilgrims, ...booking }) => ({
-        ...booking,
-        places: pilgrims.length,
-        ...bookingTotals({ ...booking, pilgrims }),
-      })),
     };
   }
 
@@ -351,7 +364,7 @@ export class CustomersService {
 
   /** Refuses (409, naming the holder) a passport or national number another customer of the agency holds. */
   private async refuseDuplicates(agencyId: string, numbers: DocumentNumbers, except: string | null) {
-    const holders = await this.findMatches(agencyId, numbers, except);
+    const holders = await this.findHolders(agencyId, numbers, except);
     for (const field of DOCUMENT_FIELDS) {
       const holder = holders[field];
       if (holder) throw duplicateRefusal(field, numbers[field]!, holder);

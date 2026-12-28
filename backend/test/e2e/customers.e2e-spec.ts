@@ -54,6 +54,25 @@ describe('GET /customers (paged)', () => {
     expect((await api.get('/customers?search=nothing-like-this', a.token)).json).toMatchObject({ total: 0, items: [] });
   });
 
+  it('finds a name without its hamza, its words in any order, and a phone in any form', async () => {
+    const agency = await api.registerAgency('customers-spelling');
+    await api.post('/customers', agency.token, { name: 'أسماء بن علي', phone: '0550 11 22 33' });
+    await api.post('/customers', agency.token, { name: 'سمير حداد', type: 'VIP' });
+    const found = async (search: string, more = '') =>
+      (await api.get(`/customers?search=${encodeURIComponent(search)}${more}`, agency.token)).json.items.map((c: { name: string }) => c.name);
+    for (const typed of ['اسماء', 'علي أسماء', '+213550112233', '٠٥٥٠١١']) expect(await found(typed), typed).toEqual(['أسماء بن علي']);
+    expect(await found('سمير', '&type=VIP')).toEqual(['سمير حداد']);
+    expect(await found('سمير', '&type=Corporate')).toEqual([]);
+  });
+
+  it('pages what a search finds, in the order of the list', async () => {
+    const one = (await api.get(`/customers?search=${encodeURIComponent('عميل')}&pageSize=20`, a.token)).json;
+    const two = (await api.get(`/customers?search=${encodeURIComponent('عميل')}&pageSize=20&page=2`, a.token)).json;
+    expect([one.total, one.items.length, two.items.length]).toEqual([30, 20, 10]);
+    expect(one.items[0].name).toBe('عميل رقم 30');
+    expect(two.items.at(-1).name).toBe('عميل رقم 1');
+  });
+
   it('filters by type', async () => {
     const vip = (await api.get('/customers?type=VIP', a.token)).json;
     expect(vip.total).toBe(1);
@@ -96,7 +115,7 @@ describe('customer keys, detail and delete', () => {
     expect((await api.post('/customers', a.token, { name: 'بدون نوع' })).json.type).toBe('Regular');
   });
 
-  it('detail carries the customer\'s payments; delete is refused while history exists', async () => {
+  it('detail leaves money to the account; delete is refused while history exists', async () => {
     const customer = (await api.post('/customers', a.token, { name: 'له سجل' })).json;
     const payment = await api.post('/finance', a.token, {
       type: 'income', category: 'flight_sales', amount: 1500, method: 'Cash', date: isoDay(0), status: 'confirmed', customerId: customer.id,
@@ -104,7 +123,8 @@ describe('customer keys, detail and delete', () => {
     expect(payment.status).toBe(201);
 
     const detail = (await api.get(`/customers/${customer.id}`, a.token)).json;
-    expect(detail.financeTransactions.map((t: { id: string }) => t.id)).toEqual([payment.json.id]);
+    expect(detail.financeTransactions).toBeUndefined();
+    expect((await api.get(`/finance/customers/${customer.id}`, a.token)).json.entries.map((t: { id: string }) => t.id)).toEqual([payment.json.id]);
     expect(detail.pilgrims).toEqual([]);
 
     const refused = await api.del(`/customers/${customer.id}`, a.token);

@@ -4,7 +4,7 @@ export default {
   defaultTitle: "منصة النزلاء - لوحة تحكم وكالة السفر",
   description: "نظام إدارة وكالات السفر والسياحة - Elnouzalaa SaaS",
   /** Browser tab titles that are not also a menu entry. */
-  titles: { package: "برنامج عمرة", imports: "استيراد العملاء", profits: "الأرباح", lookups: "البيانات المرجعية", login: "تسجيل الدخول",
+  titles: { package: "برنامج عمرة", customer: "ملف العميل", imports: "استيراد العملاء", profits: "الأرباح", lookups: "البيانات المرجعية", login: "تسجيل الدخول",
     register: "تسجيل وكالة جديدة",
     forgotPassword: "نسيت كلمة المرور",
     resetPassword: "كلمة مرور جديدة",
@@ -12,6 +12,7 @@ export default {
   money: "{amount} دج",
   comma: "، ",
   percent: "{value}%",
+  callLabel: "الاتصال بـ {name}: {phone}",
   close: "إغلاق",
   cancel: "إلغاء",
   back: "رجوع",

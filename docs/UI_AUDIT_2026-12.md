@@ -216,7 +216,8 @@ as in phase 2.
 
 ![Customer file, today and proposed](ui-audit/3-computer-customer.webp)
 
-**Step A: a page for each customer**, with its own address. At the top: what they owe and
+**Step A: a page for each customer**, with its own address. *Built on 2026-12-28:
+[CUSTOMER_PAGE.md](CUSTOMER_PAGE.md).* At the top: what they owe and
 until when, a passport that ends, and four buttons (collect, new booking, call, WhatsApp).
 Below: every booking of every kind, every payment with its receipt, the notes. The search at
 the top opens it, accepts «اسماء» for «أسماء», and keeps places for bookings. A new file that

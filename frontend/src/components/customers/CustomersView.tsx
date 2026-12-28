@@ -27,9 +27,9 @@ import type { Customer, CustomerType } from "@/lib/api/types";
 import { CUSTOMER_TYPES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
 import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { useGoTo } from "@/lib/use-back-button";
 import { exportCustomersCsv } from "./customer-utils";
 import { CustomerFormDialog, type CustomerFormTarget } from "./CustomerFormDialog";
-import { CustomerProfileDialog } from "./CustomerProfileDialog";
 import { CustomerStats } from "./CustomerStats";
 import { CustomerTable } from "./CustomerTable";
 
@@ -70,7 +70,7 @@ export function CustomersView() {
   const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
-  const [viewingId, setViewingId] = useState<string | null>(null);
+  const goTo = useGoTo();
   const [formTarget, setFormTarget] = useState<CustomerFormTarget | null>(null);
   const [deleting, setDeleting] = useState<Customer | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -143,7 +143,6 @@ export function CustomersView() {
           customers={data?.items ?? []}
           loading={isPending || isFetching}
           failed={isError}
-          onView={(c) => setViewingId(c.id)}
           onEdit={(c) => setFormTarget({ kind: "edit", customer: c })}
           onDelete={can("record.delete") ? (c) => setDeleting(c) : undefined}
         />
@@ -151,23 +150,7 @@ export function CustomersView() {
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
       </section>
 
-      <CustomerProfileDialog
-        customerId={viewingId}
-        onClose={() => setViewingId(null)}
-        onEdit={(customer) => {
-          setViewingId(null);
-          setFormTarget({ kind: "edit", customer });
-        }}
-      />
-      <CustomerFormDialog
-        target={formTarget}
-        onClose={() => setFormTarget(null)}
-        onOpenCustomer={(id) => {
-          // The file the typed passport or national number already belongs to.
-          setFormTarget(null);
-          setViewingId(id);
-        }}
-      />
+      <CustomerFormDialog target={formTarget} onClose={() => setFormTarget(null)} onOpenCustomer={(id) => goTo(`/customers/${id}`)} />
 
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>

@@ -36,7 +36,7 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
     return () => clearTimeout(timer);
   }, [query]);
 
-  const { results, pending, failed } = useGlobalSearch(term);
+  const { results, found, pending, failed } = useGlobalSearch(term);
   const shown = open && term.length >= MIN_SEARCH_LENGTH;
   const active = choice.term === term && choice.index < results.length ? choice.index : -1;
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -137,6 +137,11 @@ export function GlobalSearch({ inline = false, onNavigate }: { inline?: boolean;
               );
             })}
         </ul>
+        {!pending && found > results.length && (
+          <p className="border-t border-gray-100 bg-gray-50 p-3 text-center text-xs text-gray-600">
+            {t("more", { shown: String(results.length), found: String(found) })}
+          </p>
+        )}
       </div>
     </div>
   );

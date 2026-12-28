@@ -2,6 +2,8 @@
 
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Day } from "@/components/data/Day";
+import { PhoneLink } from "@/components/data/PhoneLink";
+import { CustomerLink } from "@/components/customers/CustomerLink";
 import { Ban, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
@@ -165,13 +167,9 @@ function BookingRow({
         )}
       </CardCell>
       <CardCell label={column("customer")}>
-        <p className="font-bold text-gray-900">{b.customerName}</p>
+        <CustomerLink id={b.customerId} name={b.customerName} className="as-cards:ms-auto" />
         {b.customerBanned && <p className="text-xs font-bold text-red-700">{t("banned")}</p>}
-        {b.phone && (
-          <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs text-gray-600">
-            {b.phone}
-          </p>
-        )}
+        <PhoneLink phone={b.phone} name={b.customerName} className="mt-0.5 as-cards:ms-auto" />
       </CardCell>
       <CardCell label={column("service")}>
         <div className="flex items-center gap-2">

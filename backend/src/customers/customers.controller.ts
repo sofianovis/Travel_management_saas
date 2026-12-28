@@ -42,11 +42,13 @@ export class CustomersController {
   /**
    * `?passport=&nin=&except=`: the customer already holding each number
    * (`{ passport, nin }`, each `{ id, name }` or null), for the form to warn
-   * before saving. Saving refuses such a number anyway (409).
+   * before saving. Saving refuses such a number anyway (409). With `name`,
+   * `nameLatin`, `phone` and `dateOfBirth`, `similar` lists customers who look
+   * like the same person: staff decide, nothing is refused.
    */
   @Get('match')
   findMatches(@Query() query: CustomerMatchQueryDto, @CurrentUser() user: AuthUser) {
-    return this.service.findMatches(user.agencyId, query, query.except);
+    return this.service.findMatches(user.agencyId, query);
   }
 
   // Static routes above must stay before ':id'.

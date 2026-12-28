@@ -34,6 +34,7 @@ export default {
     failed: "تعذر البحث في بعض الأقسام: الخادم لا يجيب. أعد المحاولة بعد قليل.",
     count: "عدد النتائج: {count}",
     results: "نتائج البحث",
+    more: "تظهر {shown} من {found} نتيجة. أكمل الكتابة لتضييق البحث.",
     kinds: { customer: "عميل", pilgrim: "معتمر", umrah: "عمرة", booking: "حجز", entry: "معاملة" },
     noPhone: "بدون رقم",
     departure: "انطلاق: {date}",

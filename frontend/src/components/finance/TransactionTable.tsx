@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useTranslations } from "use-intl";
 import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { Day } from "@/components/data/Day";
+import { CustomerLink } from "@/components/customers/CustomerLink";
 import { Ban, Edit2, Landmark, Printer } from "lucide-react";
 import { SortHead } from "@/components/data/SortHead";
 import { Button } from "@/components/ui/button";
@@ -96,7 +97,7 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
         <StatusBadge status={e.status} />
       </CardCell>
       <CardCell label={t("details")} className="max-w-64 whitespace-normal">
-        {party && <p className="text-sm font-bold text-gray-800">{party}</p>}
+        {party && <CustomerLink id={e.customer?.id} name={party} className="text-sm text-gray-800 as-cards:ms-auto" />}
         {e.ref &&
           (href ? (
             <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-blue-700 hover:underline">

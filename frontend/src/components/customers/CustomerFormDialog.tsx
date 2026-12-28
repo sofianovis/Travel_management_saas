@@ -42,7 +42,7 @@ import { cn } from "cn";
 import { DayTime } from "@/components/data/Day";
 import { CustomerFamilyPanel } from "./CustomerFamilyPanel";
 import { CustomerFilesPanel } from "./CustomerFilesPanel";
-import { DuplicateWarning } from "./DuplicateWarning";
+import { DuplicateWarning, SimilarWarning, type DocumentHolder } from "./DuplicateWarning";
 import { PassportReader } from "./PassportReader";
 import { PassportRenewal } from "./PassportRenewal";
 import { PILGRIM_FIELDS, PilgrimPanel } from "./PilgrimPanel";
@@ -56,7 +56,8 @@ type Tab = "profile" | "pilgrim" | "files" | "family" | "notes";
 /**
  * Creates or edits a customer. Family links save at once; everything else on "save".
  * `onOpenCustomer` shows another customer's file, offered when the passport or
- * national number typed is already theirs.
+ * national number typed is already theirs, or when they look like the same
+ * person.
  */
 export function CustomerFormDialog({
   target,
@@ -89,6 +90,9 @@ export function CustomerFormDialog({
 }
 
 const UPPER = (value: string) => value.toUpperCase();
+
+/** A whole name to look for; "" while one of its parts is missing: a first name alone looks like many people. */
+const bothParts = (first: string, last: string) => (first.trim() && last.trim() ? `${first} ${last}`.trim() : "");
 
 /** Fields per tab, to open the tab holding the first error after a refused submit. */
 const FILES_FIELDS = new Set(["photoFileId", "passportFileId", "meningitisFileId"]);
@@ -133,7 +137,11 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
   const tags = useWatch({ control, name: "tags" });
   const passportNumber = useWatch({ control, name: "passport" });
   const nin = useWatch({ control, name: "nin" });
-  const phoneNeeded = needsPhone(useWatch({ control, name: "dateOfBirth" }), childAgeLimit);
+  const [firstName, lastName, firstNameLatin, lastNameLatin, phone, dateOfBirth] = useWatch({
+    control,
+    name: ["firstName", "lastName", "firstNameLatin", "lastNameLatin", "phone", "dateOfBirth"],
+  });
+  const phoneNeeded = needsPhone(dateOfBirth, childAgeLimit);
   // "Phone required" goes away once the birth date says it is a child.
   const checkPhoneAgain = useEffectEvent(() => form.getFieldState("phone").error && void form.trigger("phone"));
   useEffect(() => void checkPhoneAgain(), [phoneNeeded]);
@@ -161,22 +169,20 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
     const result = await run(send, {
       success: editing ? t("form.saved") : t("form.created"),
       // The lists of pilgrims show what is on their customer files.
-      invalidate: [queryKeys.customers, queryKeys.umrah],
+      // Their account too: its receipts carry their name.
+      invalidate: [queryKeys.customers, queryKeys.umrah, [...queryKeys.finance, "customer"]],
       fallback: t("form.saveFailed"),
     });
     // On a refusal the dialog stays open with what was typed.
     if (result.over) onDone();
   }, onInvalid);
 
+  /** The file that already exists, in place of this one. */
+  const openInstead = ({ id }: DocumentHolder) => (typed ? setOpening(id) : onOpenCustomer(id));
+
   // Beside the passport's result while it is shown, else under the numbers.
   const duplicateWarning = (
-    <DuplicateWarning
-      passport={passportNumber}
-      nin={nin}
-      except={editing?.id ?? null}
-      actionLabel={t("duplicate.open")}
-      onAction={(holder) => (typed ? setOpening(holder.id) : onOpenCustomer(holder.id))}
-    />
+    <DuplicateWarning passport={passportNumber} nin={nin} except={editing?.id ?? null} actionLabel={t("duplicate.open")} onAction={openInstead} />
   );
 
   return (
@@ -291,6 +297,22 @@ function CustomerForm({ target, onDone, onOpenCustomer }: { target: CustomerForm
                     autoComplete="off"
                     description={phoneNeeded ? undefined : t("form.phoneOfChild")}
                   />
+                  {!editing && (
+                    <SimilarWarning
+                      // Beside what is being typed on a phone, under the whole row on a computer. The grid leaves its own gap.
+                      className="col-span-full -mt-4 empty:absolute md:order-last"
+                      typed={{
+                        name: bothParts(firstName, lastName),
+                        nameLatin: bothParts(firstNameLatin, lastNameLatin),
+                        phone: phone.trim(),
+                        dateOfBirth,
+                        passport: passportNumber.trim(),
+                        nin: nin.trim(),
+                      }}
+                      actionLabel={t("duplicate.open")}
+                      onAction={openInstead}
+                    />
+                  )}
                   <TextField
                     control={control}
                     name="whatsapp"

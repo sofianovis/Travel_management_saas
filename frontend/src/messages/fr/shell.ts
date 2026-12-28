@@ -36,6 +36,7 @@ export default {
     failed: "Recherche incomplète : le serveur ne répond pas. Réessayez dans un instant.",
     count: "Nombre de résultats : {count}",
     results: "Résultats de la recherche",
+    more: "{shown} résultats affichés sur {found}. Précisez votre recherche.",
     kinds: { customer: "Client", pilgrim: "Pèlerin", umrah: "Omra", booking: "Réservation", entry: "Opération" },
     noPhone: "Sans numéro",
     departure: "Départ : {date}",

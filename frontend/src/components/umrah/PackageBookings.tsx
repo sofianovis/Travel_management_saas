@@ -6,6 +6,8 @@ import { CalendarClock, FileText, MessageCircle, UserMinus, Wallet } from "lucid
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Day } from "@/components/data/Day";
+import { PhoneLink } from "@/components/data/PhoneLink";
+import { CustomerLink } from "@/components/customers/CustomerLink";
 import { DueLines } from "@/components/payments/DueLines";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -74,12 +76,8 @@ export function PackageBookings({
                 </p>
               </CardCell>
               <CardCell label={t("payer")}>
-                <p className="font-bold text-gray-900">{b.customer.name}</p>
-                {b.customer.phone && (
-                  <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs text-gray-500">
-                    {b.customer.phone}
-                  </p>
-                )}
+                <CustomerLink id={b.customer.id} name={b.customer.name} className="as-cards:ms-auto" />
+                <PhoneLink phone={b.customer.phone} name={b.customer.name} className="mt-0.5 as-cards:ms-auto" />
                 {b.notes && (
                   <p className="mt-0.5 max-w-56 truncate text-xs text-gray-500" title={b.notes}>
                     {b.notes}

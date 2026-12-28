@@ -5,7 +5,7 @@ import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { DuplicateWarning, type DocumentHolder } from "@/components/customers/DuplicateWarning";
+import { DuplicateWarning, SimilarWarning, type DocumentHolder } from "@/components/customers/DuplicateWarning";
 import { SelectField } from "@/components/form/SelectField";
 import { TextField } from "@/components/form/TextField";
 import { Button } from "@/components/ui/button";
@@ -50,7 +50,7 @@ export function QuickCustomer({
     resolver: zodResolver(quickCustomerSchema),
     defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", gender: "", familyRelation: "قريب" },
   });
-  const passport = useWatch({ control, name: "passport" });
+  const [name, phone, passport, dateOfBirth] = useWatch({ control, name: ["name", "phone", "passport", "dateOfBirth"] });
   const typed = formState.isDirty;
   useTyped(typed, formState.isSubmitting);
   const tell = useEffectEvent(onTyped);
@@ -60,7 +60,7 @@ export function QuickCustomer({
   }, [typed]);
   const [asking, setAsking] = useState(false);
 
-  /** The passport typed is already on file: that customer is used, and no file is created. */
+  /** The person typed is already on file: that customer is used, and no file is created. */
   const chooseExisting = async (holder: DocumentHolder) => {
     const result = await run(() => api.get<Customer>(`/customers/${holder.id}`), { fallback: t("failed") });
     if (result.ok) onCreated(result.data);
@@ -110,6 +110,11 @@ export function QuickCustomer({
         <SelectField control={control} name="gender" label={t("gender")} options={options("gender", GENDERS)} emptyLabel={t("genderUnknown")} />
       </div>
       <DuplicateWarning passport={passport} except={null} actionLabel={duplicate("use")} onAction={(holder) => void chooseExisting(holder)} />
+      <SimilarWarning
+        typed={{ name: name.trim(), nameLatin: "", phone: phone.trim(), dateOfBirth, passport: passport.trim(), nin: "" }}
+        actionLabel={duplicate("use")}
+        onAction={(customer) => void chooseExisting(customer)}
+      />
       <div className="flex gap-2">
         <Button type="button" variant="outline" size="sm" onClick={() => void save()} disabled={formState.isSubmitting}>
           {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <UserPlus aria-hidden />} {t("submit")}
