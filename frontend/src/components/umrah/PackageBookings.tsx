@@ -1,20 +1,23 @@
 "use client";
 
-import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
+import { CardCell, CardTable, CardTableBody, CardTableHeader, ShortCardRow } from "@/components/data/CardTable";
 import { useState } from "react";
-import { CalendarClock, FileText, MessageCircle, UserMinus, Wallet } from "lucide-react";
+import { CalendarClock, FileText, MessageCircle, UserMinus, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Day } from "@/components/data/Day";
+import { RowAction, RowMenu } from "@/components/data/RowAction";
 import { PhoneLink } from "@/components/data/PhoneLink";
 import { CustomerLink } from "@/components/customers/CustomerLink";
 import { DueLines } from "@/components/payments/DueLines";
+import { useShortDue } from "@/components/payments/use-short-due";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TableHead } from "@/components/ui/table";
 import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
-import { businessToday, subtractMoney } from "@/lib/format";
+import { businessToday, isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { missingDeposit } from "@/lib/umrah/terms";
 import { useBookingMessageUrl } from "./umrah-utils";
@@ -43,6 +46,8 @@ export function PackageBookings({
   const terms = useTranslations("umrahTerms.list");
   const common = useTranslations("common");
   const money = useMoney();
+  const list = useTranslations("common.list");
+  const shortDue = useShortDue();
   const bookingMessageUrl = useBookingMessageUrl();
   if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
@@ -57,7 +62,7 @@ export function PackageBookings({
         <TableHead>{t("due")}</TableHead>
         <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
-      <CardTableBody>
+      <CardTableBody short>
         {pkg.bookings.map((b) => {
           const whatsapp = bookingMessageUrl(b, pkg);
           // Money to give back is not a fee, even while the agency still holds it.
@@ -65,7 +70,15 @@ export function PackageBookings({
           const pilgrims = pkg.pilgrims.filter((p) => p.bookingId === b.id);
           const names = pilgrims.map((p) => p.name);
           return (
-            <CardRow key={b.id}>
+            <ShortCardRow
+              key={b.id}
+              short={{
+                icon: <Users aria-hidden className="size-4" />,
+                title: b.customer.name,
+                line: names.length > 0 ? t("count", { count: names.length }) : t("allLeft"),
+                ...shortDue(b),
+              }}
+            >
               <CardCell layout="title" className="ps-6">
                 <p dir="ltr" className="text-page-start font-mono text-sm font-bold text-gray-800">
                   {b.reference}
@@ -129,42 +142,34 @@ export function PackageBookings({
                   <Button variant="outline" size="sm" onClick={() => onPay(b)} aria-label={t("payLabel", { reference: b.reference })}>
                     <Wallet aria-hidden /> {t("pay")}
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onWithdraw(b)}
-                    disabled={b.places === 0}
-                    aria-label={t("withdrawLabel", { reference: b.reference })}
-                    className="hover:bg-red-50 hover:text-red-600"
-                  >
-                    <UserMinus aria-hidden /> {t("withdraw")}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
+                  <RowAction
+                    icon={<FileText aria-hidden />}
+                    word={t("contractWord")}
+                    label={t("contractLabel", { reference: b.reference })}
+                    title={t("contractTitle")}
                     onClick={() => onContract(b)}
                     disabled={b.places === 0}
-                    aria-label={t("contractLabel", { reference: b.reference })}
-                    title={t("contractTitle")}
-                  >
-                    <FileText aria-hidden />
-                  </Button>
+                  />
                   {whatsapp && (
-                    <Button variant="ghost" size="icon-sm" asChild className="hover:bg-green-50 hover:text-green-700">
-                      <a
-                        href={whatsapp}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={t("whatsapp", { name: b.customer.name })}
-                        title={t("whatsappTitle")}
-                      >
-                        <MessageCircle aria-hidden />
-                      </a>
-                    </Button>
+                    <RowAction
+                      icon={<MessageCircle aria-hidden />}
+                      word={list("whatsapp")}
+                      label={t("whatsapp", { name: b.customer.name })}
+                      title={t("whatsappTitle")}
+                      href={whatsapp}
+                      className="hover:bg-green-50 hover:text-green-700"
+                    />
+                  )}
+                  {b.places > 0 && (
+                    <RowMenu label={t("more", { reference: isolated(b.reference) })}>
+                      <DropdownMenuItem variant="destructive" onSelect={() => onWithdraw(b)}>
+                        <UserMinus aria-hidden /> {t("withdrawLabel", { reference: isolated(b.reference) })}
+                      </DropdownMenuItem>
+                    </RowMenu>
                   )}
                 </div>
               </CardCell>
-            </CardRow>
+            </ShortCardRow>
           );
         })}
       </CardTableBody>

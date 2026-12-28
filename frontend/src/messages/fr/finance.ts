@@ -6,6 +6,7 @@ export default {
   subtitle: "Encaissements, décaissements, chèques et caisse du jour.",
   ownOnly: "Seules les opérations que vous avez saisies apparaissent ici, avec leurs totaux. Voir tout le journal de la succursale est un droit accordé par l’administrateur de l’agence.",
   buttons: {
+    more: "Plus d’outils financiers",
     debts: "Reste à payer",
     shift: "Caisse du jour",
     report: "Rapport financier",
@@ -43,6 +44,8 @@ export default {
     clear: "Effacer les filtres",
   },
   table: {
+    more: "Plus d’actions pour l’opération {reference}",
+    printWord: "Imprimer",
     date: "Date",
     amount: "Montant",
     voucher: "Pièce et date",

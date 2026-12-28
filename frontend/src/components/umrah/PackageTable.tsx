@@ -2,13 +2,15 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { CardCell, CardRow, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { CardCell, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
 import { Day } from "@/components/data/Day";
+import { RowAction, RowMenu } from "@/components/data/RowAction";
 import { Building2, CalendarDays, Edit2, FolderOpen, Lock, PlaneTakeoff, Trash2, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TableHead } from "@/components/ui/table";
 import type { PackageListParams } from "@/lib/api/queries";
 import type { PackageSort, PackageStatus, UmrahPackage, UmrahStay } from "@/lib/api/types";
@@ -78,6 +80,24 @@ export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacit
   );
 }
 
+/** The order of the cards, in place of the column headers. */
+export function PackageSortChoice({
+  sort,
+  onSort,
+  className,
+}: {
+  sort: Pick<PackageListParams, "sort" | "direction">;
+  onSort: (sort: PackageSort) => void;
+  className?: string;
+}) {
+  const t = useTranslations("umrah.table");
+  const sorts: ReadonlyArray<{ value: PackageSort; label: string }> = [
+    { value: "departure", label: t("travelDate") },
+    { value: "name", label: t("name") },
+  ];
+  return <CardSort columns={sorts} sort={sort} onSort={onSort} className={className} />;
+}
+
 /** One page of packages. The name opens the package's own page. */
 export function PackageTable({
   packages,
@@ -97,12 +117,8 @@ export function PackageTable({
   empty: ReactNode;
 } & PackageRowActions) {
   const t = useTranslations("umrah.table");
-  const sorts: ReadonlyArray<{ value: PackageSort; label: string }> = [
-    { value: "departure", label: t("travelDate") },
-    { value: "name", label: t("name") },
-  ];
   return (
-    <CardTable wide className="min-h-[300px]" toolbar={<CardSort columns={sorts} sort={sort} onSort={onSort} />}>
+    <CardTable wide className="min-h-[300px]" toolbar={<PackageSortChoice sort={sort} onSort={onSort} />} toolbarClassName="max-md:hidden">
       <CardTableHeader>
         <SortHead column="name" label={t("package")} sort={sort} onSort={onSort} className="ps-6" />
         <SortHead column="departure" label={t("travelDate")} sort={sort} onSort={onSort} />
@@ -111,7 +127,7 @@ export function PackageTable({
         <TableHead>{t("seats")}</TableHead>
         <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
-      <CardTableBody>
+      <CardTableBody short>
         {packages.length === 0 ? (
           <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={4} empty={empty} />
         ) : (
@@ -127,6 +143,7 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
   const umrah = useTranslations("umrah");
   const common = useTranslations("common");
   const labels = useTranslations("labels");
+  const list = useTranslations("common.list");
   const money = useMoney();
   // Adults only: the children's prices are on the programme's own page.
   const prices = ROOM_TYPES.map((roomType) => [roomType, packagePrice(pkg, { kind: "adult", roomType })] as const).filter(
@@ -139,7 +156,30 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
   const blocked = pkg.status !== "open" ? umrah("blocked.closed") : full || null;
 
   return (
-    <CardRow className={cn(loading && "opacity-60")}>
+    <ShortCardRow
+      className={cn(loading && "opacity-60")}
+      short={{
+        icon: <PlaneTakeoff aria-hidden className="size-4" />,
+        title: pkg.name,
+        // Seats matter while they can be sold.
+        amount:
+          pkg.status !== "open" ? (
+            labels(`packageStatus.${pkg.status}`)
+          ) : full ? (
+            <b className="font-bold text-orange-700">{pkg.booked < pkg.capacity ? full : t("full")}</b>
+          ) : (
+            <b className="font-bold">{t("free", { count: pkg.freeSeats })}</b>
+          ),
+        line: (
+          <>
+            <Day date={pkg.departure} />
+            {plane && <> · {plane}</>}
+          </>
+        ),
+        note: umrah("occupancy", { booked: pkg.booked, capacity: pkg.capacity }),
+        page: { href: packageHref(pkg.id), label: list("details", { name: isolated(pkg.name) }) },
+      }}
+    >
       <CardCell layout="title" className="ps-6">
         <PackageStatusBadge status={pkg.status} />
         <p className="mt-1">
@@ -199,39 +239,41 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
           <Button variant="outline" size="sm" onClick={() => onBook(pkg)} disabled={blocked !== null} title={blocked ?? undefined}>
             <UserPlus aria-hidden /> {t("book")}
           </Button>
-          <Button variant="outline" size="sm" asChild>
+          {/* On cards, the row itself goes there. */}
+          <Button variant="outline" size="sm" asChild className="as-cards:hidden">
             <Link href={packageHref(pkg.id)} aria-label={t("openLabel", { name: pkg.name })}>
               <FolderOpen aria-hidden /> {t("open")}
             </Link>
           </Button>
           {onEdit && (
-            <Button variant="ghost" size="icon-sm" onClick={() => onEdit(pkg)} aria-label={t("edit", { name: pkg.name })} title={common("edit")}>
-              <Edit2 aria-hidden />
-            </Button>
+            <RowAction
+              icon={<Edit2 aria-hidden />}
+              word={common("edit")}
+              label={t("edit", { name: pkg.name })}
+              title={common("edit")}
+              onClick={() => onEdit(pkg)}
+            />
           )}
           {/* A package with pilgrims, or money recorded on it, stays in the history: it is closed, not deleted. */}
           {onDelete && pkg.booked + pkg.infants === 0 && !pkg.everPaid ? (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={() => onDelete(pkg)}
-              aria-label={t("delete", { name: pkg.name })}
-              title={common("delete")}
-              className="hover:bg-red-50 hover:text-red-600"
-            >
-              <Trash2 aria-hidden />
-            </Button>
+            <RowMenu label={t("more", { name: isolated(pkg.name) })}>
+              <DropdownMenuItem variant="destructive" onSelect={() => onDelete(pkg)}>
+                <Trash2 aria-hidden /> {t("delete", { name: isolated(pkg.name) })}
+              </DropdownMenuItem>
+            </RowMenu>
           ) : (
             onClose &&
             pkg.status === "open" && (
-              <Button variant="ghost" size="icon-sm" onClick={() => onClose(pkg)} aria-label={t("close", { name: pkg.name })} title={t("closeTitle")}>
-                <Lock aria-hidden />
-              </Button>
+              <RowMenu label={t("more", { name: isolated(pkg.name) })}>
+                <DropdownMenuItem onSelect={() => onClose(pkg)}>
+                  <Lock aria-hidden /> {t("closeTitle")}
+                </DropdownMenuItem>
+              </RowMenu>
             )
           )}
         </div>
       </CardCell>
-    </CardRow>
+    </ShortCardRow>
   );
 }
 

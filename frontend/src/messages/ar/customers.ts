@@ -18,6 +18,10 @@ export default {
   endingOnly: "العملاء الذين ينتهي جوازهم خلال 6 أشهر، الأقرب أولاً.",
   showAll: "عرض كل العملاء",
   stats: {
+    totalShort: "كل العملاء",
+    vipShort: "VIP",
+    corporateShort: "شركات",
+    expiringShort: "جوازات تنتهي",
     showExpiring: "عرضهم",
     total: "إجمالي العملاء",
     vip: "عملاء مميزون (VIP)",
@@ -33,7 +37,11 @@ export default {
     actions: "الإجراءات",
     empty: "لا يوجد عملاء مطابقون للبحث.",
   },
+  /** The row in two lines, on phones. */
+  short: { expired: "جواز منتهٍ", soon: "ينتهي الجواز {date}", renewing: "الجواز قيد التجديد" },
+  passportFilter: { label: "الجواز", all: "كل الجوازات", ending: "تنتهي خلال 6 أشهر" },
   row: {
+    more: "المزيد للعميل {name}",
     company: "حساب شركة",
     passport: "جواز: <v>{value}</v>",
     nin: "NIN: <v>{value}</v>",

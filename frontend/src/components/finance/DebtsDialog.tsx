@@ -1,6 +1,6 @@
 "use client";
 
-import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { CardCell, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
 import { useState } from "react";
 import { BranchShown } from "@/components/data/BranchShown";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
@@ -8,9 +8,11 @@ import { CustomerLink } from "@/components/customers/CustomerLink";
 import { Day } from "@/components/data/Day";
 import { PhoneLink } from "@/components/data/PhoneLink";
 import { useTranslations } from "use-intl";
-import { Wallet } from "lucide-react";
+import { BellRing, MoonStar, Wallet } from "lucide-react";
+import { BookingTypeIcon } from "@/components/bookings/booking-utils";
 import { DebtContact, RemindedLine } from "@/components/payments/DebtContact";
 import { DueLines } from "@/components/payments/DueLines";
+import { useShortDue } from "@/components/payments/use-short-due";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
 import { SearchInput } from "@/components/form/SearchInput";
 import { Button } from "@/components/ui/button";
@@ -18,7 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { TableHead } from "@/components/ui/table";
 import { useDebts } from "@/lib/api/queries";
 import type { Debt } from "@/lib/api/types";
-import { businessToday } from "@/lib/format";
+import { businessToday, isolatedDay } from "@/lib/format";
 import { textMatcher } from "@/lib/search-text";
 import { useMoney } from "@/lib/i18n/use-money";
 import { debtGroups, type DebtFilter } from "@/lib/payments/due";
@@ -78,7 +80,8 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
             />
             <SearchInput value={term} onChange={setTerm} label={t("search")} placeholder={t("searchHint")} className="min-w-56 flex-1" />
           </div>
-          <div className="overflow-y-auto">
+          {/* Phones: closer to the edges of the window, for the names. */}
+          <div className="overflow-y-auto max-md:-mx-3">
             <CardTable>
               <CardTableHeader>
                 <TableHead>{t("customer")}</TableHead>
@@ -88,7 +91,7 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
                 <TableHead>{t("due")}</TableHead>
                 <TableHead className="text-center">{t("actions")}</TableHead>
               </CardTableHeader>
-              <CardTableBody>
+              <CardTableBody short>
                 {!shown.debts.length ? (
                   <CardTableStatus
                     loading={!debts && !isError}
@@ -116,8 +119,36 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
   const finance = useTranslations("finance");
   const labels = useTranslations("labels");
   const money = useMoney();
+  const contact = useTranslations("payments.contact");
+  const shortDue = useShortDue();
   return (
-    <CardRow>
+    <ShortCardRow
+      short={{
+        icon: d.bookingType ? (
+          <BookingTypeIcon type={d.bookingType} />
+        ) : (
+          <>
+            <MoonStar aria-hidden className="size-4" />
+            <span className="sr-only">{finance("umrah")}</span>
+          </>
+        ),
+        title: d.customerName,
+        line: (
+          <>
+            {d.reminded && (
+              <span className="me-1.5 text-blue-800">
+                <BellRing aria-hidden className="inline size-3" />
+                <span className="sr-only">{contact("reminded", { date: isolatedDay(businessToday(new Date(d.reminded.at))) })}</span>
+              </span>
+            )}
+            {d.title && <bdi>{d.title}</bdi>}
+            {d.title && d.date && " · "}
+            {d.date && <Day date={d.date} />}
+          </>
+        ),
+        ...shortDue(d),
+      }}
+    >
       <CardCell layout="title">
         <CustomerLink id={d.customerId} name={d.customerName} />
         <PhoneLink phone={d.phone} name={d.customerName} />
@@ -147,13 +178,13 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
         <RemindedLine reminded={d.reminded} />
       </CardCell>
       <CardCell layout="actions">
-        <div className="flex items-center justify-center gap-1">
+        <div className="flex items-center justify-center gap-1 as-cards:flex-wrap">
           <Button size="sm" variant="outline" onClick={onPay} aria-label={t("payLabel", { reference: d.reference })}>
             <Wallet aria-hidden /> {t("pay")}
           </Button>
-          <DebtContact debt={d} />
+          <DebtContact debt={d} inRow />
         </div>
       </CardCell>
-    </CardRow>
+    </ShortCardRow>
   );
 }

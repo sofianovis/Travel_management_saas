@@ -76,14 +76,6 @@ export default {
   },
   /** One word on each button of an opened row, on phones. */
   words: { payments: "Paiements", print: "Reçu", remind: "Rappel", file: "Pièce jointe" },
-  /** The row in two lines, on phones. */
-  short: {
-    left: "Reste {amount}",
-    lateSince: "En retard, {date}",
-    before: "avant le {date}",
-    toCollect: "À encaisser",
-    giveBack: "À rendre {amount}",
-  },
   bulk: {
     selected: "{count, plural, one {# réservation sélectionnée} other {# réservations sélectionnées}}",
     confirm: "Confirmer",

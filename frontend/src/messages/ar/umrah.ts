@@ -1,5 +1,6 @@
 /** The Umrah pages and their windows. Printed lists and contracts are separate. */
 export default {
+  tools: "أدوات برامج العمرة",
   title: "رحلات الحج والعمرة",
   subtitle: "البرامج والحجوزات والتأشيرات وتسكين المعتمرين.",
   new: "برنامج جديد",
@@ -8,6 +9,10 @@ export default {
   search: "البحث في برامج العمرة",
   searchHint: "البرنامج، الفندق، اسم معتمر، جواز، رقم حجز...",
   stats: {
+    openShort: "مفتوحة",
+    freeSeatsShort: "أماكن شاغرة",
+    pilgrimsShort: "المعتمرون",
+    outstandingShort: "المتبقي على العملاء",
     open: "برامج مفتوحة للتسجيل",
     freeSeats: "مقاعد شاغرة فيها",
     pilgrims: "المعتمرون المسجلون",
@@ -29,6 +34,9 @@ export default {
   },
   nights: "{count, plural, zero {بدون ليالٍ} one {ليلة واحدة} two {ليلتان} few {# ليالٍ} many {# ليلة} other {# ليلة}}",
   table: {
+    free: "شاغرة: {count, number}",
+    full: "لا أماكن",
+    more: "المزيد للبرنامج {name}",
     name: "اسم البرنامج",
     package: "البرنامج",
     travelDate: "تاريخ السفر",
@@ -302,6 +310,9 @@ export default {
     },
   },
   bookings: {
+    count: "المعتمرون: {count, number}",
+    more: "المزيد للحجز {reference}",
+    contractWord: "عقد",
     empty: "لا توجد حجوزات في هذا البرنامج بعد.",
     reference: "رقم الحجز",
     payer: "العميل الدافع",

@@ -19,6 +19,7 @@ import { Ban, Edit2, MessageCircle, Paperclip, Printer, Trash2, Wallet } from "l
 import { useTranslations } from "use-intl";
 import { SortHead } from "@/components/data/SortHead";
 import { DueLines } from "@/components/payments/DueLines";
+import { useShortDue } from "@/components/payments/use-short-due";
 import { Button } from "@/components/ui/button";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,7 +29,7 @@ import type { BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_STATUSES } from "@/lib/api/values";
 import { openFile } from "@/lib/files";
-import { dayFirst, isolated } from "@/lib/format";
+import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
 import { cn } from "cn";
@@ -361,37 +362,12 @@ function BookingRow({
 
 /** A booking in two lines: who and what is left to pay, then where, when, and since when it is late. */
 function useShortBooking(): (booking: Booking) => Omit<ShortRow, "tick"> {
-  const t = useTranslations("bookings.short");
   const labels = useTranslations("labels");
-  const money = useMoney();
+  const shortDue = useShortDue();
   return (b) => {
-    const left = remainingOf(b);
-    const strong = (text: string) => <b className="font-bold">{text}</b>;
-    const amount =
-      b.status === "cancelled"
-        ? b.refundDue > 0
-          ? strong(t("giveBack", { amount: money(b.refundDue) }))
-          : money(b.amount)
-        : left > 0
-          ? strong(t("left", { amount: money(left) }))
-          : money(b.amount);
-    const note =
-      b.status === "cancelled" ? null : b.late ? (
-        <span className="font-bold text-red-700">{t("lateSince", { date: isolated(dayFirst(b.late.since)) })}</span>
-      ) : left <= 0 && b.pendingAmount > 0 ? (
-        // Paid by a cheque the bank has not paid yet: not settled.
-        <span className="font-bold text-orange-700">{t("toCollect")}</span>
-      ) : left <= 0 ? (
-        <span className="font-medium text-green-700">{labels("bookingPaymentStatus.paid")}</span>
-      ) : b.next ? (
-        t("before", { date: isolated(dayFirst(b.next.dueOn)) })
-      ) : (
-        labels(`bookingPaymentStatus.${b.paymentStatus}`)
-      );
     return {
       icon: <BookingTypeIcon type={b.type} />,
       title: b.customerName,
-      amount,
       line: (
         <>
           {/* The end of a long line is cut: what matters most comes first. */}
@@ -404,7 +380,7 @@ function useShortBooking(): (booking: Booking) => Omit<ShortRow, "tick"> {
           {b.destination}
         </>
       ),
-      note,
+      ...shortDue({ ...b, total: b.amount, remaining: remainingOf(b), cancelled: b.status === "cancelled" }),
     };
   };
 }

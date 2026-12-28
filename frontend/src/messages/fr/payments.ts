@@ -2,6 +2,14 @@ import type ar from "../ar/payments";
 import type { Translation } from "../types";
 
 export default {
+  /** The money of a row in two lines, on phones. */
+  short: {
+    left: "Reste {amount}",
+    lateSince: "En retard, {date}",
+    before: "avant le {date}",
+    toCollect: "À encaisser",
+    giveBack: "À rendre {amount}",
+  },
   title: "Paiements de la réservation {reference}",
   price: "Prix",
   paid: "Payé",

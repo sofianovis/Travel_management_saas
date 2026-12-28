@@ -40,7 +40,28 @@ bottom, the shared parts, and the bookings page. No database or API change.
   warnings name bookings by reference, and the bar of actions stays in view.
 - Sorting and the export are with the filters on phones.
 
+## Step B: the other five lists
+
+Built on 2026-12-28. No database or API change. Rows are 54 px, as in the bookings.
+
+| List | First line | Second line | Whole rows on the first screen (390 × 844) |
+|---|---|---|---|
+| Customers | name, phone | Latin name, passport expired, ending soon or being renewed | 9 |
+| Finance | who, amount in or out | date, category, method; voucher number, or its state when not confirmed | 4 |
+| Debts | who, what is left | trip and date, since when it is late | 9 |
+| Programmes | name, free seats | departure, seats taken | 4 (all there were) |
+| Bookings of a programme | family, what is left | number of pilgrims, what is late or next | 11, once scrolled to |
+
+- **`page`** in a short row: a customer or a programme has its own page, so a press goes there and
+  the arrow opens the row. Elsewhere the whole row opens it.
+- **`useShortDue`** (`payments/`): the money of a booking says the same in every list.
+- **`MoreMenu`** (`data/`): page buttons with no room on phones. Finance keeps debts and the till
+  in view; profits, report and export are in the menu. Umrah: flights and new programme.
+- In the debts window a small bell marks a customer already reminded; the open row says when and by
+  whom. Call, WhatsApp and payment are in the open row.
+- At every size: deleting a customer or a programme, cancelling an entry, withdrawing from a
+  booking and closing a programme are in "more".
+
 ## Next
 
-- Step B: customers, finance, debts, programmes and the bookings of a programme.
 - Step C, on the computer: lower rows, and column names that stay in view.

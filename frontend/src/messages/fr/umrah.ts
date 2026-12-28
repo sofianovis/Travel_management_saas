@@ -2,6 +2,7 @@ import type ar from "../ar/umrah";
 import type { Translation } from "../types";
 
 export default {
+  tools: "Plus d’outils pour la Omra",
   title: "Hadj et Omra",
   subtitle: "Programmes, réservations, visas et chambres des pèlerins.",
   new: "Nouveau programme",
@@ -10,6 +11,10 @@ export default {
   search: "Rechercher dans les programmes",
   searchHint: "Programme, hôtel, pèlerin, passeport, réservation…",
   stats: {
+    openShort: "Ouverts",
+    freeSeatsShort: "Places libres",
+    pilgrimsShort: "Pèlerins",
+    outstandingShort: "Reste à payer",
     open: "Programmes ouverts",
     freeSeats: "Places disponibles",
     pilgrims: "Pèlerins inscrits",
@@ -31,6 +36,9 @@ export default {
   },
   nights: "{count, plural, one {# nuit} other {# nuits}}",
   table: {
+    free: "Libres : {count, number}",
+    full: "Complet",
+    more: "Plus d’actions pour {name}",
     name: "Nom du programme",
     package: "Programme",
     travelDate: "Date de voyage",
@@ -305,6 +313,9 @@ export default {
     },
   },
   bookings: {
+    count: "Pèlerins : {count, number}",
+    more: "Plus d’actions pour la réservation {reference}",
+    contractWord: "Contrat",
     empty: "Aucune réservation dans ce programme pour l’instant.",
     reference: "Référence",
     payer: "Client payeur",

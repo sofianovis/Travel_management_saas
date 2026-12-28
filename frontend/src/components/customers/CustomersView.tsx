@@ -6,7 +6,10 @@ import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { Download, FileUp, Loader2, UserPlus, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { FilterSelect } from "@/components/data/FilterSelect";
+import { ListFilters } from "@/components/data/ListFilters";
 import { Pagination } from "@/components/data/Pagination";
+import { useListTop } from "@/components/data/use-list-top";
 import { useCan } from "@/components/shell/SessionContext";
 import {
   AlertDialog,
@@ -69,7 +72,14 @@ export function CustomersView() {
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending, isError } = useCustomerPage(params);
 
-  const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
+  const [section, toTop] = useListTop();
+  /** Shows something else in the list, from its first row. */
+  const show = (next: Partial<CustomerListParams>) => {
+    setParams(next);
+    toTop();
+  };
+
+  const [searchText, setSearchText] = useSearchText(params.search, (search) => show({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
   const goTo = useGoTo();
@@ -99,28 +109,35 @@ export function CustomersView() {
     }
   };
 
+  const fileButtons = (
+    <>
+      {can("list.export") && (
+        <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+          {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
+        </Button>
+      )}
+      {can("list.import") && (
+        <Button asChild variant="outline">
+          <Link href="/customers/import">
+            <FileUp aria-hidden /> {imports("open")}
+          </Link>
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div>
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+      {/* On phones: the name of the page is in the top bar, "new" behind the "+", the rest with the filters. */}
+      <div className="mb-6 flex flex-col items-start justify-between gap-4 max-md:mb-0 md:flex-row md:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
             <Users className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          {can("list.export") && (
-            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
-              {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
-            </Button>
-          )}
-          {can("list.import") && (
-            <Button asChild variant="outline">
-              <Link href="/customers/import">
-                <FileUp aria-hidden /> {imports("open")}
-              </Link>
-            </Button>
-          )}
+        <div className="flex flex-wrap gap-3 max-md:hidden">
+          {fileButtons}
           <Button onClick={() => setFormTarget({ kind: "create" })}>
             <UserPlus aria-hidden /> {t("add")}
           </Button>
@@ -129,17 +146,22 @@ export function CustomersView() {
 
       <CustomerStats />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5">
-          <ChoiceButtons label={t("type")} options={types} value={params.type} onChange={(type) => setParams({ type, page: 1 })} />
-          <SearchInput
-            value={searchText}
-            onChange={setSearchText}
-            label={t("search")}
-            placeholder={t("searchHint")}
-            className="min-w-60 flex-1 sm:max-w-96"
+      <section ref={section} className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
+        <ListFilters
+          active={params.passport ? 1 : 0}
+          phoneOnly
+          search={<SearchInput value={searchText} onChange={setSearchText} label={t("search")} placeholder={t("searchHint")} />}
+          choices={<ChoiceButtons label={t("type")} options={types} value={params.type} onChange={(type) => show({ type, page: 1 })} />}
+        >
+          <FilterSelect
+            label={t("passportFilter.label")}
+            allLabel={t("passportFilter.all")}
+            value={params.passport}
+            options={[{ value: "ending", label: t("passportFilter.ending") }]}
+            onChange={(value) => show({ passport: value === "ending" ? value : "", page: 1 })}
           />
-        </div>
+          <div className="flex flex-wrap gap-2 md:hidden">{fileButtons}</div>
+        </ListFilters>
 
         {params.passport && (
           <p
@@ -147,7 +169,7 @@ export function CustomersView() {
             className="flex flex-wrap items-center justify-between gap-3 border-b border-orange-200 bg-orange-50 px-5 py-3 text-sm font-medium text-orange-900"
           >
             {t("endingOnly")}
-            <Button size="sm" variant="outline" onClick={() => setParams({ passport: "", page: 1 })}>
+            <Button size="sm" variant="outline" onClick={() => show({ passport: "", page: 1 })}>
               {t("showAll")}
             </Button>
           </p>
@@ -161,7 +183,7 @@ export function CustomersView() {
           onDelete={can("record.delete") ? (c) => setDeleting(c) : undefined}
         />
 
-        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
+        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => show({ page })} />}
       </section>
 
       <CustomerFormDialog target={formTarget} onClose={() => setFormTarget(null)} onOpenCustomer={(id) => goTo(`/customers/${id}`)} />

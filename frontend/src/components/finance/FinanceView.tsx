@@ -7,9 +7,12 @@ import { useTranslations } from "use-intl";
 import { Download, HandCoins, Landmark, PieChart, Plus, TrendingUp, Vault } from "lucide-react";
 import { toast } from "sonner";
 import { BranchShown } from "@/components/data/BranchShown";
+import { MoreMenu } from "@/components/data/MoreMenu";
 import { Pagination } from "@/components/data/Pagination";
+import { useListTop } from "@/components/data/use-list-top";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { errorMessage } from "@/lib/api/client";
 import { useFinancePage, type FinanceListParams } from "@/lib/api/queries";
 import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
@@ -25,7 +28,7 @@ import { FinanceStats } from "./FinanceStats";
 import { ReportDialog } from "./ReportDialog";
 import { ShiftDialog } from "./ShiftDialog";
 import { TransactionFormDialog } from "./TransactionFormDialog";
-import { TransactionTable } from "./TransactionTable";
+import { TransactionSortChoice, TransactionTable } from "./TransactionTable";
 import { VoucherPrint } from "./VoucherPrint";
 
 const NO_FILTERS = { search: "", type: "", status: "", method: "", from: "", to: "" } as const;
@@ -73,7 +76,13 @@ export function FinanceView() {
   const open = search.get("open");
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending, isError } = useFinancePage(params);
-  const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
+  const [section, toTop] = useListTop();
+  /** Shows something else in the ledger, from its first row. */
+  const show = (next: Partial<FinanceListParams>) => {
+    setParams(next);
+    toTop();
+  };
+  const [searchText, setSearchText] = useSearchText(params.search, (search) => show({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
   // The dashboard links here with a dialog already open (?open=debts&due=late, ?open=create).
@@ -85,7 +94,7 @@ export function FinanceView() {
 
   const sortBy = (sort: TransactionSort) => {
     const same = params.sort === sort;
-    setParams({ sort, direction: same && params.direction === "desc" ? "asc" : "desc", page: 1 });
+    show({ sort, direction: same && params.direction === "desc" ? "asc" : "desc", page: 1 });
   };
 
   const exportCsv = async () => {
@@ -101,16 +110,17 @@ export function FinanceView() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 xl:flex-row xl:items-center">
+      <div className="mb-3 flex flex-col items-start justify-between gap-3 md:mb-6 md:gap-4 xl:flex-row xl:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
             <Landmark className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
           <BranchShown />
           {!can("journal.all") && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("ownOnly")}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
+        {/* On phones: the two used all day, the others in a menu; "new" is behind the "+". */}
+        <div className="flex flex-wrap gap-2 max-md:w-full max-md:[&>button:not([aria-haspopup])]:flex-auto max-md:[&>button:not([aria-haspopup])]:px-2 max-md:[&>button:not([aria-haspopup])>svg]:hidden">
           <Button variant="outline" onClick={() => setDialog({ kind: "debts" })}>
             <HandCoins aria-hidden /> {t("buttons.debts")}
           </Button>
@@ -119,37 +129,60 @@ export function FinanceView() {
           </Button>
           {can("profit.view") && (
             <>
-              <Button variant="outline" asChild>
+              <Button variant="outline" asChild className="max-md:hidden">
                 <Link href="/finance/profits">
                   <TrendingUp aria-hidden /> {t("buttons.profits")}
                 </Link>
               </Button>
-              <Button variant="outline" onClick={() => setDialog({ kind: "report" })}>
+              <Button variant="outline" onClick={() => setDialog({ kind: "report" })} className="max-md:hidden">
                 <PieChart aria-hidden /> {t("buttons.report")}
               </Button>
             </>
           )}
           {can("list.export") && (
-            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting}>
+            <Button variant="outline" onClick={() => void exportCsv()} disabled={exporting} className="max-md:hidden">
               <Download aria-hidden /> {t("buttons.export")}
             </Button>
           )}
-          <Button onClick={() => setDialog({ kind: "create" })}>
+          <Button onClick={() => setDialog({ kind: "create" })} className="max-md:hidden">
             <Plus aria-hidden /> {t("buttons.create")}
           </Button>
+          {(can("profit.view") || can("list.export")) && (
+            <MoreMenu label={t("buttons.more")} className="md:hidden">
+              {can("profit.view") && (
+                <>
+                  <DropdownMenuItem asChild>
+                    <Link href="/finance/profits">
+                      <TrendingUp aria-hidden /> {t("buttons.profits")}
+                    </Link>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => setDialog({ kind: "report" })}>
+                    <PieChart aria-hidden /> {t("buttons.report")}
+                  </DropdownMenuItem>
+                </>
+              )}
+              {can("list.export") && (
+                <DropdownMenuItem onSelect={() => void exportCsv()} disabled={exporting}>
+                  <Download aria-hidden /> {t("buttons.export")}
+                </DropdownMenuItem>
+              )}
+            </MoreMenu>
+          )}
         </div>
       </div>
 
       <FinanceStats />
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("ledger")}>
+      <section ref={section} className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("ledger")}>
         <FinanceFilters
           params={params}
           searchText={searchText}
           onSearchText={setSearchText}
-          onChange={(next) => setParams({ ...next, page: 1 })}
-          onClear={() => setParams({ ...NO_FILTERS, page: 1 })}
-        />
+          onChange={(next) => show({ ...next, page: 1 })}
+          onClear={() => show({ ...NO_FILTERS, page: 1 })}
+        >
+          <TransactionSortChoice sort={params} onSort={sortBy} className="md:hidden" />
+        </FinanceFilters>
         <TransactionTable
           entries={data?.items ?? []}
           loading={isPending || isFetching}
@@ -161,7 +194,7 @@ export function FinanceView() {
           onPrint={setPrinting}
           onVoid={(entry) => setDialog({ kind: "void", entry })}
         />
-        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
+        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => show({ page })} />}
       </section>
 
       <TransactionFormDialog open={dialog?.kind === "create"} onClose={close} />

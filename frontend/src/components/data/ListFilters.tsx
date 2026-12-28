@@ -16,6 +16,7 @@ export function ListFilters({
   search,
   choices,
   active,
+  phoneOnly = false,
   children,
 }: {
   /** The SearchInput. */
@@ -24,6 +25,8 @@ export function ListFilters({
   choices?: ReactNode;
   /** How many of the filters below are on. */
   active: number;
+  /** Nothing but what wider screens have elsewhere: sorting, exporting. */
+  phoneOnly?: boolean;
   /** The other filters. */
   children: ReactNode;
 }) {
@@ -57,6 +60,7 @@ export function ListFilters({
         className={cn(
           "flex flex-wrap items-center gap-2 max-md:scroll-mt-14 max-md:border-y max-md:border-gray-100 max-md:bg-muted/50 max-md:p-3 max-md:[&_[data-slot=select-trigger]]:h-10",
           !open && "max-md:hidden",
+          phoneOnly && "md:hidden",
         )}
       >
         {children}

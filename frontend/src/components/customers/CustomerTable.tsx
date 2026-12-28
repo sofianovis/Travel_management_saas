@@ -1,18 +1,20 @@
 "use client";
 
-import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { CardCell, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
 import { Day } from "@/components/data/Day";
+import { RowAction, RowMenu } from "@/components/data/RowAction";
 import Link from "next/link";
 import { Edit2, Eye, MessageCircle, Phone, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TableHead } from "@/components/ui/table";
 import type { Customer } from "@/lib/api/types";
 import { cn } from "cn";
-import { dayFirst, telUrl, whatsappUrl } from "@/lib/format";
+import { dayFirst, isolated, telUrl, whatsappUrl } from "@/lib/format";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { CustomerLink } from "./CustomerLink";
-import { CustomerTypeBadge, passportState } from "./customer-utils";
+import { CustomerTypeBadge, CustomerTypeIcon, passportState } from "./customer-utils";
 
 /** One page of customers. Actions are always visible (touch screens, keyboards). */
 export function CustomerTable({
@@ -32,6 +34,8 @@ export function CustomerTable({
   const t = useTranslations("customers.row");
   const column = useTranslations("customers.table");
   const common = useTranslations("common");
+  const short = useTranslations("customers.short");
+  const list = useTranslations("common.list");
   const stored = useStoredLabels();
   return (
     <CardTable wide className="min-h-[400px]">
@@ -43,7 +47,7 @@ export function CustomerTable({
         <TableHead>{column("contact")}</TableHead>
         <TableHead className="text-center">{column("actions")}</TableHead>
       </CardTableHeader>
-      <CardTableBody>
+      <CardTableBody short>
         {customers.length === 0 ? (
           <CardTableStatus loading={loading} failed={failed} columns={6} rows={6} empty={column("empty")} />
         ) : (
@@ -53,7 +57,33 @@ export function CustomerTable({
             const call = telUrl(c.phone || c.whatsapp);
             const whatsapp = whatsappUrl(c.whatsapp || c.phone);
             return (
-              <CardRow key={c.id} className={cn(loading && "opacity-60")}>
+              <ShortCardRow
+                key={c.id}
+                className={cn(loading && "opacity-60")}
+                short={{
+                  icon: <CustomerTypeIcon type={c.type} />,
+                  title: c.name,
+                  amount: (
+                    <bdi dir="ltr" className="font-mono text-xs">
+                      {c.phone || c.whatsapp}
+                    </bdi>
+                  ),
+                  line: (
+                    <bdi dir="ltr" className="uppercase">
+                      {c.nameLatin}
+                    </bdi>
+                  ),
+                  // A company has no passport; one being renewed needs nothing more.
+                  note: corporate ? null : c.passportRenewing ? (
+                    <span className="font-medium text-orange-700">{short("renewing")}</span>
+                  ) : passport === "expired" ? (
+                    <span className="font-bold text-red-700">{short("expired")}</span>
+                  ) : passport === "soon" ? (
+                    <span className="font-medium text-orange-700">{short("soon", { date: isolated(dayFirst(c.passportExpiry!)) })}</span>
+                  ) : null,
+                  page: { href: `/customers/${c.id}`, label: list("details", { name: isolated(c.name) }) },
+                }}
+              >
                 <CardCell layout="title" className="px-6">
                   <CustomerLink id={c.id} name={c.name} />
                   <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs tracking-wider text-gray-500 uppercase">
@@ -118,7 +148,7 @@ export function CustomerTable({
                 </CardCell>
                 <CardCell label={column("contact")}>
                   {call ? (
-                    <div className="flex w-max items-center gap-1 as-cards:ms-auto">
+                    <div className="flex w-max items-center gap-1 as-cards:w-auto as-cards:flex-wrap as-cards:justify-end">
                       <a
                         href={call}
                         className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50 px-3 py-1.5 text-sm text-gray-600 transition hover:bg-blue-50 hover:text-blue-700"
@@ -130,17 +160,14 @@ export function CustomerTable({
                         </span>
                       </a>
                       {whatsapp && (
-                        <Button
-                          asChild
-                          variant="ghost"
-                          size="icon-sm"
-                          className="hover:bg-green-50 hover:text-green-700"
+                        <RowAction
+                          icon={<MessageCircle aria-hidden />}
+                          word={list("whatsapp")}
+                          label={t("whatsapp", { name: c.name })}
                           title={t("whatsapp", { name: c.name })}
-                        >
-                          <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={t("whatsapp", { name: c.name })}>
-                            <MessageCircle aria-hidden />
-                          </a>
-                        </Button>
+                          href={whatsapp}
+                          className="hover:bg-green-50 hover:text-green-700"
+                        />
                       )}
                     </div>
                   ) : (
@@ -154,29 +181,29 @@ export function CustomerTable({
                 </CardCell>
                 <CardCell layout="actions">
                   <div className="flex items-center justify-center gap-1">
-                    <Button asChild variant="ghost" size="icon-sm" title={t("viewTitle")}>
+                    {/* On cards, the row itself goes there. */}
+                    <Button asChild variant="ghost" size="icon-sm" title={t("viewTitle")} className="as-cards:hidden">
                       <Link href={`/customers/${c.id}`} aria-label={t("view", { name: c.name })}>
                         <Eye aria-hidden />
                       </Link>
                     </Button>
-                    <Button variant="ghost" size="icon-sm" onClick={() => onEdit(c)} aria-label={t("edit", { name: c.name })} title={common("edit")}>
-                      <Edit2 aria-hidden />
-                    </Button>
+                    <RowAction
+                      icon={<Edit2 aria-hidden />}
+                      word={common("edit")}
+                      label={t("edit", { name: c.name })}
+                      title={common("edit")}
+                      onClick={() => onEdit(c)}
+                    />
                     {onDelete && (
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => onDelete(c)}
-                        aria-label={t("delete", { name: c.name })}
-                        title={common("delete")}
-                        className="hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
+                      <RowMenu label={t("more", { name: isolated(c.name) })}>
+                        <DropdownMenuItem variant="destructive" onSelect={() => onDelete(c)}>
+                          <Trash2 aria-hidden /> {t("delete", { name: isolated(c.name) })}
+                        </DropdownMenuItem>
+                      </RowMenu>
                     )}
                   </div>
                 </CardCell>
-              </CardRow>
+              </ShortCardRow>
             );
           })
         )}

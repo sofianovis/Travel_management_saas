@@ -35,6 +35,18 @@ export function CustomerTypeBadge({ type, className }: { type: CustomerType; cla
   );
 }
 
+/** The customer type as an icon alone, its name read out. */
+export function CustomerTypeIcon({ type }: { type: CustomerType }) {
+  const name = useTranslations("labels")(`customerType.${type}`);
+  const { icon: Icon } = TYPE_STYLE[type];
+  return (
+    <>
+      <Icon aria-hidden className="size-4" />
+      <span className="sr-only">{name}</span>
+    </>
+  );
+}
+
 /** Built at each export, in the language of the page. */
 const csvColumns = (): CsvColumn<Customer>[] => [
   [tr("customers.csv.firstName"), (c) => c.firstName ?? c.name],

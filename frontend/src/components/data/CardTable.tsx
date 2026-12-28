@@ -1,5 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowDownUp, ChevronDown, Square, SquareCheck } from "lucide-react";
+import Link from "next/link";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -31,12 +32,15 @@ import { ReadFailed } from "./ReadFailed";
  */
 export function CardTable({
   toolbar,
+  toolbarClassName,
   wide = false,
   small = false,
   className,
   children,
 }: {
   toolbar?: ReactNode;
+  /** "max-md:hidden" when phones have all of it with the filters (ListFilters). */
+  toolbarClassName?: string;
   wide?: boolean;
   small?: boolean;
   className?: string;
@@ -44,7 +48,11 @@ export function CardTable({
 }) {
   return (
     <div className={cn(wide ? "@container/wide-table" : small ? "@container/small-table" : "@container/table", className)}>
-      {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 px-3 py-1.5 as-table:hidden">{toolbar}</div>}
+      {toolbar && (
+        <div className={cn("flex flex-wrap items-center gap-3 border-b border-gray-100 px-3 py-1.5 as-table:hidden", toolbarClassName)}>
+          {toolbar}
+        </div>
+      )}
       {/* The title above the row buttons stays with them. */}
       <Table className="as-cards:block as-table:[&:has([data-cell=actions])_th:last-child]:sticky as-table:[&:has([data-cell=actions])_th:last-child]:end-0 as-table:[&:has([data-cell=actions])_th:last-child]:bg-card">
         {children}
@@ -78,14 +86,39 @@ export interface ShortRow {
   amount: ReactNode;
   line: ReactNode;
   note?: ReactNode;
+  /** The record has a page of its own: a press goes there, and an arrow beside opens the row. `label` names that arrow. */
+  page?: { href: string; label: string };
   /** While rows are being ticked, a press ticks this one instead of opening it. */
   tick?: { on: boolean; toggle: () => void };
+}
+
+const PRESSED = "flex items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+
+const Arrow = ({ open }: { open: boolean }) => (
+  <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-gray-400 transition-transform", open && "rotate-180")} />
+);
+
+/** The two lines themselves, after the icon or the box to tick. */
+function ShortLines({ icon, title, amount, line, note, tick }: ShortRow) {
+  return (
+    <>
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
+        {tick ? tick.on ? <SquareCheck aria-hidden className="size-5 text-gray-900" /> : <Square aria-hidden className="size-5" /> : icon}
+      </span>
+      <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
+        <span className="truncate text-sm font-bold text-gray-900">{title}</span>
+        <span className="text-end text-sm whitespace-nowrap text-gray-900">{amount}</span>
+        <span className="truncate text-xs text-gray-600">{line}</span>
+        <span className="text-end text-xs whitespace-nowrap text-gray-600">{note}</span>
+      </span>
+    </>
+  );
 }
 
 /** A row with a `short` form. In a table, its columns as usual. */
 export function ShortCardRow({ short, className, children, ...props }: ComponentProps<typeof TableRow> & { short: ShortRow }) {
   const [opened, setOpened] = useState(false);
-  const { tick } = short;
+  const { tick, page } = short;
   const open = opened && !tick;
   return (
     <TableRow
@@ -99,22 +132,31 @@ export function ShortCardRow({ short, className, children, ...props }: Component
       )}
     >
       <TableCell data-cell="short" className="as-table:hidden as-cards:-mx-4 as-cards:block as-cards:p-0 as-cards:whitespace-normal">
-        <button
-          type="button"
-          {...(tick ? { "aria-pressed": tick.on, onClick: tick.toggle } : { "aria-expanded": open, onClick: () => setOpened(!open) })}
-          className="flex w-full items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gray-100 text-gray-600">
-            {tick ? tick.on ? <SquareCheck aria-hidden className="size-5 text-gray-900" /> : <Square aria-hidden className="size-5" /> : short.icon}
-          </span>
-          <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5">
-            <span className="truncate text-sm font-bold text-gray-900">{short.title}</span>
-            <span className="text-end text-sm whitespace-nowrap text-gray-900">{short.amount}</span>
-            <span className="truncate text-xs text-gray-600">{short.line}</span>
-            <span className="text-end text-xs whitespace-nowrap text-gray-600">{short.note}</span>
-          </span>
-          {!tick && <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-gray-400 transition-transform", open && "rotate-180")} />}
-        </button>
+        {page && !tick ? (
+          <div className="flex items-stretch">
+            <Link href={page.href} className={cn(PRESSED, "min-w-0 flex-1 pe-0")}>
+              <ShortLines {...short} />
+            </Link>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={page.label}
+              onClick={() => setOpened(!open)}
+              className={cn(PRESSED, "justify-center text-gray-500")}
+            >
+              <Arrow open={open} />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            {...(tick ? { "aria-pressed": tick.on, onClick: tick.toggle } : { "aria-expanded": open, onClick: () => setOpened(!open) })}
+            className={cn(PRESSED, "w-full")}
+          >
+            <ShortLines {...short} />
+            {!tick && <Arrow open={open} />}
+          </button>
+        )}
       </TableCell>
       {children}
     </TableRow>

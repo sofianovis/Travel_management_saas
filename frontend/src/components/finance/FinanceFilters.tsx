@@ -1,8 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { X } from "lucide-react";
 import { DateFilter } from "@/components/data/DateFilter";
+import { ListFilters } from "@/components/data/ListFilters";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { Button } from "@/components/ui/button";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
@@ -19,6 +21,7 @@ export function FinanceFilters({
   onSearchText,
   onChange,
   onClear,
+  children,
 }: {
   params: FinanceListParams;
   searchText: string;
@@ -26,6 +29,8 @@ export function FinanceFilters({
   /** Filters changed; the caller goes back to page 1. */
   onChange: (next: Partial<FinanceListParams>) => void;
   onClear: () => void;
+  /** More for phones: sorting. */
+  children?: ReactNode;
 }) {
   const t = useTranslations("finance");
   const common = useTranslations("common");
@@ -38,41 +43,36 @@ export function FinanceFilters({
   ];
   const filtered = !!(params.search || params.type || params.status || params.method || params.from || params.to);
 
+  const active = [params.status, params.method, params.from, params.to].filter(Boolean).length;
+
   return (
-    <div className="space-y-4 border-b border-gray-100 bg-muted/50 p-5">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <ChoiceButtons label={t("filters.type")} options={types} value={params.type} onChange={(type) => onChange({ type })} />
-        <SearchInput
-          value={searchText}
-          onChange={onSearchText}
-          label={t("filters.search")}
-          placeholder={t("filters.searchHint")}
-          className="min-w-60 flex-1 sm:max-w-96"
-        />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <FilterSelect
-          label={t("filters.status")}
-          allLabel={t("filters.allStatuses")}
-          value={params.status}
-          options={options("transactionStatus", TRANSACTION_STATUSES)}
-          onChange={(value) => onChange({ status: value as TransactionStatus | "" })}
-        />
-        <FilterSelect
-          label={payments("method")}
-          allLabel={t("filters.allMethods")}
-          value={params.method}
-          options={options("paymentMethod", PAYMENT_METHODS)}
-          onChange={(value) => onChange({ method: value as PaymentMethod | "" })}
-        />
-        <DateFilter label={t("filters.from")} value={params.from} onChange={(from) => onChange({ from })} />
-        <DateFilter label={t("filters.to")} value={params.to} onChange={(to) => onChange({ to })} />
-        {filtered && (
-          <Button variant="ghost" size="sm" onClick={onClear}>
-            <X aria-hidden /> {t("filters.clear")}
-          </Button>
-        )}
-      </div>
-    </div>
+    <ListFilters
+      active={active}
+      search={<SearchInput value={searchText} onChange={onSearchText} label={t("filters.search")} placeholder={t("filters.searchHint")} />}
+      choices={<ChoiceButtons label={t("filters.type")} options={types} value={params.type} onChange={(type) => onChange({ type })} />}
+    >
+      <FilterSelect
+        label={t("filters.status")}
+        allLabel={t("filters.allStatuses")}
+        value={params.status}
+        options={options("transactionStatus", TRANSACTION_STATUSES)}
+        onChange={(value) => onChange({ status: value as TransactionStatus | "" })}
+      />
+      <FilterSelect
+        label={payments("method")}
+        allLabel={t("filters.allMethods")}
+        value={params.method}
+        options={options("paymentMethod", PAYMENT_METHODS)}
+        onChange={(value) => onChange({ method: value as PaymentMethod | "" })}
+      />
+      <DateFilter label={t("filters.from")} value={params.from} onChange={(from) => onChange({ from })} />
+      <DateFilter label={t("filters.to")} value={params.to} onChange={(to) => onChange({ to })} />
+      {children}
+      {filtered && (
+        <Button variant="ghost" size="sm" onClick={onClear} className="max-md:h-10">
+          <X aria-hidden /> {t("filters.clear")}
+        </Button>
+      )}
+    </ListFilters>
   );
 }

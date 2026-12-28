@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { RowAction } from "@/components/data/RowAction";
 import { Button } from "@/components/ui/button";
 import { useDebtReminder } from "@/components/finance/use-debt-reminder";
 import { queryKeys, useApiAction } from "@/lib/api/queries";
@@ -24,9 +25,11 @@ import { REMINDED_DAYS } from "@/lib/payments/due";
  * Calls a customer who owes money, or writes to them on WhatsApp, then asks
  * whether they were reminded (decided 2026-12-28): opening WhatsApp does not
  * prove that anything was sent, nor a call that somebody answered.
+ * `inRow`: at the end of a CardTable's row, where phones show words.
  */
-export function DebtContact({ debt }: { debt: Debt }) {
+export function DebtContact({ debt, inRow = false }: { debt: Debt; inRow?: boolean }) {
   const t = useTranslations("payments.contact");
+  const list = useTranslations("common.list");
   const run = useApiAction();
   const [asking, setAsking] = useState<Reminded["channel"] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,14 +49,35 @@ export function DebtContact({ debt }: { debt: Debt }) {
 
   return (
     <>
-      {call && (
+      {inRow && call && (
+        <RowAction
+          icon={<Phone aria-hidden />}
+          word={t("call")}
+          label={t("callLabel", { name })}
+          title={t("call")}
+          href={call}
+          onClick={() => setAsking("call")}
+        />
+      )}
+      {inRow && message && (
+        <RowAction
+          icon={<MessageCircle aria-hidden />}
+          word={list("whatsapp")}
+          label={t("whatsappLabel", { name })}
+          title={t("whatsapp")}
+          href={message}
+          onClick={() => setAsking("whatsapp")}
+          className="text-green-700 hover:bg-green-50 hover:text-green-800"
+        />
+      )}
+      {!inRow && call && (
         <Button asChild variant="outline" size="icon" title={t("call")}>
           <a href={call} onClick={() => setAsking("call")} aria-label={t("callLabel", { name })}>
             <Phone aria-hidden />
           </a>
         </Button>
       )}
-      {message && (
+      {!inRow && message && (
         <Button asChild variant="outline" size="icon" title={t("whatsapp")} className="text-green-700 hover:bg-green-50 hover:text-green-800">
           <a href={message} target="_blank" rel="noreferrer" onClick={() => setAsking("whatsapp")} aria-label={t("whatsappLabel", { name })}>
             <MessageCircle aria-hidden />

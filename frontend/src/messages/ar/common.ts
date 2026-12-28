@@ -30,6 +30,8 @@ export default {
     select: "تحديد",
     stopSelecting: "إنهاء التحديد",
     more: "المزيد",
+    details: "تفاصيل {name}",
+    whatsapp: "واتساب",
   },
   sort: {
     label: "الترتيب حسب",

@@ -30,6 +30,8 @@ export default {
     select: "Sélectionner",
     stopSelecting: "Fin de la sélection",
     more: "Plus",
+    details: "Détails de {name}",
+    whatsapp: "WhatsApp",
   },
   sort: {
     label: "Trier par",

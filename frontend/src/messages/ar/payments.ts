@@ -1,5 +1,13 @@
 /** Receiving and refunding money on a booking, of any kind. */
 export default {
+  /** The money of a row in two lines, on phones. */
+  short: {
+    left: "بقي {amount}",
+    lateSince: "متأخر منذ {date}",
+    before: "قبل {date}",
+    toCollect: "قيد التحصيل",
+    giveBack: "للإرجاع {amount}",
+  },
   title: "مدفوعات الحجز {reference}",
   price: "السعر",
   paid: "المدفوع",

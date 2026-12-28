@@ -253,7 +253,8 @@ This brings forward item 7 of phase 3.
 - Buttons with words. Cancel and delete last, in a menu.
 - On the computer: lower rows, and column names that stay in view.
 
-*Step A (the bar, the shared parts, bookings) built on 2026-12-28: `PHONE_LISTS.md`.*
+*Step A (the bar, the shared parts, bookings) and step B (customers, finance, debts, programmes and
+their bookings) built on 2026-12-28: `PHONE_LISTS.md`.*
 
 ### Piece 6: the programme page
 

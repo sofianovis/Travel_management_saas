@@ -5,10 +5,15 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Armchair, Moon, PlaneTakeoff, Plus, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { ListFilters } from "@/components/data/ListFilters";
+import { MoreMenu } from "@/components/data/MoreMenu";
 import { Pagination } from "@/components/data/Pagination";
+import { StatStrip } from "@/components/data/StatStrip";
+import { useListTop } from "@/components/data/use-list-top";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { SearchInput } from "@/components/form/SearchInput";
 import { useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
@@ -21,7 +26,7 @@ import { editOf } from "@/lib/saving/edit";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
 import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
-import { PackageTable } from "./PackageTable";
+import { PackageSortChoice, PackageTable } from "./PackageTable";
 import { SeasonFilter } from "./SeasonFilter";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { UMRAH_KEYS, flightsHref } from "./umrah-utils";
@@ -80,7 +85,13 @@ export function UmrahView() {
   const { params, setParams, currentSeason, chooseSeason } = useListParams();
   const { data, isFetching, isPending, isError } = useUmrahPage(params);
   const { data: stats, isError: statsFailed } = useUmrahStats(params.season);
-  const [searchText, setSearchText] = useSearchText(params.search, (search) => setParams({ search, page: 1 }));
+  const [section, toTop] = useListTop();
+  /** Shows something else in the list, from its first row. */
+  const show = (next: Partial<PackageListParams>) => {
+    setParams(next);
+    toTop();
+  };
+  const [searchText, setSearchText] = useSearchText(params.search, (search) => show({ search, page: 1 }));
   useLastPageFallback(data, params.page, (page) => setParams({ page }));
 
   const [formTarget, setFormTarget] = useState<PackageFormTarget | null>(null);
@@ -98,34 +109,55 @@ export function UmrahView() {
   const sortBy = (sort: PackageSort) => {
     const first = sort === "name" ? "asc" : "desc"; // names A→Z, latest departures first
     const same = params.sort === sort;
-    setParams({ sort, direction: same ? (params.direction === "asc" ? "desc" : "asc") : first, page: 1 });
+    show({ sort, direction: same ? (params.direction === "asc" ? "desc" : "asc") : first, page: 1 });
   };
 
   return (
     <div>
-      <div className="mb-6 flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
-        <div>
+      <div className="mb-3 flex flex-col items-start justify-between gap-4 md:mb-6 md:flex-row md:items-center">
+        <div className="max-md:contents">
           <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
             <Moon className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 max-md:w-full max-md:justify-between">
           <SeasonFilter season={params.season} current={currentSeason} onChange={chooseSeason} />
-          <Button variant="outline" asChild>
+          <Button variant="outline" asChild className="max-md:hidden">
             <Link href={flightsHref(params.season)}>
               <PlaneTakeoff aria-hidden /> {flights("title")}
             </Link>
           </Button>
           {manage && (
-            <Button onClick={() => setFormTarget({ kind: "create" })}>
+            <Button onClick={() => setFormTarget({ kind: "create" })} className="max-md:hidden">
               <Plus aria-hidden /> {t("new")}
             </Button>
           )}
+          <MoreMenu label={t("tools")} className="md:hidden">
+            <DropdownMenuItem asChild>
+              <Link href={flightsHref(params.season)}>
+                <PlaneTakeoff aria-hidden /> {flights("title")}
+              </Link>
+            </DropdownMenuItem>
+            {manage && (
+              <DropdownMenuItem onSelect={() => setFormTarget({ kind: "create" })}>
+                <Plus aria-hidden /> {t("new")}
+              </DropdownMenuItem>
+            )}
+          </MoreMenu>
         </div>
       </div>
 
-      <StatGrid columns={4}>
+      <StatStrip
+        failed={statsFailed}
+        numbers={[
+          { label: t("stats.outstandingShort"), value: stats && money(stats.outstanding) },
+          { label: t("stats.openShort"), value: stats?.open },
+          { label: t("stats.freeSeatsShort"), value: stats?.freeSeats },
+          { label: t("stats.pilgrimsShort"), value: stats?.pilgrims },
+        ]}
+      />
+      <StatGrid columns={4} className="max-md:hidden">
         <StatCard
           failed={statsFailed}
           icon={<PlaneTakeoff aria-hidden />}
@@ -156,17 +188,15 @@ export function UmrahView() {
         />
       </StatGrid>
 
-      <section className="overflow-hidden rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-gray-100 bg-muted/50 p-5">
-          <ChoiceButtons label={t("status")} options={statuses} value={params.status} onChange={(status) => setParams({ status, page: 1 })} />
-          <SearchInput
-            value={searchText}
-            onChange={setSearchText}
-            label={t("search")}
-            placeholder={t("searchHint")}
-            className="min-w-60 flex-1 sm:max-w-96"
-          />
-        </div>
+      <section ref={section} className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm" aria-label={t("list")}>
+        <ListFilters
+          active={0}
+          phoneOnly
+          search={<SearchInput value={searchText} onChange={setSearchText} label={t("search")} placeholder={t("searchHint")} />}
+          choices={<ChoiceButtons label={t("status")} options={statuses} value={params.status} onChange={(status) => show({ status, page: 1 })} />}
+        >
+          <PackageSortChoice sort={params} onSort={sortBy} />
+        </ListFilters>
 
         <PackageTable
           packages={data?.items ?? []}
@@ -192,7 +222,7 @@ export function UmrahView() {
           onDelete={can("record.delete") ? setDeleting : undefined}
         />
 
-        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => setParams({ page })} />}
+        {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={(page) => show({ page })} />}
       </section>
 
       <PackageFormDialog

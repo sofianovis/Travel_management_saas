@@ -74,14 +74,6 @@ export default {
   },
   /** One word on each button of an opened row, on phones. */
   words: { payments: "مدفوعات", print: "إيصال", remind: "تذكير", file: "المرفق" },
-  /** The row in two lines, on phones. */
-  short: {
-    left: "بقي {amount}",
-    lateSince: "متأخر منذ {date}",
-    before: "قبل {date}",
-    toCollect: "قيد التحصيل",
-    giveBack: "للإرجاع {amount}",
-  },
   bulk: {
     selected: "عدد الحجوزات المحددة: {count, number}",
     confirm: "تأكيد",

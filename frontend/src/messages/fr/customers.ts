@@ -20,6 +20,10 @@ export default {
   endingOnly: "Clients dont le passeport expire dans les 6 mois, le plus proche en premier.",
   showAll: "Afficher tous les clients",
   stats: {
+    totalShort: "Total",
+    vipShort: "VIP",
+    corporateShort: "Entreprises",
+    expiringShort: "Passeports à renouveler",
     showExpiring: "Les afficher",
     total: "Total des clients",
     vip: "Clients VIP",
@@ -35,7 +39,11 @@ export default {
     actions: "Actions",
     empty: "Aucun client ne correspond à la recherche.",
   },
+  /** The row in two lines, on phones. */
+  short: { expired: "Passeport expiré", soon: "Passeport : {date}", renewing: "En renouvellement" },
+  passportFilter: { label: "Passeport", all: "Tous les passeports", ending: "Expirent dans les 6 mois" },
   row: {
+    more: "Plus d’actions pour {name}",
     company: "Compte entreprise",
     passport: "Passeport : <v>{value}</v>",
     expires: "Expire le : <v>{value}</v>",
