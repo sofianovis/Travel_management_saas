@@ -91,7 +91,7 @@ describe('old and new values in the activity log', () => {
     const entry = (await api.post('/finance', a.token, { type: 'expense', category: 'salaries', amount: 10, notes: 'Loyer', date: '2026-12-13' })).json;
     await api.patch(`/finance/${entry.id}`, a.token, { category: 'operating_costs', notes: 'Loyer 12/2026', supplierName: 'Ali' });
     expect(await logged('تعديل حركة مالية')).toEqual({
-      ar: `${entry.reference}: التصنيف من «رواتب وأجور» إلى «مصاريف تشغيلية»، الملاحظات من «Loyer» إلى «Loyer 12/2026»، المورد من فارغ إلى «Ali»`,
+      ar: `${entry.reference}: التصنيف من «رواتب وأجور» إلى «مصروفات تشغيلية»، الملاحظات من «Loyer» إلى «Loyer 12/2026»، المورد من فارغ إلى «Ali»`,
       fr: `${entry.reference}\u00a0: catégorie de «\u00a0Salaires\u00a0» à «\u00a0Charges d’exploitation\u00a0», notes de «\u00a0Loyer\u00a0» à «\u00a0Loyer 12/2026\u00a0», fournisseur de vide à «\u00a0Ali\u00a0»`,
     });
   });

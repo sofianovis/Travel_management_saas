@@ -31,7 +31,7 @@ const PASSWORD_MESSAGE = later(
 );
 
 const RIGHTS_MESSAGE = later('قائمة الصلاحيات غير صالحة', 'Liste de droits non valide');
-const REFUND_LIMIT = later('حد الاسترجاع اليومي', 'Plafond de remboursement par jour');
+const REFUND_LIMIT = later('حد إرجاع المال اليومي', 'Plafond de remboursement par jour');
 
 /**
  * The person's rights (phase 1, piece 3): a list replaces the role's

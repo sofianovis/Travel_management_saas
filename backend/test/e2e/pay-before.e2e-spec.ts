@@ -85,13 +85,21 @@ describe('the last day to pay', () => {
     await api.db.query('UPDATE "GeneralBooking" SET "payBefore" = $2 WHERE "id" = $1', [id, inDays(-1)]);
     const late = { late: { amount: 30000, since: inDays(-1) }, next: null };
     expect((await api.get(`/bookings/${id}`, employee.token)).json).toMatchObject(late);
+    // The total on top of the page says which part of it is late.
+    const owed = async () => (await api.get('/bookings/stats', employee.token)).json as { outstanding: number; late: number };
+    const before = await owed();
+    expect(before.late).toBe(30000);
+    expect(before.outstanding).toBeGreaterThan(30000);
     // A day already past can stay while something else changes.
     expect((await edit(id, { payBefore: inDays(-1), notes: 'وعد بالدفع' })).json).toMatchObject(late);
     expect((await api.post(`/bookings/${id}/payments`, employee.token, { direction: 'payment', amount: 30000, method: 'Cash' })).json).toMatchObject({ late: null, next: null });
+    expect(await owed()).toEqual({ ...before, outstanding: before.outstanding - 30000, late: 0 });
 
     const other = await booked({ date: inDays(-3) });
+    expect((await owed()).late).toBe(30000);
     expect((await api.get(`/bookings/${other.id}`, employee.token)).json).toMatchObject({ late: { amount: 30000, since: inDays(-3) } });
     expect((await api.post(`/bookings/${other.id}/cancel`, manager.token, { refundAmount: 0 })).json).toMatchObject({ late: null, next: null });
+    expect((await owed()).late).toBe(0);
   });
 });
 

@@ -11,6 +11,10 @@ import type { FinanceReport, TransactionType } from "@/lib/api/types";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
+import { useCan } from "@/components/shell/SessionContext";
+import { TableHead } from "@/components/ui/table";
+import { BranchShown } from "@/components/data/BranchShown";
+import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
 import { DateFilter } from "@/components/data/DateFilter";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { reportPeriods } from "./finance-utils";
@@ -31,6 +35,7 @@ function Report() {
   const periods = reportPeriods(businessToday());
   const [{ from, to }, setPeriod] = useState<{ from: string; to: string }>(periods[0]);
   const [printing, setPrinting] = useState(false);
+  const everyone = useCan()("journal.all");
   const valid = from !== "" && to !== "" && from <= to;
   const { data, isFetching, isError } = useFinanceReport(from, to, valid);
 
@@ -39,6 +44,8 @@ function Report() {
       <DialogHeader>
         <DialogTitle>{t("title")}</DialogTitle>
         <DialogDescription>{t("description")}</DialogDescription>
+        <BranchShown className="mt-0" />
+        {!everyone && <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{finance("ownOnly")}</p>}
       </DialogHeader>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -138,30 +145,29 @@ function Methods({ report }: { report: FinanceReport }) {
   const money = useMoney();
   if (report.methods.length === 0) return null;
   return (
-    // Focusable: on a phone the table scrolls sideways, also with the keyboard.
-    <section className="overflow-x-auto" tabIndex={0} aria-label={t("byMethod")}>
+    <section aria-label={t("byMethod")}>
       <h3 className="mb-2 text-sm font-bold text-gray-800">{t("byMethod")}</h3>
-      <table className="w-full text-sm whitespace-nowrap">
-        <thead className="text-xs text-muted-foreground">
-          <tr className="border-b">
-            {[t("method"), finance("income"), finance("expense"), finance("net")].map((head) => (
-              <th key={head} scope="col" className="py-2 pe-3 text-start font-medium">
-                {head}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {report.methods.map((m) => (
-            <tr key={m.method} className="border-b last:border-0">
-              <td className="py-2 pe-3">{labels(`paymentMethod.${m.method}`)}</td>
-              <td className="py-2 pe-3">{money(m.income)}</td>
-              <td className="py-2 pe-3">{money(m.expense)}</td>
-              <td className="py-2 pe-3 font-bold">{money(m.net)}</td>
-            </tr>
+      <CardTable small className="rounded-xl border">
+        <CardTableHeader>
+          {[t("method"), finance("income"), finance("expense"), finance("net")].map((head) => (
+            <TableHead key={head}>{head}</TableHead>
           ))}
-        </tbody>
-      </table>
+        </CardTableHeader>
+        <CardTableBody>
+          {report.methods.map((m) => (
+            <CardRow key={m.method}>
+              <CardCell layout="title" className="as-cards:font-bold">
+                {labels(`paymentMethod.${m.method}`)}
+              </CardCell>
+              <CardCell label={finance("income")}>{money(m.income)}</CardCell>
+              <CardCell label={finance("expense")}>{money(m.expense)}</CardCell>
+              <CardCell label={finance("net")} className="font-bold">
+                {money(m.net)}
+              </CardCell>
+            </CardRow>
+          ))}
+        </CardTableBody>
+      </CardTable>
     </section>
   );
 }

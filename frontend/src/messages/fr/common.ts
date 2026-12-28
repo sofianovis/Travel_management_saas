@@ -73,6 +73,12 @@ export default {
     dateNeeded: "Saisissez la date complète",
     retry: "Entrée pour réessayer, Échap pour revenir à la valeur précédente.",
   },
+  branchShown: {
+    one: "Succursale affichée : {name}",
+    all: "Toutes les succursales",
+    umrah: "réservations Omra de toute l’agence",
+    customers: "clients et Omra de toute l’agence",
+  },
   reading: {
     failed: "Impossible de joindre le serveur.",
     kept: "Vous voyez ce qui a été lu en dernier : c’est peut-être ancien, ou différent des filtres choisis.",

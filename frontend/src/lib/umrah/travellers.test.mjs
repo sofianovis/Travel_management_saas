@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ageDay, ageOn, packagePrice, pilgrimCost, proposedKind, takesBed, takesSeat } from "./travellers.ts";
+import { ageDay, ageOn, isCostMissing, packagePrice, pilgrimCost, proposedKind, takesBed, takesSeat } from "./travellers.ts";
 
 const pkg = {
   priceQuint: null,
@@ -20,6 +20,23 @@ const pkg = {
   costHotelDouble: 80000,
   costHotelSingle: null,
 };
+
+test("a cost is missing without any, or without the hotel others have", () => {
+  const missing = (kind, roomType, costs = pkg) => isCostMissing(costs, { kind, roomType });
+  assert.equal(missing("adult", "quad"), false);
+  assert.equal(missing("adult", "triple"), true);
+  assert.equal(missing("child_bed", "triple"), true);
+  // No bed, no hotel to pay.
+  assert.equal(missing("child_no_bed", "triple"), false);
+  const none = Object.fromEntries(Object.keys(pkg).map((key) => [key, null]));
+  assert.equal(missing("adult", "quad", none), true);
+  assert.equal(missing("infant", "quad", none), false);
+  // Only the visa entered: the rest is still to come.
+  assert.equal(missing("adult", "quad", { ...none, costVisa: 30000 }), true);
+  assert.equal(missing("child_no_bed", "quad", { ...none, costVisa: 30000, costHotelQuad: 45000 }), true);
+  // A programme sold without hotel: the flight is the whole cost.
+  assert.equal(missing("adult", "quad", { ...none, costFlight: 90000 }), false);
+});
 
 test("ages are counted on the day of the return", () => {
   assert.equal(ageOn("2025-03-06", "2027-03-05"), 1);

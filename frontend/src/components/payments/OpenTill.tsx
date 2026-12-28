@@ -15,7 +15,7 @@ import { useTyped } from "@/components/ui/window-guard";
 import { isAgencyAdmin, MONEY_KEYS, useApiAction, useBranches } from "@/lib/api/queries";
 import { cashSchema } from "@/lib/forms/finance";
 import { tr } from "@/lib/i18n/browser";
-import { SELECTED_BRANCH_KEY } from "@/lib/session";
+import { getSelectedBranch } from "@/lib/session";
 
 /** Opens the caller's till on what is in the drawer now. Staff open it in their own branch; an admin says where. */
 export function OpenTillForm({ branchId, onDone }: { /** Proposed to an admin. */ branchId?: string | null; onDone?: () => void }) {
@@ -34,7 +34,7 @@ export function OpenTillForm({ branchId, onDone }: { /** Proposed to an admin. *
           error: () => tr("finance.form.chooseBranch"),
         }),
     ),
-    defaultValues: { cash: "", branchId: branchId || localStorage.getItem(SELECTED_BRANCH_KEY) || "" },
+    defaultValues: { cash: "", branchId: branchId || getSelectedBranch() },
   });
   useTyped(formState.isDirty, formState.isSubmitting);
 

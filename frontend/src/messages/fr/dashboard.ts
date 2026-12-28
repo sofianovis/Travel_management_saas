@@ -13,7 +13,7 @@ export default {
   },
   newPayment: "Nouveau paiement",
   collected: "Encaissements ({period})",
-  debts: "Impayés (tout)",
+  debts: "Reste à payer par les clients (tout)",
   customers: "Clients ({period})",
   pilgrims: "Pèlerins ({period})",
   loadFailed: "Impossible de charger les données.",
@@ -51,9 +51,9 @@ export default {
     before: "Au plus tard le {date}",
   },
   topDebts: {
-    title: "Principaux impayés",
-    empty: "Aucun impayé.",
-    more: "Suivre les impayés",
+    title: "Reste à payer par les clients",
+    empty: "Rien ne reste à payer.",
+    more: "Tous les restes à payer",
   },
   topCustomers: {
     title: "Meilleurs clients",
@@ -62,8 +62,8 @@ export default {
   recent: {
     title: "Dernières opérations",
     empty: "Aucune opération enregistrée pour l’instant.",
-    income: "Paiement reçu",
-    expense: "Dépense",
+    income: "Encaissement",
+    expense: "Décaissement",
     more: "Toutes les opérations",
   },
   expiry: {

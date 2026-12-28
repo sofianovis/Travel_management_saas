@@ -29,13 +29,13 @@ const CATEGORY_NAMES: Record<TransactionCategory, Text> = {
   visa_sales: later('خدمات تأشيرة', 'Services de visa'),
   transport_sales: later('مبيعات نقل', 'Ventes de transport'),
   umrah_sales: later('حج وعمرة', 'Hadj et Omra'),
-  other_income: later('إيرادات أخرى', 'Autres recettes'),
-  supplier_payments: later('مدفوعات للموردين', 'Paiements aux fournisseurs'),
-  operating_costs: later('مصاريف تشغيلية', 'Charges d’exploitation'),
+  other_income: later('مقبوضات أخرى', 'Autres encaissements'),
+  supplier_payments: later('الدفع للموردين', 'Paiements aux fournisseurs'),
+  operating_costs: later('مصروفات تشغيلية', 'Charges d’exploitation'),
   salaries: later('رواتب وأجور', 'Salaires'),
   marketing: later('تسويق وإعلانات', 'Marketing et publicité'),
-  refunds: later('إرجاع أموال للعملاء', 'Remboursements aux clients'),
-  other_expense: later('مصاريف أخرى', 'Autres dépenses'),
+  refunds: later('إرجاع المال للعميل', 'Remboursements aux clients'),
+  other_expense: later('مصروفات أخرى', 'Autres dépenses'),
 };
 export const categoryName = (category: string): string => CATEGORY_NAMES[category as TransactionCategory]?.() ?? category;
 
@@ -70,7 +70,7 @@ export function initialStatus(type: string, method: string, requested?: string):
   if (type !== 'income' || method === 'Cash') {
     throw new BadRequestException(say(
       'حالة الانتظار خاصة بالمقبوضات عبر البنك أو الشيكات',
-      'L’état « à encaisser » ne concerne que les recettes par banque ou par chèque',
+      'L’état « à encaisser » ne concerne que les encaissements par banque ou par chèque',
     ));
   }
   return 'pending';

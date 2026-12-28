@@ -181,6 +181,8 @@ describe('what a pilgrim costs', () => {
     expect(isCostMissing(pkg, { kind: 'adult', roomType: 'quad' })).toBe(false);
     expect(isCostMissing(pkg, { kind: 'adult', roomType: 'triple' })).toBe(true);
     expect(isCostMissing(pkg, { kind: 'child_no_bed', roomType: 'triple' })).toBe(false);
+    // A visa alone is not a trip: the rest is still to come.
+    expect(isCostMissing({ ...none, costVisa: 30000 }, { kind: 'adult', roomType: 'quad' })).toBe(true);
     // No hotel cost at all: the flight and the visa may be all there is.
     expect(isCostMissing({ ...none, costFlight: 90000 }, { kind: 'adult', roomType: 'quad' })).toBe(false);
   });

@@ -31,17 +31,21 @@ export interface CustomerDebt {
   name: string;
   phone: string | null;
   debt: number;
+  /** The part of it that is late. */
+  late: number;
 }
 
-/** Debts per customer (or per typed name and phone without a file), largest first. Added up in centimes. */
+/** Debts per customer (or per typed name and phone without a file): the most late first, then the largest. Added up in centimes. */
 export function debtsByCustomer(debts: Debt[]): CustomerDebt[] {
   const centimes = new Map<string, CustomerDebt>();
   for (const d of debts) {
     const key = d.customerId ?? `${d.customerName}|${d.phone ?? ""}`;
-    const debt = (centimes.get(key)?.debt ?? 0) + Math.round(d.remaining * 100);
-    centimes.set(key, { key, name: d.customerName, phone: d.phone, debt });
+    const before = centimes.get(key);
+    const debt = (before?.debt ?? 0) + Math.round(d.remaining * 100);
+    const late = (before?.late ?? 0) + Math.round((d.late?.amount ?? 0) * 100);
+    centimes.set(key, { key, name: d.customerName, phone: d.phone, debt, late });
   }
-  return [...centimes.values()].map((c) => ({ ...c, debt: c.debt / 100 })).sort((a, b) => b.debt - a.debt);
+  return [...centimes.values()].map((c) => ({ ...c, debt: c.debt / 100, late: c.late / 100 })).sort((a, b) => b.late - a.late || b.debt - a.debt);
 }
 
 /** A titled block of the dashboard. */

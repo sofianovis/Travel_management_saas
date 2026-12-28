@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarCheck, Download, Loader2, Plus } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { BranchShown } from "@/components/data/BranchShown";
 import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
 import { Pagination } from "@/components/data/Pagination";
 import { useCan } from "@/components/shell/SessionContext";
@@ -243,6 +244,7 @@ export function BookingsView() {
             <CalendarCheck className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <BranchShown />
         </div>
         <div className="flex flex-wrap gap-3">
           {can("list.export") && (

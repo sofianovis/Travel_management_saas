@@ -47,7 +47,7 @@ export default {
     cashWithoutTillHelp:
       "S’applique à tous, administrateur compris. Aucun avertissement si l’agence n’a ouvert aucune caisse depuis 30 jours.",
     target: "Objectif de ventes mensuel (DA)",
-    targetHelp: "Comparé aux encaissements du mois sur le tableau de bord.",
+    targetHelp: "Comparé aux encaissements du mois de toute l’agence, sur le tableau de bord de l’administrateur. Laissez vide pour ne pas l’afficher.",
     umrah: "Omra",
     umrahHelp: "Règles de tous les programmes Omra. Un nouveau programme commence avec les conditions écrites ici ; elles se modifient ensuite sur sa page.",
     cancellationBase: "Un pourcentage d’annulation se calcule sur",

@@ -23,21 +23,24 @@ import { ReadFailed } from "./ReadFailed";
 
 /**
  * `toolbar` is shown only with cards, which have no header row: put sorting and "select all" there.
- * `wide`: a table with many columns, shown as cards until there are 60rem for it instead of 48.
+ * `wide`: a table with many columns, shown as cards until there are 60rem for it instead of 48;
+ * `small`: one with few, which only needs 32.
  */
 export function CardTable({
   toolbar,
   wide = false,
+  small = false,
   className,
   children,
 }: {
   toolbar?: ReactNode;
   wide?: boolean;
+  small?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   return (
-    <div className={cn(wide ? "@container/wide-table" : "@container/table", className)}>
+    <div className={cn(wide ? "@container/wide-table" : small ? "@container/small-table" : "@container/table", className)}>
       {toolbar && <div className="flex flex-wrap items-center gap-3 border-b border-gray-100 p-3 as-table:hidden">{toolbar}</div>}
       {/* The title above the row buttons stays with them. */}
       <Table className="as-cards:block as-table:[&:has([data-cell=actions])_th:last-child]:sticky as-table:[&:has([data-cell=actions])_th:last-child]:end-0 as-table:[&:has([data-cell=actions])_th:last-child]:bg-card">

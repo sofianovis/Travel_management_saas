@@ -123,7 +123,7 @@ export class StaffService {
       [
         `${created.name} (${roleLabel(created.role)})`,
         created.customRights && rightsChange({ ...created, customRights: false }, created),
-        created.refundLimit !== null && `${say('حد الاسترجاع اليومي', 'plafond de remboursement par jour')}${say(': ', ' : ')}${limitText(created.refundLimit)}`,
+        created.refundLimit !== null && `${say('حد إرجاع المال اليومي', 'plafond de remboursement par jour')}${say(': ', ' : ')}${limitText(created.refundLimit)}`,
       ].filter(Boolean).join(say('، ', ', ')),
     );
     return present(created);
@@ -194,7 +194,7 @@ export class StaffService {
       updated.branchId !== target.branchId && say(`الفرع: ${updated.branch?.name ?? 'بدون فرع'}`, `succursale : ${updated.branch?.name ?? 'aucune'}`),
       rightsChange(target, updated),
       !sameLimit(target.refundLimit, updated.refundLimit) &&
-        `${say('حد الاسترجاع اليومي', 'plafond de remboursement par jour')}${say(': ', ' : ')}${limitText(updated.refundLimit)}`,
+        `${say('حد إرجاع المال اليومي', 'plafond de remboursement par jour')}${say(': ', ' : ')}${limitText(updated.refundLimit)}`,
       dto.password && say('كلمة مرور جديدة', 'nouveau mot de passe'),
     ].filter(Boolean);
     if (changes().length > 0) {

@@ -4,10 +4,13 @@ import { useState } from "react";
 import Link from "next/link";
 import { Calendar, Clock, CreditCard, Plane, Plus, Star, TrendingUp, Users } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { BranchShown } from "@/components/data/BranchShown";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { Day } from "@/components/data/Day";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
+import { LateNote } from "@/components/payments/LateNote";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
+import { useSelectedBranch, useShownBranch } from "@/components/shell/use-shown-branch";
 import { Button } from "@/components/ui/button";
 import {
   isAgencyAdmin,
@@ -31,9 +34,6 @@ import { MonthlyTarget } from "./MonthlyTarget";
 import { QuickTasks } from "./QuickTasks";
 import { RevenueChart } from "./RevenueChart";
 
-/** Used until the agency sets its own in the settings. */
-const DEFAULT_MONTHLY_TARGET = 5_000_000;
-
 /** The home page: money, debts, customers and departures at a glance. */
 export function DashboardView() {
   const t = useTranslations();
@@ -51,6 +51,13 @@ export function DashboardView() {
   const { data: settings, isError: settingsFailed } = useAgencySettings();
   const admin = isAgencyAdmin(useSessionUser());
 
+  // The target is the whole agency's: against one branch's money, or one person's, it would mean nothing.
+  // Null: an agency with one branch, which is the same thing.
+  const shownBranch = useShownBranch();
+  const selectedBranch = useSelectedBranch();
+  const wholeAgency = admin && (selectedBranch === "" || shownBranch === null);
+  const showTarget = wholeAgency && settings?.monthlyTarget !== 0;
+
   const inPeriod = periodFilter(period);
   const periodName = { period: t(`dashboard.periods.${period}`) };
   // Pilgrims booked in the period, whenever they travel.
@@ -58,6 +65,7 @@ export function DashboardView() {
 
   const customerDebts = debts.data && debtsByCustomer(debts.data);
   const totalDebt = customerDebts && customerDebts.reduce((sum, c) => sum + Math.round(c.debt * 100), 0) / 100;
+  const lateDebt = customerDebts && customerDebts.reduce((sum, c) => sum + Math.round(c.late * 100), 0) / 100;
 
   const today = businessToday();
   const departures = packages.data
@@ -73,6 +81,7 @@ export function DashboardView() {
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{t("shell.nav.dashboard")}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("dashboard.subtitle")}</p>
+          <BranchShown shared="customers" />
           {ownMoney && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("dashboard.ownMoney")}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -111,6 +120,7 @@ export function DashboardView() {
           failed={debts.isError}
           label={t("dashboard.debts")}
           value={totalDebt === undefined ? undefined : amount(totalDebt)}
+          note={<LateNote amount={lateDebt} />}
         />
         <StatCard
           icon={<Users aria-hidden />}
@@ -130,12 +140,10 @@ export function DashboardView() {
 
       <div className="@container/page">
         <div className="mb-6 grid grid-cols-1 gap-6 @2xl/page:grid-cols-3">
-          <RevenueChart days={money?.days} isError={moneyFailed} />
-          <MonthlyTarget
-            collected={money?.collectedThisMonth}
-            target={settings && (settings.monthlyTarget || DEFAULT_MONTHLY_TARGET)}
-            failed={moneyFailed || settingsFailed}
-          />
+          <RevenueChart days={money?.days} isError={moneyFailed} alone={!showTarget} />
+          {showTarget && (
+            <MonthlyTarget collected={money?.collectedThisMonth} target={settings?.monthlyTarget} failed={moneyFailed || settingsFailed} />
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-6 @xl/page:grid-cols-2 @5xl/page:grid-cols-3">
@@ -185,7 +193,7 @@ function TopDebts({ debts, isError }: { debts?: CustomerDebt[]; isError: boolean
       <PanelStatus query={{ data: debts, isError }} empty={t("empty")} />
       <ul className="divide-y divide-gray-100">
         {debts?.slice(0, 4).map((c) => (
-          <PersonRow key={c.key} name={c.name} phone={c.phone} amount={c.debt} tone="text-gray-900" />
+          <PersonRow key={c.key} name={c.name} phone={c.phone} amount={c.debt} late={c.late} tone="text-gray-900" />
         ))}
       </ul>
       <Link href="/finance?open=debts" className={MORE_LINK}>
@@ -209,7 +217,7 @@ function TopCustomers({ customers, isError }: { customers?: FinanceOverview["top
   );
 }
 
-function PersonRow({ name, phone, amount, tone }: { name: string; phone: string | null; amount: number; tone: string }) {
+function PersonRow({ name, phone, amount, late = 0, tone }: { name: string; phone: string | null; amount: number; late?: number; tone: string }) {
   const t = useTranslations("common");
   const money = useMoney();
   return (
@@ -218,7 +226,14 @@ function PersonRow({ name, phone, amount, tone }: { name: string; phone: string 
         <p className="font-bold text-gray-900">{name}</p>
         <p className="text-xs text-gray-500">{phone ? <bdi dir="ltr">{phone}</bdi> : t("noPhone")}</p>
       </div>
-      <p className={cn("shrink-0 font-bold", tone)}>{money(amount)}</p>
+      <div className="shrink-0 text-end">
+        <p className={cn("font-bold", tone)}>{money(amount)}</p>
+        {late > 0 && (
+          <p className="text-xs">
+            <LateNote amount={late} />
+          </p>
+        )}
+      </div>
     </li>
   );
 }
@@ -235,7 +250,8 @@ function RecentEntries({ entries, isError }: { entries?: FinanceOverview["recent
         {entries?.map((entry) => (
           <li key={entry.id} className="py-3 text-sm">
             <p className="flex justify-between gap-3 font-bold text-gray-900">
-              {entry.type === "income" ? t("income") : t("expense")}
+              {/* Money given back is not one of the agency's own expenses. */}
+              {entry.category === "refunds" ? labels("transactionCategory.refunds") : t(entry.type)}
               <span className={cn("shrink-0", entry.type === "income" && "text-green-700")}>
                 {entry.type === "expense" && "−"}
                 {money(entry.amount)}

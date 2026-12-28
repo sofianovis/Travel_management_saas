@@ -203,7 +203,7 @@ as in phase 2.
 - Red only for the main button, the page you are on, and real alarms. The field being typed
   in gets a dark frame.
 
-**Step B: the meaning of the money.** Decision 8.
+**Step B: the meaning of the money.** Decision 8. *Built on 2026-12-28: [SCREENS.md](SCREENS.md), part 4.*
 
 - "Still to collect" in grey, "late" in red, late first.
 - Four fixed words: money in, money out, given back to a customer, given back by a supplier.
@@ -314,4 +314,4 @@ None is needed for step A of piece 1. The first six are for step B: *all six dec
 7. **The bar at the bottom of the phone:** are Today, Bookings, Umrah and Customers the right
    four? (piece 5)
 8. **The Arabic money words** need someone from the trade: «المقبوضات», «المصروفات»,
-   «إرجاع المال للعميل», «ما أعاده المورد». (piece 2)
+   «إرجاع المال للعميل», «ما أعاده المورد». (piece 2) *Confirmed on 2026-12-28.*

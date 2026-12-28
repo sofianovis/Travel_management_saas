@@ -8,16 +8,20 @@ import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useProfitReport } from "@/lib/api/queries";
-import type { ProfitGroup, ProfitReport } from "@/lib/api/types";
+import type { ProfitGroup, ProfitLine, ProfitReport } from "@/lib/api/types";
 import { PROFIT_GROUPS } from "@/lib/api/values";
+import { profitTone, profitTrust } from "@/lib/finance/profit";
 import { businessToday } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { cn } from "cn";
+import { BranchShown } from "@/components/data/BranchShown";
+import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader } from "@/components/data/CardTable";
+import { TableHead } from "@/components/ui/table";
 import { DateFilter } from "@/components/data/DateFilter";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { reportPeriods } from "./finance-utils";
 import { ProfitPrint } from "./ProfitPrint";
-import { useLineName, usePercent, useServiceName } from "./profit-utils";
+import { useLineName, useProfitTexts, useServiceName } from "./profit-utils";
 
 /**
  * Finance > Profits (phase 1, piece 4): what the bookings made in a period
@@ -37,7 +41,9 @@ export function ProfitsView() {
       <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800">
         <TrendingUp className="text-gray-500" aria-hidden /> {t("title")}
       </h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t("description")}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{t("description")}</p>
+      <BranchShown />
+      <div className="mb-6" />
       {can("profit.view") ? <Profits /> : <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800">{t("noRight")}</p>}
     </div>
   );
@@ -116,19 +122,28 @@ function Profits() {
   );
 }
 
+const FIGURE_TONE = { gain: "bg-green-50 text-green-800", loss: "bg-red-50 text-red-800", unsure: "bg-orange-50 text-orange-900" } as const;
+const TEXT_TONE = { gain: undefined, loss: "text-red-700", unsure: "text-orange-800" } as const;
+const lineTone = (line: ProfitLine) => TEXT_TONE[profitTone(profitTrust(line), line.profit)];
+
 /** The four numbers on top: sales, cost, gross profit with its share, and the period's result. */
 function Figures({ report }: { report: ProfitReport }) {
   const t = useTranslations("finance.profits");
   const money = useMoney();
-  const percent = usePercent();
+  const { profitText, marginText } = useProfitTexts();
   const { total } = report;
-  const tone = (value: number) => (value < 0 ? "bg-red-50 text-red-800" : "bg-green-50 text-green-800");
+  const tone = (value: number) => FIGURE_TONE[profitTone(profitTrust(total), value)];
   return (
     <dl className="grid grid-cols-2 gap-3 text-center lg:grid-cols-4">
       <Figure label={t("sales")} value={money(total.sales)} tone="bg-muted text-gray-900" />
       <Figure label={t("costs")} value={money(total.costs)} tone="bg-muted text-gray-900" />
-      <Figure label={t("profit")} value={money(total.profit)} hint={percent(total.profit, total.sales)} tone={tone(total.profit)} />
-      <Figure label={t("result")} value={money(report.result)} tone={tone(report.result)} />
+      <Figure
+        label={t("profit")}
+        value={profitText(total)}
+        hint={profitTrust(total) === "exact" ? marginText(total) : undefined}
+        tone={tone(total.profit)}
+      />
+      <Figure label={t("result")} value={profitText(total, report.result)} tone={tone(report.result)} />
     </dl>
   );
 }
@@ -147,54 +162,49 @@ function Figure({ label, value, hint, tone }: { label: string; value: string; hi
 function Lines({ report }: { report: ProfitReport }) {
   const t = useTranslations("finance.profits");
   const money = useMoney();
-  const percent = usePercent();
+  const { profitText, marginText } = useProfitTexts();
   const name = useLineName();
   if (report.lines.length === 0)
     return <p className="rounded-xl border bg-white py-8 text-center text-sm text-muted-foreground">{t("noBookings")}</p>;
-  const heads = [t(`groups.${report.groupBy}`), t("bookings"), t("sales"), t("costs"), t("profit"), t("margin")];
+  const cells = (line: ProfitLine) => (
+    <>
+      <CardCell label={t("bookings")}>{line.bookings}</CardCell>
+      <CardCell label={t("sales")}>{money(line.sales)}</CardCell>
+      <CardCell label={t("costs")}>{money(line.costs)}</CardCell>
+      <CardCell label={t("profit")} className={cn("font-bold", lineTone(line))}>
+        {profitText(line)}
+      </CardCell>
+      <CardCell label={t("margin")}>{marginText(line)}</CardCell>
+    </>
+  );
   return (
-    // Focusable: on a phone the table scrolls sideways, also with the keyboard.
-    <section className="overflow-x-auto rounded-xl border bg-white" tabIndex={0} aria-label={t("title")}>
-      <table className="w-full text-sm whitespace-nowrap">
-        <thead className="text-xs text-muted-foreground">
-          <tr className="border-b">
-            {heads.map((head) => (
-              <th key={head} scope="col" className="px-3 py-2 text-start font-medium">
-                {head}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
+    <section className="overflow-hidden rounded-xl border bg-white" aria-label={t("title")}>
+      <CardTable>
+        <CardTableHeader>
+          {[t(`groups.${report.groupBy}`), t("bookings"), t("sales"), t("costs"), t("profit"), t("margin")].map((head) => (
+            <TableHead key={head}>{head}</TableHead>
+          ))}
+        </CardTableHeader>
+        <CardTableBody>
           {report.lines.map((line) => (
-            <tr key={line.key ?? "none"} className="border-b">
-              <th scope="row" className="px-3 py-2 text-start font-medium">
+            <CardRow key={line.key ?? "none"}>
+              <CardCell layout="title" className="font-medium whitespace-normal as-cards:font-bold">
                 {name(report.groupBy, line)}
                 {line.withoutCost > 0 && (
-                  <span className="ms-2 rounded bg-orange-50 px-1.5 py-0.5 text-xs font-normal text-orange-800">
+                  <span className="ms-2 rounded bg-orange-50 px-1.5 py-0.5 text-xs font-normal whitespace-nowrap text-orange-800">
                     {t("withoutCostBadge", { count: line.withoutCost })}
                   </span>
                 )}
-              </th>
-              <td className="px-3 py-2">{line.bookings}</td>
-              <td className="px-3 py-2">{money(line.sales)}</td>
-              <td className="px-3 py-2">{money(line.costs)}</td>
-              <td className={cn("px-3 py-2 font-bold", line.profit < 0 && "text-red-700")}>{money(line.profit)}</td>
-              <td className="px-3 py-2">{percent(line.profit, line.sales)}</td>
-            </tr>
+              </CardCell>
+              {cells(line)}
+            </CardRow>
           ))}
-          <tr className="bg-muted/50 font-bold">
-            <th scope="row" className="px-3 py-2 text-start">
-              {t("total")}
-            </th>
-            <td className="px-3 py-2">{report.total.bookings}</td>
-            <td className="px-3 py-2">{money(report.total.sales)}</td>
-            <td className="px-3 py-2">{money(report.total.costs)}</td>
-            <td className={cn("px-3 py-2", report.total.profit < 0 && "text-red-700")}>{money(report.total.profit)}</td>
-            <td className="px-3 py-2">{percent(report.total.profit, report.total.sales)}</td>
-          </tr>
-        </tbody>
-      </table>
+          <CardRow className="bg-muted font-bold">
+            <CardCell layout="title">{t("total")}</CardCell>
+            {cells(report.total)}
+          </CardRow>
+        </CardTableBody>
+      </CardTable>
     </section>
   );
 }
@@ -234,17 +244,20 @@ function WithoutCost({ report }: { report: ProfitReport }) {
   );
 }
 
+const RESULT_TONE = { ...TEXT_TONE, gain: "text-green-700" } as const;
+
 /** From the gross profit to the period's result: other income in, the agency's expenses out. */
 function Result({ report }: { report: ProfitReport }) {
   const t = useTranslations("finance.profits");
   const labels = useTranslations("labels");
   const money = useMoney();
-  const { otherIncome, expenses, supplierPayments } = report;
+  const { profitText } = useProfitTexts();
+  const { total, otherIncome, expenses, supplierPayments } = report;
   return (
     <section className="rounded-xl border bg-white p-4">
       <h2 className="mb-3 font-bold text-gray-800">{t("resultTitle")}</h2>
       <div className="space-y-2 text-sm">
-        <Step label={t("grossProfit")} value={money(report.total.profit)} />
+        <Step label={t("grossProfit")} value={profitText(total)} />
         {otherIncome.amount > 0 && (
           <Step label={t("otherIncome")} sign="+" value={money(otherIncome.amount)}>
             {otherIncome.categories.map((c) => (
@@ -259,9 +272,9 @@ function Result({ report }: { report: ProfitReport }) {
             ))}
           </Step>
         )}
-        <p className={cn("flex justify-between gap-2 border-t pt-2 text-base font-bold", report.result < 0 ? "text-red-700" : "text-green-700")}>
+        <p className={cn("flex justify-between gap-2 border-t pt-2 text-base font-bold", RESULT_TONE[profitTone(profitTrust(total), report.result)])}>
           <span>{t("result")}</span>
-          <span>{money(report.result)}</span>
+          <span>{profitText(total, report.result)}</span>
         </p>
       </div>
       {supplierPayments.count > 0 && (

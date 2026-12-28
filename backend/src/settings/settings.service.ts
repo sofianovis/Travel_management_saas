@@ -71,7 +71,7 @@ export class SettingsService {
     return (
       settings ??
       this.prisma.agencySettings.create({
-        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME() },
+        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME(), monthlyTarget: 0 },
         include: SETTINGS_FILES,
       })
     );
@@ -94,7 +94,7 @@ export class SettingsService {
     const settings = await this.prisma.agencySettings.upsert({
       where: { agencyId },
       update: { ...fields, logoFileId: logo.value },
-      create: { ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME() },
+      create: { monthlyTarget: 0, ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME() },
       include: SETTINGS_FILES,
     });
     await this.filesService.discard([logo.replaced]);

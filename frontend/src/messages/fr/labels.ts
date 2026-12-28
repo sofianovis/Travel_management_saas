@@ -41,7 +41,7 @@ export default {
     "Bank Transfer": "Virement bancaire",
     Cheque: "Chèque",
   },
-  transactionType: { income: "Recette", expense: "Dépense" },
+  transactionType: { income: "Encaissement", expense: "Décaissement" },
   transactionStatus: { confirmed: "Confirmée", pending: "À encaisser", bounced: "Rejetée par la banque", voided: "Annulée" },
   transactionCategory: {
     flight_sales: "Ventes de billets d’avion",
@@ -49,7 +49,7 @@ export default {
     visa_sales: "Services de visa",
     transport_sales: "Ventes de transport",
     umrah_sales: "Hadj et Omra",
-    other_income: "Autres recettes",
+    other_income: "Autres encaissements",
     supplier_payments: "Paiements aux fournisseurs",
     operating_costs: "Charges d’exploitation",
     salaries: "Salaires",

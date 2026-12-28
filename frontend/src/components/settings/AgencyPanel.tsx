@@ -61,7 +61,7 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
 
   const onSubmit = handleSubmit(async (values) => {
     // Only what changed, so two admins editing different fields don't undo each other.
-    const body = { ...values, umrahTerms: toTermsPayload(values.umrahTerms) };
+    const body = { ...values, umrahTerms: toTermsPayload(values.umrahTerms), monthlyTarget: values.monthlyTarget.trim() || "0" };
     const changed = Object.fromEntries(Object.entries(body).filter(([key]) => dirtyFields[key as keyof AgencyFormValues]));
     const result = await run(() => api.patch<AgencySettings>("/settings", changed), {
       success: t("saved"),
@@ -115,7 +115,7 @@ function AgencyForm({ settings }: { settings: AgencySettings }) {
         <div className={GRID}>
           <TextField control={control} name="bankName" label={t("bankName")} placeholder={t("bankHint")} maxLength={120} />
           <TextField control={control} name="rib" label={t("rib")} dir="ltr" inputMode="numeric" maxLength={30} description={t("ribHelp")} />
-          <TextField control={control} name="monthlyTarget" required label={t("target")} amount="words" description={t("targetHelp")} />
+          <TextField control={control} name="monthlyTarget" label={t("target")} amount="words" description={t("targetHelp")} />
         </div>
       </Section>
 

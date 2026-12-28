@@ -234,7 +234,7 @@ export class UmrahBookingsService {
       const existing = await this.lockBooking(tx, id, actor.agencyId);
       const paidAmount = refund ? existing.paidAmount.minus(dto.amount) : existing.paidAmount.plus(dto.amount);
       if (paidAmount.lt(0)) throw new BadRequestException(say(
-        'مبلغ الاسترجاع يتجاوز ما دفعه العميل',
+        'المبلغ المُرجع يتجاوز ما دفعه العميل',
         'Le remboursement dépasse ce que le client a payé',
       ));
       if (refund) await this.ledger.assertRefundable(tx, { umrahBookingId: id }, existing.paidAmount, dto.amount);
@@ -247,7 +247,7 @@ export class UmrahBookingsService {
       () => {
         const about = `${booking.reference} (${booking.customer.name})`;
         return refund
-          ? say(`استرجاع ${dto.amount} د.ج على حجز العمرة ${about}`, `Remboursement de ${dto.amount} DA sur la réservation Omra ${about}`)
+          ? say(`إرجاع ${dto.amount} د.ج للعميل على حجز العمرة ${about}`, `Remboursement de ${dto.amount} DA sur la réservation Omra ${about}`)
           : say(`دفعة ${dto.amount} د.ج على حجز العمرة ${about}`, `Paiement de ${dto.amount} DA sur la réservation Omra ${about}`);
       },
     );
@@ -312,7 +312,7 @@ export class UmrahBookingsService {
       const refundable = refundableAfterWithdrawal(staying);
       if (refundable.lt(dto.refundAmount)) {
         throw new BadRequestException(say(
-          `أقصى مبلغ يمكن استرجاعه هو ${refundable} د.ج (المدفوع زيادة على سعر الباقين)`,
+          `أقصى مبلغ يمكن إرجاعه هو ${refundable} د.ج (المدفوع زيادة على سعر الباقين)`,
           `Le remboursement possible est de ${refundable} DA au maximum (ce qui dépasse le prix de ceux qui restent)`,
         ));
       }
@@ -332,7 +332,7 @@ export class UmrahBookingsService {
       if (!added.eq(agreed?.added ?? ZERO) || (agreed && !later.eq(notGiven))) assertRight(actor, 'money.refund');
       const givenBack = later.plus(dto.refundAmount);
       if (givenBack.gt(refundable)) throw new BadRequestException(say(
-        `أقصى مبلغ يمكن استرجاعه هو ${refundable} د.ج`,
+        `أقصى مبلغ يمكن إرجاعه هو ${refundable} د.ج`,
         `Le remboursement possible est de ${refundable} DA au maximum`,
       ));
       if (added.gt(0)) this.assertCanBeAdded(added, { refund: givenBack, refundable, leaving, claimable });
@@ -361,8 +361,8 @@ export class UmrahBookingsService {
         ),
         alone.length > 0 && say(`بقي دون محرم: ${alone.join('، ')}`, `sans mahram à présent : ${alone.join(', ')}`),
         added.gt(0) && say(`أضيف إلى الفاتورة: ${added} د.ج`, `ajouté à la facture : ${added} DA`),
-        later.gt(0) && say(`يبقى للاسترجاع: ${later} د.ج`, `reste à rendre : ${later} DA`),
-        agreed && !agreed.refund.eq(later.plus(dto.refundAmount)) && say(`حسب الشروط يُسترجع: ${agreed.refund} د.ج`, `selon les conditions, à rembourser : ${agreed.refund} DA`),
+        later.gt(0) && say(`يبقى للإرجاع: ${later} د.ج`, `reste à rendre : ${later} DA`),
+        agreed && !agreed.refund.eq(later.plus(dto.refundAmount)) && say(`حسب الشروط يُرجع للعميل: ${agreed.refund} د.ج`, `selon les conditions, à rembourser : ${agreed.refund} DA`),
         agreed && !agreed.added.eq(added) && say(`حسب الشروط يُضاف: ${agreed.added} د.ج`, `selon les conditions, à ajouter : ${agreed.added} DA`),
       ].filter(Boolean).join(say('، ', ', ')),
     );
@@ -503,7 +503,7 @@ export class UmrahBookingsService {
       'Rien ne peut être ajouté à la facture : plus personne n’est sur la réservation, ou l’agence ne le réclame pas',
     ));
     if (refund.gt(0)) throw new BadRequestException(say(
-      'لا يمكن استرجاع مبلغ وإضافة آخر إلى الفاتورة في الوقت نفسه',
+      'لا يمكن إرجاع مبلغ وإضافة آخر إلى الفاتورة في الوقت نفسه',
       'Impossible de rembourser et d’ajouter un montant à la facture en même temps',
     ));
     const most = leaving.reduce((sum, p) => sum.plus(p.price), ZERO).minus(refundable);
@@ -645,7 +645,7 @@ export class UmrahBookingsService {
       method: method ?? DEFAULT_METHOD,
       notes: {
         payment: () => `${say('دفعة حجز عمرة:', 'Paiement de réservation Omra :')} ${about()}`,
-        refund: () => `${say('استرجاع من حجز عمرة:', 'Remboursement de réservation Omra :')} ${about()} (${booking.reference})`,
+        refund: () => `${say('إرجاع المال للعميل، حجز عمرة:', 'Remboursement de réservation Omra :')} ${about()} (${booking.reference})`,
       },
       note,
       ref: booking.reference,

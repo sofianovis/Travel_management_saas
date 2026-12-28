@@ -348,14 +348,14 @@ export class WithdrawPilgrimsDto {
   pilgrimIds: string[];
 
   /** Required even when 0, so keeping the money is always a choice. */
-  @RequiredAmount(later('مبلغ الاسترجاع', 'Montant du remboursement'))
+  @RequiredAmount(later('المبلغ المُرجع للعميل', 'Montant du remboursement'))
   refundAmount: number;
 
   /** The part of the fee that payments do not cover, added to what the booking owes. What the terms say when left out. */
   @OptionalAmount(later('المبلغ المضاف إلى الفاتورة', 'Montant ajouté à la facture')) addedFee?: number;
 
   /** Owed to the customer but not given back now. When left out: what the terms give back, less `refundAmount`. */
-  @OptionalAmount(later('المبلغ الباقي للاسترجاع', 'Montant restant à rendre')) refundLater?: number;
+  @OptionalAmount(later('المبلغ الباقي لإرجاعه للعميل', 'Montant restant à rendre')) refundLater?: number;
 
   /** What the page showed as paid: refused when a colleague received or gave back money since (paid-moved.ts). */
   @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;

@@ -128,14 +128,14 @@ export class BookingPaymentDto {
 /** `POST /bookings/:id/cancel`. What is not refunded stays as a cancellation fee. */
 export class CancelBookingDto {
   /** Required even when 0, so keeping the money is always a choice. */
-  @RequiredAmount(later('مبلغ الاسترجاع', 'Montant du remboursement'))
+  @RequiredAmount(later('المبلغ المُرجع للعميل', 'Montant du remboursement'))
   refundAmount: number;
 
   /**
    * Promised to the customer but not given back now: it stays written on the
    * booking until someone who may refund gives it back (decided 2026-12-27).
    */
-  @OptionalAmount(later('المبلغ الباقي للاسترجاع', 'Montant restant à rendre')) refundLater?: number;
+  @OptionalAmount(later('المبلغ الباقي لإرجاعه للعميل', 'Montant restant à rendre')) refundLater?: number;
 
   /** What the page showed as paid: refused when a colleague received or gave back money since (paid-moved.ts). */
   @OptionalAmount(later('المبلغ المدفوع', 'Montant payé')) paidAmount?: number;

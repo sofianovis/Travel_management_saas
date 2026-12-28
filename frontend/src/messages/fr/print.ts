@@ -75,6 +75,7 @@ export default {
     signature: "Signature du caissier : {line}",
     managerSignature: "Signature du responsable : {line}",
   },
+  scope: { branch: "Succursale : {name}", all: "Toutes les succursales", own: "Seulement les opérations saisies par {name}" },
   report: {
     title: "Rapport financier",
     period: "Du {from} au {to}",

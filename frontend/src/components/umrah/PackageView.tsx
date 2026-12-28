@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, Download, Edit2, MessageCircle, Printer, UserPlus } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { LateNote } from "@/components/payments/LateNote";
 import { PaymentDialog } from "@/components/payments/PaymentDialog";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { usePriceList } from "@/lib/i18n/use-price-list";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { isComplete, packageFiles, type DocumentCheck } from "@/lib/umrah/documents";
 import { askedNow } from "@/lib/payments/due";
+import { profitTone, profitTrust } from "@/lib/finance/profit";
 import { cn } from "cn";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { FollowUp } from "./follow-up/FollowUp";
@@ -180,11 +182,13 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
           <dl className={cn("grid grid-cols-2 gap-4", seeProfit ? "@lg:grid-cols-3 @3xl:grid-cols-5" : "@lg:grid-cols-3")}>
             <Figure label={t("revenue")} value={money.revenue} />
             <Figure label={t("collected")} value={money.collected} className="text-green-700" />
-            <Figure label={t("outstanding")} value={money.outstanding} />
+            <Figure label={t("outstanding")} value={money.outstanding}>
+              <LateNote amount={money.late} />
+            </Figure>
             {seeProfit && (
               <>
                 <Figure label={t("cost")} value={money.cost} />
-                <Figure label={t("profit")} value={money.profit} className={money.profit < 0 ? "text-red-600" : "text-green-700"} />
+                <ExpectedProfit money={money} onEnterCosts={manage ? () => setEditing(true) : undefined} />
               </>
             )}
           </dl>
@@ -302,12 +306,52 @@ function FilesSummary({ files, onShow }: { files: ReadonlyMap<string, DocumentCh
   );
 }
 
-function Figure({ label, value, className }: { label: string; value: number; className?: string }) {
+/** `children`: a line under the amount. */
+function Figure({ label, value, className, children }: { label: string; value: number | string; className?: string; children?: ReactNode }) {
   const money = useMoney();
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={`text-lg font-bold ${className ?? "text-gray-900"}`}>{money(value)}</dd>
+      <dd className={cn("text-lg font-bold text-gray-900", className)}>{typeof value === "number" ? money(value) : value}</dd>
+      {children && <dd className="text-xs text-muted-foreground">{children}</dd>}
     </div>
+  );
+}
+
+const PROFIT_TONE = { gain: "text-green-700", loss: "text-red-700", unsure: undefined } as const;
+
+/** Never a profit that only comes from missing costs. */
+function ExpectedProfit({ money, onEnterCosts }: { money: ReturnType<typeof packageFinance>; onEnterCosts?: () => void }) {
+  const t = useTranslations("umrah.package");
+  const amount = useMoney();
+  const trust = profitTrust({ costs: money.cost, withoutCost: money.withoutCost });
+  if (trust === "unknown") {
+    return (
+      <div>
+        <dt className="text-xs text-muted-foreground">{t("profit")}</dt>
+        <dd className="text-sm font-bold text-orange-700">
+          {onEnterCosts ? (
+            <button
+              type="button"
+              className="rounded text-start underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              onClick={onEnterCosts}
+            >
+              {t("enterCosts")}
+            </button>
+          ) : (
+            t("enterCosts")
+          )}
+        </dd>
+      </div>
+    );
+  }
+  return (
+    <Figure
+      label={t("profit")}
+      value={trust === "exact" ? money.profit : t("atMost", { amount: amount(money.profit) })}
+      className={PROFIT_TONE[profitTone(trust, money.profit)]}
+    >
+      {money.withoutCost > 0 && <span className="text-orange-700">{t("withoutCost", { count: money.withoutCost })}</span>}
+    </Figure>
   );
 }

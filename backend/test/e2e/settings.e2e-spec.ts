@@ -31,6 +31,11 @@ describe('agency details', () => {
     expect(saved.status).toBe(200);
     expect(saved.json).toMatchObject({ ...details, rib: RIB });
 
+    // No target until the agency writes one, and it can be taken away again.
+    expect(saved.json.monthlyTarget).toBe(0);
+    expect((await api.patch('/settings', admin.token, { monthlyTarget: '750000.5' })).json.monthlyTarget).toBe(750000.5);
+    expect((await api.patch('/settings', admin.token, { monthlyTarget: '0' })).json.monthlyTarget).toBe(0);
+
     const emp = await api.addStaff(admin, 'employee', main);
     expect((await api.get('/settings', emp.token)).json).toMatchObject({ rib: RIB, bookingTerms: details.bookingTerms });
     expect((await api.patch('/settings', emp.token, { phone: '0555000000' })).status).toBe(403);
@@ -66,7 +71,7 @@ describe('agency details', () => {
   });
 
   it('logs which details changed, not unchanged ones', async () => {
-    await api.patch('/settings', admin.token, { rib: RIB, bankName: 'بنك الاختبار', monthlyTarget: 5000000 });
+    await api.patch('/settings', admin.token, { rib: RIB, bankName: 'بنك الاختبار', monthlyTarget: 0 });
     await eventually(async () => expect((await activity()).items[0].details).toBe('رقم الحساب البنكي'));
   });
 });

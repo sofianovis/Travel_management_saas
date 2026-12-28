@@ -2,7 +2,7 @@
 export default {
   number: "{label}: {value}",
   licence: "رخصة رقم {number}",
-  terms: { booking: "شروط الحجز", cancellation: "سياسة الإلغاء والاسترجاع" },
+  terms: { booking: "شروط الحجز", cancellation: "سياسة الإلغاء وإرجاع المال" },
   receipt: {
     title: "إيصال حجز خدمات سياحية",
     reference: "رقم الحجز: {value}",
@@ -72,11 +72,13 @@ export default {
     signature: "توقيع صاحب الوردية: {line}",
     managerSignature: "توقيع المدير: {line}",
   },
+  /** Under a report's period: whose money it counts. */
+  scope: { branch: "الفرع: {name}", all: "كل الفروع", own: "الحركات التي سجلها {name} فقط" },
   report: {
     title: "التقرير المالي",
     period: "من {from} إلى {to}",
     income: "المقبوضات",
-    expense: "المدفوعات",
+    expense: "المصروفات",
     total: "المجموع",
     net: "الصافي",
     byMethod: "حسب طريقة الدفع",

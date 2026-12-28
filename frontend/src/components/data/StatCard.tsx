@@ -31,6 +31,7 @@ export function StatCard({
   label,
   value,
   tone,
+  note,
   failed = false,
 }: {
   icon: ReactNode;
@@ -38,6 +39,8 @@ export function StatCard({
   value?: number | string;
   /** Icon colours, e.g. "bg-blue-50 text-blue-600". */
   tone: string;
+  /** A line under the value. */
+  note?: ReactNode;
   /** The number could not be read: says so instead of waiting for ever. */
   failed?: boolean;
 }) {
@@ -57,6 +60,7 @@ export function StatCard({
           ) : (
             <p className="text-xl font-bold whitespace-nowrap text-gray-900 @[18rem]/card:text-2xl">{value}</p>
           )}
+          {note && <p className="mt-1 w-0 min-w-full text-xs text-muted-foreground empty:hidden">{note}</p>}
         </div>
       </div>
     </div>

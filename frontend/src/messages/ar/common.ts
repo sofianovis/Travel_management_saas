@@ -72,6 +72,13 @@ export default {
     dateNeeded: "اكتب التاريخ كاملاً",
     retry: "اضغط Enter لإعادة المحاولة، أو Esc لاسترجاع القيمة السابقة.",
   },
+  /** Above numbers and lists that count one branch. */
+  branchShown: {
+    one: "الفرع المعروض: {name}",
+    all: "كل الفروع",
+    umrah: "حجوزات العمرة لكل الوكالة",
+    customers: "العملاء والعمرة لكل الوكالة",
+  },
   reading: {
     failed: "تعذر الاتصال بالخادم.",
     kept: "ما تراه هو آخر ما قُرئ، وقد يكون قديماً أو غير مطابق للتصفية.",

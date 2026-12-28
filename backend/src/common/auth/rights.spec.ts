@@ -37,7 +37,7 @@ describe('can / assertRight', () => {
 
   it('the refusal names the missing right, in Arabic and French', () => {
     const { ar, fr } = inBoth(() => missingRight('expense.record').message);
-    expect(ar).toContain('تسجيل المصاريف');
+    expect(ar).toContain('تسجيل المصروفات');
     expect(fr).toContain('enregistrer des dépenses');
   });
 });

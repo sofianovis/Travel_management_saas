@@ -244,7 +244,8 @@ export class AuthService implements OnModuleInit {
           name: data.agencyName,
           subdomain: data.subdomain,
           plan: 'basic',
-          settings: { create: { agencyName: data.agencyName } },
+          // No monthly target until the agency writes one (the column's default is a made-up one).
+          settings: { create: { agencyName: data.agencyName, monthlyTarget: 0 } },
         },
       });
       const branch = await tx.branch.create({
@@ -294,9 +295,11 @@ export class AuthService implements OnModuleInit {
    * and suspended agencies.
    */
   async currentUser(caller: AuthUser) {
-    const user = await this.prisma.user.findUnique({ where: { id: caller.userId }, select: SESSION_USER_SELECT });
+    const user = await this.prisma.user.findUnique({ where: { id: caller.userId }, select: { ...SESSION_USER_SELECT, branch: { select: { name: true } }, agency: { select: { _count: { select: { branches: true } } } } } });
     if (!user) throw new UnauthorizedException(INVALID_CREDENTIALS());
-    return { ...publicUser(user), impersonated: Boolean(caller.impersonatedBy) };
+    // Nothing to tell apart in an agency with one branch.
+    const branchName = user.agency._count.branches > 1 ? (user.branch?.name ?? null) : null;
+    return { ...publicUser(user), branchName, impersonated: Boolean(caller.impersonatedBy) };
   }
 }
 

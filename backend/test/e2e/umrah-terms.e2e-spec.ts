@@ -253,7 +253,7 @@ describe('a withdrawal', () => {
         (e: { action: string; details: string }) => e.action === 'انسحاب معتمر' && e.details.includes(reference),
       );
       expect(log?.details).toContain('المسترجع: 50000 د.ج');
-      expect(log.details).toContain('حسب الشروط يُسترجع: 0 د.ج');
+      expect(log.details).toContain('حسب الشروط يُرجع للعميل: 0 د.ج');
       expect(log.details).toContain('حسب الشروط يُضاف: 50000 د.ج');
     });
   });

@@ -2,6 +2,7 @@
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { useState } from "react";
+import { BranchShown } from "@/components/data/BranchShown";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { Day } from "@/components/data/Day";
 import { useTranslations } from "use-intl";
@@ -44,8 +45,13 @@ export function DebtsDialog({ open, startWith, onClose }: { open: boolean; start
           <DialogHeader>
             <DialogTitle>{t("title")}</DialogTitle>
             <DialogDescription>
-              {shown.debts.length ? t(`summary.${filter}`, { count: shown.debts.length, amount: money(shown.amount) }) : t("description")}
+              {!shown.debts.length
+                ? t("description")
+                : filter === "all"
+                  ? t("summary.all", { count: shown.debts.length, amount: money(shown.amount), late: money(groups.late.amount) })
+                  : t(`summary.${filter}`, { count: shown.debts.length, amount: money(shown.amount) })}
             </DialogDescription>
+            <BranchShown shared="umrah" className="mt-0" />
           </DialogHeader>
           <ChoiceButtons
             label={t("filter")}

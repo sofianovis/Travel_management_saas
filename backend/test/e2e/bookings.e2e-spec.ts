@@ -101,12 +101,12 @@ describe('GET /bookings/stats and /bookings/summary', () => {
     const res = await api.get('/bookings/stats', a.token);
     expect(res.status).toBe(200);
     // Owed: 3000 (hotel) + 300 (visa) + 90000.50; the 26 plain ones are paid.
-    expect(res.json).toEqual({ bookedToday: 29, pending: 27, outstanding: 93300.5 });
+    expect(res.json).toEqual({ bookedToday: 29, pending: 27, outstanding: 93300.5, late: 0 });
   });
 
   it('answers zeros for an agency with no bookings', async () => {
     const empty = await api.registerAgency('bookings-empty');
-    expect((await api.get('/bookings/stats', empty.token)).json).toEqual({ bookedToday: 0, pending: 0, outstanding: 0 });
+    expect((await api.get('/bookings/stats', empty.token)).json).toEqual({ bookedToday: 0, pending: 0, outstanding: 0, late: 0 });
   });
 
   it('summary lists every booking with light fields only', async () => {

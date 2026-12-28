@@ -11,7 +11,7 @@ export default {
   },
   newPayment: "دفعة مالية",
   collected: "المقبوضات ({period})",
-  debts: "الديون المستحقة (الكل)",
+  debts: "المتبقي على العملاء (الكل)",
   customers: "العملاء ({period})",
   pilgrims: "المعتمرون ({period})",
   loadFailed: "تعذر تحميل البيانات.",
@@ -49,9 +49,9 @@ export default {
     before: "آخر أجل {date}",
   },
   topDebts: {
-    title: "أبرز الديون المستحقة",
-    empty: "لا توجد ديون مستحقة.",
-    more: "متابعة الديون",
+    title: "المتبقي على العملاء",
+    empty: "لا شيء متبقٍ على العملاء.",
+    more: "كل المبالغ المتبقية",
   },
   topCustomers: {
     title: "أكثر العملاء دفعاً",
@@ -60,8 +60,8 @@ export default {
   recent: {
     title: "آخر الحركات المالية",
     empty: "لا توجد حركات مسجلة بعد.",
-    income: "استلام دفعة",
-    expense: "تسجيل مصروف",
+    income: "مقبوضات",
+    expense: "مصروفات",
     more: "كل الحركات المالية",
   },
   expiry: {

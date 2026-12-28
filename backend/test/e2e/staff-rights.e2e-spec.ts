@@ -91,7 +91,7 @@ describe('choosing rights on the staff screen', () => {
       const { rows } = await api.db.query(`SELECT details FROM "ActivityLog" WHERE "agencyId" = $1 AND action = 'تعديل موظف' ORDER BY "createdAt" DESC LIMIT 1`, [
         admin.user.agencyId,
       ]);
-      expect(rows[0]?.details).toContain('+ إرجاع الأموال');
+      expect(rows[0]?.details).toContain('+ إرجاع المال للعميل');
       expect(rows[0].details).toContain('− رؤية تكلفة الحجز');
       expect(rows[0].details).toContain('3000');
     });
@@ -104,7 +104,7 @@ describe('a right is checked on every request, without signing in again', () => 
     const booking = await paidBooking(admin, 1000);
     const refused = await refund(person, booking.id, 100);
     expect(refused.status).toBe(403);
-    expect(refused.json.message).toContain('إرجاع الأموال');
+    expect(refused.json.message).toContain('إرجاع المال للعميل');
 
     await setRights(person, { rights: ['money.refund'] });
     expect((await api.get('/auth/me', person.token)).json.rights).toEqual(['money.refund']);

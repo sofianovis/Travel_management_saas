@@ -1,5 +1,7 @@
 import { useLocale, useTranslations } from "use-intl";
 import type { BookingType, ProfitGroup, ProfitLine } from "@/lib/api/types";
+import { profitTrust } from "@/lib/finance/profit";
+import { useMoney } from "@/lib/i18n/use-money";
 
 /** The profit report's service of Umrah bookings, beside the booking types. */
 export const UMRAH_SERVICE = "umrah";
@@ -28,9 +30,29 @@ export function useLineName(): (group: ProfitGroup, line: ProfitLine) => string 
 }
 
 /** The share of `part` in `whole` ("12.5%"), or a dash when there is nothing to share. */
-export function usePercent(): (part: number, whole: number) => string {
+function usePercent(): (part: number, whole: number) => string {
   const common = useTranslations("common");
   const locale = useLocale();
   return (part, whole) =>
     whole === 0 ? "—" : common("percent", { value: ((part / whole) * 100).toLocaleString(locale, { maximumFractionDigits: 1 }) });
+}
+
+/**
+ * Writes a line's profit, never one that only comes from missing costs: "at
+ * most" while some are missing, "enter the costs first" without any. `amount`:
+ * a figure made from the line's profit, such as the period's result.
+ */
+export function useProfitTexts() {
+  const t = useTranslations("finance.profits");
+  const money = useMoney();
+  const percent = usePercent();
+  return {
+    profitText: (line: ProfitLine, amount = line.profit) => {
+      const trust = profitTrust(line);
+      if (trust === "unknown") return t("enterCosts");
+      return trust === "exact" ? money(amount) : t("atMost", { amount: money(amount) });
+    },
+    /** Its share of the sales, once every cost is known. */
+    marginText: (line: ProfitLine) => (profitTrust(line) === "exact" ? percent(line.profit, line.sales) : "—"),
+  };
 }

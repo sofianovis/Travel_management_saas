@@ -113,8 +113,8 @@ export class FinanceService {
     });
     this.log(actor, 'إضافة مالية', () =>
       dto.type === 'income'
-        ? say(`دخل ${entry.amount} د.ج (${entry.reference})`, `Recette de ${entry.amount} DA (${entry.reference})`)
-        : say(`مصروف ${entry.amount} د.ج (${entry.reference})`, `Dépense de ${entry.amount} DA (${entry.reference})`),
+        ? say(`مقبوضات: ${entry.amount} د.ج (${entry.reference})`, `Encaissement de ${entry.amount} DA (${entry.reference})`)
+        : say(`مصروفات: ${entry.amount} د.ج (${entry.reference})`, `Décaissement de ${entry.amount} DA (${entry.reference})`),
     );
     return entryView(entry, actor, actor.anyBranch ? undefined : (branchId ?? undefined));
   }
@@ -316,7 +316,7 @@ export class FinanceService {
       'Vous pouvez annuler un paiement que vous avez saisi tant que votre caisse est ouverte. Ensuite, c’est à un responsable de le faire.',
     ));
     if (problem === 'refund') return new ConflictException(say(
-      'لا يُلغى استرجاع: إن لم يأخذ العميل المبلغ فسجّله دفعة جديدة على الحجز، بعد إعادة فتحه إن كان ملغى',
+      'لا يُلغى إرجاع المال للعميل: إن لم يأخذ العميل المبلغ فسجّله دفعة جديدة على الحجز، بعد إعادة فتحه إن كان ملغى',
       'Un remboursement ne s’annule pas : si le client n’a pas pris l’argent, enregistrez-le comme un nouveau paiement sur la réservation, après l’avoir rouverte si elle est annulée',
     ));
     return new ConflictException(problem === 'final' ? FINAL() : CLOSED_TILL());
@@ -422,7 +422,7 @@ export class FinanceService {
     const entry = await this.load(db, id, scope);
     if (entry.source !== 'manual') {
       throw new ConflictException(say(
-        `هذه الحركة مسجلة تلقائياً من الحجز ${entry.ref ?? ''}: سجّل دفعة أو استرجاعاً على الحجز نفسه`,
+        `هذه الحركة مسجلة تلقائياً من الحجز ${entry.ref ?? ''}: سجّل دفعة أو إرجاع المال على الحجز نفسه`,
         `Cette opération vient automatiquement de la réservation ${entry.ref ?? ''} : enregistrez un paiement ou un remboursement sur la réservation elle-même`,
       ));
     }

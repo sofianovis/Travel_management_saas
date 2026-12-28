@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
 import { Download, HandCoins, Landmark, PieChart, Plus, TrendingUp, Vault } from "lucide-react";
 import { toast } from "sonner";
+import { BranchShown } from "@/components/data/BranchShown";
 import { Pagination } from "@/components/data/Pagination";
 import { useCan } from "@/components/shell/SessionContext";
 import { Button } from "@/components/ui/button";
@@ -106,6 +107,7 @@ export function FinanceView() {
             <Landmark className="text-gray-500" aria-hidden /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
+          <BranchShown />
           {!can("journal.all") && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("ownOnly")}</p>}
         </div>
         <div className="flex flex-wrap gap-2">

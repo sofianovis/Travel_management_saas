@@ -38,6 +38,7 @@ import type {
   CustomerDetail,
   CustomerMatch,
   CustomerStats,
+  CurrentUser,
   CustomerSummary,
   CustomerType,
   Debt,
@@ -73,6 +74,8 @@ import type {
 export const queryKeys = {
   settings: ["settings"],
   branches: ["settings", "branches"],
+  /** Under the settings: a branch renamed there is read again. */
+  ownBranch: ["settings", "own-branch"],
   staff: ["settings", "users"],
   /** Root of every customer query: invalidating it refreshes all of them. */
   customers: ["customers"],
@@ -207,6 +210,10 @@ export const useAgencySettings = () =>
 
 export const useBranches = (enabled = true) =>
   useQuery({ queryKey: queryKeys.branches, queryFn: list<BranchRow>("/settings/branches"), enabled });
+
+/** The staff member's own branch, by name: only admins may read the list of branches. */
+export const useOwnBranch = (branchId: string | null, enabled: boolean) =>
+  useQuery({ queryKey: [...queryKeys.ownBranch, branchId], queryFn: () => api.get<CurrentUser>("/auth/me"), enabled });
 
 /** The signed-in user's two-step sign-in (Settings > My account). */
 export const useTwoFactorStatus = () =>

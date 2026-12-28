@@ -12,7 +12,8 @@
 /*
  * How a CardTable (components/data/CardTable.tsx) is shown, from the width of
  * its own container: cards, or a table with columns. A table with many
- * columns ("wide-table") needs more room before it becomes one.
+ * columns ("wide-table") needs more room before it becomes one, one with
+ * few ("small-table") less.
  */
 @custom-variant as-cards {
   @container table (width < 48rem) {
@@ -21,12 +22,18 @@
   @container wide-table (width < 60rem) {
     @slot;
   }
+  @container small-table (width < 32rem) {
+    @slot;
+  }
 }
 @custom-variant as-table {
   @container table (width >= 48rem) {
     @slot;
   }
   @container wide-table (width >= 60rem) {
+    @slot;
+  }
+  @container small-table (width >= 32rem) {
     @slot;
   }
 }

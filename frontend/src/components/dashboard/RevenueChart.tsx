@@ -10,14 +10,22 @@ import { Panel, PanelStatus } from "./dashboard-utils";
  * amount written beside it, so nothing needs a mouse to be read, long amounts
  * fit on a phone, and screen readers get a plain list.
  */
-export function RevenueChart({ days, isError }: { days?: FinanceOverview["days"]; isError: boolean }) {
+export function RevenueChart({
+  days,
+  isError,
+  alone,
+}: {
+  days?: FinanceOverview["days"];
+  isError: boolean;
+  /** Nothing beside it. */ alone: boolean;
+}) {
   const t = useTranslations("dashboard.chart");
   const money = useMoney();
   const weekday = new Intl.DateTimeFormat(useLocale(), { weekday: "long", timeZone: "UTC" });
   // A day can end below zero, when more was refunded than received: no bar, but its amount shows.
   const max = Math.max(1, ...(days ?? []).map((d) => d.collected));
   return (
-    <Panel title={t("title")} icon={Activity} className="@2xl/page:col-span-2">
+    <Panel title={t("title")} icon={Activity} className={alone ? "@2xl/page:col-span-full" : "@2xl/page:col-span-2"}>
       <PanelStatus query={{ data: days, isError }} empty={t("empty")} />
       {/* The columns are shared by every line (subgrid), so all bars use the same scale. */}
       <ul className="grid flex-1 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-4">

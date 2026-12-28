@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { AmountInWords, Letterhead, useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
+import type { ShownBranch } from "@/components/shell/use-shown-branch";
 import { useBookingDebt } from "@/lib/api/queries";
 import { isTrouble } from "@/lib/api/reading";
 import type { AgencySettings, Debt, LedgerEntry } from "@/lib/api/types";
@@ -20,11 +21,14 @@ export function FinanceSheet({
   title,
   subtitle,
   settings,
+  scope,
   logo,
   children,
 }: {
   title: string;
   subtitle: string;
+  /** Under it: whose money the page counts (<PrintedScope>). */
+  scope?: ReactNode;
   settings?: AgencySettings;
   logo: string | null;
   children: ReactNode;
@@ -34,9 +38,24 @@ export function FinanceSheet({
       <Letterhead settings={settings} logo={logo}>
         <h2 style={{ margin: 0, fontSize: 18 }}>{title}</h2>
         <p style={{ margin: "4px 0 0", fontWeight: "bold" }}>{subtitle}</p>
+        {scope}
       </Letterhead>
       {children}
     </div>
+  );
+}
+
+/** Whose money a printed report counts: the branch, and the person when they only see their own entries. */
+export function PrintedScope({ branch, own }: { branch: ShownBranch | null; own?: string }) {
+  const t = useTranslations("print.scope");
+  const lines = [branch && (branch === "all" ? t("all") : t("branch", { name: isolated(branch.name) })), own && t("own", { name: isolated(own) })];
+  return lines.map(
+    (line) =>
+      line && (
+        <p key={line} style={{ margin: "4px 0 0", fontSize: 13 }}>
+          {line}
+        </p>
+      ),
   );
 }
 

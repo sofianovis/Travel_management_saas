@@ -103,7 +103,8 @@ export function pilgrimCost(pkg: PackageCosts, { kind, roomType }: Traveller): M
 
 /**
  * True when a traveller's cost is known to be incomplete, which makes the
- * profit look higher than it is: no cost at all, or no hotel cost for their
+ * profit look higher than it is: neither flight nor hotel (a visa alone is
+ * not a trip), or no hotel cost for their
  * room type while the package has one for others. Not asked for an infant,
  * who often costs nothing.
  */
@@ -111,8 +112,9 @@ export function isCostMissing(pkg: PackageCosts, traveller: Traveller): boolean 
   const { kind, roomType } = traveller;
   if (!takesSeat(kind)) return false;
   const isSet = (cost: MoneyInput | null) => money(cost ?? 0).gt(0);
-  const hotelMissing = takesBed(kind) && !isSet(pkg[HOTEL_COST[roomType as RoomType]]) && Object.values(HOTEL_COST).some((field) => isSet(pkg[field]));
-  return hotelMissing || pilgrimCost(pkg, traveller).isZero();
+  if (!takesBed(kind)) return !isSet(pkg.costFlight);
+  if (isSet(pkg[HOTEL_COST[roomType as RoomType]])) return false;
+  return !isSet(pkg.costFlight) || Object.values(HOTEL_COST).some((field) => isSet(pkg[field]));
 }
 
 // ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ export default {
   list: "Liste des réservations",
   stats: {
     today: "Réservations enregistrées aujourd’hui",
-    outstanding: "Montants restant à payer",
+    outstanding: "Reste à payer par les clients",
     pending: "Réservations en attente",
   },
   filters: {
@@ -165,6 +165,7 @@ export default {
     submit: "Enregistrer la réservation",
     loss: "Perte prévue",
     profit: "Bénéfice prévu",
+    noCost: "Saisissez d’abord le coût pour connaître le bénéfice.",
     returnBefore: "La date de retour ne peut pas précéder la date de départ",
     paidTooMuch: "Le montant payé ne peut pas dépasser le prix de vente",
     attachment: "Pièce jointe (facultatif)",

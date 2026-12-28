@@ -10,7 +10,7 @@ import { isAlgerian } from "@/lib/nationality";
 import type { DocumentCheck } from "@/lib/umrah/documents";
 import { stayNames } from "@/lib/umrah/rooms";
 import { stepOf } from "@/lib/umrah/steps";
-import { pilgrimCost, takesBed } from "@/lib/umrah/travellers";
+import { isCostMissing, pilgrimCost, takesBed } from "@/lib/umrah/travellers";
 import { seasonParam, type SeasonChoice } from "@/lib/umrah/use-season";
 
 /** What a change to a booking touches: packages, the ledger and shifts, and customers' trips and payments. */
@@ -38,7 +38,16 @@ export function packageFinance(pkg: UmrahPackageDetail) {
   // What still goes back to a customer was not sold.
   const revenue = sum((b) => b.total - b.refundDue);
   const cost = pkg.pilgrims.reduce((total, p) => total + pilgrimCost(pkg, p), 0);
-  return { revenue, collected: sum((b) => b.paidAmount), outstanding: sum((b) => b.remaining), cost, profit: revenue - cost };
+  return {
+    revenue,
+    collected: sum((b) => b.paidAmount),
+    outstanding: sum((b) => b.remaining),
+    late: sum((b) => b.late?.amount ?? 0),
+    cost,
+    profit: revenue - cost,
+    /** Pilgrims whose cost is not entered, or only in part. */
+    withoutCost: pkg.pilgrims.filter((p) => isCostMissing(pkg, p)).length,
+  };
 }
 
 /**

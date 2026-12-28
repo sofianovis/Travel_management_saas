@@ -7,7 +7,7 @@ export default {
   list: "قائمة الحجوزات",
   stats: {
     today: "حجوزات سُجلت اليوم",
-    outstanding: "مستحقات لم تُدفع بعد",
+    outstanding: "المتبقي على العملاء",
     pending: "حجوزات قيد الانتظار",
   },
   filters: {
@@ -55,7 +55,7 @@ export default {
     pending: "قيد التحصيل: {amount}",
     status: "حالة الحجز {reference}",
     payments: "مدفوعات الحجز {reference}",
-    paymentsTitle: "تسجيل دفعة أو استرجاع",
+    paymentsTitle: "تسجيل دفعة أو إرجاع المال للعميل",
     edit: "تعديل الحجز {reference}",
     print: "طباعة إيصال الحجز {reference}",
     printTitle: "طباعة الإيصال",
@@ -115,7 +115,7 @@ export default {
     submit: "تأكيد الإلغاء",
     done: "تم إلغاء الحجز {reference}",
     supplierKept: "ما احتفظ به المورد (د.ج)",
-    supplierKeptHelp: "يصبح تكلفة هذا الحجز الملغى في تقرير الأرباح. ضع 0 إذا استرجعت كل شيء من المورد.",
+    supplierKeptHelp: "يصبح تكلفة هذا الحجز الملغى في تقرير الأرباح. ضع 0 إذا كان ما أعاده المورد هو المبلغ كله.",
   },
   form: {
     create: "حجز جديد",
@@ -161,7 +161,8 @@ export default {
     notesHint: "طلبات خاصة...",
     submit: "تسجيل الحجز",
     loss: "خسارة متوقعة",
-    profit: "الفائدة المتوقعة",
+    profit: "الربح المتوقع",
+    noCost: "أدخل التكلفة أولاً لمعرفة الربح.",
     returnBefore: "تاريخ العودة لا يمكن أن يسبق تاريخ الذهاب",
     paidTooMuch: "المبلغ المدفوع لا يمكن أن يتجاوز سعر البيع",
     attachment: "المرفق (اختياري)",

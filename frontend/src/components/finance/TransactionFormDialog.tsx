@@ -26,7 +26,7 @@ import { askedOnly, categoriesOf, emptyTransaction, OTHER, transactionSchema, ty
 import { businessToday, isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
-import { SELECTED_BRANCH_KEY } from "@/lib/session";
+import { getSelectedBranch } from "@/lib/session";
 import { cn } from "cn";
 import { FINANCE_KEYS, paymentEndpoint } from "./finance-utils";
 
@@ -75,7 +75,7 @@ function TransactionForm({ onDone }: { onDone: () => void }) {
         ),
       )(askedOnly(values, debts), context, options),
     // An admin working on one branch records there; staff always record in their own.
-    defaultValues: emptyTransaction(localStorage.getItem(SELECTED_BRANCH_KEY) || user?.branchId || ""),
+    defaultValues: emptyTransaction(getSelectedBranch() || user?.branchId || ""),
   });
   const { control, handleSubmit, setValue, clearErrors, formState } = form;
   useTyped(formState.isDirty, formState.isSubmitting);

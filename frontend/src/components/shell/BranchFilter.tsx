@@ -1,12 +1,11 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { useTranslations } from "use-intl";
 import { useBranches } from "@/lib/api/queries";
-import { SELECTED_BRANCH_KEY, subscribeSession, type SessionUser } from "@/lib/session";
+import { forgetDeletedBranch, selectBranch, type SessionUser } from "@/lib/session";
 import { cn } from "cn";
-
-const getSelectedBranch = () => localStorage.getItem(SELECTED_BRANCH_KEY) ?? "";
+import { useSelectedBranch } from "./use-shown-branch";
 
 /**
  * Agency admins can limit every page to one branch (apiFetch sends it as
@@ -14,22 +13,21 @@ const getSelectedBranch = () => localStorage.getItem(SELECTED_BRANCH_KEY) ?? "";
  */
 export function BranchFilter({ user, className }: { user: SessionUser; className?: string }) {
   const t = useTranslations("shell.branches");
-  const selected = useSyncExternalStore(subscribeSession, getSelectedBranch, () => "");
+  const selected = useSelectedBranch();
   const enabled = user.role === "admin";
   const { data: branches = [] } = useBranches(enabled);
-  if (!enabled || branches.length === 0) return null;
-
-  const change = (branchId: string) => {
-    if (branchId) localStorage.setItem(SELECTED_BRANCH_KEY, branchId);
-    else localStorage.removeItem(SELECTED_BRANCH_KEY);
-    // A full reload, so every page and cached list starts over with the filter.
-    window.location.reload();
-  };
+  // Deleted since it was chosen: every list would be empty while the box says "all".
+  const gone = selected !== "" && branches.length > 0 && !branches.some(({ id }) => id === selected);
+  useEffect(() => {
+    if (gone) forgetDeletedBranch();
+  }, [gone]);
+  // One branch is the whole agency: nothing to choose, except to undo an older choice.
+  if (!enabled || (branches.length <= 1 && !selected)) return null;
 
   return (
     <select
       value={selected}
-      onChange={(e) => change(e.target.value)}
+      onChange={(e) => selectBranch(e.target.value)}
       aria-label={t("label")}
       className={cn(
         "rounded-lg border border-gray-200 bg-gray-50 px-3 py-1.5 text-sm font-bold text-gray-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",

@@ -376,14 +376,16 @@ function nightsBetween(from: string, to: string): number | undefined {
   return nights > 0 ? nights : undefined;
 }
 
-/** Expected profit under the two prices; red when selling below cost. */
+/** Expected profit under the two prices, once both are known; red when selling below cost. */
 function Profit({ cost, amount }: { cost: string; amount: string }) {
   const t = useTranslations();
   const locale = useLocale();
   const money = useMoney();
   const price = Number(amount);
   const profit = price - Number(cost);
-  if (cost.trim() === "" || !(price > 0) || Number.isNaN(profit)) return <div className="hidden md:block" />;
+  if (!(price > 0) || Number.isNaN(profit)) return <div className="hidden md:block" />;
+  // No cost, or 0: the whole price would pass for a profit.
+  if (!(Number(cost) > 0)) return <p className="self-end px-3 py-2 text-xs text-muted-foreground">{t("bookings.form.noCost")}</p>;
   return (
     <div
       className={

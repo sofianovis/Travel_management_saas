@@ -3,6 +3,7 @@
 import { CalendarCheck, Clock, FileText } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
+import { LateNote } from "@/components/payments/LateNote";
 import { useBookingStats } from "@/lib/api/queries";
 import { useMoney } from "@/lib/i18n/use-money";
 
@@ -20,6 +21,7 @@ export function BookingStats() {
         icon={<FileText aria-hidden />}
         label={t("outstanding")}
         value={data && money(data.outstanding)}
+        note={<LateNote amount={data?.late} />}
         tone="bg-gray-100 text-gray-700"
       />
       <StatCard failed={isError} icon={<Clock aria-hidden />} label={t("pending")} value={data?.pending} tone="bg-orange-50 text-orange-700" />

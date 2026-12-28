@@ -174,7 +174,7 @@ export class LedgerService {
     if (received.lt(refund)) {
       throw new ConflictException(
         say(
-          `على هذا الحجز مبلغ لم يُحصّل بعد (${pending} د.ج)، وأقصى ما يمكن استرجاعه الآن هو ${received} د.ج. سجّل نتيجة الشيك في المالية أولاً`,
+          `على هذا الحجز مبلغ لم يُحصّل بعد (${pending} د.ج)، وأقصى ما يمكن إرجاعه الآن هو ${received} د.ج. سجّل نتيجة الشيك في المالية أولاً`,
           `Un montant de cette réservation n’est pas encore encaissé (${pending} DA) ; le remboursement possible est de ${received} DA au maximum. Enregistrez d’abord le résultat du chèque dans les finances`,
         ),
       );

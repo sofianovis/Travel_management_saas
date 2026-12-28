@@ -57,7 +57,7 @@ export const agencySchema = z.object({
   bankName: optionalText(120),
   // Typed with or without spaces between the groups; the API stores the digits.
   rib: z.string().refine((value) => value.trim() === "" || RIB_PATTERN.test(value.replace(/[\s-]/g, "")), { error: () => tr("settings.rules.rib") }),
-  monthlyTarget: amountText(() => tr("settings.rules.target"), { positive: true }),
+  monthlyTarget: amountText(() => tr("settings.rules.target"), { optional: true }),
   // The API's bounds (backend: CHILD_AGE_LIMITS).
   childAgeLimit: wholeText({ min: 3, max: 18 }, () => tr("settings.rules.childAge")),
   umrahTerms: termsSchema,
@@ -95,7 +95,8 @@ export const toAgencyValues = (s: AgencySettings): AgencyFormValues => ({
   insuranceExpiry: s.insuranceExpiry ?? "",
   bankName: s.bankName ?? "",
   rib: s.rib ?? "",
-  monthlyTarget: String(s.monthlyTarget),
+  // 0 is "no target".
+  monthlyTarget: s.monthlyTarget ? String(s.monthlyTarget) : "",
   childAgeLimit: String(s.childAgeLimit),
   umrahTerms: toTermsValues(s.umrahTerms),
   cancellationBase: s.cancellationBase,

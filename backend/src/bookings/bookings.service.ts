@@ -84,7 +84,7 @@ const BOOKING_SUMMARY = {
 const summaryOf = (booking: ReturnType<typeof bookingView>) =>
   Object.fromEntries(Object.keys(BOOKING_SUMMARY).map((field) => [field, booking[field as keyof typeof BOOKING_SUMMARY]]));
 
-const REFUND_TOO_HIGH = later('مبلغ الاسترجاع يتجاوز ما دفعه العميل', 'Le remboursement dépasse ce que le client a payé');
+const REFUND_TOO_HIGH = later('المبلغ المُرجع يتجاوز ما دفعه العميل', 'Le remboursement dépasse ce que le client a payé');
 const BANNED_ACCEPTED = later('قُبل الحجز رغم أن العميل في القائمة السوداء', 'accepté bien que le client soit sur la liste noire');
 
 /** Said with a payment: see BookingPaymentDto. */
@@ -194,15 +194,31 @@ export class BookingsService {
    */
   async stats(scope: ReadScope, now = new Date()) {
     const where = scopeWhere(scope);
-    const [bookedToday, pending, open] = await this.prisma.$transaction([
-      this.prisma.generalBooking.count({ where: { ...where, createdAt: { gte: businessDayStart(businessDate(now)) } } }),
+    const today = businessDate(now);
+    const [bookedToday, pending, open, unpaid] = await this.prisma.$transaction([
+      this.prisma.generalBooking.count({ where: { ...where, createdAt: { gte: businessDayStart(today) } } }),
       this.prisma.generalBooking.count({ where: { ...where, status: 'pending' } }),
       this.prisma.generalBooking.aggregate({
         where: { ...where, status: { not: 'cancelled' } },
         _sum: { amount: true, paidAmount: true },
       }),
+      // Late starts the day after the last day to pay (the travel date when none was agreed).
+      this.prisma.generalBooking.findMany({
+        where: {
+          ...where,
+          status: { not: 'cancelled' },
+          paymentStatus: { not: 'paid' },
+          OR: [{ payBefore: { lt: dateOnly(today) } }, { payBefore: null, date: { lt: dateOnly(today) } }],
+        },
+        select: { status: true, amount: true, paidAmount: true, payBefore: true, date: true },
+      }),
     ]);
-    return { bookedToday, pending, outstanding: money(open._sum.amount ?? 0).minus(open._sum.paidAmount ?? 0) };
+    return {
+      bookedToday,
+      pending,
+      outstanding: money(open._sum.amount ?? 0).minus(open._sum.paidAmount ?? 0),
+      late: unpaid.reduce((sum, booking) => sum.plus(dueOf(expectedPayments(booking), today).late?.amount ?? 0), ZERO),
+    };
   }
 
   async findOne(id: string, scope: ReadScope) {
@@ -273,7 +289,7 @@ export class BookingsService {
     if (reopened || acceptedBanned) {
       this.logActivity(user.userId, user.agencyId, booking.branchId, reopened ? 'إعادة فتح حجز' : 'عميل محظور', () => [
         `${booking.reference} (${booking.customerName})`,
-        before.refundDue.gt(0) && say(`كان يجب استرجاع ${before.refundDue} د.ج للعميل`, `${before.refundDue} DA devaient être rendus au client`),
+        before.refundDue.gt(0) && say(`كان يجب إرجاع ${before.refundDue} د.ج للعميل`, `${before.refundDue} DA devaient être rendus au client`),
         acceptedBanned && BANNED_ACCEPTED(),
       ].filter(Boolean).join('. '));
     }
@@ -330,7 +346,7 @@ export class BookingsService {
       () => {
         const about = `${booking.reference} (${booking.customerName})`;
         return refund
-          ? say(`استرجاع ${dto.amount} د.ج على الحجز ${about}`, `Remboursement de ${dto.amount} DA sur la réservation ${about}`)
+          ? say(`إرجاع ${dto.amount} د.ج للعميل على الحجز ${about}`, `Remboursement de ${dto.amount} DA sur la réservation ${about}`)
           : [
               say(`دفعة ${dto.amount} د.ج على الحجز ${about}`, `Paiement de ${dto.amount} DA sur la réservation ${about}`),
               receivedIn && say(`استُلمت في فرع ${receivedIn.name}`, `reçu à la succursale ${receivedIn.name}`),
@@ -372,7 +388,7 @@ export class BookingsService {
     this.logActivity(
       user.userId, user.agencyId, booking.branchId, 'إلغاء حجز',
       () => {
-        const promisedText = promised > 0 ? say(`، يبقى للاسترجاع: ${promised} د.ج`, `, reste à rendre : ${promised} DA`) : '';
+        const promisedText = promised > 0 ? say(`، يبقى للإرجاع: ${promised} د.ج`, `, reste à rendre : ${promised} DA`) : '';
         const fee = booking.paidAmount.minus(promised);
         const feeText = fee.gt(0) ? say(`، احتفظت الوكالة بـ ${fee} د.ج`, `, conservé par l’agence : ${fee} DA`) : '';
         const keptText = kept === undefined ? '' : say(`، احتفظ المورد بـ ${kept} د.ج`, `, retenu par le fournisseur : ${kept} DA`);
@@ -518,7 +534,7 @@ export class BookingsService {
       notes: {
         payment: () => `${say('دفعة حجز تلقائية:', 'Paiement de réservation :')} ${booking.customerName} - ${bookingTypeName(booking.type)}`,
         refund: () => `${say(
-          'استرجاع دفعة حجز:',
+          'إرجاع المال للعميل، حجز:',
           'Remboursement de réservation :',
         )} ${booking.customerName} - ${bookingTypeName(booking.type)} (${booking.reference})`,
       },

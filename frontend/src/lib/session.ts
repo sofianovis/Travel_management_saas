@@ -20,7 +20,7 @@ import type { SessionResponse, SessionUser } from "./api/types";
 export type { Role, SessionUser } from "./api/types";
 
 /** Branch filter chosen by an agency admin in the navbar (not secret). */
-export const SELECTED_BRANCH_KEY = "selectedBranchId";
+const SELECTED_BRANCH_KEY = "selectedBranchId";
 /** Season last chosen on the Umrah page, when it is not the current one (lib/umrah/use-season.ts). */
 export const UMRAH_SEASON_KEY = "umrahSeason";
 /**
@@ -64,6 +64,11 @@ let own: Held | null = null;
 let support: Held | null = readSupport();
 let state: SessionState = LOADING;
 const listeners = new Set<() => void>();
+/**
+ * Read once, when the page loads: another tab may choose another branch
+ * meanwhile, and this one must not put its name on numbers it read before.
+ */
+let selectedBranch = isBrowser() ? (localStorage.getItem(SELECTED_BRANCH_KEY) ?? "") : "";
 
 if (isBrowser()) {
   LEGACY_KEYS.forEach((key) => localStorage.removeItem(key));
@@ -178,7 +183,24 @@ export async function restoreSession(): Promise<void> {
 // Changing the session.
 // ---------------------------------------------------------------------------
 
+/** The branch an admin limited every page of this tab to; "" for all of them. */
+export const getSelectedBranch = () => selectedBranch;
+
+/** Shows one branch, or all of them (""), with a full reload: every page and cached list starts over. */
+export function selectBranch(branchId: string) {
+  if (branchId) localStorage.setItem(SELECTED_BRANCH_KEY, branchId);
+  else localStorage.removeItem(SELECTED_BRANCH_KEY);
+  window.location.reload();
+}
+
+/** The chosen branch was deleted: back to all of them, unless another tab has chosen one since. */
+export function forgetDeletedBranch() {
+  if (localStorage.getItem(SELECTED_BRANCH_KEY) === selectedBranch) localStorage.removeItem(SELECTED_BRANCH_KEY);
+  window.location.reload();
+}
+
 function clearAgencyCaches() {
+  selectedBranch = "";
   localStorage.removeItem(SELECTED_BRANCH_KEY);
   localStorage.removeItem(UMRAH_SEASON_KEY);
   AGENCY_CACHE_KEYS.forEach((key) => localStorage.removeItem(key));

@@ -79,6 +79,12 @@ export interface SessionUser {
   impersonated?: boolean;
 }
 
+/** GET /auth/me. */
+export interface CurrentUser extends SessionUser {
+  /** Null without a branch, and in an agency that has only one: there is nothing to tell apart. */
+  branchName: string | null;
+}
+
 /** POST /auth/login, /auth/register, /auth/refresh, and impersonation. */
 export interface SessionResponse {
   access_token: string;
@@ -200,6 +206,7 @@ export interface AgencySettings {
   logoFileId: string | null;
   logoFile: StoredFileSummary | null;
   currency: string;
+  /** 0: none. */
   monthlyTarget: number;
   /** Umrah: a traveller younger than this on the return date is proposed as a child. */
   childAgeLimit: number;
@@ -439,6 +446,8 @@ export interface BookingStats {
   pending: number;
   /** Still to be paid, over bookings that are not cancelled. */
   outstanding: number;
+  /** The part of it whose last day to pay is past. */
+  late: number;
 }
 
 // --- Finance --------------------------------------------------------------

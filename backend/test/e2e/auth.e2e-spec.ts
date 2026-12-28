@@ -17,6 +17,8 @@ beforeAll(async () => {
   await api.makePlatformAdmin(platform);
   adminB = await api.registerAgency('b');
   branchB1 = adminB.user.branchId!;
+  // With one branch there is nothing to tell apart: it is not named.
+  expect((await api.get('/auth/me', adminB.token)).json.branchName).toBeNull();
   branchB2 = await api.addBranch(adminB);
 });
 afterAll(() => api?.stop());
@@ -93,7 +95,7 @@ describe('GET /auth/me', () => {
     await api.patch(`/settings/users/${emp.user.id}`, adminB.token, { role: 'branch_manager', branchId: branchB2 });
     const me = await api.get('/auth/me', emp.token);
     expect(me.status).toBe(200);
-    expect(me.json).toMatchObject({ id: emp.user.id, role: 'branch_manager', branchId: branchB2, isSystemAdmin: false, impersonated: false });
+    expect(me.json).toMatchObject({ id: emp.user.id, role: 'branch_manager', branchId: branchB2, branchName: expect.any(String), isSystemAdmin: false, impersonated: false });
     expect(JSON.stringify(me.json)).not.toMatch(/password/i);
   });
 });

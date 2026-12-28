@@ -1,5 +1,5 @@
 import { currentLanguage, tr } from "../i18n/browser";
-import { endSessionLocally, getAccessToken, isImpersonating, loginUrl, refreshAccessToken, SELECTED_BRANCH_KEY, stopImpersonation } from "../session";
+import { endSessionLocally, getAccessToken, isImpersonating, loginUrl, refreshAccessToken, getSelectedBranch, stopImpersonation } from "../session";
 
 /**
  * fetch() with the session's access token, and the admin's branch filter on
@@ -14,7 +14,7 @@ import { endSessionLocally, getAccessToken, isImpersonating, loginUrl, refreshAc
  */
 export async function apiFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
   const isBrowser = typeof window !== "undefined";
-  const selectedBranch = isBrowser ? localStorage.getItem(SELECTED_BRANCH_KEY) : null;
+  const selectedBranch = getSelectedBranch();
 
   let url = input.toString();
   if (selectedBranch && (!init?.method || init.method === "GET")) {

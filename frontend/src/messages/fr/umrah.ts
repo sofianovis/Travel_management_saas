@@ -13,7 +13,7 @@ export default {
     open: "Programmes ouverts",
     freeSeats: "Places disponibles",
     pilgrims: "Pèlerins inscrits",
-    outstanding: "Montants restant à payer",
+    outstanding: "Reste à payer par les clients",
   },
   blocked: {
     closed: "Les inscriptions ne sont pas ouvertes",
@@ -172,6 +172,9 @@ export default {
     outstanding: "Reste à payer par les clients",
     cost: "Coût prévu",
     profit: "Bénéfice prévu",
+    enterCosts: "Saisissez d’abord les coûts",
+    atMost: "Au plus {amount}",
+    withoutCost: "Pèlerins sans coût complet : {count, number}",
     tabs: {
       bookings: "Réservations ({count, number})",
       manifest: "Pèlerins ({count, number})",

@@ -47,7 +47,7 @@ export async function assertCanRefund(tx: Prisma.TransactionClient, who: Refunde
   const left = limit.minus(done).lt(0) ? ZERO : limit.minus(done);
   throw new ForbiddenException(
     say(
-      `هذا الاسترجاع يتجاوز حدك اليومي: ${limit} د.ج، استرجعت اليوم ${done} د.ج، والمتبقي ${left} د.ج. يمكن لمدير القيام به من حسابه.`,
+      `هذا المبلغ يتجاوز حدك اليومي لإرجاع المال: ${limit} د.ج، أرجعت اليوم ${done} د.ج، والمتبقي ${left} د.ج. يمكن لمدير القيام به من حسابه.`,
       `Ce remboursement dépasse votre limite journalière : ${limit} DA, dont ${done} DA déjà remboursés aujourd’hui ; reste ${left} DA. Un responsable peut le faire depuis son compte.`,
     ),
   );

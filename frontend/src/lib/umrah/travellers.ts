@@ -89,3 +89,17 @@ export function pilgrimCost(pkg: PackageCosts, { kind, roomType }: Traveller): n
   const hotel = takesBed(kind) ? pkg[HOTEL_COST[roomType]] : 0;
   return (flight ?? 0) + (pkg.costVisa ?? 0) + (hotel ?? 0);
 }
+
+/**
+ * True when a traveller's cost is incomplete, which makes the profit look
+ * higher than it is: neither flight nor hotel (a visa alone is not a trip), or no hotel cost for their room type
+ * while the package has one for others. Not asked for an infant, who often
+ * costs nothing. The same rule as the API's profit report (backend: umrah/umrah-rules.ts).
+ */
+export function isCostMissing(pkg: PackageCosts, traveller: Traveller): boolean {
+  const { kind, roomType } = traveller;
+  if (!takesSeat(kind)) return false;
+  if (!takesBed(kind)) return !pkg.costFlight;
+  if (pkg[HOTEL_COST[roomType]]) return false;
+  return !pkg.costFlight || Object.values(HOTEL_COST).some((field) => pkg[field]);
+}

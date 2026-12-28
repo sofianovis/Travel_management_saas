@@ -1,13 +1,15 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { PrintSheet } from "@/components/data/PrintSheet";
 import { useLetterhead } from "@/components/data/AgencyPrint";
+import { useCan, useSessionUser } from "@/components/shell/SessionContext";
+import { useShownBranch } from "@/components/shell/use-shown-branch";
 import type { AgencySettings, FinanceReport } from "@/lib/api/types";
 import { isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
-import { CELL, FinanceSheet } from "./VoucherPrint";
+import { CELL, FinanceSheet, PrintedScope } from "./VoucherPrint";
 
 const TABLE = { width: "100%", borderCollapse: "collapse", fontSize: 14 } as const;
 const BOLD = { ...CELL, fontWeight: "bold" } as const;
@@ -16,14 +18,17 @@ const SECTIONS = ["income", "expense"] as const;
 /** Prints the cash report of a period, then calls `onDone`. */
 export function ReportPrint({ report, onDone }: { report: FinanceReport; onDone: () => void }) {
   const { settings, logo, ready } = useLetterhead();
+  const branch = useShownBranch();
+  const user = useSessionUser();
+  const own = useCan()("journal.all") ? undefined : user.name;
   return (
-    <PrintSheet title={`report_${report.from}_${report.to}`} ready={ready} onDone={onDone}>
-      <ReportSheet report={report} settings={settings} logo={logo} />
+    <PrintSheet title={`report_${report.from}_${report.to}`} ready={ready && branch !== undefined} onDone={onDone}>
+      <ReportSheet report={report} scope={<PrintedScope branch={branch ?? null} own={own} />} settings={settings} logo={logo} />
     </PrintSheet>
   );
 }
 
-function ReportSheet({ report, settings, logo }: { report: FinanceReport; settings?: AgencySettings; logo: string | null }) {
+function ReportSheet({ report, scope, settings, logo }: { report: FinanceReport; scope: ReactNode; settings?: AgencySettings; logo: string | null }) {
   const t = useTranslations("print.report");
   const labels = useTranslations("labels");
   const money = useMoney();
@@ -31,6 +36,7 @@ function ReportSheet({ report, settings, logo }: { report: FinanceReport; settin
     <FinanceSheet
       title={t("title")}
       subtitle={t("period", { from: isolatedDay(report.from), to: isolatedDay(report.to) })}
+      scope={scope}
       settings={settings}
       logo={logo}
     >
