@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
-import { Download, HandCoins, Landmark, PieChart, Plus, TrendingUp, Vault } from "lucide-react";
+import { Download, HandCoins, PieChart, Plus, TrendingUp, Vault } from "lucide-react";
+import { PageTitle } from "@/components/shell/PageTitle";
 import { toast } from "sonner";
 import { BranchShown } from "@/components/data/BranchShown";
 import { MoreMenu } from "@/components/data/MoreMenu";
@@ -112,9 +113,7 @@ export function FinanceView() {
     <div>
       <div className="mb-3 flex flex-col items-start justify-between gap-3 md:mb-6 md:gap-4 xl:flex-row xl:items-center">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
-            <Landmark className="text-gray-500" aria-hidden /> {t("title")}
-          </h1>
+          <PageTitle page="finance" />
           <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
           <BranchShown />
           {!can("journal.all") && <p className="mt-2 rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-800">{t("ownOnly")}</p>}

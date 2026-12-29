@@ -124,7 +124,12 @@
   /* Cairo, loaded in app/layout.tsx; Arabic and Latin. */
   --font-sans: var(--font-cairo), Arial, sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: monospace;
+  /* Phone and passport numbers, references: read and copied all day. "monospace" alone is Courier New on Windows, too thin. */
+  --font-mono: Consolas, Menlo, "Roboto Mono", "DejaVu Sans Mono", monospace;
+
+  /* The smallest text: 13px instead of Tailwind's 12, too small for Arabic. What is read all day is text-sm (14px) or more. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.4;
 
   /* The rounded-* sizes stay Tailwind's defaults on purpose: the existing
      pages use them heavily, and shadcn's remap would change them all. */

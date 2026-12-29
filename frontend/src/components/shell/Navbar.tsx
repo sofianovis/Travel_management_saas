@@ -2,17 +2,16 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut, Menu, Search } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { useTranslations } from "use-intl";
-import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getServerSessionSnapshot, getSessionSnapshot, signOut, stopImpersonation, subscribeSession, type SessionUser } from "@/lib/session";
+import { getServerSessionSnapshot, getSessionSnapshot, stopImpersonation, subscribeSession, type SessionUser } from "@/lib/session";
 import { backButton } from "@/lib/back-button";
-import { isolated } from "@/lib/format";
 import { askToLeave } from "@/lib/use-back-button";
 import { BranchFilter } from "./BranchFilter";
 import { GlobalSearch } from "./GlobalSearch";
 import { MENU } from "./menu";
+import { UserMenu } from "./UserMenu";
 
 const ICON_BUTTON =
   "rounded-full bg-gray-50 p-2 text-gray-500 transition hover:bg-gray-100 hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none";
@@ -24,7 +23,7 @@ interface NavbarProps {
   drawerOpen: boolean;
 }
 
-/** The top bar. On phones it names the page; the branch filter, the language and the user's name are in the menu. */
+/** The top bar. On phones it names the page; the branch filter, the language and sign-out are in the menu. */
 export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const t = useTranslations();
   const router = useRouter();
@@ -35,12 +34,6 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
   const supportSession = (session.status === "signedIn" && session.support) || !!user.impersonated;
 
   // Text not saved on the page is asked about first.
-  const handleLogout = () =>
-    askToLeave(async () => {
-      await signOut();
-      backButton().leave(() => router.replace("/login"));
-    });
-
   const handleStopSupport = () =>
     askToLeave(async () => {
       await stopImpersonation();
@@ -93,23 +86,7 @@ export function Navbar({ user, onMenuClick, drawerOpen }: NavbarProps) {
         </button>
 
         <BranchFilter user={user} className="hidden max-w-36 md:block lg:max-w-52" />
-        <LanguageSwitch className="hidden text-gray-600 hover:bg-gray-50 hover:text-gray-900 md:flex" />
-        <div className="mx-1 hidden h-8 w-px bg-gray-200 lg:block" />
-        {/* No room for it on a small tablet, where the search comes first: the name is on the sign-out button. */}
-        <div className="hidden text-start lg:block">
-          <p className="max-w-[150px] truncate text-sm font-bold text-gray-900">{user.name}</p>
-          <p className="max-w-[150px] truncate text-xs text-muted-foreground">{t(`labels.role.${user.role}`)}</p>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          className={ICON_BUTTON}
-          title={`${t("shell.signOut")} (${isolated(user.name)})`}
-          aria-label={t("shell.signOut")}
-        >
-          <LogOut size={20} aria-hidden />
-        </button>
+        <UserMenu user={user} className="hidden md:block" />
       </div>
 
       {/* Phones have no room for the field in the bar. */}

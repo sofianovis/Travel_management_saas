@@ -40,7 +40,7 @@ const SORT_DIRECTIONS = ['asc', 'desc'] as const;
  * `createdById` and `createdAt`.
  */
 export class CreateFinanceDto {
-  @IsIn(TRANSACTION_TYPES, { message: later('نوع العملية يجب أن يكون مقبوضات أو مصروفات', 'Le type d’opération doit être un encaissement ou un décaissement') })
+  @IsIn(TRANSACTION_TYPES, { message: later('نوع الحركة يجب أن يكون مقبوضات أو مصروفات', 'Le type d’opération doit être un encaissement ou un décaissement') })
   type: (typeof TRANSACTION_TYPES)[number];
 
   /** Must be one of the type's own categories (checked in the service). */

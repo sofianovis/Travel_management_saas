@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Plus, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ export function QuickTasks() {
   const input = useRef<HTMLInputElement>(null);
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState<Confirmation | null>(null);
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
@@ -41,6 +43,10 @@ export function QuickTasks() {
     // Its button goes with the row, so the keyboard continues from the field below.
     if (result.ok) input.current?.focus();
   };
+
+  /** A task still to do is not lost by a slip of the thumb. */
+  const askToRemove = (task: UserTask) =>
+    task.done ? void remove(task) : setAsked({ title: t("removeTitle"), body: task.text, action: common("delete"), run: () => remove(task) });
 
   return (
     <Panel title={t("title")} icon={CheckCircle2} tone="text-blue-600">
@@ -60,7 +66,7 @@ export function QuickTasks() {
               size="icon"
               aria-label={t("remove", { text: task.text })}
               title={common("delete")}
-              onClick={() => void remove(task)}
+              onClick={() => askToRemove(task)}
             >
               <Trash2 aria-hidden />
             </Button>
@@ -81,6 +87,7 @@ export function QuickTasks() {
           <Plus aria-hidden />
         </Button>
       </form>
+      <ConfirmDialog asked={asked} onClose={() => setAsked(null)} />
     </Panel>
   );
 }

@@ -286,7 +286,7 @@ function Entries({ entries, onPrint, printLabel }: { entries: ShiftEntry[]; onPr
         <ul className="divide-y rounded-lg border">
           {entries.map((e) => (
             <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-              <span dir="ltr" className="shrink-0 font-mono text-xs text-gray-500">
+              <span dir="ltr" className="shrink-0 font-mono text-sm text-gray-500">
                 {e.reference}
               </span>
               <span className="min-w-0 flex-1">

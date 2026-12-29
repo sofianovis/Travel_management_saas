@@ -28,7 +28,7 @@ export type CashRule = (typeof CASH_RULES)[number];
 export const TILL_USED_DAYS = 30;
 
 const NO_TILL = later(
-  'وكالتك لا تقبل تسجيل النقد دون وردية مفتوحة في هذا الفرع. افتح ورديتك ثم أعد المحاولة.',
+  'وكالتك لا تقبل تسجيل النقد دون صندوق مفتوح في هذا الفرع. افتح صندوقك ثم أعد المحاولة.',
   'Votre agence n’accepte pas d’espèces sans caisse ouverte dans cette succursale. Ouvrez votre caisse, puis réessayez.',
 );
 
@@ -84,7 +84,7 @@ export const tillMoved = (expected: Prisma.Decimal) =>
     error: 'Conflict',
     code: 'till_moved',
     message: say(
-      `تغيّرت حركات الوردية منذ فتح هذه النافذة: المتوقع الآن ${expected} د.ج. راجع المبلغ ثم أعد المحاولة.`,
+      `تغيّرت حركات الصندوق منذ فتح هذه النافذة: المتوقع الآن ${expected} د.ج. راجع المبلغ ثم أعد المحاولة.`,
       `La caisse a changé depuis l’ouverture de cette fenêtre : le montant attendu est maintenant de ${expected} DA. Vérifiez, puis réessayez.`,
     ),
   });

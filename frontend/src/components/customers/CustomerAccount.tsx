@@ -86,7 +86,7 @@ function BookingRow({ booking: b, onPay }: { booking: AccountBooking; onPay: () 
   const page = useBookingPage()(b);
   const bookings = useTranslations("bookings.row");
   const fee = b.status === "cancelled" ? subtractMoney(b.paidAmount, b.refundDue) : 0;
-  const reference = "block w-fit font-mono text-xs font-bold";
+  const reference = "block w-fit font-mono text-sm font-bold";
   return (
     <CardRow className={cn(b.status === "cancelled" && "bg-muted")}>
       <CardCell layout="title" className="max-w-64 ps-5 whitespace-normal">

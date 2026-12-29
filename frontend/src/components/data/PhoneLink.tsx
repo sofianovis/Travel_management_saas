@@ -12,7 +12,7 @@ export function PhoneLink({ phone, name, className }: { phone: string | null; na
       href={url}
       dir="ltr"
       aria-label={t("callLabel", { name, phone })}
-      className={cn("block w-fit max-w-full font-mono text-xs text-gray-600 hover:text-blue-700 hover:underline", className)}
+      className={cn("block w-fit max-w-full font-mono text-sm text-gray-600 hover:text-blue-700 hover:underline", className)}
     >
       {phone}
     </a>

@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "use-intl";
 import { Activity, Building2, CheckCircle, Library, LogIn, PauseCircle, PlayCircle, ShieldOff, Trash2, XCircle } from "lucide-react";
+import { PageTitle } from "@/components/shell/PageTitle";
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
@@ -38,9 +39,7 @@ export function AgenciesView() {
     <div className="mx-auto max-w-7xl">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
-            <Building2 className="text-gray-500" aria-hidden /> {page("shell.nav.platform")}
-          </h1>
+          <PageTitle page="platform" />
           <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
         </div>
         <Button asChild variant="outline" className="bg-card">

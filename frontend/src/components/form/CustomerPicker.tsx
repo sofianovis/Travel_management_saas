@@ -148,7 +148,7 @@ export function CustomerPicker({
               className={cn("flex cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-sm", i === active && "bg-accent")}
             >
               <span className="truncate font-medium">{customer.name}</span>
-              <span dir="ltr" className="shrink-0 font-mono text-xs text-muted-foreground">
+              <span dir="ltr" className="shrink-0 font-mono text-sm text-muted-foreground">
                 {customer.phone ?? "—"}
               </span>
             </li>

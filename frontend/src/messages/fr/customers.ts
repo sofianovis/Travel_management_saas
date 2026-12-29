@@ -2,7 +2,6 @@ import type ar from "../ar/customers";
 import type { Translation } from "../types";
 
 export default {
-  title: "Gestion des clients (CRM)",
   subtitle: "Voyageurs, entreprises et passeports.",
   export: "Exporter vers Excel",
   add: "Ajouter un client",
@@ -64,7 +63,7 @@ export default {
     lastNameLatin: "Nom en latin",
     passport: "N° de passeport",
     passportExpiry: "Expiration du passeport",
-    nin: "Identité nationale NIN",
+    nin: "N° national (NIN)",
     phone: "Téléphone",
     email: "E-mail",
     birth: "Naissance",
@@ -124,7 +123,7 @@ export default {
     birthDate: "Date de naissance",
     birthPlace: "Lieu de naissance",
     nationality: "Nationalité",
-    nin: "N° d’identité nationale (NIN)",
+    nin: "N° national (NIN)",
     passport: "N° de passeport",
     passportIssue: "Passeport délivré le",
     passportExpiry: "Passeport valable jusqu’au",

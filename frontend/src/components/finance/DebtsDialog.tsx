@@ -156,7 +156,7 @@ function DebtRow({ debt: d, onPay }: { debt: Debt; onPay: () => void }) {
       <CardCell label={t("booking")}>
         <p className="text-sm">
           {d.bookingType ? labels(`bookingType.${d.bookingType}`) : finance("umrah")}{" "}
-          <span dir="ltr" className="font-mono text-xs font-bold">
+          <span dir="ltr" className="font-mono text-sm font-bold">
             {d.reference}
           </span>
         </p>

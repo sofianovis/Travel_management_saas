@@ -3,7 +3,6 @@ import type { Translation } from "../types";
 
 export default {
   tools: "Plus d’outils pour la Omra",
-  title: "Hadj et Omra",
   subtitle: "Programmes, réservations, visas et chambres des pèlerins.",
   new: "Nouveau programme",
   list: "Liste des programmes",

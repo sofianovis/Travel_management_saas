@@ -1,7 +1,6 @@
 /** The Umrah pages and their windows. Printed lists and contracts are separate. */
 export default {
   tools: "أدوات برامج العمرة",
-  title: "رحلات الحج والعمرة",
   subtitle: "البرامج والحجوزات والتأشيرات وتسكين المعتمرين.",
   new: "برنامج جديد",
   list: "قائمة البرامج",

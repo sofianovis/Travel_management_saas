@@ -2,7 +2,6 @@ import type ar from "../ar/finance";
 import type { Translation } from "../types";
 
 export default {
-  title: "Finances",
   subtitle: "Encaissements, décaissements, chèques et caisse du jour.",
   ownOnly: "Seules les opérations que vous avez saisies apparaissent ici, avec leurs totaux. Voir tout le journal de la succursale est un droit accordé par l’administrateur de l’agence.",
   buttons: {
@@ -296,7 +295,7 @@ export default {
     noEntries: "Aucune opération pour l’instant.",
     historyFailed: "Impossible de charger l’historique.",
     noHistory: "Aucune caisse pour l’instant.",
-    user: "Responsable",
+    user: "Employé",
     opening: "Ouverture",
     closing: "Fermeture",
     expectedShort: "Attendu",

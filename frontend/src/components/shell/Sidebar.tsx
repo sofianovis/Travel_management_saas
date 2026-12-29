@@ -75,7 +75,7 @@ export function Sidebar({ user, folds = false, className, action, children, onHe
               className={cn(
                 "flex items-center gap-4 rounded-xl px-4 py-3 font-medium transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none",
                 folds &&
-                  "max-[84rem]:flex-col max-[84rem]:gap-1 max-[84rem]:px-1 max-[84rem]:py-2.5 max-[84rem]:text-center max-[84rem]:text-[11px] max-[84rem]:leading-tight",
+                  "max-[84rem]:flex-col max-[84rem]:gap-1 max-[84rem]:px-1 max-[84rem]:py-2.5 max-[84rem]:text-center max-[84rem]:text-xs max-[84rem]:leading-tight",
                 active ? "bg-primary text-white shadow-md shadow-primary/20" : "hover:bg-gray-800 hover:text-white",
               )}
             >
@@ -88,7 +88,7 @@ export function Sidebar({ user, folds = false, className, action, children, onHe
 
       <div className={cn("border-t border-gray-700 p-4", folds && "max-[84rem]:p-1.5")}>
         <div className={cn("rounded-xl bg-gray-800 p-4 text-center", folds && "max-[84rem]:px-1 max-[84rem]:py-2.5")}>
-          <p className={cn("mb-2 text-xs text-gray-300", folds && "max-[84rem]:text-[11px] max-[84rem]:leading-tight")}>{t("shell.support")}</p>
+          <p className={cn("mb-2 text-xs text-gray-300", folds && "max-[84rem]:text-xs max-[84rem]:leading-tight")}>{t("shell.support")}</p>
           {/* On a phone, a tap starts the call. */}
           <a
             href={`tel:${SUPPORT_PHONE.replace(/[^\d+]/g, "")}`}

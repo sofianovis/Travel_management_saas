@@ -137,7 +137,7 @@ export class LedgerService {
     const text = income ? change.notes.payment : change.notes.refund;
     const notes = inBoth(() => [
       text(),
-      change.alreadyCounted && say('نقد أُحصي من قبل في وردية مغلقة', 'espèces déjà comptées dans une caisse fermée'),
+      change.alreadyCounted && say('نقد أُحصي من قبل في صندوق مغلق', 'espèces déjà comptées dans une caisse fermée'),
       change.note,
     ].filter(Boolean).join(' - '));
     return this.record(tx, actor, {

@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { Download, FileUp, Loader2, UserPlus, Users } from "lucide-react";
+import { Download, FileUp, Loader2, UserPlus } from "lucide-react";
+import { PageTitle } from "@/components/shell/PageTitle";
 import { useTranslations } from "use-intl";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { ListFilters } from "@/components/data/ListFilters";
@@ -131,9 +132,7 @@ export function CustomersView() {
       {/* On phones: the name of the page is in the top bar, "new" behind the "+", the rest with the filters. */}
       <div className="mb-6 flex flex-col items-start justify-between gap-4 max-md:mb-0 md:flex-row md:items-center">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
-            <Users className="text-gray-500" aria-hidden /> {t("title")}
-          </h1>
+          <PageTitle page="customers" />
           <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap gap-3 max-md:hidden">

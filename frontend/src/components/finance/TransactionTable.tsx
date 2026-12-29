@@ -152,11 +152,11 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
           {party && <CustomerLink id={e.customer?.id} name={party} className="text-sm text-gray-800 as-cards:ms-auto" />}
           {e.ref &&
             (href ? (
-              <Link href={href} dir="ltr" className="font-mono text-xs font-bold text-blue-700 hover:underline">
+              <Link href={href} dir="ltr" className="font-mono text-sm font-bold text-blue-700 hover:underline">
                 {e.ref}
               </Link>
             ) : (
-              <span dir="ltr" className="font-mono text-xs text-gray-600">
+              <span dir="ltr" className="font-mono text-sm text-gray-600">
                 {e.ref}
               </span>
             ))}
@@ -164,7 +164,7 @@ function EntryRow({ entry: e, loading, onSettle, onEdit, onPrint, onVoid }: { en
         {branches && <p className="text-xs text-blue-800">{t("branches", branches)}</p>}
         {/* One line where a mouse can show the rest. */}
         {notes && (
-          <p title={notes} className="line-clamp-2 text-xs text-gray-500 as-table:pointer-fine:line-clamp-1">
+          <p title={notes} className="line-clamp-2 text-sm text-gray-500 as-table:pointer-fine:line-clamp-1">
             {notes}
           </p>
         )}

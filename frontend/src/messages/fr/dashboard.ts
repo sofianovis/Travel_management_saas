@@ -34,6 +34,7 @@ export default {
     label: "Nouvelle tâche",
     add: "Ajouter la tâche",
     remove: "Supprimer la tâche : {text}",
+    removeTitle: "Supprimer cette tâche non terminée ?",
   },
   entries: {
     label: "Saisie rapide",

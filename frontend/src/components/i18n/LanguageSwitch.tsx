@@ -1,35 +1,16 @@
 "use client";
 
-import { useState } from "react";
 import { Languages } from "lucide-react";
-import { useLocale, useTranslations } from "use-intl";
-import { toast } from "sonner";
-import { errorMessage } from "@/lib/api/client";
-import { chooseLanguage } from "@/lib/i18n/choice";
-import { LANGUAGE_NAMES, LANGUAGES, LOCALES } from "@/lib/i18n/config";
 import { cn } from "cn";
+import { useOtherLanguage } from "./use-other-language";
 
 /** Changes to the other language. Its name is written in that language, for people who do not read this one. */
 export function LanguageSwitch({ className }: { className?: string }) {
-  const t = useTranslations("shell.language");
-  const locale = useLocale();
-  const [saving, setSaving] = useState(false);
-  const other = LANGUAGES.find((language) => LOCALES[language] !== locale)!;
-
-  const change = async () => {
-    setSaving(true);
-    try {
-      await chooseLanguage(other);
-    } catch (error) {
-      toast.error(errorMessage(error, t("saveFailed")));
-    }
-    setSaving(false);
-  };
-
+  const { language, name, saving, change } = useOtherLanguage();
   return (
     <button
       type="button"
-      lang={other}
+      lang={language}
       onClick={change}
       disabled={saving}
       className={cn(
@@ -38,7 +19,7 @@ export function LanguageSwitch({ className }: { className?: string }) {
       )}
     >
       <Languages size={18} aria-hidden />
-      {LANGUAGE_NAMES[other]}
+      {name}
     </button>
   );
 }

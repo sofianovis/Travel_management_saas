@@ -2,7 +2,6 @@ import type ar from "../ar/settings";
 import type { Translation } from "../types";
 
 export default {
-  title: "Paramètres",
   subtitle: "Agence, succursales, comptes du personnel et journal d’activité.",
   sections: "Rubriques des paramètres",
   tabs: {

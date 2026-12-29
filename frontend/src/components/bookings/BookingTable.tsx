@@ -254,7 +254,7 @@ function BookingRow({
           <BookingTypeIcon type={b.type} />
           <div>
             <p className="font-medium text-gray-700">{b.destination || "—"}</p>
-            {b.provider && <p className="mt-0.5 text-xs text-gray-600">{b.provider}</p>}
+            {b.provider && <p className="mt-0.5 text-sm text-gray-600">{b.provider}</p>}
           </div>
         </div>
       </CardCell>
@@ -276,7 +276,7 @@ function BookingRow({
           ) : (
             <>
               {b.paymentStatus === "partial" && (
-                <p className="text-xs as-cards:mt-1 font-bold text-gray-700">{t("due", { amount: money(remaining) })}</p>
+                <p className="text-sm as-cards:mt-1 font-bold text-gray-700">{t("due", { amount: money(remaining) })}</p>
               )}
               <DueLines late={b.late} next={b.next} remaining={remaining} />
             </>
@@ -300,7 +300,7 @@ function BookingRow({
           </SelectContent>
         </Select>
       </CardCell>
-      <CardCell label={column("agent")} className={cn("text-xs text-gray-600", AGENT_COLUMN)}>
+      <CardCell label={column("agent")} className={cn("text-sm text-gray-600", AGENT_COLUMN)}>
         {b.createdBy?.name ?? "—"}
       </CardCell>
       <CardCell layout="actions">

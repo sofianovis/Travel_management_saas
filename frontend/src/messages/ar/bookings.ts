@@ -1,6 +1,5 @@
 /** The bookings page and its windows. The printed receipt is separate. */
 export default {
-  title: "إدارة الحجوزات",
   subtitle: "تتبع الحجوزات ومواعيد السفر والمدفوعات.",
   export: "تصدير Excel",
   new: "حجز جديد",
@@ -40,7 +39,7 @@ export default {
     travelDate: "تاريخ السفر",
     money: "المالية",
     status: "الحالة",
-    agent: "المسؤول",
+    agent: "الموظف",
     actions: "الإجراءات",
     empty: "لا توجد حجوزات مطابقة.",
     sortCreated: "تاريخ التسجيل",
@@ -61,8 +60,8 @@ export default {
     payments: "مدفوعات الحجز {reference}",
     paymentsTitle: "تسجيل دفعة أو إرجاع المال للعميل",
     edit: "تعديل الحجز {reference}",
-    print: "طباعة إيصال الحجز {reference}",
-    printTitle: "طباعة الإيصال",
+    print: "طباعة وصل الحجز {reference}",
+    printTitle: "طباعة الوصل",
     remind: "تذكير {name} على واتساب",
     remindTitle: "تذكير على واتساب",
     openFile: "فتح المرفق: {name}",
@@ -73,7 +72,7 @@ export default {
     more: "المزيد للحجز {reference}",
   },
   /** One word on each button of an opened row, on phones. */
-  words: { payments: "مدفوعات", print: "إيصال", remind: "تذكير", file: "المرفق" },
+  words: { payments: "مدفوعات", print: "وصل", remind: "تذكير", file: "المرفق" },
   bulk: {
     selected: "عدد الحجوزات المحددة: {count, number}",
     confirm: "تأكيد",
@@ -137,7 +136,7 @@ export default {
     destination: "الوجهة",
     hotel: "الفندق / المدينة",
     destinationHint: "مثال: دبي",
-    provider: "المزود",
+    provider: "المورد",
     providerHint: "Air Algérie، Booking...",
     travelDate: "تاريخ السفر",
     arrival: "تاريخ الوصول",
@@ -153,7 +152,7 @@ export default {
     cost: "التكلفة (عليك)",
     costName: "التكلفة",
     costBack: "تعود التكلفة التي كانت قبل الإلغاء: {amount}.",
-    amount: "سعر البيع (للزبون)",
+    amount: "سعر البيع (للعميل)",
     amountName: "سعر البيع",
     paidSoFar: "المدفوع حتى الآن: {amount}",
     paid: "المبلغ المدفوع الآن (اختياري)",
@@ -189,7 +188,7 @@ export default {
   },
   csv: {
     phone: "الهاتف",
-    provider: "المزود",
+    provider: "المورد",
     destination: "الوجهة",
     returnDate: "تاريخ العودة",
     price: "السعر",

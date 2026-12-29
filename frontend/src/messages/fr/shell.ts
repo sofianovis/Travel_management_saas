@@ -15,6 +15,7 @@ export default {
   retry: "Réessayer",
   backToPlatform: "Revenir au compte d’administration",
   signOut: "Se déconnecter",
+  userMenu: "Mon compte : {name}",
   nav: {
     dashboard: "Aujourd’hui",
     bookings: "Réservations",
@@ -22,7 +23,7 @@ export default {
     umrah: "Programmes Omra",
     finance: "Finances",
     settings: "Paramètres",
-    platform: "Gestion de la plateforme",
+    platform: "Plateforme",
   },
   bar: {
     label: "Pages principales",

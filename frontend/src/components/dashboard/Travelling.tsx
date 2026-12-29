@@ -92,7 +92,7 @@ function TravelRow({ booking: b, debt, onPay }: { booking: Departure; debt?: Deb
           {b.destination && ` ${isolated(b.destination)}`} · <b className="font-medium whitespace-nowrap">{ahead(daysUntil(b.date))}</b>
         </p>
         <p>
-          <Link href={`/bookings?q=${encodeURIComponent(b.reference)}`} dir="ltr" className="font-mono text-xs text-blue-700 hover:underline">
+          <Link href={`/bookings?q=${encodeURIComponent(b.reference)}`} dir="ltr" className="font-mono text-sm text-blue-700 hover:underline">
             {b.reference}
           </Link>
           {b.status === "pending" && <span className="text-xs font-medium text-orange-700"> · {labels("bookingStatus.pending")}</span>}

@@ -2,7 +2,6 @@ import type ar from "../ar/bookings";
 import type { Translation } from "../types";
 
 export default {
-  title: "Gestion des réservations",
   subtitle: "Suivez les réservations, les dates de voyage et les paiements.",
   export: "Exporter vers Excel",
   new: "Nouvelle réservation",
@@ -42,7 +41,7 @@ export default {
     travelDate: "Date de voyage",
     money: "Montant",
     status: "État",
-    agent: "Agent",
+    agent: "Employé",
     actions: "Actions",
     empty: "Aucune réservation ne correspond.",
     sortCreated: "Date d’enregistrement",

@@ -95,7 +95,7 @@ function PilgrimTable({
               </CardCell>
               <CardCell layout="title">
                 <p className="font-bold text-gray-900">{p.name}</p>
-                <p dir="ltr" className="text-page-start font-mono text-xs text-gray-500">
+                <p dir="ltr" className="text-page-start font-mono text-sm text-gray-500">
                   {p.passport ?? "—"}
                 </p>
                 <button
@@ -185,7 +185,7 @@ export function AllSteps({ pkg, followed, save, ...list }: ListProps & { followe
               <div className="inline-flex flex-col items-start as-cards:items-end">
                 <StateChoice pilgrim={p} step={step} save={save} />
                 {number && (
-                  <p dir="ltr" className="mt-1 max-w-40 truncate font-mono text-xs text-gray-700" title={number}>
+                  <p dir="ltr" className="mt-1 max-w-40 truncate font-mono text-sm text-gray-700" title={number}>
                     {number}
                   </p>
                 )}

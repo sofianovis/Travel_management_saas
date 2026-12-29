@@ -44,7 +44,7 @@ const entryView = ({ shift, ...entry }: DetailedEntry, reader: Reader, branch: s
 const DEFAULT_METHOD = 'Cash';
 const FINAL = later('هذه الحركة ملغاة أو مرفوضة ولا يمكن تغييرها', 'Cette opération est annulée ou rejetée et ne peut plus changer');
 const CLOSED_TILL = later(
-  'هذه الحركة تابعة لوردية مغلقة: سجّل حركة معاكسة بدل تغييرها',
+  'هذه الحركة تابعة لصندوق مغلق: سجّل حركة معاكسة بدل تغييرها',
   'Cette opération appartient à une caisse fermée : enregistrez une opération inverse au lieu de la modifier',
 );
 
@@ -320,7 +320,7 @@ export class FinanceService {
 
   private async load(db: Pick<Prisma.TransactionClient, 'financeTransaction'>, id: string, scope: ReadScope): Promise<DetailedEntry> {
     const entry = await db.financeTransaction.findFirst({ where: { id, ...scopeWhere(scope) }, include: ENTRY_DETAILS });
-    if (!entry) throw new NotFoundException(say('المعاملة غير موجودة', 'Opération introuvable'));
+    if (!entry) throw new NotFoundException(say('الحركة غير موجودة', 'Opération introuvable'));
     return entry;
   }
 
@@ -333,7 +333,7 @@ export class FinanceService {
   private refusedVoid(problem: VoidProblem) {
     if (problem === 'entry.void') return missingRight('entry.void');
     if (problem === 'payment.cancel') return new ForbiddenException(say(
-      'يمكنك إلغاء دفعة سجلتها أنت ما دامت ورديتك مفتوحة. بعد ذلك يلغيها مدير.',
+      'يمكنك إلغاء دفعة سجلتها أنت ما دام صندوقك مفتوحاً. بعد ذلك يلغيها مدير.',
       'Vous pouvez annuler un paiement que vous avez saisi tant que votre caisse est ouverte. Ensuite, c’est à un responsable de le faire.',
     ));
     if (problem === 'refund') return new ConflictException(say(
@@ -454,7 +454,7 @@ export class FinanceService {
 
   private assertCategoryFits(type: string, category: string) {
     if (!categoriesOf(type).includes(category)) throw new BadRequestException(say(
-      'التصنيف لا يناسب نوع العملية',
+      'التصنيف لا يناسب نوع الحركة',
       'La catégorie ne correspond pas au type d’opération',
     ));
   }

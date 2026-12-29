@@ -56,7 +56,7 @@ export default {
   shift: {
     title: "État de caisse",
     opened: "Ouverte le {date}",
-    holder: "Responsable",
+    holder: "Employé",
     start: "Fond de caisse",
     cashIn: "Entrées en espèces",
     cashOut: "Sorties en espèces",

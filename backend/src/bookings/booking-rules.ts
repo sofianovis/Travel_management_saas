@@ -15,7 +15,7 @@ type ValueOf<T extends readonly unknown[]> = T[number];
 export const BOOKING_TYPE_NAMES: Record<ValueOf<typeof BOOKING_TYPES>, Text> = {
   flight: later('طيران', 'Vol'),
   hotel: later('فندق', 'Hôtel'),
-  visa: later('فيزا', 'Visa'),
+  visa: later('تأشيرة', 'Visa'),
   transport: later('نقل', 'Transport'),
 };
 

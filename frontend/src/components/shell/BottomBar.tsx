@@ -37,7 +37,7 @@ export function BottomBar() {
         href={href}
         aria-current={active ? "page" : undefined}
         className={cn(
-          "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg text-[11px] leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+          "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg text-xs leading-none outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
           active ? "font-bold text-primary" : "font-medium text-gray-600",
         )}
       >

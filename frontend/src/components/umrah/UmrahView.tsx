@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Armchair, Moon, PlaneTakeoff, Plus, Users, Wallet } from "lucide-react";
+import { Armchair, PlaneTakeoff, Plus, Users, Wallet } from "lucide-react";
+import { PageTitle } from "@/components/shell/PageTitle";
 import { useTranslations } from "use-intl";
 import { ListFilters } from "@/components/data/ListFilters";
 import { MoreMenu } from "@/components/data/MoreMenu";
@@ -116,9 +117,7 @@ export function UmrahView() {
     <div>
       <div className="mb-3 flex flex-col items-start justify-between gap-4 md:mb-6 md:flex-row md:items-center">
         <div className="max-md:contents">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
-            <Moon className="text-gray-500" aria-hidden /> {t("title")}
-          </h1>
+          <PageTitle page="umrah" />
           <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3 max-md:w-full max-md:justify-between">

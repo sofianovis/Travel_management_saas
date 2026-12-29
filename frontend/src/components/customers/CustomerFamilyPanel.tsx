@@ -87,7 +87,7 @@ export function CustomerFamilyPanel({ customer }: { customer: Customer }) {
                 <li key={c.id} className="flex items-center justify-between gap-2 p-3">
                   <div>
                     <p className="text-sm font-bold text-gray-800">{c.name}</p>
-                    <p dir="ltr" className="text-page-start font-mono text-xs text-gray-500">
+                    <p dir="ltr" className="text-page-start font-mono text-sm text-gray-500">
                       {c.phone || "—"}
                     </p>
                   </div>

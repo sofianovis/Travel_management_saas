@@ -2,7 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "use-intl";
-import { Building2, History, KeyRound, Settings, Store, Users } from "lucide-react";
+import { Building2, History, KeyRound, Store, Users } from "lucide-react";
+import { PageTitle } from "@/components/shell/PageTitle";
 import { useCan, useSessionUser } from "@/components/shell/SessionContext";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { isAgencyAdmin } from "@/lib/api/queries";
@@ -48,9 +49,7 @@ function AdminSettings() {
   return (
     <div className="mx-auto max-w-6xl">
       <div className="mb-6">
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
-          <Settings className="text-gray-500" aria-hidden /> {t("title")}
-        </h1>
+        <PageTitle page="settings" />
         <p className="mt-1 text-sm text-muted-foreground">{t("subtitle")}</p>
       </div>
 

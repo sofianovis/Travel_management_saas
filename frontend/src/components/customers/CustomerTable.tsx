@@ -64,7 +64,7 @@ export function CustomerTable({
                   icon: <CustomerTypeIcon type={c.type} />,
                   title: c.name,
                   amount: (
-                    <bdi dir="ltr" className="font-mono text-xs">
+                    <bdi dir="ltr" className="font-mono text-sm">
                       {c.phone || c.whatsapp}
                     </bdi>
                   ),
@@ -86,14 +86,14 @@ export function CustomerTable({
               >
                 <CardCell layout="title" className="px-6">
                   <CustomerLink id={c.id} name={c.name} />
-                  <p dir="ltr" className="mt-0.5 text-page-start font-mono text-xs tracking-wider text-gray-500 uppercase">
+                  <p dir="ltr" className="mt-0.5 text-page-start font-mono text-sm tracking-wider text-gray-500 uppercase">
                     {c.nameLatin || "—"}
                   </p>
                 </CardCell>
                 <CardCell label={column("type")}>
                   <CustomerTypeBadge type={c.type} />
                 </CardCell>
-                <CardCell label={column("passport")} className="text-xs">
+                <CardCell label={column("passport")} className="text-sm">
                   {corporate ? (
                     <span className="text-gray-500">{t("company")}</span>
                   ) : (
@@ -129,7 +129,7 @@ export function CustomerTable({
                     </>
                   )}
                 </CardCell>
-                <CardCell label={column("birth")} className="text-xs">
+                <CardCell label={column("birth")} className="text-sm">
                   {corporate ? (
                     <span className="text-gray-500">—</span>
                   ) : (

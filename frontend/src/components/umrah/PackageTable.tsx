@@ -220,7 +220,7 @@ function PackageRow({ pkg, loading, onBook, onEdit, onClose, onDelete }: { pkg: 
           </p>
         )}
       </CardCell>
-      <CardCell label={t("hotels")} className="text-xs text-gray-600">
+      <CardCell label={t("hotels")} className="text-sm text-gray-600">
         {pkg.stays.length === 0 && "—"}
         {pkg.stays.map((stay) => (
           <Stay key={stay.id} stay={stay} />

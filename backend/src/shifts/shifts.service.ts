@@ -12,9 +12,9 @@ import { COUNTED, totalsOf } from '../finance/finance-rules.js';
 import type { CloseShiftDto, ListShiftsQueryDto } from './dto/shift.dto.js';
 import { later, say } from '../common/i18n/language.js';
 
-const ALREADY_OPEN = later('لديك وردية مفتوحة بالفعل، يرجى إغلاقها أولاً', 'Vous avez déjà une caisse ouverte. Fermez-la d’abord');
-const ALREADY_CLOSED = later('هذه الوردية مغلقة بالفعل', 'Cette caisse est déjà fermée');
-const NOT_FOUND = later('الوردية غير موجودة', 'Caisse introuvable');
+const ALREADY_OPEN = later('لديك صندوق مفتوح بالفعل، يرجى إغلاقه أولاً', 'Vous avez déjà une caisse ouverte. Fermez-la d’abord');
+const ALREADY_CLOSED = later('هذا الصندوق مغلق بالفعل', 'Cette caisse est déjà fermée');
+const NOT_FOUND = later('الصندوق غير موجود', 'Caisse introuvable');
 
 /** A shift with its entries, as its window and its printed sheet show it. */
 const SHIFT_DETAILS = {

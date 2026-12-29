@@ -73,7 +73,7 @@ describe('LedgerService', () => {
     await expect(ledger.recordPaymentChange(asTx(tx), actor, again)).rejects.toThrow();
     await ledger.recordPaymentChange(asTx(tx), { ...actor, rights: ['payment.cancel'] }, again);
     expect(dataOf(tx)).toMatchObject({ shiftId: null, branchId: 'b1' });
-    expect(dataOf(tx).notes).toContain('وردية مغلقة');
+    expect(dataOf(tx).notes).toContain('صندوق مغلق');
   });
 
   it('writes nothing for a zero amount', async () => {

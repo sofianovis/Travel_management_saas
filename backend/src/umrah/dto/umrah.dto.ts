@@ -316,7 +316,7 @@ export class CreateUmrahBookingDto {
 
 /** `POST /umrah/bookings/:id/payments`: money received from, or given back to, the payer now. */
 export class UmrahPaymentDto {
-  @IsIn(MONEY_DIRECTIONS, { message: later('نوع العملية غير صالح', 'Type d’opération non valide') })
+  @IsIn(MONEY_DIRECTIONS, { message: later('نوع الحركة غير صالح', 'Type d’opération non valide') })
   direction: (typeof MONEY_DIRECTIONS)[number];
 
   /** The amount of this movement, not the new total. */

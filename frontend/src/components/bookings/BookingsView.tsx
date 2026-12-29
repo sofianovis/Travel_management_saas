@@ -3,7 +3,8 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarCheck, Download, Loader2, Plus } from "lucide-react";
+import { Download, Loader2, Plus } from "lucide-react";
+import { PageTitle } from "@/components/shell/PageTitle";
 import { useTranslations } from "use-intl";
 import { BranchShown } from "@/components/data/BranchShown";
 import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
@@ -256,16 +257,14 @@ export function BookingsView() {
       {/* On phones: the name of the page is in the top bar, "new" behind the "+", the export with the filters. */}
       <div className="mb-3 flex flex-col items-start justify-between gap-4 md:mb-6 md:flex-row md:items-center">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-gray-800 max-md:sr-only">
-            <CalendarCheck className="text-gray-500" aria-hidden /> {t("title")}
-          </h1>
+          <PageTitle page="bookings" />
           <p className="mt-1 text-sm text-muted-foreground max-md:hidden">{t("subtitle")}</p>
           <BranchShown />
         </div>
         <div className="flex flex-wrap gap-3 max-md:hidden">
           {exportButton}
           <Button onClick={() => setFormTarget({ kind: "create" })} aria-keyshortcuts="F2">
-            <Plus aria-hidden /> {t("new")} (F2)
+            <Plus aria-hidden /> {t("new")} <span className="font-normal max-lg:hidden">(F2)</span>
           </Button>
         </div>
       </div>

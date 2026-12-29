@@ -66,7 +66,7 @@ export default {
     always: "يُطلب الباقي دائماً، حتى لو انسحب الجميع",
     never: "لا يُطلب شيء فوق ما دُفع",
   },
-  cashRule: { warn: "تنبيه الموظف وقبول النقد", refuse: "رفض النقد حتى يفتح الموظف ورديته" },
+  cashRule: { warn: "تنبيه الموظف وقبول النقد", refuse: "رفض النقد حتى يفتح الموظف صندوقه" },
   mahramRule: { women_minors: "للنساء والقُصّر", minors: "للقُصّر فقط", never: "بدون تنبيه" },
   pilgrimDocument: {
     passport: "رقم الجواز",

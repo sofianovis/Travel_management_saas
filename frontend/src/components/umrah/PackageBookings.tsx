@@ -139,7 +139,7 @@ export function PackageBookings({
                   </p>
                 )}
               </CardCell>
-              <CardCell label={t("pilgrims")} className="max-w-64 text-xs whitespace-normal text-gray-600">
+              <CardCell label={t("pilgrims")} className="max-w-64 text-sm whitespace-normal text-gray-600">
                 {names.length > 0 ? (
                   <p>
                     {names.length > 1 && <b className="font-bold text-gray-900 as-cards:hidden">{names.length} · </b>}
@@ -174,7 +174,7 @@ export function PackageBookings({
                 <div className={LINE}>
                   {b.remaining > 0 && <p className="font-bold text-gray-900 as-cards:hidden">{money(b.remaining)}</p>}
                   {b.total > 0 && <PaymentBadge status={b.paymentStatus} />}
-                  {b.remaining > 0 && <p className="mt-1 text-xs font-bold text-gray-700 as-table:hidden">{money(b.remaining)}</p>}
+                  {b.remaining > 0 && <p className="mt-1 text-sm font-bold text-gray-700 as-table:hidden">{money(b.remaining)}</p>}
                 </div>
                 <div className={LINE}>
                   <DueLines late={b.late} next={b.next} remaining={b.remaining} />
