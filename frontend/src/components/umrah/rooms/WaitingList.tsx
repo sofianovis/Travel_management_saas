@@ -40,7 +40,7 @@ export function WaitingList({
       {...target}
       aria-label={t("waiting", { count: waiting.length })}
       className={cn(
-        "space-y-4 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-4 lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto",
+        "space-y-4 rounded-xl border bg-muted/30 p-4 lg:sticky lg:top-[calc(var(--list-top)+1rem)] lg:max-h-[calc(100dvh-var(--list-top)-7rem)] lg:self-start lg:overflow-y-auto",
         onDrop && "outline-2 outline-offset-2 outline-blue-400 outline-dashed",
         over && "bg-blue-50 outline-solid",
       )}

@@ -10,6 +10,7 @@ import { notesIn } from "@/lib/notes";
 import { askedNow } from "@/lib/payments/due";
 import type { PaymentTarget } from "@/components/payments/PaymentDialog";
 import { cn } from "cn";
+import { packageHref } from "@/components/umrah/umrah-utils";
 
 /** Ready-made periods of the reports, from today's date in Algeria. */
 export function reportPeriods(today: string) {
@@ -79,7 +80,7 @@ export function twoBranches({ branch, booking, umrahBooking }: Receipt): { here:
 /** The page of the booking an entry pays; null for manual entries and deleted bookings. */
 export function bookingHref(entry: LedgerEntry): string | null {
   if (entry.bookingId && entry.ref) return `/bookings?q=${encodeURIComponent(entry.ref)}`;
-  if (entry.umrahBooking) return `/hajj-umrah/${entry.umrahBooking.packageId}`;
+  if (entry.umrahBooking) return packageHref(entry.umrahBooking.packageId, { q: entry.ref ?? undefined });
   return null;
 }
 

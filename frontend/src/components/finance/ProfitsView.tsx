@@ -22,6 +22,7 @@ import { ReadFailed } from "@/components/data/ReadFailed";
 import { reportPeriods } from "./finance-utils";
 import { ProfitPrint } from "./ProfitPrint";
 import { useLineName, useProfitTexts, useServiceName } from "./profit-utils";
+import { packageHref } from "@/components/umrah/umrah-utils";
 
 /**
  * Finance > Profits (phase 1, piece 4): what the bookings made in a period
@@ -226,7 +227,9 @@ function WithoutCost({ report }: { report: ProfitReport }) {
         {bookings.map((b) => (
           <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
             <Link
-              href={b.kind === "umrah" ? `/hajj-umrah/${b.packageId}` : `/bookings?q=${encodeURIComponent(b.reference)}`}
+              href={
+                b.kind === "umrah" && b.packageId ? packageHref(b.packageId, { q: b.reference }) : `/bookings?q=${encodeURIComponent(b.reference)}`
+              }
               className="font-mono text-blue-700 hover:underline"
               dir="ltr"
             >

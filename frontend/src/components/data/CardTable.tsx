@@ -144,7 +144,7 @@ export function ShortCardRow({ short, className, children, ...props }: Component
       className={cn(
         "bg-card hover:bg-muted has-aria-expanded:bg-muted as-cards:block as-cards:px-4",
         // What the keyboard goes to is not left under the search, which stays at the top (ListFilters).
-        "max-md:[&_:is(a,button)]:scroll-mt-16",
+        "max-md:[&_:is(a,button)]:scroll-mt-[max(4rem,var(--list-top)+0.5rem)]",
         open ? "as-cards:pb-4" : "as-cards:[&>td:not([data-cell=short])]:hidden",
         className,
       )}

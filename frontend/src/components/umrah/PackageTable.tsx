@@ -21,7 +21,7 @@ import { useMoney } from "@/lib/i18n/use-money";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { packagePrice } from "@/lib/umrah/travellers";
 import { cn } from "cn";
-import { PACKAGE_STATUS_STYLE } from "./umrah-utils";
+import { PACKAGE_STATUS_STYLE, packageHref } from "./umrah-utils";
 
 const COLUMNS = 6;
 
@@ -34,8 +34,6 @@ export interface PackageRowActions {
   /** Left out without the 'record.delete' right. */
   onDelete?: (pkg: UmrahPackage) => void;
 }
-
-export const packageHref = (id: string) => `/hajj-umrah/${id}`;
 
 export function PackageStatusBadge({ status }: { status: PackageStatus }) {
   const t = useTranslations("labels");

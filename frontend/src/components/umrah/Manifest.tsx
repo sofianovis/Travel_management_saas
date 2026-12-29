@@ -23,6 +23,7 @@ import { usePaperText } from "@/lib/i18n/use-paper-text";
 import { useRoomName } from "@/lib/i18n/use-room-name";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
+import { textMatcher } from "@/lib/search-text";
 import { isComplete, type DocumentCheck } from "@/lib/umrah/documents";
 import { mahramStatus, needsMahram } from "@/lib/umrah/mahram";
 import { paperWarnings } from "@/lib/umrah/papers";
@@ -58,15 +59,24 @@ const priceRule = amountText(() => tr("umrah.rules.price"));
 export function Manifest({
   pkg,
   files,
+  search,
+  onSearch,
   shownFiles,
   onShowFiles,
+  withoutMahram,
+  onWithoutMahram,
   onContract,
 }: {
   pkg: UmrahPackageDetail;
   /** The documents of each pilgrim (packageFiles); empty when the agency asks for none. */
   files: ReadonlyMap<string, DocumentCheck[]>;
+  search: string;
+  onSearch: (text: string) => void;
   shownFiles: FilesFilter | null;
   onShowFiles: (filter: FilesFilter | null) => void;
+  /** Only those who still need a mahram or a companion. */
+  withoutMahram: boolean;
+  onWithoutMahram: (on: boolean) => void;
   onContract: (pilgrim: Pilgrim) => void;
 }) {
   const t = useTranslations("umrah.manifest");
@@ -75,8 +85,6 @@ export function Manifest({
   const client = useQueryClient();
   const run = useApiAction();
   const money = useMoney();
-  const [query, setQuery] = useState("");
-  const [withoutMahram, setWithoutMahram] = useState(false);
   const [choosingFor, setChoosingFor] = useState<Pilgrim | null>(null);
   const [fileOf, setFileOf] = useState<string | null>(null);
   const rule = useAgencySettings().data?.mahramRule;
@@ -117,27 +125,27 @@ export function Manifest({
   };
   const isSaved = async (pilgrim: Pilgrim, change: PilgrimChange) => (await save(pilgrim, change)).ok;
 
-  const term = query.trim().toLowerCase();
+  const matches = textMatcher(search);
   const alone = pkg.pilgrims.filter((p) => needsMahram(statusOf(p))).length;
   const fileState = (p: Pilgrim): FilesFilter => (isComplete(files.get(p.id) ?? []) ? "complete" : "incomplete");
   const shown = pkg.pilgrims.filter(
     (p) =>
       (!shownFiles || files.size === 0 || fileState(p) === shownFiles) &&
       (!withoutMahram || needsMahram(statusOf(p))) &&
-      [p.name, p.nameLatin, p.passport].some((value) => value?.toLowerCase().includes(term)),
+      (!search.trim() || matches([p.name, p.nameLatin, p.passport])),
   );
 
   if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
 
   return (
     <div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label={t("filter")}>
           {(alone > 0 || withoutMahram) && (
             <button
               type="button"
               aria-pressed={withoutMahram}
-              onClick={() => setWithoutMahram(!withoutMahram)}
+              onClick={() => onWithoutMahram(!withoutMahram)}
               className={cn(
                 "rounded-full border border-orange-200 bg-orange-50 px-3 py-1 text-xs font-bold text-orange-700",
                 withoutMahram && "ring-2 ring-ring",
@@ -163,7 +171,7 @@ export function Manifest({
               );
             })}
         </div>
-        <SearchInput value={query} onChange={setQuery} label={t("search")} placeholder={t("searchHint")} className="min-w-60 flex-1 sm:max-w-72" />
+        <SearchInput value={search} onChange={onSearch} label={t("search")} placeholder={t("searchHint")} className="min-w-60 flex-1 sm:max-w-72" />
       </div>
 
       <CardTable>

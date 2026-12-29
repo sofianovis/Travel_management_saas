@@ -101,7 +101,12 @@ export function TripsSection({ customer, onHere }: FileProps & { onHere?: () => 
           {customer.pilgrims.map((trip) => (
             <li key={trip.id} className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3">
               <div>
-                <GoLink onHere={onHere} href={`/hajj-umrah/${trip.package.id}`} className="text-sm font-bold text-gray-800 hover:underline">
+                <GoLink
+                  onHere={onHere}
+                  keepFilters
+                  href={`/hajj-umrah/${trip.package.id}`}
+                  className="text-sm font-bold text-gray-800 hover:underline"
+                >
                   {trip.package.name}
                 </GoLink>
                 <p className="mt-0.5 text-xs text-gray-500">

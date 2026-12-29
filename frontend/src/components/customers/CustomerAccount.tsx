@@ -25,6 +25,7 @@ import { isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
 import { cn } from "cn";
+import { packageHref } from "@/components/umrah/umrah-utils";
 
 /** What was sold, in a few words: "Vol · Istanbul", "Omra · Programme de mars". */
 export function useServiceName() {
@@ -40,7 +41,7 @@ function useBookingPage() {
   const selected = useSelectedBranch();
   const branch = isAgencyAdmin(user) ? selected : (user.branchId ?? "");
   return (b: AccountBooking) => {
-    if (b.kind === "umrah") return `/hajj-umrah/${b.packageId}`;
+    if (b.kind === "umrah" && b.packageId) return packageHref(b.packageId, { q: b.reference });
     return branch === "" || b.branch?.id === branch ? `/bookings?q=${encodeURIComponent(b.reference)}` : null;
   };
 }

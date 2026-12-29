@@ -23,18 +23,31 @@ export function replaceQuery(params: URLSearchParams | Record<string, string>) {
 export const pageFrom = (value: string | null) => Math.max(1, Number.parseInt(value ?? "1", 10) || 1);
 
 /**
- * The text of the search box. `apply` runs 300 ms after typing stops; when
+ * The text of the search box, which every list keeps in `?q=`. `apply` runs 300 ms after typing stops; when
  * the URL changes by itself (a result picked in the navbar), the box follows.
+ * Our own text comes back from the URL a moment later: by then more may have
+ * been typed, which it must not erase. `location` is what was written last;
+ * `urlSearch` is behind it while the page is being drawn again.
  */
 export function useSearchText(urlSearch: string, apply: (search: string) => void) {
   const [text, setText] = useState(urlSearch);
   const [synced, setSynced] = useState(urlSearch);
+  /** Sent to the URL and not back yet, oldest first. */
+  const [sent, setSent] = useState<readonly string[]>([]);
   if (urlSearch !== synced) {
     setSynced(urlSearch);
-    if (urlSearch !== text.trim()) setText(urlSearch);
+    const ours = sent.indexOf(urlSearch);
+    setSent(ours === -1 ? [] : sent.slice(ours + 1));
+    if (ours === -1 && urlSearch !== text.trim()) setText(urlSearch);
   }
   const onPause = useEffectEvent((value: string) => {
-    if (value !== urlSearch) apply(value);
+    if (value === (new URLSearchParams(location.search).get("q") ?? "")) {
+      // Written by a filter or another tab: what we sent before will not come back.
+      if (urlSearch === value) setSent([]);
+      return;
+    }
+    setSent((before) => [...before, value]);
+    apply(value);
   });
   useEffect(() => {
     const timer = setTimeout(() => onPause(text.trim()), 300);

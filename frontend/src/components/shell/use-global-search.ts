@@ -7,6 +7,7 @@ import { isolated, isolatedDay } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useNotes } from "@/lib/notes";
 import { shareOut, textMatcher } from "@/lib/search-text";
+import { packageHref } from "@/components/umrah/umrah-utils";
 
 export type SearchKind = "customer" | "umrah" | "pilgrim" | "booking" | "entry";
 
@@ -62,23 +63,28 @@ export function useGlobalSearch(term: string): { results: SearchResult[]; found:
         id: p.id,
         title: p.name,
         subtitle: t("departure", { date: isolatedDay(p.departure ?? "—") }),
-        url: `/hajj-umrah/${p.id}`,
+        url: packageHref(p.id),
       });
   }
   for (const b of umrahBookings.data ?? []) {
-    const url = `/hajj-umrah/${b.package.id}`;
     if (matches([b.reference, b.customerName])) {
       pilgrimages.push({
         kind: "umrah",
         id: b.id,
         title: t("umrahBooking", { reference: isolated(b.reference) }),
         subtitle: `${isolated(b.customerName)} · ${isolated(b.package.name)}`,
-        url,
+        url: packageHref(b.package.id, { q: b.reference }),
       });
     }
     b.pilgrims.forEach((pilgrim, i) => {
       if (matches([pilgrim.name, pilgrim.passport])) {
-        pilgrimages.push({ kind: "pilgrim", id: `${b.id}-${i}`, title: pilgrim.name, subtitle: t("onTrip", { name: b.package.name }), url });
+        pilgrimages.push({
+          kind: "pilgrim",
+          id: `${b.id}-${i}`,
+          title: pilgrim.name,
+          subtitle: t("onTrip", { name: b.package.name }),
+          url: packageHref(b.package.id, { tab: "manifest", q: pilgrim.passport ?? pilgrim.name }),
+        });
       }
     });
   }

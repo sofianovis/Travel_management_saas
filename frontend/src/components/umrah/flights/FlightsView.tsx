@@ -18,10 +18,11 @@ import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-seaso
 import { cn } from "cn";
 import { Day } from "@/components/data/Day";
 import { ReadFailed } from "@/components/data/ReadFailed";
-import { PackageStatusBadge, SeatsBar, packageHref } from "../PackageTable";
+import { PackageStatusBadge, SeatsBar } from "../PackageTable";
 import { SeasonFilter } from "../SeasonFilter";
 import { FlightDeleteDialog } from "./FlightDeleteDialog";
 import { FlightFormDialog, type FlightFormTarget } from "./FlightFormDialog";
+import { packageHref } from "../umrah-utils";
 import { FlightSummary } from "./FlightSummary";
 
 /** The flights of a season, those still to come first, with their seats and the programmes that share them. */

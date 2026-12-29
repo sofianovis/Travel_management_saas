@@ -16,6 +16,14 @@ import { seasonParam, type SeasonChoice } from "@/lib/umrah/use-season";
 /** What a change to a booking touches: packages, the ledger and shifts, and customers' trips and payments. */
 export const UMRAH_KEYS = [queryKeys.umrah, ...MONEY_KEYS, [...queryKeys.customers, "detail"]];
 
+export type ProgrammeTab = "bookings" | "manifest" | "followUp" | "rooms" | "offer" | "print";
+
+/** A programme's page. With `q`, only the bookings (or the pilgrims) found. */
+export function packageHref(id: string, { tab, q }: { tab?: ProgrammeTab; q?: string } = {}) {
+  const query = new URLSearchParams({ ...(tab && { tab }), ...(q && { q }) }).toString();
+  return `/hajj-umrah/${id}${query && `?${query}`}`;
+}
+
 export const flightsHref = (season: SeasonChoice) => `/hajj-umrah/flights?season=${seasonParam(season)}`;
 
 export const PACKAGE_STATUS_STYLE: Record<PackageStatus, string> = {

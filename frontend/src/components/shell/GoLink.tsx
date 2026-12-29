@@ -8,9 +8,14 @@ import { useGoTo } from "@/lib/use-back-button";
  * A link to another page from inside a window (or the phone's menu), which
  * holds the Back button: lets go of it first. A link to the page already on
  * screen leaves nothing, so nothing is asked: it clears the filters, and
- * `onHere` closes the window.
+ * `onHere` closes the window. `keepFilters`: the page keeps what it shows.
  */
-export function GoLink({ href, onHere, ...props }: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & { href: string; onHere?: () => void }) {
+export function GoLink({
+  href,
+  onHere,
+  keepFilters = false,
+  ...props
+}: Omit<ComponentProps<typeof Link>, "href" | "onNavigate"> & { href: string; onHere?: () => void; keepFilters?: boolean }) {
   const goTo = useGoTo();
   const here = usePathname() === href;
   return (
@@ -21,7 +26,7 @@ export function GoLink({ href, onHere, ...props }: Omit<ComponentProps<typeof Li
       onNavigate={(event) => {
         event.preventDefault();
         if (!here) return goTo(href);
-        if (location.search) replaceQuery({});
+        if (location.search && !keepFilters) replaceQuery({});
         onHere?.();
       }}
     />

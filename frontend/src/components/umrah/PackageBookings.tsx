@@ -1,6 +1,6 @@
 "use client";
 
-import { CardCell, CardTable, CardTableBody, CardTableHeader, ShortCardRow } from "@/components/data/CardTable";
+import { CardCell, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
 import { useState } from "react";
 import { CalendarClock, FileText, MessageCircle, UserMinus, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -9,6 +9,7 @@ import { Day } from "@/components/data/Day";
 import { RowAction, RowMenu } from "@/components/data/RowAction";
 import { PhoneLink } from "@/components/data/PhoneLink";
 import { CustomerLink } from "@/components/customers/CustomerLink";
+import { SearchInput } from "@/components/form/SearchInput";
 import { DueLines, LINE } from "@/components/payments/DueLines";
 import { useShortDue } from "@/components/payments/use-short-due";
 import { Badge } from "@/components/ui/badge";
@@ -20,12 +21,50 @@ import type { UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import { businessToday, isolated, subtractMoney } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { missingDeposit } from "@/lib/umrah/terms";
+import { cn } from "cn";
 import { useBookingMessageUrl } from "./umrah-utils";
 import { useSignContract } from "./use-sign-contract";
+
+/** Above the bookings: those with a late payment only, and the search. */
+export function BookingFilters({
+  late,
+  onlyLate,
+  onOnlyLate,
+  search,
+  onSearch,
+}: {
+  /** How many have a late payment. */
+  late: number;
+  onlyLate: boolean;
+  onOnlyLate: (on: boolean) => void;
+  search: string;
+  onSearch: (text: string) => void;
+}) {
+  const t = useTranslations("umrah.bookings");
+  return (
+    <div className="flex items-center justify-end gap-3">
+      {(late > 0 || onlyLate) && (
+        <button
+          type="button"
+          aria-pressed={onlyLate}
+          onClick={() => onOnlyLate(!onlyLate)}
+          className={cn(
+            "shrink-0 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-bold text-red-700 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            onlyLate && "ring-2 ring-ring",
+          )}
+        >
+          {t("late", { count: late })}
+        </button>
+      )}
+      <SearchInput value={search} onChange={onSearch} label={t("search")} placeholder={t("searchHint")} className="min-w-0 flex-1 md:max-w-72" />
+    </div>
+  );
+}
 
 /** The package's bookings: who pays, for whom, and what is still due. */
 export function PackageBookings({
   pkg,
+  shown,
   followContracts,
   onPay,
   onDates,
@@ -33,6 +72,8 @@ export function PackageBookings({
   onContract,
 }: {
   pkg: UmrahPackageDetail;
+  /** Those found by the search and the filter. */
+  shown: readonly UmrahBooking[];
   /** The agency asks for signed contracts: each booking has its tick. */
   followContracts: boolean;
   onPay: (booking: UmrahBooking) => void;
@@ -63,7 +104,8 @@ export function PackageBookings({
         <TableHead className="text-center">{t("actions")}</TableHead>
       </CardTableHeader>
       <CardTableBody short>
-        {pkg.bookings.map((b) => {
+        {shown.length === 0 && <CardTableStatus loading={false} columns={7} empty={t("noMatch")} />}
+        {shown.map((b) => {
           const whatsapp = bookingMessageUrl(b, pkg);
           // Money to give back is not a fee, even while the agency still holds it.
           const fees = subtractMoney(b.cancellationFees, b.refundDue);
