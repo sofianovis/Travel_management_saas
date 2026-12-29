@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
-import type { LucideIcon } from "lucide-react";
+import { Eye, EyeOff, type LucideIcon } from "lucide-react";
 import { Direction } from "radix-ui";
+import { useTranslations } from "use-intl";
 import { cn } from "cn";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,7 @@ export type TextFieldProps<T extends FieldValues> = InputProps & {
  * for screen readers (htmlFor, aria-invalid, role="alert").
  *
  * `type="date"` repeats the date in words under the field.
+ * `type="password"` has a button that shows what is typed.
  *
  * The icon sits where the page's lines start (right in Arabic, left in
  * French), also for inputs whose own text runs left to right (email, password).
@@ -62,7 +64,10 @@ export function TextField<T extends FieldValues>({
   ...inputProps
 }: TextFieldProps<T>) {
   const id = useId();
+  const t = useTranslations("common.password");
   const direction = Direction.useDirection();
+  const isPassword = inputProps.type === "password";
+  const [shown, setShown] = useState(false);
   const isDate = inputProps.type === "date";
   // An Arabic keyboard also types numbers.
   const isNumber = inputProps.type === "tel" || inputProps.inputMode === "numeric";
@@ -79,6 +84,7 @@ export function TextField<T extends FieldValues>({
         const value: string = field.value ?? "";
         const input = {
           ...inputProps,
+          ...(isPassword && shown && { type: "text", autoCapitalize: "none", spellCheck: false }),
           id,
           name: field.name,
           ref: field.ref,
@@ -86,7 +92,7 @@ export function TextField<T extends FieldValues>({
           onBlur: field.onBlur,
           "aria-invalid": fieldState.invalid,
           "aria-required": required,
-          className: cn(Icon && (direction === "rtl" ? "pr-10" : "pl-10")),
+          className: cn(Icon && (direction === "rtl" ? "pr-10" : "pl-10"), isPassword && (direction === "rtl" ? "pl-11" : "pr-11")),
         };
         return (
           <Field data-invalid={fieldState.invalid} className={className}>
@@ -107,6 +113,18 @@ export function TextField<T extends FieldValues>({
                   <DateInput {...input} onChange={field.onChange} />
                 ) : (
                   <Input {...input} onChange={(event) => field.onChange(read(event.target.value))} />
+                )}
+                {isPassword && (
+                  <button
+                    type="button"
+                    onClick={() => setShown(!shown)}
+                    aria-label={shown ? t("hide") : t("show")}
+                    title={shown ? t("hide") : t("show")}
+                    aria-controls={id}
+                    className="absolute end-0.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground outline-none hover:text-gray-900 focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {shown ? <EyeOff aria-hidden className="size-[18px]" /> : <Eye aria-hidden className="size-[18px]" />}
+                  </button>
                 )}
               </div>
               {addon}

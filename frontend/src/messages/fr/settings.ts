@@ -12,6 +12,16 @@ export default {
     account: "Mon compte",
   },
   agency: {
+    parts: {
+      label: "Rubriques des paramètres de l’agence",
+      identity: "Identité et contact",
+      licence: "Licence et assurance",
+      money: "Banque et caisse",
+      terms: "Conditions imprimées",
+      umrah: "Omra",
+      changed: "modifications non enregistrées",
+      wrong: "à corriger",
+    },
     saved: "Informations de l’agence enregistrées",
     basics: "Informations de base",
     basicsHelp: "Imprimées en haut des reçus et des contrats, avec le logo.",

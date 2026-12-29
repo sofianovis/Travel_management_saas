@@ -106,6 +106,7 @@ export default {
     agencySign: "ختم وتوقيع الوكالة",
     manifest: { title: "قائمة المسافرين (Manifest): {name}", index: "م", visa: "رقم التأشيرة", room: "الغرفة", bus: "الحافلة" },
     badge: {
+      qrLabel: "رمز QR للاتصال بالمشرف: {number}",
       fileName: "شارات {name}",
       country: "الجزائر",
       hotel: "{city}:",

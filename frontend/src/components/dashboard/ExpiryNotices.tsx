@@ -46,7 +46,7 @@ export function ExpiryNotices({ notices }: { notices: ExpiryNotice[] }) {
         </div>
       </div>
       <Button asChild variant="outline" size="sm" className="shrink-0 bg-card">
-        <Link href="/settings">{t("action")}</Link>
+        <Link href="/settings?section=licence">{t("action")}</Link>
       </Button>
     </div>
   );

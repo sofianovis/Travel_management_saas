@@ -5,7 +5,7 @@ Piece 7 of the UI audit ([UI_AUDIT_2026-12.md](UI_AUDIT_2026-12.md)), in three s
 | Step | What | State |
 |---|---|---|
 | A | The same names and icons everywhere, one word per thing, readable text, the user menu | built on 2026-12-29 |
-| B | Settings in sections, the sign-in page, the platform page | to do |
+| B | Settings in sections, the sign-in page, the platform page | built on 2026-12-29 |
 | C | First steps for a new agency, empty lists that offer to add the first one | to do |
 
 ## Step A
@@ -56,3 +56,35 @@ out. "My account" pressed on the settings page only changes the tab: `GoLink` se
 page is the same, so what is typed stays.
 
 A quick task still to do is not deleted without a question; a finished one is.
+
+## Step B
+
+### The agency's settings in five parts
+
+Identity and contact, licence and insurance, bank and till, printed terms, Umrah. It is still
+one form with one save button: every part stays mounted, so typed text is kept when the part
+changes, and only what was changed is sent.
+
+- `lib/forms/agency-parts.ts` says in which part each field is. A new field does not compile
+  until it has a part there.
+- The open part is in the address (`/settings?section=licence`), so a link can go straight to
+  it: the notice about a licence or an insurance that ends does.
+- A dot beside a part's name: amber when something there is not saved, red when a field is
+  refused. A refused save opens the part with the first wrong field and puts the keyboard in it.
+
+### Sign-in
+
+- The logo, as in the menu.
+- Every password field (`TextField type="password"`) has a button that shows what is typed.
+  No dots in an empty field: it looked filled.
+- "Too many attempts" says in how many minutes the next one is accepted (`waitMessage` in
+  `backend/src/auth/auth-throttle.ts`): sign-in, codes, forgotten password, registration.
+
+### The platform page
+
+- A search in the browser, since the page has the whole list: agency, address, admin's name or
+  email, whatever the order of the words and however the hamzas are written. All, active,
+  suspended.
+- One button per row, "enter" (or "activate"). Suspending, turning off two-step sign-in and
+  deleting are in the row's menu, under the same conditions as before.
+- On phones each agency is two lines that open.

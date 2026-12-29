@@ -24,6 +24,7 @@ export default {
   saveChanges: "Enregistrer",
   all: "Tout",
   noPhone: "Sans téléphone",
+  password: { show: "Afficher le mot de passe", hide: "Masquer le mot de passe" },
   list: {
     filters: "Filtres",
     filtersOn: "Filtres ({count, number})",

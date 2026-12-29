@@ -160,7 +160,6 @@ function PasswordStep({
             icon={Lock}
             type="password"
             autoComplete="current-password"
-            placeholder="••••••••"
             dir="ltr"
             description={
               <Link href="/forgot-password" className="font-medium text-blue-700 hover:underline">

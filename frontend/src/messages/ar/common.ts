@@ -23,6 +23,7 @@ export default {
   saveChanges: "حفظ التعديلات",
   all: "الكل",
   noPhone: "بدون هاتف",
+  password: { show: "إظهار كلمة المرور", hide: "إخفاء كلمة المرور" },
   /** Above and beside the rows of a list. */
   list: {
     filters: "التصفية",

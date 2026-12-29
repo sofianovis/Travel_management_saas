@@ -106,6 +106,7 @@ export function Badge({ pilgrim, pkg, settings, logo, size, photos, pictures }: 
         value={`tel:${phones[0].dial}`}
         level="M"
         marginSize={0}
+        title={t("qrLabel", { number: phones[0].number })}
         style={{ display: "block", margin: "0 auto", width: mm(look.qr), height: mm(look.qr) }}
       />
       <p style={{ ...BLOCK, marginTop: "0.6mm", fontSize: `${look.text * 0.8}pt`, color: PALE }}>{t("scan")}</p>

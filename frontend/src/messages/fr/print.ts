@@ -109,6 +109,7 @@ export default {
     manifest: { title: "Liste des voyageurs (manifeste) : {name}", index: "N°", visa: "N° de visa", room: "Chambre", bus: "Bus" },
     // "Guide", not "Accompagnateur": the small badge has no room for it.
     badge: {
+      qrLabel: "QR code pour appeler l’accompagnateur : {number}",
       fileName: "Badges {name}",
       country: "Algérie",
       hotel: "{city} :",

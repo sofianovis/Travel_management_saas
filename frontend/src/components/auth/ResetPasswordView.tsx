@@ -115,7 +115,6 @@ function NewPasswordForm({ token }: { token: string }) {
           icon={Lock}
           type="password"
           autoComplete="new-password"
-          placeholder="••••••••"
           dir="ltr"
           autoFocus
         />
@@ -126,7 +125,6 @@ function NewPasswordForm({ token }: { token: string }) {
           icon={Lock}
           type="password"
           autoComplete="new-password"
-          placeholder="••••••••"
           dir="ltr"
         />
         <Button type="submit" size="lg" disabled={busy} className="w-full font-bold">

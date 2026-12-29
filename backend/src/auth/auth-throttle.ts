@@ -1,5 +1,5 @@
 import { ThrottlerModule } from '@nestjs/throttler';
-import { later } from '../common/i18n/language.js';
+import { say } from '../common/i18n/language.js';
 
 /**
  * Rate limits for every endpoint that checks a password (audit S9). Counters live in
@@ -39,11 +39,22 @@ const accountOf = (req: Record<string, any>): string =>
       ? ticketAccount(req.body.ticket)
       : (req.user?.userId ?? '');
 
+/** "Too many attempts", and in how many minutes the next one is accepted (rounded up: never too early). */
+export function waitMessage(seconds: number): string {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return say(`محاولات كثيرة جداً. أعد المحاولة بعد ${inMinutes(minutes)}.`, `Trop de tentatives. Réessayez dans ${inMinutes(minutes)}.`);
+}
+
+/** Arabic has a word of its own for one and for two, and another form from three to ten. */
+function inMinutes(minutes: number): string {
+  if (minutes === 1) return say('دقيقة واحدة', 'une minute');
+  if (minutes === 2) return say('دقيقتين', 'deux minutes');
+  if (minutes <= 10) return say(`${minutes} دقائق`, `${minutes} minutes`);
+  return say(`${minutes} دقيقة`, `${minutes} minutes`);
+}
+
 export const AuthThrottlerModule = ThrottlerModule.forRoot({
-  errorMessage: later(
-    'محاولات كثيرة جداً. يرجى الانتظار قليلاً ثم المحاولة مرة أخرى.',
-    'Trop de tentatives. Patientez un peu, puis réessayez.',
-  ),
+  errorMessage: (_context, { timeToBlockExpire }) => waitMessage(timeToBlockExpire),
   throttlers: [
     // Per IP: generous, because an agency's staff often share one office IP,
     // but stops one machine from trying passwords across many accounts.

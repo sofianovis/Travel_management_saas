@@ -170,6 +170,8 @@ describe('rate limits', () => {
     expect(limited.status).toBe(429);
     expect(limited.json.message).toMatch(/[؀-ۿ]/);
     expect(limited.json.message).not.toMatch(/[a-z]{4,}/);
+    // It says how long to wait: 15 minutes, counted from the last try.
+    expect(limited.json.message).toContain('بعد 15 دقيقة');
 
     // Another account from the same IP is not locked out.
     expect((await api.login(platform.user.email)).status).toBe(200);

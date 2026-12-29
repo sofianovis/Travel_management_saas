@@ -5,24 +5,41 @@ import Link from "next/link";
 import { useTranslations } from "use-intl";
 import { Activity, Building2, CheckCircle, Library, LogIn, PauseCircle, PlayCircle, ShieldOff, Trash2, XCircle } from "lucide-react";
 import { PageTitle } from "@/components/shell/PageTitle";
-import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { CardCell, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
+import { ChoiceButtons } from "@/components/data/ChoiceButtons";
+import { Day } from "@/components/data/Day";
 import { FilterSelect } from "@/components/data/FilterSelect";
+import { RowAction, RowMenu } from "@/components/data/RowAction";
 import { StatCard, StatGrid } from "@/components/data/StatCard";
 import { Cell } from "@/components/form/Cell";
+import { SearchInput } from "@/components/form/SearchInput";
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { TableHead } from "@/components/ui/table";
 import { api } from "@/lib/api/client";
 import { queryKeys, useAgencies, useApiAction } from "@/lib/api/queries";
 import type { AgencySummary, SessionResponse } from "@/lib/api/types";
 import { PLAN_NAMES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
+import { fold } from "@/lib/search-text";
 import { startImpersonation } from "@/lib/session";
+import { cn } from "cn";
 import { AgencyConfirmDialog, type AgencyConfirm } from "./AgencyConfirmDialog";
 
-const COLUMNS = 7;
+const COLUMNS = 6;
+const STATES = ["all", "active", "suspended"] as const;
+type State = (typeof STATES)[number];
 const INVALIDATE = { invalidate: [queryKeys.agencies] };
 
 export const agencyName = (agency: AgencySummary) => agency.settings?.agencyName || agency.name;
+
+/** Every word typed is in the agency's name, its address or an admin's name or email. */
+function matches(agency: AgencySummary, search: string) {
+  const text = fold([agency.name, agency.settings?.agencyName, agency.subdomain, ...agency.users.flatMap((u) => [u.name, u.email])].join(" "));
+  return fold(search)
+    .split(" ")
+    .every((word) => text.includes(word));
+}
 
 /**
  * The platform owner's page: every agency with its plan, subscription and
@@ -34,6 +51,10 @@ export function AgenciesView() {
   const page = useTranslations();
   const { data: agencies, isPending, isError } = useAgencies();
   const [confirm, setConfirm] = useState<AgencyConfirm | null>(null);
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState<State>("all");
+  const shown = agencies?.filter((a) => (state === "all" || a.isActive === (state === "active")) && matches(a, search));
+  const filtered = state !== "all" || search.trim() !== "";
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -61,21 +82,32 @@ export function AgenciesView() {
       </StatGrid>
 
       <section aria-label={t("list")} className="overflow-clip rounded-2xl border border-gray-100 bg-card shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-muted/50 px-3 py-3 md:px-5">
+          <ChoiceButtons
+            label={t("state")}
+            options={STATES.map((value) => ({ value, label: t(`states.${value}`) }))}
+            value={state}
+            onChange={setState}
+          />
+          <SearchInput value={search} onChange={setSearch} label={t("search")} placeholder={t("searchHint")} className="sm:max-w-80" />
+        </div>
+        <p role="status" className="px-4 pt-3 text-sm text-muted-foreground md:px-5">
+          {filtered && shown && t("found", { count: shown.length })}
+        </p>
         <CardTable wide>
           <CardTableHeader>
             <TableHead className="ps-6">{t("columns.agency")}</TableHead>
-            <TableHead>{t("columns.subdomain")}</TableHead>
             <TableHead>{t("columns.usage")}</TableHead>
             <TableHead>{t("columns.plan")}</TableHead>
             <TableHead>{t("columns.end")}</TableHead>
             <TableHead>{t("columns.status")}</TableHead>
             <TableHead className="text-center">{t("columns.actions")}</TableHead>
           </CardTableHeader>
-          <CardTableBody>
-            {agencies?.length ? (
-              agencies.map((agency) => <AgencyRow key={agency.id} agency={agency} onConfirm={setConfirm} />)
+          <CardTableBody short>
+            {shown?.length ? (
+              shown.map((agency) => <AgencyRow key={agency.id} agency={agency} onConfirm={setConfirm} />)
             ) : (
-              <CardTableStatus loading={isPending} columns={COLUMNS} rows={3} failed={isError} empty={t("empty")} />
+              <CardTableStatus loading={isPending} columns={COLUMNS} rows={3} failed={isError} empty={filtered ? t("noMatch") : t("empty")} />
             )}
           </CardTableBody>
         </CardTable>
@@ -93,6 +125,10 @@ function AgencyRow({ agency, onConfirm }: { agency: AgencySummary; onConfirm: (c
   const name = agencyName(agency);
   const url = `/system-admin/agencies/${agency.id}`;
   const usage = agency._count;
+  // An admin with two-step sign-in, who may have lost the phone and the recovery codes.
+  const locked = agency.users.some((user) => user.twoFactorEnabledAt);
+  // Money records must stay: such an agency is suspended, not deleted.
+  const deletable = usage.financeTransactions === 0;
 
   const setPlan = (plan: string) => run(() => api.patch(`${url}/plan`, { plan }), { success: t("planSaved", { name }), ...INVALIDATE });
 
@@ -108,13 +144,22 @@ function AgencyRow({ agency, onConfirm }: { agency: AgencySummary; onConfirm: (c
   };
 
   return (
-    <CardRow>
-      <CardCell layout="title" className="ps-6">
-        <p className="font-bold text-gray-900">{name}</p>
-        <p className="text-xs text-gray-500">{agency.users[0]?.email ?? t("noAdmin")}</p>
-      </CardCell>
-      <CardCell label={t("columns.subdomain")}>
-        <bdi dir="ltr">{agency.subdomain}</bdi>
+    <ShortCardRow
+      short={{
+        icon: <Building2 aria-hidden className="size-4" />,
+        title: name,
+        amount: <AgencyState active={agency.isActive} />,
+        line: agency.users[0]?.email ?? t("noAdmin"),
+        note: agency.subscriptionEnd && <Day date={agency.subscriptionEnd.slice(0, 10)} />,
+      }}
+    >
+      <CardCell layout="title" className="ps-6 whitespace-normal">
+        <p className="font-bold text-gray-900 as-cards:hidden">{name}</p>
+        <p className="text-sm wrap-anywhere text-gray-600">{agency.users[0]?.email ?? t("noAdmin")}</p>
+        <p className="text-xs text-gray-500">
+          <span className="sr-only">{t("columns.subdomain")}: </span>
+          <bdi dir="ltr">{agency.subdomain}</bdi>
+        </p>
       </CardCell>
       <CardCell label={t("columns.usage")} className="text-xs whitespace-normal text-gray-600">
         <p>{t("usagePeople", { users: String(usage.users), customers: String(usage.customers) })}</p>
@@ -132,65 +177,60 @@ function AgencyRow({ agency, onConfirm }: { agency: AgencySummary; onConfirm: (c
         <SubscriptionEnd key={agency.subscriptionEnd} agency={agency} />
       </CardCell>
       <CardCell label={t("columns.status")}>
-        <span className={`flex items-center gap-1.5 text-sm font-bold ${agency.isActive ? "text-green-700" : "text-red-700"}`}>
-          {agency.isActive ? <CheckCircle aria-hidden className="size-4" /> : <XCircle aria-hidden className="size-4" />}
-          {agency.isActive ? t("isActive") : t("isSuspended")}
-        </span>
+        <AgencyState active={agency.isActive} />
       </CardCell>
       <CardCell layout="actions">
-        <div className="flex justify-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("enterName", { name })}
-            title={t("enter")}
-            disabled={!agency.isActive}
-            onClick={() => void enter()}
-          >
-            <LogIn aria-hidden />
-          </Button>
+        <div className="flex flex-wrap items-center gap-2 as-table:justify-center as-table:gap-1">
           {agency.isActive ? (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("suspendName", { name })}
-              title={t("suspend")}
-              onClick={() => onConfirm({ kind: "suspend", agency })}
-            >
-              <PauseCircle aria-hidden />
-            </Button>
+            <RowAction
+              icon={<LogIn aria-hidden />}
+              word={t("enterWord")}
+              label={t("enterName", { name })}
+              title={t("enter")}
+              onClick={() => void enter()}
+            />
           ) : (
-            <Button variant="ghost" size="icon" aria-label={t("activateName", { name })} title={t("activate")} onClick={() => void activate()}>
-              <PlayCircle aria-hidden />
-            </Button>
+            <RowAction
+              icon={<PlayCircle aria-hidden />}
+              word={t("activate")}
+              label={t("activateName", { name })}
+              title={t("activate")}
+              onClick={() => void activate()}
+            />
           )}
-          {/* An admin locked out of two-step sign-in (phone and recovery codes lost). */}
-          {agency.users.some((user) => user.twoFactorEnabledAt) && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("confirm.twoFactorTitle", { name })}
-              title={t("confirm.twoFactorTitle", { name })}
-              onClick={() => onConfirm({ kind: "twoFactor", agency })}
-            >
-              <ShieldOff aria-hidden />
-            </Button>
-          )}
-          {/* Money records must stay: such an agency is suspended, not deleted. */}
-          {usage.financeTransactions === 0 && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t("deleteName", { name })}
-              title={t("delete")}
-              onClick={() => onConfirm({ kind: "delete", agency })}
-            >
-              <Trash2 aria-hidden />
-            </Button>
+          {/* What stops people from working, or cannot be undone, is one press further. */}
+          {(agency.isActive || locked || deletable) && (
+            <RowMenu label={t("more", { name })}>
+              {agency.isActive && (
+                <DropdownMenuItem onSelect={() => onConfirm({ kind: "suspend", agency })}>
+                  <PauseCircle aria-hidden /> {t("suspend")}
+                </DropdownMenuItem>
+              )}
+              {locked && (
+                <DropdownMenuItem onSelect={() => onConfirm({ kind: "twoFactor", agency })}>
+                  <ShieldOff aria-hidden /> {t("twoFactor")}
+                </DropdownMenuItem>
+              )}
+              {deletable && (
+                <DropdownMenuItem variant="destructive" onSelect={() => onConfirm({ kind: "delete", agency })}>
+                  <Trash2 aria-hidden /> {t("delete")}
+                </DropdownMenuItem>
+              )}
+            </RowMenu>
           )}
         </div>
       </CardCell>
-    </CardRow>
+    </ShortCardRow>
+  );
+}
+
+function AgencyState({ active }: { active: boolean }) {
+  const t = useTranslations("platform");
+  const Icon = active ? CheckCircle : XCircle;
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-sm font-bold", active ? "text-green-700" : "text-red-700")}>
+      <Icon aria-hidden className="size-4" /> {active ? t("isActive") : t("isSuspended")}
+    </span>
   );
 }
 

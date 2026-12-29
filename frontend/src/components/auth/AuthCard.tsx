@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Activity } from "lucide-react";
 import { LanguageSwitch } from "@/components/i18n/LanguageSwitch";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { cn } from "cn";
@@ -24,7 +23,11 @@ export function AuthCard({
     <main className="flex min-h-screen flex-col justify-center px-4 py-12">
       <div className={cn("mx-auto w-full", wide ? "max-w-xl" : "max-w-md")}>
         <header className="mb-8 text-center">
-          <Activity aria-hidden className="mx-auto mb-4 size-12 text-primary" strokeWidth={2.5} />
+          <div className="mx-auto mb-4 flex size-20 items-center justify-center rounded-2xl border-2 border-primary bg-white p-2 shadow-md">
+            {/* A plain <img>: the logo is a small static file and next/image adds nothing here. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" className="size-full object-contain" />
+          </div>
           <h1 className="text-3xl font-extrabold">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>
         </header>

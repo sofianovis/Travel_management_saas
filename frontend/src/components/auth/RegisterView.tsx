@@ -111,7 +111,6 @@ export function RegisterView() {
             icon={Lock}
             type="password"
             autoComplete="new-password"
-            placeholder="••••••••"
             dir="ltr"
             description={t("register.passwordHelp")}
           />

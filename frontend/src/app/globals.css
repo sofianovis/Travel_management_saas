@@ -149,6 +149,10 @@
   html {
     @apply font-sans;
   }
+  /* Edge draws its own "show password" beside ours (components/form/TextField.tsx). */
+  ::-ms-reveal {
+    display: none;
+  }
   /* People who asked their system for less motion get none. */
   @media (prefers-reduced-motion: reduce) {
     *,
