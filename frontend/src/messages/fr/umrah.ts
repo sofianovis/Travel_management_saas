@@ -357,6 +357,8 @@ export default {
     bye: "Nous vous souhaitons une Omra acceptée !",
   },
   manifest: {
+    kind: "Catégorie",
+    onBus: "Bus {number}",
     kindOf: "Catégorie de {name}",
     noBed: "Sans lit",
     priceKept: "Le prix convenu pour {name} n’a pas changé : {price}",

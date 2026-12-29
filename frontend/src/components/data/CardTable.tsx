@@ -110,7 +110,9 @@ export interface ShortRow {
   tick?: { on: boolean; toggle: () => void };
 }
 
-const PRESSED = "flex items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
+/** A line of a list that is pressed as a whole. */
+export const PRESSED =
+  "flex items-center gap-3 px-4 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset";
 
 const Arrow = ({ open }: { open: boolean }) => (
   <ChevronDown aria-hidden className={cn("size-4 shrink-0 text-gray-400 transition-transform", open && "rotate-180")} />

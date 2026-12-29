@@ -354,6 +354,8 @@ export default {
     bye: "نتمنى لكم عمرة مقبولة!",
   },
   manifest: {
+    kind: "الفئة",
+    onBus: "الحافلة {number}",
     kindOf: "فئة {name}",
     noBed: "بدون سرير",
     priceKept: "السعر المتفق عليه مع {name} لم يتغير: {price}",

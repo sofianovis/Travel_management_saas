@@ -1,7 +1,9 @@
 "use client";
 
+import { useIsFetching } from "@tanstack/react-query";
 import { useLetterhead } from "@/components/data/AgencyPrint";
 import { PrintSheet } from "@/components/data/PrintSheet";
+import { umrahPackageKey } from "@/lib/api/queries";
 import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import type { LabelKind, LabelOptions } from "@/lib/umrah/labels";
 import type { ListKind, ListOptions } from "@/lib/umrah/lists";
@@ -29,6 +31,8 @@ export type PrintJob =
 /** Prints one of a package's documents, then calls `onDone`. Their styles are inline (see PrintSheet). */
 export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPackageDetail; onDone: () => void }) {
   const { settings, logo, ready } = useLetterhead();
+  // After a change of price, the booking is read again.
+  const reading = useIsFetching({ queryKey: umrahPackageKey(pkg.id) }) > 0;
   const agency = { settings, logo };
   switch (job.kind) {
     case "manifest":
@@ -38,9 +42,15 @@ export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPack
         </PrintSheet>
       );
     case "contract": {
-      const { booking, pilgrim } = job;
+      // As they are now: the button may be pressed while a price is being saved.
+      const booking = pkg.bookings.find(({ id }) => id === job.booking.id) ?? job.booking;
+      const pilgrim = job.pilgrim && (pkg.pilgrims.find(({ id }) => id === job.pilgrim?.id) ?? job.pilgrim);
       return (
-        <PrintSheet title={(t) => t("print.umrah.contract.fileName", { name: pilgrim?.name ?? booking.reference })} ready={ready} onDone={onDone}>
+        <PrintSheet
+          title={(t) => t("print.umrah.contract.fileName", { name: pilgrim?.name ?? booking.reference })}
+          ready={ready && !reading}
+          onDone={onDone}
+        >
           <ContractSheet pkg={pkg} booking={booking} pilgrim={pilgrim} {...agency} />
         </PrintSheet>
       );

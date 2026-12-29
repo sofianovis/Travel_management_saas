@@ -27,6 +27,17 @@ const STYLE: Record<Exclude<MahramStatus, "none">, string> = {
   optional: "text-muted-foreground",
 };
 
+/** Who a pilgrim travels with, or that someone is to be chosen, in words. */
+export function useMahramLine() {
+  const t = useTranslations("umrah.mahram");
+  const mahramText = useMahramText();
+  return (pilgrim: Pilgrim, status: Exclude<MahramStatus, "none">, trip: UmrahPackageDetail): string => {
+    const who = mahramWord(pilgrim, trip);
+    if (status === "chosen") return t(`${who}.chosen`, { name: mahramText(pilgrim, trip.pilgrims) ?? "—" });
+    return status === "unknown" ? t("unknown") : t(`${who}.${status}`);
+  };
+}
+
 /** Under a pilgrim's name: who they travel with, or that someone is to be chosen. Opens the choice. */
 export function MahramLine({
   pilgrim,
@@ -41,16 +52,11 @@ export function MahramLine({
 }) {
   const t = useTranslations("umrah.mahram");
   const stored = useStoredLabels();
-  const mahramText = useMahramText();
+  const mahramLine = useMahramLine();
   if (status === "none") return null;
   const who = mahramWord(pilgrim, trip);
   const note = pilgrim.mahramNote;
-  const text =
-    status === "chosen"
-      ? t(`${who}.chosen`, { name: mahramText(pilgrim, trip.pilgrims) ?? "—" })
-      : status === "unknown"
-        ? t("unknown")
-        : t(`${who}.${status}`);
+  const text = mahramLine(pilgrim, status, trip);
   return (
     <button
       type="button"

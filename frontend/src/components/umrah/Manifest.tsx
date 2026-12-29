@@ -1,9 +1,10 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { useNarrow } from "@/components/data/use-narrow";
 import { Cell } from "@/components/form/Cell";
 import { SearchInput } from "@/components/form/SearchInput";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -19,18 +20,16 @@ import { amountText } from "@/lib/forms/fields";
 import { tr } from "@/lib/i18n/browser";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
-import { usePaperText } from "@/lib/i18n/use-paper-text";
-import { useRoomName } from "@/lib/i18n/use-room-name";
-import { useStayCity } from "@/lib/i18n/use-stay-city";
 import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { textMatcher } from "@/lib/search-text";
 import { isComplete, type DocumentCheck } from "@/lib/umrah/documents";
 import { mahramStatus, needsMahram } from "@/lib/umrah/mahram";
-import { paperWarnings } from "@/lib/umrah/papers";
-import { stayNames } from "@/lib/umrah/rooms";
 import { packagePrice, takesBed } from "@/lib/umrah/travellers";
 import { cn } from "cn";
 import { MahramDialog, MahramLine, type MahramChoice } from "./Mahram";
+import { PilgrimList } from "./PilgrimList";
+import { PilgrimSheet } from "./PilgrimSheet";
+import { PaperWarnings, SleepsIn } from "./PilgrimNotes";
 import { replacePilgrims } from "./pilgrim-cache";
 import { Choice } from "./PilgrimFields";
 import { DocumentsLine, PilgrimFileDialog, type PaperTicks } from "./PilgrimFile";
@@ -50,11 +49,13 @@ const FILES_STYLE: Record<FilesFilter, string> = {
 
 /** Checked only while someone is typing, so always in the browser. */
 const priceRule = amountText(() => tr("umrah.rules.price"));
+const checkPrice = (text: string) => priceRule.safeParse(text).error?.issues[0]?.message;
 
 /**
  * The travellers with their kind, mahram, type of room, bus and price, edited in place. Each
  * field is saved when left (or on Enter); a refused value stays in it, with the
- * reason. Their rooms are arranged on their own tab.
+ * reason. Their rooms are arranged on their own tab. Without room for the table,
+ * a list of plain text, and one window for each pilgrim.
  */
 export function Manifest({
   pkg,
@@ -87,6 +88,17 @@ export function Manifest({
   const money = useMoney();
   const [choosingFor, setChoosingFor] = useState<Pilgrim | null>(null);
   const [fileOf, setFileOf] = useState<string | null>(null);
+  const [sheetOf, setSheetOf] = useState<string | null>(null);
+  /** This opening of the sheet, for an answer that comes back later; null while it is closed. */
+  const opening = useRef<object | null>(null);
+  useEffect(() => {
+    opening.current = sheetOf === null ? null : {};
+    return () => void (opening.current = null);
+  }, [sheetOf]);
+  /** The last change sent, until it is answered. */
+  const sending = useRef<Promise<unknown> | null>(null);
+  const [box, narrow] = useNarrow();
+  const sheet = pkg.pilgrims.find((p) => p.id === sheetOf) ?? null;
   const rule = useAgencySettings().data?.mahramRule;
   const statusOf = (pilgrim: Pilgrim) => mahramStatus(pilgrim, pkg, rule);
 
@@ -112,18 +124,39 @@ export function Manifest({
     });
   };
 
-  const save = async (pilgrim: Pilgrim, change: PilgrimChange) => {
+  const sayWhatFollows = (pilgrim: Pilgrim, change: PilgrimChange) => {
+    if ("kind" in change || "roomType" in change) offerPrice(pilgrim);
+    if ("kind" in change || "roomType" in change || "price" in change) askNewContract(pilgrim);
+  };
+
+  const send = async (pilgrim: Pilgrim, change: PilgrimChange) => {
     // A price moves the booking's balance and the activity log, a kind the seats taken; the rest only touches this list and customers' trips.
     const keys = "price" in change || "kind" in change ? UMRAH_KEYS : [[...queryKeys.customers, "detail"]];
-    const result = await run(() => api.patch<Pilgrim>(`/umrah/pilgrims/${pilgrim.id}`, change), { invalidate: keys });
-    if (result.ok) {
-      replacePilgrims(client, pkg.id, [result.data]);
-      if ("kind" in change || "roomType" in change) offerPrice(result.data);
-      if ("kind" in change || "roomType" in change || "price" in change) askNewContract(result.data);
-    }
+    const answer = run(() => api.patch<Pilgrim>(`/umrah/pilgrims/${pilgrim.id}`, change), { invalidate: keys });
+    sending.current = answer;
+    const result = await answer;
+    if (result.ok) replacePilgrims(client, pkg.id, [result.data]);
+    return result;
+  };
+  const save = async (pilgrim: Pilgrim, change: PilgrimChange) => {
+    const result = await send(pilgrim, change);
+    if (result.ok) sayWhatFollows(result.data, change);
+    return result;
+  };
+  /** The sheet says what follows in its own words, unless it was closed before the answer came. */
+  const saveFromSheet = async (pilgrim: Pilgrim, change: PilgrimChange) => {
+    const from = opening.current;
+    const result = await send(pilgrim, change);
+    if (result.ok && opening.current !== from) sayWhatFollows(result.data, change);
     return result;
   };
   const isSaved = async (pilgrim: Pilgrim, change: PilgrimChange) => (await save(pilgrim, change)).ok;
+
+  /** With the price just typed: leaving its field for the button only starts to save it. */
+  const printContract = async (pilgrim: Pilgrim) => {
+    await sending.current;
+    onContract(pilgrim);
+  };
 
   const matches = textMatcher(search);
   const alone = pkg.pilgrims.filter((p) => needsMahram(statusOf(p))).length;
@@ -174,97 +207,119 @@ export function Manifest({
         <SearchInput value={search} onChange={onSearch} label={t("search")} placeholder={t("searchHint")} className="min-w-60 flex-1 sm:max-w-72" />
       </div>
 
-      <CardTable>
-        <CardTableHeader>
-          <TableHead className="ps-6">{t("pilgrim")}</TableHead>
-          <TableHead>{t("passport")}</TableHead>
-          <TableHead>{t("room")}</TableHead>
-          <TableHead>{t("bus")}</TableHead>
-          <TableHead>{t("price")}</TableHead>
-          <TableHead className="text-center">{t("contract")}</TableHead>
-        </CardTableHeader>
-        <CardTableBody>
-          {shown.length === 0 && <CardTableStatus loading={false} columns={6} empty={t("noMatch")} />}
-          {shown.map((p) => (
-            <CardRow key={p.id}>
-              <CardCell layout="title" className="ps-6">
-                {/* In a table, the choice stands beside the name when there is room. */}
-                <div className="as-table:flex as-table:flex-wrap as-table:items-center as-table:justify-between as-table:gap-x-3">
-                  <div>
-                    <p className="font-bold text-gray-900">{p.name}</p>
-                    <p className="text-xs text-gray-500">
-                      {[stored.nationality(p.nationality), p.dateOfBirth && isolatedDay(p.dateOfBirth)].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                  <Choice
-                    label={t("kindOf", { name: p.name })}
-                    value={p.kind}
-                    options={options("pilgrimKind", PILGRIM_KINDS)}
-                    onChange={(value) => void save(p, { kind: value as Pilgrim["kind"] })}
-                    className={cn(
-                      "w-36 text-xs as-cards:mt-1",
-                      p.kind === "adult" ? "text-muted-foreground" : "border-blue-200 bg-blue-50 font-bold text-blue-800",
-                    )}
-                  />
-                </div>
-                <MahramLine pilgrim={p} status={statusOf(p)} trip={pkg} onChoose={() => setChoosingFor(p)} />
-              </CardCell>
-              <CardCell label={t("passport")}>
-                <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
-                  {p.passport ?? "—"}
-                </p>
-                <PaperWarnings pilgrim={p} trip={pkg} />
-                {files.has(p.id) && <DocumentsLine pilgrim={p} checks={files.get(p.id) ?? []} onOpen={() => setFileOf(p.id)} />}
-              </CardCell>
-              <CardCell label={t("room")}>
-                {takesBed(p.kind) ? (
-                  <Choice
-                    label={t("roomTypeOf", { name: p.name })}
-                    value={p.roomType}
-                    options={options("roomType", ROOM_TYPES)}
-                    onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
-                    className="w-28 text-xs"
-                  />
-                ) : (
-                  <span className="text-xs text-muted-foreground">{t("noBed")}</span>
-                )}
-                <SleepsIn pilgrim={p} pkg={pkg} />
-              </CardCell>
-              <CardCell label={t("bus")}>
-                <Cell
-                  label={t("busOf", { name: p.name })}
-                  placeholder={t("number")}
-                  value={p.busNumber}
-                  maxLength={20}
-                  onSave={(v) => save(p, { busNumber: v })}
-                  className="w-16"
-                />
-              </CardCell>
-              <CardCell label={t("price")}>
-                <Cell
-                  label={t("priceOf", { name: p.name })}
-                  value={String(p.price)}
-                  kind="amount"
-                  check={(text) => priceRule.safeParse(text).error?.issues[0]?.message}
-                  onSave={(v) => save(p, { price: Number(v) })}
-                  className="w-24"
-                />
-              </CardCell>
-              <CardCell layout="actions" className="text-center">
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => onContract(p)}
-                  aria-label={t("contractOf", { name: p.name })}
-                  title={t("contractTitle")}
-                >
-                  <FileText aria-hidden />
-                </Button>
-              </CardCell>
-            </CardRow>
+      {/* What fits the room there is, and only that: a table of a big group is slow to draw on a phone. */}
+      <div ref={box}>
+        {narrow === true &&
+          (shown.length === 0 ? (
+            <p className="py-12 text-center text-sm text-muted-foreground">{t("noMatch")}</p>
+          ) : (
+            <PilgrimList pilgrims={shown} trip={pkg} files={files} statusOf={statusOf} onOpen={(p) => setSheetOf(p.id)} />
           ))}
-        </CardTableBody>
-      </CardTable>
+        {narrow === false && (
+          <CardTable>
+            <CardTableHeader>
+              <TableHead className="ps-6">{t("pilgrim")}</TableHead>
+              <TableHead>{t("passport")}</TableHead>
+              <TableHead>{t("room")}</TableHead>
+              <TableHead>{t("bus")}</TableHead>
+              <TableHead>{t("price")}</TableHead>
+              <TableHead className="text-center">{t("contract")}</TableHead>
+            </CardTableHeader>
+            <CardTableBody>
+              {shown.length === 0 && <CardTableStatus loading={false} columns={6} empty={t("noMatch")} />}
+              {shown.map((p) => (
+                <CardRow key={p.id}>
+                  <CardCell layout="title" className="ps-6">
+                    {/* In a table, the choice stands beside the name when there is room. */}
+                    <div className="as-table:flex as-table:flex-wrap as-table:items-center as-table:justify-between as-table:gap-x-3">
+                      <div>
+                        <p className="font-bold text-gray-900">{p.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {[stored.nationality(p.nationality), p.dateOfBirth && isolatedDay(p.dateOfBirth)].filter(Boolean).join(" · ")}
+                        </p>
+                      </div>
+                      <Choice
+                        label={t("kindOf", { name: p.name })}
+                        value={p.kind}
+                        options={options("pilgrimKind", PILGRIM_KINDS)}
+                        onChange={(value) => void save(p, { kind: value as Pilgrim["kind"] })}
+                        className={cn(
+                          "w-36 text-xs as-cards:mt-1",
+                          p.kind === "adult" ? "text-muted-foreground" : "border-blue-200 bg-blue-50 font-bold text-blue-800",
+                        )}
+                      />
+                    </div>
+                    <MahramLine pilgrim={p} status={statusOf(p)} trip={pkg} onChoose={() => setChoosingFor(p)} />
+                  </CardCell>
+                  <CardCell label={t("passport")}>
+                    <p dir="ltr" className="text-page-start font-mono font-bold text-gray-700">
+                      {p.passport ?? "—"}
+                    </p>
+                    <PaperWarnings pilgrim={p} trip={pkg} />
+                    {files.has(p.id) && <DocumentsLine pilgrim={p} checks={files.get(p.id) ?? []} onOpen={() => setFileOf(p.id)} />}
+                  </CardCell>
+                  <CardCell label={t("room")}>
+                    {takesBed(p.kind) ? (
+                      <Choice
+                        label={t("roomTypeOf", { name: p.name })}
+                        value={p.roomType}
+                        options={options("roomType", ROOM_TYPES)}
+                        onChange={(value) => void save(p, { roomType: value as Pilgrim["roomType"] })}
+                        className="w-28 text-xs"
+                      />
+                    ) : (
+                      <span className="text-xs text-muted-foreground">{t("noBed")}</span>
+                    )}
+                    <SleepsIn pilgrim={p} pkg={pkg} />
+                  </CardCell>
+                  <CardCell label={t("bus")}>
+                    <Cell
+                      label={t("busOf", { name: p.name })}
+                      placeholder={t("number")}
+                      value={p.busNumber}
+                      maxLength={20}
+                      onSave={(v) => save(p, { busNumber: v })}
+                      className="w-16"
+                    />
+                  </CardCell>
+                  <CardCell label={t("price")}>
+                    <Cell
+                      label={t("priceOf", { name: p.name })}
+                      value={String(p.price)}
+                      kind="amount"
+                      check={checkPrice}
+                      onSave={(v) => save(p, { price: Number(v) })}
+                      className="w-24"
+                    />
+                  </CardCell>
+                  <CardCell layout="actions" className="text-center">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => void printContract(p)}
+                      aria-label={t("contractOf", { name: p.name })}
+                      title={t("contractTitle")}
+                    >
+                      <FileText aria-hidden />
+                    </Button>
+                  </CardCell>
+                </CardRow>
+              ))}
+            </CardTableBody>
+          </CardTable>
+        )}
+      </div>
+      <PilgrimSheet
+        pilgrim={sheet}
+        checks={files.get(sheet?.id ?? "") ?? []}
+        status={sheet ? statusOf(sheet) : "none"}
+        trip={pkg}
+        checkPrice={checkPrice}
+        onSave={saveFromSheet}
+        onChooseMahram={setChoosingFor}
+        onContract={(p) => void printContract(p)}
+        onClose={() => setSheetOf(null)}
+      />
       <MahramDialog
         pilgrim={choosingFor}
         trip={pkg}
@@ -280,30 +335,4 @@ export function Manifest({
       />
     </div>
   );
-}
-
-/** Their room in each hotel; nothing where they have none yet. */
-function SleepsIn({ pilgrim, pkg }: { pilgrim: Pilgrim; pkg: UmrahPackageDetail }) {
-  const t = useTranslations("umrah.manifest");
-  const cityOf = useStayCity();
-  const roomName = useRoomName();
-  const names = stayNames(pkg.stays, cityOf);
-  return pkg.rooms
-    .filter((room) => room.pilgrimIds.includes(pilgrim.id))
-    .map((room) => (
-      <p key={room.id} className="mt-1 text-xs text-muted-foreground">
-        {t("roomAt", { stay: names.get(room.stayId) ?? "", room: roomName(room) })}
-      </p>
-    ));
-}
-
-/** What does not suit the dates of the trip: red when the trip cannot go ahead like this, orange when it is to follow. */
-function PaperWarnings({ pilgrim, trip }: { pilgrim: Pilgrim; trip: UmrahPackageDetail }) {
-  const paperText = usePaperText();
-  return paperWarnings(pilgrim, trip).map(({ kind, serious }) => (
-    // Narrow, so a long warning does not push the contract button off the screen.
-    <p key={kind} className={cn("max-w-40 text-xs font-bold text-balance whitespace-normal", serious ? "text-red-600" : "text-orange-700")}>
-      {paperText(kind, pilgrim)}
-    </p>
-  ));
 }

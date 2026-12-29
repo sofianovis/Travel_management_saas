@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useCustomer } from "@/lib/api/queries";
 import type { Customer, Pilgrim, PilgrimDocument, UmrahPackageDetail } from "@/lib/api/types";
 import { businessToday, isolated, isolatedDay } from "@/lib/format";
+import { useStoredLabels } from "@/lib/i18n/use-stored-labels";
 import { usePaperText } from "@/lib/i18n/use-paper-text";
 import { isComplete, type DocumentCheck } from "@/lib/umrah/documents";
 import { vaccineEnd } from "@/lib/umrah/papers";
@@ -20,22 +21,27 @@ import { useSignContract } from "./use-sign-contract";
 /** More names than this do not fit under a passport number: they are counted instead. */
 const NAMED = 3;
 
-/** Under a pilgrim's passport: the documents still missing, or that the file is complete. Opens the file. */
-export function DocumentsLine({ pilgrim, checks, onOpen }: { pilgrim: Pilgrim; checks: readonly DocumentCheck[]; onOpen: () => void }) {
+/** The documents still missing, or that the file is complete, in words. */
+export function useDocumentsText() {
   const t = useTranslations("umrah.documents");
   const label = useTranslations("labels.pilgrimDocument");
   const common = useTranslations("common");
+  return (checks: readonly DocumentCheck[]): string => {
+    if (isComplete(checks)) return t("complete");
+    const gaps = checks.filter(({ state }) => state !== "ready");
+    if (gaps.length > NAMED) return t("count", { count: gaps.length, total: checks.length });
+    const missing = gaps.filter(({ state }) => state === "missing");
+    // What does not suit the trip is already said beside this.
+    if (missing.length === 0) return t("incomplete");
+    return t("missing", { documents: missing.map(({ document }) => label(document).toLowerCase()).join(common("comma")) });
+  };
+}
+
+/** Under a pilgrim's passport: the documents still missing, or that the file is complete. Opens the file. */
+export function DocumentsLine({ pilgrim, checks, onOpen }: { pilgrim: Pilgrim; checks: readonly DocumentCheck[]; onOpen: () => void }) {
+  const t = useTranslations("umrah.documents");
   const complete = isComplete(checks);
-  const gaps = checks.filter(({ state }) => state !== "ready");
-  const missing = gaps.filter(({ state }) => state === "missing");
-  // What does not suit the trip is already said above this line.
-  const text = complete
-    ? t("complete")
-    : gaps.length > NAMED
-      ? t("count", { count: gaps.length, total: checks.length })
-      : missing.length > 0
-        ? t("missing", { documents: missing.map(({ document }) => label(document).toLowerCase()).join(common("comma")) })
-        : t("incomplete");
+  const text = useDocumentsText()(checks);
   return (
     <button
       type="button"
@@ -78,6 +84,7 @@ export function PilgrimFileDialog({
   trip,
   onTick,
   onClose,
+  above,
 }: {
   pilgrim: Pilgrim | null;
   checks: readonly DocumentCheck[];
@@ -85,13 +92,15 @@ export function PilgrimFileDialog({
   /** Resolves to false when refused. */
   onTick: (pilgrim: Pilgrim, ticks: PaperTicks) => Promise<boolean>;
   onClose: () => void;
+  /** More about the pilgrim, before the documents (PilgrimSheet). Other windows then open over this one, which keeps what is typed. */
+  above?: ReactNode;
 }) {
   const [form, setForm] = useState<CustomerFormTarget | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
 
   return (
     <>
-      <Dialog open={pilgrim !== null && form === null && viewing === null} onOpenChange={(open) => !open && onClose()}>
+      <Dialog open={pilgrim !== null && (above ? true : form === null && viewing === null)} onOpenChange={(open) => !open && onClose()}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
           {pilgrim && (
             <PilgrimFile
@@ -99,6 +108,7 @@ export function PilgrimFileDialog({
               pilgrim={pilgrim}
               checks={checks}
               trip={trip}
+              above={above}
               onTick={(ticks) => onTick(pilgrim, ticks)}
               onEdit={(customer, tab) => setForm({ kind: "edit", customer, tab })}
             />
@@ -130,17 +140,20 @@ function PilgrimFile({
   pilgrim,
   checks,
   trip,
+  above,
   onTick,
   onEdit,
 }: {
   pilgrim: Pilgrim;
   checks: readonly DocumentCheck[];
   trip: UmrahPackageDetail;
+  above?: ReactNode;
   onTick: (ticks: PaperTicks) => Promise<boolean>;
   onEdit: (customer: Customer, tab: FormTab) => void;
 }) {
   const t = useTranslations("umrah.documents");
   const label = useTranslations("labels.pilgrimDocument");
+  const stored = useStoredLabels();
   const paperText = usePaperText();
   const signBooking = useSignContract(trip.id);
   // While it is refetched after a change, the copy at hand is the old one: editing it would undo that change.
@@ -150,6 +163,8 @@ function PilgrimFile({
   const booking = trip.bookings.find((b) => b.id === pilgrim.bookingId);
   const unsigned = trip.pilgrims.filter((p) => p.bookingId === pilgrim.bookingId && !p.contractSignedAt).length;
   const ready = checks.filter(({ state }) => state === "ready").length;
+
+  const progress = t("progress", { ready, total: checks.length });
 
   const during = async (change: Promise<boolean>) => {
     setBusy(true);
@@ -180,60 +195,74 @@ function PilgrimFile({
     <div className="space-y-4">
       <DialogHeader>
         {/* Room for the close button on a phone. */}
-        <DialogTitle className="pe-8 leading-snug">{t("title", { name: isolated(pilgrim.name) })}</DialogTitle>
-        <DialogDescription>{t("progress", { ready, total: checks.length })}</DialogDescription>
+        <DialogTitle className="pe-8 leading-snug">{above ? pilgrim.name : t("title", { name: isolated(pilgrim.name) })}</DialogTitle>
+        <DialogDescription>
+          {above
+            ? [
+                stored.nationality(pilgrim.nationality),
+                pilgrim.dateOfBirth && isolatedDay(pilgrim.dateOfBirth),
+                pilgrim.passport && isolated(pilgrim.passport),
+              ]
+                .filter(Boolean)
+                .join(" · ") || "—"
+            : progress}
+        </DialogDescription>
       </DialogHeader>
-      <ul className="divide-y rounded-xl border">
-        {checks.map(({ document, state, reason }) => {
-          const tab = FORM_TAB[document];
-          if (tab) {
+      {above}
+      {above && checks.length > 0 && <h3 className="border-t pt-3 font-bold text-gray-800">{progress}</h3>}
+      {checks.length > 0 && (
+        <ul className="divide-y rounded-xl border">
+          {checks.map(({ document, state, reason }) => {
+            const tab = FORM_TAB[document];
+            if (tab) {
+              return (
+                <Row
+                  key={document}
+                  state={state}
+                  label={label(document)}
+                  detail={reason ? paperText(reason, pilgrim) : state === "ready" ? known(document) : t("absent")}
+                >
+                  {state !== "ready" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!customer || isFetching}
+                      onClick={() => customer && onEdit(customer, tab)}
+                      aria-label={t("fillLabel", { document: label(document) })}
+                    >
+                      <Pencil aria-hidden /> {t("fill")}
+                    </Button>
+                  )}
+                </Row>
+              );
+            }
+            const contract = document === "contract";
+            const others = contract && state !== "ready" && unsigned > 1;
             return (
               <Row
                 key={document}
                 state={state}
                 label={label(document)}
-                detail={reason ? paperText(reason, pilgrim) : state === "ready" ? known(document) : t("absent")}
+                detail={
+                  contract ? ticked(pilgrim.contractSignedAt, pilgrim.contractSignedBy) : ticked(pilgrim.parentalConsentAt, pilgrim.parentalConsentBy)
+                }
+                tick={{
+                  checked: state === "ready",
+                  disabled: busy,
+                  onChange: (on) => void during(onTick(contract ? { contractSigned: on } : { parentalConsent: on })),
+                }}
               >
-                {state !== "ready" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!customer || isFetching}
-                    onClick={() => customer && onEdit(customer, tab)}
-                    aria-label={t("fillLabel", { document: label(document) })}
-                  >
-                    <Pencil aria-hidden /> {t("fill")}
+                {others && booking && (
+                  <Button variant="outline" size="sm" disabled={busy} onClick={() => void during(signBooking(booking.id, true))}>
+                    {t("wholeBooking", { count: unsigned })}
                   </Button>
                 )}
               </Row>
             );
-          }
-          const contract = document === "contract";
-          const others = contract && state !== "ready" && unsigned > 1;
-          return (
-            <Row
-              key={document}
-              state={state}
-              label={label(document)}
-              detail={
-                contract ? ticked(pilgrim.contractSignedAt, pilgrim.contractSignedBy) : ticked(pilgrim.parentalConsentAt, pilgrim.parentalConsentBy)
-              }
-              tick={{
-                checked: state === "ready",
-                disabled: busy,
-                onChange: (on) => void during(onTick(contract ? { contractSigned: on } : { parentalConsent: on })),
-              }}
-            >
-              {others && booking && (
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => void during(signBooking(booking.id, true))}>
-                  {t("wholeBooking", { count: unsigned })}
-                </Button>
-              )}
-            </Row>
-          );
-        })}
-      </ul>
-      <p className="text-xs text-muted-foreground">{t("help")}</p>
+          })}
+        </ul>
+      )}
+      {checks.length > 0 && <p className="text-xs text-muted-foreground">{t("help")}</p>}
     </div>
   );
 }
