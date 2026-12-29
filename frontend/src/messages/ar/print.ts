@@ -119,6 +119,7 @@ export default {
       room: "غرفة",
     },
     list: {
+      packFileName: "قوائم سفر {name}",
       printed: "طُبعت في {date}",
       people: "عدد المعتمرين: {count, number}",
       hotels: {

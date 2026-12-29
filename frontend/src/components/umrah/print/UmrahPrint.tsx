@@ -6,7 +6,7 @@ import { PrintSheet } from "@/components/data/PrintSheet";
 import { umrahPackageKey } from "@/lib/api/queries";
 import type { Pilgrim, UmrahBooking, UmrahPackageDetail } from "@/lib/api/types";
 import type { LabelKind, LabelOptions } from "@/lib/umrah/labels";
-import type { ListKind, ListOptions } from "@/lib/umrah/lists";
+import type { ListKind, ListOptions, PackList } from "@/lib/umrah/lists";
 import { BadgePrint } from "./BadgePrint";
 import type { BadgeOptions } from "./BadgeSheet";
 import { ContractSheet } from "./ContractSheet";
@@ -18,7 +18,8 @@ import { OfferSheet } from "./OfferSheet";
 /**
  * What to print: the whole manifest; a contract, for one pilgrim or (without
  * `pilgrim`) for everyone on the booking; the offer, on paper or as a picture;
- * the badges or labels of these people; or a list of the whole group.
+ * the badges or labels of these people; a list of the whole group; or several
+ * of those together.
  */
 export type PrintJob =
   | { kind: "manifest" }
@@ -26,7 +27,8 @@ export type PrintJob =
   | { kind: "offer"; picture: boolean }
   | { kind: "badges"; people: readonly Pilgrim[]; options: BadgeOptions }
   | { kind: "labels"; label: LabelKind; people: readonly Pilgrim[]; options: LabelOptions }
-  | { kind: "list"; list: ListKind; options: ListOptions };
+  | { kind: "list"; list: ListKind; options: ListOptions }
+  | { kind: "pack"; lists: readonly PackList[]; options: ListOptions };
 
 /** Prints one of a package's documents, then calls `onDone`. Their styles are inline (see PrintSheet). */
 export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPackageDetail; onDone: () => void }) {
@@ -74,6 +76,18 @@ export function UmrahPrint({ job, pkg, onDone }: { job: PrintJob; pkg: UmrahPack
         </PrintSheet>
       );
     }
+    case "pack":
+      return (
+        <PrintSheet title={(t) => t("print.umrah.list.packFileName", { name: pkg.name })} ready={ready} onDone={onDone}>
+          {job.lists.map((list) =>
+            list === "manifest" ? (
+              <ManifestSheet key={list} pkg={pkg} {...agency} />
+            ) : (
+              <ListSheet key={list} list={list} options={job.options} pkg={pkg} {...agency} />
+            ),
+          )}
+        </PrintSheet>
+      );
     case "offer":
       return (
         <PrintSheet title={pkg.name} output={job.picture ? "picture" : "onePage"} ready={ready} onDone={onDone}>

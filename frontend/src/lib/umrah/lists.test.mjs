@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { busesOf, byBooking, incompleteFiles, phoneOf, roomCounts, roomingOf } from "./lists.ts";
+import { busesOf, byBooking, incompleteFiles, LIST_KINDS, listState, PACK_DEFAULTS, PACK_LISTS, phoneOf, roomCounts, roomingOf } from "./lists.ts";
 
 const ids = (people) => people.map((p) => p.id);
 
@@ -131,4 +131,21 @@ test("a file is incomplete for a paper, a step, the mahram or the money", () => 
   assert.deepEqual(short(incompleteFiles({ ...pkg, status: "completed" }, settings)), [["unpaid", []]]);
   // Settings not known yet: nobody is accused of anything.
   assert.deepEqual(short(incompleteFiles(pkg, undefined)), [["unpaid", []]]);
+});
+
+test("a list with nothing to print cannot be chosen, nor the incomplete files before the settings are known", () => {
+  const settings = { pilgrimDocuments: [], followUpSteps: [], mahramRule: "never" };
+  const pkg = { status: "open", stays: [], rooms: [], pilgrims: [], bookings: [{ id: "b", remaining: 0 }] };
+  const states = (trip, known) => LIST_KINDS.map((list) => listState(list, trip, known));
+  assert.deepEqual(states(pkg, settings), ["nothing", "ready", "ready", "nothing"]);
+  assert.deepEqual(states({ ...pkg, stays: [{ id: "s" }], bookings: [{ id: "b", remaining: 500 }] }, settings), ["ready", "ready", "ready", "ready"]);
+  assert.equal(listState("incomplete", pkg, undefined), "loading");
+});
+
+test("the departure pack holds every list, and the one that says who owes money only on request", () => {
+  assert.deepEqual(PACK_LISTS, ["manifest", ...LIST_KINDS]);
+  assert.deepEqual(
+    PACK_LISTS.filter((list) => !PACK_DEFAULTS.includes(list)),
+    ["incomplete"],
+  );
 });

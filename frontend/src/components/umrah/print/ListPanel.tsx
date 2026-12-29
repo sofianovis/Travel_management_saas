@@ -4,7 +4,7 @@ import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { Button } from "@/components/ui/button";
 import type { AgencySettings, UmrahPackageDetail } from "@/lib/api/types";
 import { useStayCity } from "@/lib/i18n/use-stay-city";
-import { busesOf, incompleteFiles, phoneOf, roomingOf, type ListKind, type ListOptions } from "@/lib/umrah/lists";
+import { busesOf, listState, phoneOf, roomingOf, type ListKind, type ListOptions } from "@/lib/umrah/lists";
 import { stayNames } from "@/lib/umrah/rooms";
 import { Choice } from "./Choice";
 import { ListSheet } from "./lists/ListSheet";
@@ -35,9 +35,7 @@ export function ListPanel({
   // A hotel taken off the programme meanwhile is no longer chosen.
   const stayId = pkg.stays.some((stay) => stay.id === options.stayId) ? options.stayId : null;
   const chosen = { ...options, stayId };
-  const nothing = list === "hotels" ? pkg.stays.length === 0 : list === "incomplete" && incompleteFiles(pkg, settings).length === 0;
-  // Until the agency's settings are known, nobody can say that a file is complete.
-  const loading = list === "incomplete" && !settings;
+  const state = listState(list, pkg, settings);
 
   return (
     <>
@@ -52,26 +50,17 @@ export function ListPanel({
             />
           </Choice>
         )}
-        {list === "hotels" && (
-          <Choice label={t("passports")}>
-            <ChoiceButtons
-              label={t("passports")}
-              options={(["with", "without"] as const).map((value) => ({ value, label: t(`passportChoices.${value}`) }))}
-              value={options.passports ? "with" : "without"}
-              onChange={(value) => onChange({ ...options, passports: value === "with" })}
-            />
-          </Choice>
-        )}
+        {list === "hotels" && <PassportChoice options={options} onChange={onChange} />}
         <ListNotes list={list} pkg={pkg} settings={settings} stayId={stayId} onEditTrip={onEditTrip} />
-        {nothing && list === "incomplete" && !loading ? (
+        {state === "nothing" && list === "incomplete" ? (
           <p className="text-sm font-bold text-green-700">{t("lists.nothingMissing")}</p>
         ) : (
-          <Button size="lg" disabled={nothing || loading} onClick={() => onPrint(chosen)} className="max-md:w-full">
+          <Button size="lg" disabled={state !== "ready"} onClick={() => onPrint(chosen)} className="max-md:w-full">
             <Printer aria-hidden /> {t("printList")}
           </Button>
         )}
       </div>
-      {!nothing && (
+      {state === "ready" && (
         <figure className="space-y-2 justify-self-center lg:w-80">
           <figcaption className="text-sm font-bold">{t("preview")}</figcaption>
           {/* The top of the first page, too small to be read line by line: the same people are on the other tabs. */}
@@ -86,8 +75,23 @@ export function ListPanel({
   );
 }
 
+/** Whether the hotels' lists carry the passport numbers. */
+export function PassportChoice({ options, onChange }: { options: ListOptions; onChange: (options: ListOptions) => void }) {
+  const t = useTranslations("umrah.printing");
+  return (
+    <Choice label={t("passports")}>
+      <ChoiceButtons
+        label={t("passports")}
+        options={(["with", "without"] as const).map((value) => ({ value, label: t(`passportChoices.${value}`) }))}
+        value={options.passports ? "with" : "without"}
+        onChange={(value) => onChange({ ...options, passports: value === "with" })}
+      />
+    </Choice>
+  );
+}
+
 /** What the list will come out without. */
-function ListNotes({
+export function ListNotes({
   list,
   pkg,
   settings,

@@ -199,6 +199,8 @@ export default {
     what: "Que voulez-vous imprimer ?",
     groups: { cards: "À découper ou à coller", lists: "Listes de tout le groupe" },
     kinds: {
+      pack: "Listes du départ",
+      manifest: "Liste des voyageurs",
       badges: "Badges",
       luggage: "Étiquettes de bagages",
       zamzam: "Étiquettes Zamzam",
@@ -208,6 +210,8 @@ export default {
       incomplete: "Dossiers incomplets",
     },
     help: {
+      pack: "Plusieurs listes en une seule impression : cochez celles qu’il vous faut, choisissez la langue une fois. Chaque liste commence sur une nouvelle page.",
+      manifest: "Pour l’aéroport et l’accompagnateur : tout le groupe, avec le vol, les hôtels, les passeports et les visas.",
       badges: "Un badge par pèlerin, avec ses hôtels et les numéros de l’accompagnateur. Le numéro de passeport n’y figure pas.",
       luggage: "Le nom, le bus et les hôtels, avec une case pour le numéro de chambre. Ni passeport ni téléphone du pèlerin.",
       zamzam: "Le nom, le bus et l’agence, pour les bidons d’eau de Zamzam.",
@@ -238,6 +242,8 @@ export default {
     pages: "{count, plural, one {# page A4.} other {# pages A4.}}",
     realSize: "Dans la fenêtre d’impression, laissez l’échelle à 100 % pour garder la bonne taille.",
     tryFirst: "Imprimez d’abord sur une feuille ordinaire et posez-la sur la planche pour comparer.",
+    printPack: "{count, plural, one {Imprimer # liste} other {Imprimer # listes}}",
+    packOneSide: "Pour remettre chaque liste à la bonne personne, imprimez sur un seul côté de la feuille.",
     printList: "Imprimer cette liste",
     hotel: "Hôtel",
     allHotels: "Tous les hôtels",

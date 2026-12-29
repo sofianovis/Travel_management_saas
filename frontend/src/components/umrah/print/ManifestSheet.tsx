@@ -49,7 +49,8 @@ export function ManifestSheet({ pkg, settings, logo }: SheetProps) {
   const names = stayNames(pkg.stays, useStayCity());
   const numbered = pkg.rooms.filter((room) => room.number);
   return (
-    <div style={{ color: "#111", background: "white" }}>
+    // A page of its own among the lists of a departure pack.
+    <div data-page style={{ color: "#111", background: "white" }}>
       <Letterhead settings={settings} logo={logo} />
       <h2 style={{ margin: "0 0 15px", fontSize: 18, textAlign: "center" }}>{t("manifest.title", { name: pkg.name })}</h2>
       {pkg.flight && <FlightTable flight={pkg.flight} writeDate={isolatedDay} />}

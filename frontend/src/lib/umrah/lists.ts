@@ -13,6 +13,12 @@ import { stepOf } from "./steps.ts";
 export const LIST_KINDS = ["hotels", "buses", "airport", "incomplete"] as const;
 export type ListKind = (typeof LIST_KINDS)[number];
 
+/** What the departure pack can hold, in the order it is printed: the list of travellers, then those above. */
+export const PACK_LISTS = ["manifest", ...LIST_KINDS] as const;
+export type PackList = (typeof PACK_LISTS)[number];
+/** Those given to someone on the way. The incomplete files say who owes money: for the office, on request. */
+export const PACK_DEFAULTS: readonly PackList[] = ["manifest", "hotels", "buses", "airport"];
+
 export interface ListOptions {
   /** One hotel only, to send it a list without the others; null: all of them. */
   stayId: string | null;
@@ -116,4 +122,15 @@ export function incompleteFiles(
         .filter(({ documents, steps, mahram }) => documents.length + steps.length > 0 || mahram),
     }))
     .filter(({ booking, people }) => people.length > 0 || booking.remaining > 0);
+}
+
+/**
+ * Whether a list has anything to print. Until the agency's settings are
+ * known, nobody can say that a file is complete.
+ */
+export function listState(list: ListKind, pkg: UmrahPackageDetail, settings: Parameters<typeof incompleteFiles>[1]): "ready" | "nothing" | "loading" {
+  if (list === "hotels") return pkg.stays.length > 0 ? "ready" : "nothing";
+  if (list !== "incomplete") return "ready";
+  if (!settings) return "loading";
+  return incompleteFiles(pkg, settings).length > 0 ? "ready" : "nothing";
 }

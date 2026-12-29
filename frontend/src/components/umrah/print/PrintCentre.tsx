@@ -20,21 +20,22 @@ import {
   type LabelSheetSize,
   type LabelKind,
 } from "@/lib/umrah/labels";
-import { LIST_DEFAULTS, LIST_KINDS, type ListKind } from "@/lib/umrah/lists";
+import { LIST_DEFAULTS, LIST_KINDS, PACK_DEFAULTS, type ListKind } from "@/lib/umrah/lists";
 import { Badge, type BadgeOptions } from "./BadgeSheet";
 import { Choice } from "./Choice";
 import { Label } from "./LabelSheet";
 import { ListPanel } from "./ListPanel";
 import { MissingNotes } from "./MissingNotes";
+import { PackPanel } from "./PackPanel";
 import { PeopleList } from "./PeopleList";
 import type { SheetProps } from "./parts";
 import type { PrintJob } from "./UmrahPrint";
 import { usePhotos } from "./use-photos";
 
 type CardKind = "badges" | LabelKind;
-type Kind = CardKind | ListKind;
+type Kind = CardKind | ListKind | "pack";
 /** Two rows of buttons: what is cut or stuck, for each pilgrim, and the lists of the whole group. */
-const KINDS: Record<"cards" | "lists", readonly Kind[]> = { cards: ["badges", ...LABEL_KINDS], lists: LIST_KINDS };
+const KINDS: Record<"cards" | "lists", readonly Kind[]> = { cards: ["badges", ...LABEL_KINDS], lists: ["pack", ...LIST_KINDS] };
 const isList = (kind: Kind): kind is ListKind => (LIST_KINDS as readonly Kind[]).includes(kind);
 const BADGES = Object.keys(BADGE_SIZES) as BadgeSize[];
 const SHEETS = Object.keys(LABEL_SHEETS) as LabelSheetSize[];
@@ -44,7 +45,8 @@ const ZOOM = { large: 0.78, small: 0.95, four: 0.78, eight: 0.78, twentyFour: 1.
 /**
  * What can be printed for a group (phase 2, piece 8): badges, labels for the
  * luggage and for the Zamzam water, for all or some of the pilgrims; and the
- * lists for the hotels, the buses, the airport and the office.
+ * lists for the hotels, the buses, the airport and the office, one by one or
+ * several together (the departure pack).
  */
 export function PrintCentre({
   pkg,
@@ -63,6 +65,7 @@ export function PrintCentre({
   const [badge, setBadge] = useState<BadgeOptions>({ size: "large", photos: "everyone" });
   const [labels, setLabels] = useState(LABEL_DEFAULTS);
   const [lists, setLists] = useState(LIST_DEFAULTS);
+  const [pack, setPack] = useState(PACK_DEFAULTS);
   /** Null: the whole group, those booked meanwhile included. */
   const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
 
@@ -88,7 +91,18 @@ export function PrintCentre({
         ))}
         <p className="text-sm text-muted-foreground">{t(`help.${what}`)}</p>
       </div>
-      {isList(what) ? (
+      {what === "pack" ? (
+        <PackPanel
+          ticked={pack}
+          onTick={setPack}
+          options={lists}
+          onChange={setLists}
+          onPrint={(chosen) => onPrint({ kind: "pack", lists: chosen, options: { ...lists, stayId: null } })}
+          onEditTrip={onEditTrip}
+          pkg={pkg}
+          settings={settings}
+        />
+      ) : isList(what) ? (
         <ListPanel
           list={what}
           options={lists}

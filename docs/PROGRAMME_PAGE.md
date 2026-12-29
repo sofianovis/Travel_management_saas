@@ -6,10 +6,10 @@ Piece 6 of the [UI audit](UI_AUDIT_2026-12.md). In steps, like the others:
 |---|---|---|
 | A | Short top, tabs in view, an address for each tab, search and "late" in the bookings | built on 2026-12-29 |
 | B | On a phone, a pilgrim is plain text with what is missing; a press opens one sheet to change it | built on 2026-12-29 |
-| C | "Departure pack": tick the lists, choose the language once, print them together | |
+| C | "Departure pack": tick the lists, choose the language once, print them together | built on 2026-12-29 |
 | D | The next departure first; a family entered from its passport photos | |
 
-No database or API change in steps A and B.
+No database or API change in steps A, B and C.
 
 ## Step A
 
@@ -52,6 +52,21 @@ No database or API change in steps A and B.
 - Turning a tablet does not lose what is typed: the table stays (as cards) until the field is saved.
 - A contract is printed with the price as it is now, also when the button is pressed right after typing
   it (`UmrahPrint.tsx`). The table gains this too; otherwise it is as it was on a computer.
+
+## Step C
+
+- **"Lists for the departure"**, first of the lists in the print tab (`PackPanel.tsx`): tick the lists,
+  press once, choose the language once. One print window opens; each list starts on a new page, and so
+  does each hotel and each bus.
+- **In it**: the travellers, the rooms by hotel (every hotel), the buses, the airport, and the
+  incomplete files. The last one is **not ticked at first**: it says who owes money, and the others are
+  given to people outside the agency.
+- **Not in it**: badges and labels, which go on another paper at a size that must not change.
+- Under each list ticked: what it will come out without, as when it is printed alone. A list with
+  nothing to print cannot be ticked (`listState`, `lib/umrah/lists.ts`).
+- The page asks to print on one side of the paper: otherwise the hotel's list could be on the back of
+  the guide's.
+- What is ticked is kept until the programme is left, not from one programme to the next.
 
 ## What stays at the top (globals.css)
 

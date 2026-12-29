@@ -122,6 +122,7 @@ export default {
       room: "Ch.",
     },
     list: {
+      packFileName: "Listes du départ {name}",
       printed: "Imprimée le {date}",
       people: "Pèlerins : {count, number}",
       hotels: {
