@@ -346,6 +346,7 @@ export default {
     name: "الاسم الكامل",
     phone: "الهاتف",
     passport: "رقم الجواز",
+    passportExpiry: "انتهاء الجواز",
     birth: "تاريخ الميلاد",
     gender: "الجنس",
     genderUnknown: "غير مسجل",

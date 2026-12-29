@@ -14,7 +14,7 @@ const v = (chunks: ReactNode) => <bdi className="font-bold">{chunks}</bdi>;
 /** The same, never cut at its dashes. */
 const whole = (chunks: ReactNode) => <bdi className="font-bold whitespace-nowrap">{chunks}</bdi>;
 
-function Notice({ icon: Icon, className, children }: { icon: typeof UserCheck; className: string; children: ReactNode }) {
+export function Notice({ icon: Icon, className, children }: { icon: typeof UserCheck; className: string; children: ReactNode }) {
   return (
     <div className={cn("flex items-start gap-2 rounded-lg border p-3 text-sm", className)}>
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -22,6 +22,13 @@ function Notice({ icon: Icon, className, children }: { icon: typeof UserCheck; c
     </div>
   );
 }
+
+/**
+ * What can be done about a customer the agency already has. On the import page
+ * their file is opened; while booking, that customer is taken for the booking
+ * (`onUse`; null: staff take it back).
+ */
+export type LineActions = { onOpen: (id: string) => void } | { onUse: (customer: { id: string; name: string } | null) => void };
 
 /**
  * What staff must know about a line before it is saved: the person is already
@@ -32,14 +39,15 @@ export function LineNotices<L extends DraftLine>({
   reviewed: { line, status, match, repeatedOf },
   lineName,
   change,
-  onOpenCustomer,
+  actions,
 }: {
   reviewed: ReviewedLine<L>;
   lineName: (id: number) => string;
   change: (edit: (line: L) => L) => void;
-  onOpenCustomer: (id: string) => void;
+  actions: LineActions;
 }) {
   const t = useTranslations("imports");
+  const booking = useTranslations("imports.booking");
   if (status === "skipped" || status === "saved" || line.pending) return null;
   const similar = match?.similar && match.similar.id !== line.notSame ? match.similar : null;
   const expiry = line.problems.passportExpiry ? "" : line.values.passportExpiry;
@@ -49,28 +57,54 @@ export function LineNotices<L extends DraftLine>({
       <FormAlert message={line.refusal} />
       {match?.holder && (
         <Notice icon={UserCheck} className="border-gray-300 bg-gray-50 text-gray-800">
-          <p>{t("known", { name: isolated(match.holder.name) })}</p>
-          <Button type="button" variant="outline" size="sm" onClick={() => onOpenCustomer(match.holder!.id)}>
-            {t("openCustomer")}
+          {"onOpen" in actions ? (
+            <>
+              <p>{t("known", { name: isolated(match.holder.name) })}</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => actions.onOpen(match.holder!.id)}>
+                {t("openCustomer")}
+              </Button>
+            </>
+          ) : (
+            <p>{booking("known", { name: isolated(match.holder.name) })}</p>
+          )}
+        </Notice>
+      )}
+      {!match?.holder && line.same && "onUse" in actions && (
+        <Notice icon={UserCheck} className="border-gray-300 bg-gray-50 text-gray-800">
+          <p>{booking("same", { name: isolated(line.same.name) })}</p>
+          <Button type="button" variant="outline" size="sm" className="bg-white" onClick={() => actions.onUse(null)}>
+            {booking("undo")}
           </Button>
         </Notice>
       )}
-      {!match?.holder && repeatedOf !== undefined && (
+      {!match?.holder && !line.same && repeatedOf !== undefined && (
         <Notice icon={TriangleAlert} className="border-gray-300 bg-gray-50 text-gray-800">
           <p>{t("repeated", { line: lineName(repeatedOf) })}</p>
         </Notice>
       )}
-      {similar && (
+      {similar && !line.same && (
         <Notice icon={UserSearch} className="border-amber-300 bg-amber-50 text-amber-900">
           <p>
             {t.rich("similar", { name: similar.name, v })} {similar.passport && t.rich("similarPassport", { passport: similar.passport, v: whole })}{" "}
             {similar.dateOfBirth && t.rich("similarBirth", { date: dayFirst(similar.dateOfBirth), v: whole })}
           </p>
-          <p>{t("similarHint")}</p>
+          <p>{"onOpen" in actions ? t("similarHint") : booking("similarHint")}</p>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" className="bg-white" onClick={() => onOpenCustomer(similar.id)}>
-              {t("openCustomer")}
-            </Button>
+            {"onOpen" in actions ? (
+              <Button type="button" variant="outline" size="sm" className="bg-white" onClick={() => actions.onOpen(similar.id)}>
+                {t("openCustomer")}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="bg-white"
+                onClick={() => actions.onUse({ id: similar.id, name: similar.name })}
+              >
+                {booking("use")}
+              </Button>
+            )}
             <Button type="button" variant="outline" size="sm" className="bg-white" onClick={() => change((old) => ({ ...old, notSame: similar.id }))}>
               {t("another")}
             </Button>

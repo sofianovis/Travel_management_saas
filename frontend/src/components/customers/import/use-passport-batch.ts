@@ -8,7 +8,7 @@ import { emptyValues, type ImportField } from "@/lib/import/fields";
 import { FileError, openPhotos, type FileProblem, type PhotoSource } from "@/lib/import/open-files";
 import { nextToDo, type DraftLine } from "@/lib/import/review";
 import { uploadPassport } from "../use-customer-files";
-import { useImportLines } from "./use-import-lines";
+import type { DraftLines } from "./use-draft-lines";
 
 /** A line that comes from a passport photo. */
 export interface PhotoLine extends DraftLine {
@@ -21,7 +21,7 @@ export interface PhotoLine extends DraftLine {
 }
 
 /** Staff can always copy the number from the photo. */
-const REQUIRED: readonly ImportField[] = ["passport"];
+export const PHOTO_REQUIRED: readonly ImportField[] = ["passport"];
 
 /** Two at a time: one is read while the next is sent, and colleagues' photos still find a place in the queue. */
 const AT_ONCE = 2;
@@ -41,21 +41,41 @@ async function readWhenFree(fileId: string, fallback: string): Promise<PhotoRead
   }
 }
 
-/** Many passport photos: each is sent, read, shown beside its values, and compared by staff before it can be saved. */
-export function usePassportBatch() {
+/** A photo waiting to be sent and read. */
+type Waiting = { id: number; source: PhotoSource };
+/** The photos being sent; others, or leaving the page, stop them. */
+type Run = { stopped: boolean; queue: Waiting[]; workers: number; last: number };
+const newRun = (): Run => ({ stopped: false, queue: [], workers: 0, last: 0 });
+
+const newLine = ({ id, source }: Waiting): PhotoLine => ({
+  id,
+  values: emptyValues(),
+  problems: {},
+  pending: "reading",
+  source,
+  photo: null,
+  turn: 0,
+  reading: null,
+  error: "",
+});
+
+/**
+ * Many passport photos: each is sent, read, shown beside its values, and
+ * compared by staff before it can be saved. `lines`: where they are kept, and
+ * how they are saved.
+ */
+export function usePassportBatch<D extends DraftLines<PhotoLine>>(lines: D) {
   const t = useTranslations("imports.passports");
   const common = useTranslations("common");
   const reader = useTranslations("customers.reader");
   const labels = useTranslations("labels");
-  const lines = useImportLines<PhotoLine>("passports", REQUIRED);
   const { setLines, change, reviewed } = lines;
   const [opening, setOpening] = useState(false);
   const [problem, setProblem] = useState<FileProblem | null>(null);
   const [ignored, setIgnored] = useState<string[]>([]);
   /** The photo being compared. Chosen once and kept: it never changes under someone's eyes. */
   const [current, setCurrent] = useState<number | null>(null);
-  /** The batch being sent; another one, or leaving the page, stops it. */
-  const batch = useRef({ stopped: false });
+  const batch = useRef(newRun());
 
   useEffect(() => {
     const running = batch;
@@ -73,7 +93,7 @@ export function usePassportBatch() {
   };
 
   /** Sends (once) and reads one photo. */
-  const process = async (id: number, source: PhotoSource, sent: StoredFileSummary | null, run: { stopped: boolean }) => {
+  const process = async (id: number, source: PhotoSource, sent: StoredFileSummary | null, run: Run) => {
     let photo = sent;
     try {
       photo ??= await send(source);
@@ -109,37 +129,30 @@ export function usePassportBatch() {
     setCurrent((shown) => shown ?? id);
   };
 
-  const start = async (files: File[]) => {
+  /** Takes the photos one after another until none waits. */
+  const work = async (run: Run) => {
+    run.workers++;
+    for (let next = run.queue.shift(); next && !run.stopped; next = run.queue.shift()) await process(next.id, next.source, null, run);
+    run.workers--;
+  };
+
+  /** Opens the files chosen. `more`: added to the photos already here, instead of taking their place. */
+  const open = async (files: File[], more: boolean) => {
     setOpening(true);
     setProblem(null);
     try {
       const { photos, ignored } = await openPhotos(files);
-      batch.current.stopped = true;
-      const run = { stopped: false };
-      batch.current = run;
-      setIgnored(ignored);
-      setCurrent(null);
-      setLines(
-        photos.map((source, i) => ({
-          id: i + 1,
-          values: emptyValues(),
-          problems: {},
-          pending: "reading",
-          source,
-          photo: null,
-          turn: 0,
-          reading: null,
-          error: "",
-        })),
-      );
-      let next = 0;
-      const worker = async () => {
-        while (next < photos.length && !run.stopped) {
-          const index = next++;
-          await process(index + 1, photos[index], null, run);
-        }
-      };
-      void Promise.all(Array.from({ length: AT_ONCE }, worker));
+      if (!more) {
+        batch.current.stopped = true;
+        batch.current = newRun();
+        setCurrent(null);
+      }
+      const run = batch.current;
+      const added = photos.map((source) => ({ id: ++run.last, source }));
+      setIgnored((before) => (more ? [...before, ...ignored] : ignored));
+      setLines((before) => [...(more ? before : []), ...added.map(newLine)]);
+      run.queue.push(...added);
+      while (run.workers < AT_ONCE && run.queue.length > 0) void work(run);
     } catch (error) {
       setProblem(error instanceof FileError ? error.problem : "notZip");
     } finally {
@@ -167,7 +180,9 @@ export function usePassportBatch() {
       change(id, (line) => ({ ...line, compared: true }));
       goOn();
     },
-    start,
+    start: (files: File[]) => open(files, false),
+    /** One more photo, or several: on a phone they are often taken one by one. */
+    add: (files: File[]) => open(files, true),
     again,
     reset: () => {
       batch.current.stopped = true;
@@ -179,4 +194,4 @@ export function usePassportBatch() {
   };
 }
 
-export type PassportBatch = ReturnType<typeof usePassportBatch>;
+export type PassportBatch<D extends DraftLines<PhotoLine> = DraftLines<PhotoLine>> = ReturnType<typeof usePassportBatch<D>>;

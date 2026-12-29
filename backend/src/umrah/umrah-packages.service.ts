@@ -6,7 +6,7 @@ import { assertUnchanged, noteEdit } from '../common/saving/record-edits.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { describeChanges, moneyChange, textChange } from '../common/changes.js';
 import { money, ZERO, type MoneyInput } from '../common/money.js';
-import { dateOnly, endsBeforeStart } from '../common/dates.js';
+import { dateOnly, endsBeforeStart, today } from '../common/dates.js';
 import { pageArgs, type Page } from '../common/pagination.js';
 import { CreatePackageDto, ListPackagesQueryDto, UmrahStayDto, UpdatePackageDto } from './dto/umrah.dto.js';
 import { BOOKING_INCLUDE, PILGRIM_INCLUDE, PILGRIM_ORDER, ROOM_SELECT, bookingView, pilgrimView, roomView } from './umrah-view.js';
@@ -26,6 +26,7 @@ import {
   withSeats,
   type FlightOnProgramme,
 } from './umrah-seats.js';
+import { nextDepartureFirst, partsOfPage } from './umrah-package-order.js';
 import { isSeason, proposedSeason } from './umrah-season.js';
 import { agencyRules } from './umrah-agency.js';
 import { bookingTerms, describeTerms, normalizeTerms, readTerms, termsColumn } from './umrah-terms.js';
@@ -114,7 +115,7 @@ export class UmrahPackagesService {
     return packageView(pkg);
   }
 
-  /** One page of packages, latest departure first unless another order is asked for. */
+  /** One page of packages, the next departure first unless another order is asked for. */
   async findPage(agencyId: string, query: ListPackagesQueryDto): Promise<Page<unknown>> {
     const where: Prisma.UmrahPackageWhereInput = { agencyId, status: query.status, season: query.season };
     if (query.search) {
@@ -127,12 +128,24 @@ export class UmrahPackagesService {
         { pilgrims: { some: { customer: { OR: [{ name: contains }, { nameLatin: contains }, { passport: contains }] } } } },
       ];
     }
+    const read = { include: PACKAGE_INCLUDE, omit: { included: true, excluded: true, terms: true } } as const; // left out: they are on the package's own page
+    const page = (items: Parameters<typeof packageView>[0][], total: number) => ({
+      items: items.map(packageView), total, page: query.page, pageSize: query.pageSize,
+    });
+    if ((query.sort ?? 'next') === 'next') {
+      const lists = nextDepartureFirst(today()).map((list) => ({ ...list, where: { AND: [where, list.where] } }));
+      const counts = await this.prisma.$transaction(lists.map((list) => this.prisma.umrahPackage.count({ where: list.where })));
+      const parts = partsOfPage(counts, pageArgs(query));
+      const items = await this.prisma.$transaction(
+        lists.flatMap((list, i) => (parts[i].take > 0 ? [this.prisma.umrahPackage.findMany({ ...list, ...parts[i], ...read })] : [])),
+      );
+      return page(items.flat(), counts.reduce((sum, count) => sum + count, 0));
+    }
     const direction = query.direction ?? 'desc';
     const [items, total] = await this.prisma.$transaction([
       this.prisma.umrahPackage.findMany({
         where,
-        include: PACKAGE_INCLUDE,
-        omit: { included: true, excluded: true, terms: true }, // on the package's own page
+        ...read,
         orderBy: [
           // Packages with no date yet go last either way; id breaks ties, so rows never move between pages.
           query.sort === 'name' ? { name: direction } : { departure: { sort: direction, nulls: 'last' } },
@@ -142,7 +155,7 @@ export class UmrahPackagesService {
       }),
       this.prisma.umrahPackage.count({ where }),
     ]);
-    return { items: items.map(packageView), total, page: query.page, pageSize: query.pageSize };
+    return page(items, total);
   }
 
   /** Every package, light fields only, latest departure first. */

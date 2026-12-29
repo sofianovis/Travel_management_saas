@@ -10,6 +10,8 @@ export interface DraftLine extends ImportLine {
   skipped?: boolean;
   /** The customer it looks like: staff said it is someone else. */
   notSame?: string;
+  /** The customer it looks like: staff said it is them. Their file is used. */
+  same?: { id: string; name: string };
   /** Lines read from a photo: staff compared the values with it. Undefined when there is no photo. */
   compared?: boolean;
   /** Why the API refused it. */
@@ -25,7 +27,7 @@ export type LineStatus =
   | "failed"
   | "saved"
   | "skipped"
-  /** Its passport or national number is already a customer's. */
+  /** Already a customer: the same passport or national number, or staff said so. */
   | "known"
   /** The same number as a line above. */
   | "repeated"
@@ -52,7 +54,7 @@ export const questionOf = (line: DraftLine) => JSON.stringify(identityOf(line));
 /** The line after staff typed a value: what the photo shows has to be compared again (it shows no phone number). */
 export function edited<L extends DraftLine>(line: L, field: ImportField, value: string): L {
   const compared = line.compared === undefined || field === "phone" ? line.compared : false;
-  return { ...withValue(line, field, value), compared, refusal: undefined };
+  return { ...withValue(line, field, value), compared, refusal: undefined, same: undefined };
 }
 
 const isOpen = (line: DraftLine) => !line.pending && !line.saved && !line.skipped;
@@ -67,7 +69,7 @@ function statusOf(line: DraftLine, match: ImportMatch | undefined, repeated: boo
   if (line.pending) return line.pending;
   if (line.saved) return "saved";
   if (line.skipped) return "skipped";
-  if (match?.holder) return "known";
+  if (match?.holder || line.same) return "known";
   if (repeated) return "repeated";
   const missing = !hasName(line.values) || required.some((field) => line.values[field].trim() === "");
   if (missing || line.refusal || Object.keys(line.problems).length > 0) return "fix";

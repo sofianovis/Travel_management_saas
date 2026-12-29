@@ -51,7 +51,7 @@ export function QuickCustomer({
   const run = useApiAction();
   const { control, handleSubmit, formState, setValue } = useForm<QuickCustomerValues>({
     resolver: zodResolver(quickCustomerSchema),
-    defaultValues: { name: "", phone: "", passport: "", dateOfBirth: "", gender: "", familyRelation: "قريب", ...start },
+    defaultValues: { name: "", phone: "", passport: "", passportExpiry: "", dateOfBirth: "", gender: "", familyRelation: "قريب", ...start },
   });
   const [name, phone, passport, dateOfBirth] = useWatch({ control, name: ["name", "phone", "passport", "dateOfBirth"] });
   const typed = formState.isDirty;
@@ -110,6 +110,7 @@ export function QuickCustomer({
         <TextField control={control} name="name" required label={t("name")} autoComplete="off" autoFocus />
         <TextField control={control} name="phone" label={t("phone")} type="tel" dir="ltr" placeholder="055..." autoComplete="off" />
         <TextField control={control} name="passport" label={t("passport")} dir="ltr" autoComplete="off" />
+        <TextField control={control} name="passportExpiry" label={t("passportExpiry")} type="date" />
         <TextField control={control} name="dateOfBirth" label={t("birth")} type="date" max={businessToday()} />
         {payer && (
           <SelectField

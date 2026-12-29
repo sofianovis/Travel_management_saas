@@ -266,7 +266,7 @@ This brings forward item 7 of phase 3.
 - "Departure pack": tick the lists, choose the language once, print them together.
 - The next departure first. A family entered from its passport photos.
 
-*Step A (the top, the tabs, their addresses, the search) built on 2026-12-29: [PROGRAMME_PAGE.md](PROGRAMME_PAGE.md). Steps B (a pilgrim on a phone) and C (the departure pack) built the same day.*
+*Step A (the top, the tabs, their addresses, the search) built on 2026-12-29: [PROGRAMME_PAGE.md](PROGRAMME_PAGE.md). Steps B (a pilgrim on a phone), C (the departure pack) and D (the next departure first, a family from its passport photos) built the same day.*
 
 ### Piece 7: look, words and the first day
 

@@ -17,7 +17,8 @@ import { ExcelImport } from "./ExcelImport";
 import { LoseLinesDialog } from "./LoseLinesDialog";
 import { PassportImport } from "./PassportImport";
 import { useExcelList } from "./use-excel-list";
-import { usePassportBatch } from "./use-passport-batch";
+import { useImportLines } from "./use-import-lines";
+import { PHOTO_REQUIRED, usePassportBatch, type PhotoLine } from "./use-passport-batch";
 
 const SOURCES: readonly ImportSource[] = ["passports", "excel"];
 
@@ -48,7 +49,7 @@ function Imports() {
   const t = useTranslations("imports");
   const source = oneOf(useSearchParams().get("from"), SOURCES, "passports");
   // Both live here, so going from one tab to the other loses nothing.
-  const passports = usePassportBatch();
+  const passports = usePassportBatch(useImportLines<PhotoLine>("passports", PHOTO_REQUIRED));
   const excel = useExcelList();
   const [viewing, setViewing] = useState<string | null>(null);
   const [form, setForm] = useState<CustomerFormTarget | null>(null);

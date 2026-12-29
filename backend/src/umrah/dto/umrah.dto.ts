@@ -62,8 +62,8 @@ export const PILGRIM_KINDS = ['adult', 'child_bed', 'child_no_bed', 'infant'] as
 export const STAY_CITIES = ['makkah', 'madinah', 'jeddah', 'other'] as const;
 export const STAY_MEALS = ['none', 'breakfast', 'half_board', 'full_board'] as const;
 
-/** Sorting of the packages table (not stored). */
-export const PACKAGE_SORTS = ['departure', 'name'] as const;
+/** Sorting of the packages table (not stored). 'next': the next departure first (umrah-package-order.ts); it has no direction. */
+export const PACKAGE_SORTS = ['next', 'departure', 'name'] as const;
 
 /** Largest group booked in one request, and largest package. */
 export const MAX_GROUP_SIZE = 50;

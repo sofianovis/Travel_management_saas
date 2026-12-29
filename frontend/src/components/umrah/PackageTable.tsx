@@ -78,22 +78,31 @@ export function Occupancy({ pkg }: { pkg: Pick<UmrahPackage, "booked" | "capacit
   );
 }
 
+type Order = Pick<PackageListParams, "sort" | "direction">;
+/** The columns that sort the list. */
+export type PackageColumn = Exclude<PackageSort, "next">;
+
+/**
+ * The order after a press on a column. The dates have two: the next departure
+ * first (those that left come after), and the latest one first.
+ */
+export function sortedBy(column: PackageColumn, { sort, direction }: Order): Order {
+  if (column === "name") return { sort: "name", direction: sort === "name" && direction === "asc" ? "desc" : "asc" };
+  const soonest = sort === "next" || (sort === "departure" && direction === "asc");
+  return soonest ? { sort: "departure", direction: "desc" } : { sort: "next", direction: "asc" };
+}
+
+/** The column the order belongs to: "the next departure first" is the dates, going up. */
+const columnOrder = ({ sort, direction }: Order) => ({ sort: sort === "next" ? ("departure" as const) : sort, direction });
+
 /** The order of the cards, in place of the column headers. */
-export function PackageSortChoice({
-  sort,
-  onSort,
-  className,
-}: {
-  sort: Pick<PackageListParams, "sort" | "direction">;
-  onSort: (sort: PackageSort) => void;
-  className?: string;
-}) {
+export function PackageSortChoice({ sort, onSort, className }: { sort: Order; onSort: (column: PackageColumn) => void; className?: string }) {
   const t = useTranslations("umrah.table");
-  const sorts: ReadonlyArray<{ value: PackageSort; label: string }> = [
+  const sorts: ReadonlyArray<{ value: PackageColumn; label: string }> = [
     { value: "departure", label: t("travelDate") },
     { value: "name", label: t("name") },
   ];
-  return <CardSort columns={sorts} sort={sort} onSort={onSort} className={className} />;
+  return <CardSort columns={sorts} sort={columnOrder(sort)} onSort={onSort} className={className} />;
 }
 
 /** One page of packages. The name opens the package's own page. */
@@ -109,17 +118,18 @@ export function PackageTable({
   packages: UmrahPackage[];
   loading: boolean;
   failed: boolean;
-  sort: Pick<PackageListParams, "sort" | "direction">;
-  onSort: (sort: PackageSort) => void;
+  sort: Order;
+  onSort: (column: PackageColumn) => void;
   /** Shown when nothing matches. */
   empty: ReactNode;
 } & PackageRowActions) {
   const t = useTranslations("umrah.table");
+  const order = columnOrder(sort);
   return (
     <CardTable wide className="min-h-[300px]" toolbar={<PackageSortChoice sort={sort} onSort={onSort} />} toolbarClassName="max-md:hidden">
       <CardTableHeader>
-        <SortHead column="name" label={t("package")} sort={sort} onSort={onSort} className="ps-6" />
-        <SortHead column="departure" label={t("travelDate")} sort={sort} onSort={onSort} />
+        <SortHead column="name" label={t("package")} sort={order} onSort={onSort} className="ps-6" />
+        <SortHead column="departure" label={t("travelDate")} sort={order} onSort={onSort} />
         <TableHead>{t("hotels")}</TableHead>
         <TableHead>{t("price")}</TableHead>
         <TableHead>{t("seats")}</TableHead>

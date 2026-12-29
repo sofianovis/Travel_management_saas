@@ -498,8 +498,8 @@ describe('lists', () => {
   const names = async (query: string) => (await api.get(`/umrah?${query}`, lists.token)).json.items.map((p: { name: string }) => p.name);
 
   it('pages, sorts and filters', async () => {
-    expect(await names('')).toEqual(['عمرة رمضان', 'عمرة شعبان', 'بلا تاريخ']);
-    expect(await names('direction=asc')).toEqual(['عمرة شعبان', 'عمرة رمضان', 'بلا تاريخ']);
+    expect(await names('sort=departure')).toEqual(['عمرة رمضان', 'عمرة شعبان', 'بلا تاريخ']);
+    expect(await names('sort=departure&direction=asc')).toEqual(['عمرة شعبان', 'عمرة رمضان', 'بلا تاريخ']);
     expect(await names('status=closed')).toEqual(['عمرة شعبان']);
     expect(await names('season=1448&status=open&search=رمضان')).toEqual(['عمرة رمضان']);
     expect(await names('season=1440')).toEqual([]);
@@ -507,6 +507,24 @@ describe('lists', () => {
     expect(page2).toMatchObject({ total: 3, page: 2, pageSize: 2 });
     expect(page2.items).toHaveLength(1);
     expect((await api.get('/umrah?status=مغلق', lists.token)).status).toBe(400);
+  });
+
+  it('puts the next departure first, then those without a date, then those that left', async () => {
+    const other = await api.registerAgency('umrah-next');
+    const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const trips = { 'left long ago': day(-60), 'leaves later': day(90), 'no date': undefined, 'leaves soon': day(5), 'just left': day(-3) };
+    for (const [name, departure] of Object.entries(trips)) await api.post('/umrah', other.token, { name, departure, capacity: 5, priceQuad: 1 });
+    const order = ['leaves soon', 'leaves later', 'no date', 'just left', 'left long ago'];
+    const read = async (query: string) => {
+      const { json } = await api.get(`/umrah?${query}`, other.token);
+      return { total: json.total, names: json.items.map((p: { name: string }) => p.name) };
+    };
+    expect(await read('')).toEqual({ total: 5, names: order });
+    expect(await read('sort=next&direction=desc')).toEqual({ total: 5, names: order });
+    for (const page of [1, 2, 3, 4]) {
+      expect(await read(`pageSize=2&page=${page}`)).toEqual({ total: 5, names: order.slice((page - 1) * 2, page * 2) });
+    }
+    expect(await read(`search=${encodeURIComponent('left')}`)).toEqual({ total: 2, names: ['just left', 'left long ago'] });
   });
 
   it('finds a package by hotel, traveller, passport or booking number', async () => {

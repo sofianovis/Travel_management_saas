@@ -347,6 +347,7 @@ export default {
     name: "Nom complet",
     phone: "Téléphone",
     passport: "N° de passeport",
+    passportExpiry: "Expiration du passeport",
     birth: "Date de naissance",
     gender: "Sexe",
     genderUnknown: "Non renseigné",

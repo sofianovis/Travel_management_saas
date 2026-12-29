@@ -130,6 +130,13 @@ export default {
   openCustomer: "Ouvrir sa fiche",
   repeated: "Même numéro que la {line}.",
   expired: "Ce passeport a expiré le <v>{date}</v>.",
+  booking: {
+    known: "{name} est déjà client avec ce numéro. Sa fiche sera ajoutée telle quelle : modifiez-la dans la fiche client.",
+    same: "La fiche de {name} sera ajoutée telle quelle, avec son passeport enregistré : mettez-la à jour dans la fiche client.",
+    undo: "Ce n’est pas cette personne",
+    similarHint: "Est-ce la même personne ?",
+    use: "Oui, prendre sa fiche",
+  },
   checkFailed: "La recherche des clients déjà connus a échoué. Rien ne peut être enregistré avant.",
   retry: "Réessayer",
   save: {

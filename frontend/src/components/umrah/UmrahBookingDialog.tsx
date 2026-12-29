@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { CheckCircle, Loader2, Plus, UserPlus, X } from "lucide-react";
+import { CheckCircle, Loader2, Plus, ScanLine, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { CashNotice } from "@/components/payments/CashNotice";
@@ -46,7 +46,9 @@ import { propose, readRows, type PaymentRow } from "@/lib/umrah/instalments";
 import { balanceDate, depositFor } from "@/lib/umrah/terms";
 import { cn } from "cn";
 import { BookingPlan } from "./BookingPlan";
+import { FamilyPhotosDialog } from "./FamilyPhotosDialog";
 import { UMRAH_KEYS } from "./umrah-utils";
+import type { Family } from "./use-family-photos";
 
 type SavedBooking = UmrahBooking & WithReceipt;
 
@@ -100,11 +102,12 @@ function Loader({ packageId, ...done }: { packageId: string } & FormProps) {
   );
 }
 
-type Person = Pick<Customer, "id" | "name" | "tags" | "dateOfBirth">;
+type Person = Pick<Customer, "id" | "name" | "tags" | "dateOfBirth" | "familyId">;
 
 function BookingForm({ pkg, childAgeLimit, onDone, onPaid }: { pkg: UmrahPackageDetail; childAgeLimit: number } & FormProps) {
   const t = useTranslations("umrah.booking");
   const terms = useTranslations("umrahTerms.booking");
+  const photos = useTranslations("umrah.familyPhotos");
   const payments = useTranslations("payments");
   const money = useMoney();
   const options = useOptions();
@@ -155,8 +158,11 @@ function BookingForm({ pkg, childAgeLimit, onDone, onPaid }: { pkg: UmrahPackage
   /** The quick file being typed: for the payer, or for a traveller. */
   const [creating, setCreating] = useState<"payer" | "traveller" | null>(null);
   const [quickTyped, setQuickTyped] = useState(false);
+  const [readingFamily, setReadingFamily] = useState(false);
 
-  const payer = everyone.find((c) => c.id === customerId) ?? null;
+  /** The payer as chosen: a file just created is not in the list of everyone yet. */
+  const [chosenPayer, setChosenPayer] = useState<Person | null>(null);
+  const payer = everyone.find((c) => c.id === customerId) ?? (chosenPayer?.id === customerId ? chosenPayer : null);
   const chosen = new Set(pilgrims.map((p) => p.customerId));
   const relatives = payer ? familyMembersOf(payer, everyone).filter((c) => !chosen.has(c.id) && !onTrip.has(c.id)) : [];
 
@@ -194,10 +200,23 @@ function BookingForm({ pkg, childAgeLimit, onDone, onPaid }: { pkg: UmrahPackage
   const choosePayer = (person: Person) => {
     const reason = refusal(person, false);
     if (reason) return void toast.warning(reason);
+    setChosenPayer(person);
     setValue("customerId", person.id, { shouldDirty: true, shouldValidate: true });
     setValue("customerName", person.name, { shouldDirty: true });
     // Most payers travel too; staff can remove them from the list.
     if (refusal(person, true) === null) addTraveller(person);
+  };
+
+  /** The people of the passport photos, their files saved: those already in the booking stay as they are. */
+  const addFamily = ({ people, payer: pays }: Family) => {
+    setReadingFamily(false);
+    if (pays) choosePayer(pays);
+    const added = new Set([...chosen, pays?.id]);
+    for (const person of people) {
+      if (added.has(person.id)) continue;
+      added.add(person.id);
+      addTraveller(person);
+    }
   };
 
   const onSubmit = handleSubmit(async (values) => {
@@ -217,211 +236,233 @@ function BookingForm({ pkg, childAgeLimit, onDone, onPaid }: { pkg: UmrahPackage
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
-      <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
-        <DialogTitle className="text-xl font-bold">{t("title", { name: pkg.name })}</DialogTitle>
-        <DialogDescription className="text-xs">{t("description", { seats })}</DialogDescription>
-      </DialogHeader>
+    <>
+      <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-1 flex-col">
+        <DialogHeader className="shrink-0 border-b bg-muted/50 p-6 pe-12">
+          <DialogTitle className="text-xl font-bold">{t("title", { name: pkg.name })}</DialogTitle>
+          <DialogDescription className="text-xs">{t("description", { seats })}</DialogDescription>
+        </DialogHeader>
 
-      <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
-        <FieldGroup>
-          {seats === 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("infantsOnly")}</p>}
-          <FieldSet>
-            <FieldLegend>{t("payer")}</FieldLegend>
-            {creating === "payer" ? (
-              <QuickCustomer
-                onTyped={setQuickTyped}
-                payer={null}
-                onCancel={() => setCreating(null)}
-                onCreated={(customer) => {
-                  setCreating(null);
-                  choosePayer(customer);
-                }}
-              />
-            ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <div className="flex-1">
-                  <CustomerPicker
-                    required
-                    label={t("customer")}
-                    name={customerName}
-                    linked={customerId !== ""}
-                    error={formState.errors.customerId}
-                    hint={t("payerHint")}
-                    linkedHint={t("payerLinked")}
-                    onNameChange={(name) => setValue("customerName", name, { shouldDirty: true })}
-                    onPick={choosePayer}
-                    onUnlink={() => {
-                      setValue("customerId", "", { shouldDirty: true });
-                      setValue("customerName", "", { shouldDirty: true });
-                    }}
-                  />
+        <div className="relative min-h-0 flex-1 overflow-y-auto p-6">
+          <FieldGroup>
+            {seats === 0 && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{t("infantsOnly")}</p>}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-auto min-h-10 justify-start gap-3 py-2 text-start whitespace-normal"
+              disabled={creating !== null}
+              onClick={() => setReadingFamily(true)}
+            >
+              <ScanLine aria-hidden className="shrink-0" />
+              <span>
+                <span className="block font-bold">{photos("open")}</span>
+                <span className="block text-xs font-normal text-muted-foreground">{photos("openHint")}</span>
+              </span>
+            </Button>
+            <FieldSet>
+              <FieldLegend>{t("payer")}</FieldLegend>
+              {creating === "payer" ? (
+                <QuickCustomer
+                  onTyped={setQuickTyped}
+                  payer={null}
+                  onCancel={() => setCreating(null)}
+                  onCreated={(customer) => {
+                    setCreating(null);
+                    choosePayer(customer);
+                  }}
+                />
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="flex-1">
+                    <CustomerPicker
+                      required
+                      label={t("customer")}
+                      name={customerName}
+                      linked={customerId !== ""}
+                      error={formState.errors.customerId}
+                      hint={t("payerHint")}
+                      linkedHint={t("payerLinked")}
+                      onNameChange={(name) => setValue("customerName", name, { shouldDirty: true })}
+                      onPick={choosePayer}
+                      onUnlink={() => {
+                        setValue("customerId", "", { shouldDirty: true });
+                        setValue("customerName", "", { shouldDirty: true });
+                      }}
+                    />
+                  </div>
+                  {customerId === "" && (
+                    <Button type="button" variant="outline" className="h-10 sm:mt-8" onClick={() => setCreating("payer")}>
+                      <UserPlus aria-hidden /> {t("newFile")}
+                    </Button>
+                  )}
                 </div>
-                {customerId === "" && (
-                  <Button type="button" variant="outline" className="h-10 sm:mt-8" onClick={() => setCreating("payer")}>
+              )}
+            </FieldSet>
+
+            <FieldSet>
+              <FieldLegend>{t("pilgrims", { count: fields.length })}</FieldLegend>
+              {fields.length > 0 && (
+                <ul className="divide-y rounded-xl border">
+                  {fields.map((field, i) => {
+                    const { kind, roomType } = pilgrims[i] ?? field;
+                    return (
+                      <li key={field.id} className="flex flex-wrap items-start gap-3 p-3">
+                        <div className="min-w-40 flex-1 self-center">
+                          <p className="font-bold">{field.name}</p>
+                          <AgeNote age={field.age} kind={kind} />
+                        </div>
+                        <Choice
+                          value={kind}
+                          label={t("kindOf", { name: field.name })}
+                          options={options("pilgrimKind", PILGRIM_KINDS)}
+                          onChange={(next) => change(i, { kind: next })}
+                          className="w-40"
+                        />
+                        {takesBed(kind) && (
+                          <Choice
+                            value={roomType}
+                            label={t("roomOf", { name: field.name })}
+                            options={options("roomType", ROOM_TYPES)}
+                            onChange={(next) => change(i, { roomType: next })}
+                            className="w-32"
+                          />
+                        )}
+                        <PriceField control={control} index={i} name={field.name} listed={packagePrice(pkg, { kind, roomType })} />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="mt-1"
+                          onClick={() => remove(i)}
+                          aria-label={t("remove", { name: field.name })}
+                        >
+                          <X aria-hidden />
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              <FieldError errors={[formState.errors.pilgrims?.root ?? (formState.errors.pilgrims as { message?: string } | undefined)]} />
+              {tooMany && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("tooMany", { seats })}
+                </p>
+              )}
+
+              {relatives.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted-foreground">{t("family")}</span>
+                  {relatives.map((c) => (
+                    <Button key={c.id} type="button" variant="outline" size="sm" onClick={() => addTraveller(c)}>
+                      <Plus aria-hidden /> {c.name}{" "}
+                      {c.familyRelation && <span className="text-muted-foreground">({stored.relation(c.familyRelation)})</span>}
+                    </Button>
+                  ))}
+                </div>
+              )}
+
+              {creating === "traveller" ? (
+                <QuickCustomer
+                  onTyped={setQuickTyped}
+                  payer={payer}
+                  onCancel={() => setCreating(null)}
+                  onCreated={(customer) => {
+                    setCreating(null);
+                    addTraveller(customer);
+                  }}
+                />
+              ) : (
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                  <div className="flex-1">
+                    <CustomerPicker
+                      label={t("add")}
+                      name={travellerName}
+                      linked={false}
+                      hint={t("addHint")}
+                      onNameChange={setTravellerName}
+                      onPick={(customer) => {
+                        setTravellerName("");
+                        addTraveller(customer);
+                      }}
+                      onUnlink={() => undefined}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 sm:mt-8"
+                    onClick={() => setCreating("traveller")}
+                    disabled={!payer}
+                    title={payer ? undefined : t("payerFirst")}
+                  >
                     <UserPlus aria-hidden /> {t("newFile")}
                   </Button>
+                </div>
+              )}
+            </FieldSet>
+
+            <FieldSet>
+              <FieldLegend>{t("payment")}</FieldLegend>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                <div className="self-start rounded-lg bg-muted px-3 py-2">
+                  <p className="text-xs text-muted-foreground">{t("total")}</p>
+                  <p className="text-lg font-bold">{money(total)}</p>
+                  {deposit > 0 && <p className="text-xs text-muted-foreground">{terms("deposit", { amount: money(deposit) })}</p>}
+                </div>
+                <TextField
+                  control={control}
+                  name="paidAmount"
+                  label={t("paidNow")}
+                  amount="words"
+                  addon={
+                    <Button type="button" variant="outline" className="h-10" onClick={() => payNow(total)}>
+                      {t("fullAmount")}
+                    </Button>
+                  }
+                />
+                {Number(paidAmount) > 0 && (
+                  <SelectField
+                    control={control}
+                    name="paymentMethod"
+                    label={payments("method")}
+                    options={options("paymentMethod", PAYMENT_METHODS)}
+                  />
                 )}
               </div>
-            )}
-          </FieldSet>
-
-          <FieldSet>
-            <FieldLegend>{t("pilgrims", { count: fields.length })}</FieldLegend>
-            {fields.length > 0 && (
-              <ul className="divide-y rounded-xl border">
-                {fields.map((field, i) => {
-                  const { kind, roomType } = pilgrims[i] ?? field;
-                  return (
-                    <li key={field.id} className="flex flex-wrap items-start gap-3 p-3">
-                      <div className="min-w-40 flex-1 self-center">
-                        <p className="font-bold">{field.name}</p>
-                        <AgeNote age={field.age} kind={kind} />
-                      </div>
-                      <Choice
-                        value={kind}
-                        label={t("kindOf", { name: field.name })}
-                        options={options("pilgrimKind", PILGRIM_KINDS)}
-                        onChange={(next) => change(i, { kind: next })}
-                        className="w-40"
-                      />
-                      {takesBed(kind) && (
-                        <Choice
-                          value={roomType}
-                          label={t("roomOf", { name: field.name })}
-                          options={options("roomType", ROOM_TYPES)}
-                          onChange={(next) => change(i, { roomType: next })}
-                          className="w-32"
-                        />
-                      )}
-                      <PriceField control={control} index={i} name={field.name} listed={packagePrice(pkg, { kind, roomType })} />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="mt-1"
-                        onClick={() => remove(i)}
-                        aria-label={t("remove", { name: field.name })}
-                      >
-                        <X aria-hidden />
-                      </Button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            <FieldError errors={[formState.errors.pilgrims?.root ?? (formState.errors.pilgrims as { message?: string } | undefined)]} />
-            {tooMany && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("tooMany", { seats })}
-              </p>
-            )}
-
-            {relatives.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs text-muted-foreground">{t("family")}</span>
-                {relatives.map((c) => (
-                  <Button key={c.id} type="button" variant="outline" size="sm" onClick={() => addTraveller(c)}>
-                    <Plus aria-hidden /> {c.name}{" "}
-                    {c.familyRelation && <span className="text-muted-foreground">({stored.relation(c.familyRelation)})</span>}
+              {paidNow > 0 && method === "Cash" && <CashNotice />}
+              {belowDeposit && (
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                  <p role={depositRefused ? "alert" : undefined} className="min-w-60 flex-1">
+                    {terms(depositRefused ? "refused" : "accepted")}
+                  </p>
+                  <Button type="button" variant="outline" size="sm" onClick={() => payNow(deposit)}>
+                    {terms("fill", { amount: money(deposit) })}
                   </Button>
-                ))}
-              </div>
-            )}
-
-            {creating === "traveller" ? (
-              <QuickCustomer
-                onTyped={setQuickTyped}
-                payer={payer}
-                onCancel={() => setCreating(null)}
-                onCreated={(customer) => {
-                  setCreating(null);
-                  addTraveller(customer);
-                }}
-              />
-            ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-                <div className="flex-1">
-                  <CustomerPicker
-                    label={t("add")}
-                    name={travellerName}
-                    linked={false}
-                    hint={t("addHint")}
-                    onNameChange={setTravellerName}
-                    onPick={(customer) => {
-                      setTravellerName("");
-                      addTraveller(customer);
-                    }}
-                    onUnlink={() => undefined}
-                  />
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 sm:mt-8"
-                  onClick={() => setCreating("traveller")}
-                  disabled={!payer}
-                  title={payer ? undefined : t("payerFirst")}
-                >
-                  <UserPlus aria-hidden /> {t("newFile")}
-                </Button>
-              </div>
-            )}
-          </FieldSet>
-
-          <FieldSet>
-            <FieldLegend>{t("payment")}</FieldLegend>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="self-start rounded-lg bg-muted px-3 py-2">
-                <p className="text-xs text-muted-foreground">{t("total")}</p>
-                <p className="text-lg font-bold">{money(total)}</p>
-                {deposit > 0 && <p className="text-xs text-muted-foreground">{terms("deposit", { amount: money(deposit) })}</p>}
-              </div>
-              <TextField
-                control={control}
-                name="paidAmount"
-                label={t("paidNow")}
-                amount="words"
-                addon={
-                  <Button type="button" variant="outline" className="h-10" onClick={() => payNow(total)}>
-                    {t("fullAmount")}
-                  </Button>
-                }
-              />
-              {Number(paidAmount) > 0 && (
-                <SelectField control={control} name="paymentMethod" label={payments("method")} options={options("paymentMethod", PAYMENT_METHODS)} />
               )}
-            </div>
-            {paidNow > 0 && method === "Cash" && <CashNotice />}
-            {belowDeposit && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                <p role={depositRefused ? "alert" : undefined} className="min-w-60 flex-1">
-                  {terms(depositRefused ? "refused" : "accepted")}
-                </p>
-                <Button type="button" variant="outline" size="sm" onClick={() => payNow(deposit)}>
-                  {terms("fill", { amount: money(deposit) })}
-                </Button>
-              </div>
-            )}
-            {rules.left > 0 && (
-              <>
-                {balanceNow && <p className="text-xs text-muted-foreground">{terms("balanceNow")}</p>}
-                <BookingPlan proposed={proposed} rows={typedPlan} onChange={setTypedPlan} rules={rules} now={missing} checked={planChecked} />
-              </>
-            )}
-            <TextField control={control} name="notes" label={t("notes")} />
-          </FieldSet>
-        </FieldGroup>
-      </div>
+              {rules.left > 0 && (
+                <>
+                  {balanceNow && <p className="text-xs text-muted-foreground">{terms("balanceNow")}</p>}
+                  <BookingPlan proposed={proposed} rows={typedPlan} onChange={setTypedPlan} rules={rules} now={missing} checked={planChecked} />
+                </>
+              )}
+              <TextField control={control} name="notes" label={t("notes")} />
+            </FieldSet>
+          </FieldGroup>
+        </div>
 
-      <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
-        <DialogCancel />
-        <Button type="submit" disabled={formState.isSubmitting || creating !== null || tooMany || depositRefused}>
-          {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
-          {t("submit")}
-        </Button>
-      </DialogFooter>
-    </form>
+        <DialogFooter className="m-0 shrink-0 border-t bg-card p-4">
+          <DialogCancel />
+          <Button type="submit" disabled={formState.isSubmitting || creating !== null || tooMany || depositRefused}>
+            {formState.isSubmitting ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle aria-hidden />}
+            {t("submit")}
+          </Button>
+        </DialogFooter>
+      </form>
+      {/* Beside the form, not in it: a press of Enter there must not save the booking. */}
+      <FamilyPhotosDialog open={readingFamily} payer={payer} trip={pkg} onClose={() => setReadingFamily(false)} onAdd={addFamily} />
+    </>
   );
 }
 

@@ -89,8 +89,8 @@ export const OVERVIEW_PERIODS = ["all", "month", "week", "today"] as const;
 export const LEDGER_SOURCES = ["manual", "booking", "umrah"] as const;
 
 export const PACKAGE_STATUSES = ["draft", "open", "closed", "completed"] as const;
-/** Sorting of the packages table. */
-export const PACKAGE_SORTS = ["departure", "name"] as const;
+/** Sorting of the packages table. "next": the next departure first, then those without a date, then those that left. */
+export const PACKAGE_SORTS = ["next", "departure", "name"] as const;
 /** Cheapest first: a new traveller starts in the first one the package sells. */
 export const ROOM_TYPES = ["quint", "quad", "triple", "double", "single"] as const;
 /** Decides the price, and whether they take a seat and a bed (lib/umrah/travellers.ts). */

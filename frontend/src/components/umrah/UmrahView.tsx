@@ -17,7 +17,7 @@ import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ChoiceButtons } from "@/components/data/ChoiceButtons";
 import { SearchInput } from "@/components/form/SearchInput";
 import { useApiAction, useUmrahPage, useUmrahStats, type PackageListParams } from "@/lib/api/queries";
-import type { PackageSort, PackageStatus, UmrahPackage } from "@/lib/api/types";
+import type { PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
@@ -26,7 +26,7 @@ import { editOf } from "@/lib/saving/edit";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
 import { PackageFormDialog, type PackageFormTarget } from "./PackageFormDialog";
-import { PackageSortChoice, PackageTable } from "./PackageTable";
+import { PackageSortChoice, PackageTable, sortedBy, type PackageColumn } from "./PackageTable";
 import { SeasonFilter } from "./SeasonFilter";
 import { UmrahBookingDialog } from "./UmrahBookingDialog";
 import { UMRAH_KEYS, flightsHref } from "./umrah-utils";
@@ -36,14 +36,16 @@ import { usePackageFieldNames } from "./use-package-field-names";
 function useListParams() {
   const url = useSearchParams();
   const { season, current, remember } = useSeason(url.get("season"));
+  const sort = oneOf(url.get("sort"), PACKAGE_SORTS, "next");
 
   const params: PackageListParams = {
     page: pageFrom(url.get("page")),
     search: url.get("q") ?? "",
     season,
     status: oneOf(url.get("status"), PACKAGE_STATUSES, ""),
-    sort: oneOf(url.get("sort"), PACKAGE_SORTS, "departure"),
-    direction: oneOf(url.get("dir"), ["asc", "desc"], "desc"),
+    sort,
+    // "The next departure first" has no direction.
+    direction: sort === "next" ? "asc" : oneOf(url.get("dir"), ["asc", "desc"], "desc"),
   };
 
   const update = (next: Partial<PackageListParams>) => {
@@ -54,8 +56,10 @@ function useListParams() {
     // The other defaults are left out, to keep the address short.
     if (p.search) qs.set("q", p.search);
     if (p.status) qs.set("status", p.status);
-    if (p.sort !== "departure") qs.set("sort", p.sort);
-    if (p.direction !== "desc") qs.set("dir", p.direction);
+    if (p.sort !== "next") {
+      qs.set("sort", p.sort);
+      if (p.direction !== "desc") qs.set("dir", p.direction);
+    }
     if (p.page > 1) qs.set("page", String(p.page));
     replaceQuery(qs);
   };
@@ -106,11 +110,7 @@ export function UmrahView() {
       invalidate: UMRAH_KEYS,
     });
 
-  const sortBy = (sort: PackageSort) => {
-    const first = sort === "name" ? "asc" : "desc"; // names A→Z, latest departures first
-    const same = params.sort === sort;
-    show({ sort, direction: same ? (params.direction === "asc" ? "desc" : "asc") : first, page: 1 });
-  };
+  const sortBy = (column: PackageColumn) => show({ ...sortedBy(column, params), page: 1 });
 
   return (
     <div>

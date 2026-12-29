@@ -203,7 +203,7 @@ function Line({
           )}
         </div>
       </div>
-      <LineNotices reviewed={reviewed} lineName={(id) => t("excel.line", { number: id })} change={change} onOpenCustomer={onOpenCustomer} />
+      <LineNotices reviewed={reviewed} lineName={(id) => t("excel.line", { number: id })} change={change} actions={{ onOpen: onOpenCustomer }} />
       {fields.length > 0 && (
         <fieldset disabled={locked} className="grid min-w-0 gap-4 rounded-lg bg-muted/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
           {fields.map((field) => (

@@ -128,6 +128,14 @@ export default {
   openCustomer: "فتح ملفه",
   repeated: "نفس الرقم موجود في {line}.",
   expired: "انتهت صلاحية هذا الجواز في <v>{date}</v>.",
+  /** The same notices while booking: the customer's file is used, not opened. */
+  booking: {
+    known: "{name} عميل مسجل بنفس الرقم. سيُضاف ملفه إلى الحجز كما هو: عدّل بياناته من ملف العميل.",
+    same: "سيُضاف ملف {name} إلى الحجز كما هو، بجوازه المسجل: حدّثه من ملف العميل.",
+    undo: "ليس هو",
+    similarHint: "هل هو الشخص نفسه؟",
+    use: "نعم، استعمل ملفه",
+  },
   checkFailed: "تعذر التحقق من العملاء المسجلين. لا يمكن الحفظ قبل ذلك.",
   retry: "إعادة المحاولة",
   save: {

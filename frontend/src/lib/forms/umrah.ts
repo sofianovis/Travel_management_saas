@@ -225,6 +225,7 @@ export const quickCustomerSchema = z.object({
   name: requiredText(() => tr("umrah.rules.fullName"), { max: 200 }),
   phone: optionalPhone,
   passport: optionalText(30),
+  passportExpiry: optionalDate,
   dateOfBirth: optionalPastDate,
   /** "" when it is not known. */
   gender: z.enum(["", ...GENDERS]),

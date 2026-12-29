@@ -7,9 +7,9 @@ Piece 6 of the [UI audit](UI_AUDIT_2026-12.md). In steps, like the others:
 | A | Short top, tabs in view, an address for each tab, search and "late" in the bookings | built on 2026-12-29 |
 | B | On a phone, a pilgrim is plain text with what is missing; a press opens one sheet to change it | built on 2026-12-29 |
 | C | "Departure pack": tick the lists, choose the language once, print them together | built on 2026-12-29 |
-| D | The next departure first; a family entered from its passport photos | |
+| D | The next departure first; a family entered from its passport photos | built on 2026-12-29 |
 
-No database or API change in steps A, B and C.
+No database change. Step D adds one order to `GET /umrah`; steps A, B and C change nothing in the API.
 
 ## Step A
 
@@ -67,6 +67,37 @@ No database or API change in steps A, B and C.
 - The page asks to print on one side of the paper: otherwise the hotel's list could be on the back of
   the guide's.
 - What is ticked is kept until the programme is left, not from one programme to the next.
+
+## Step D
+
+**The next departure first.** The list of programmes starts with the group that leaves soonest; then
+come those without a date, then those that left, the latest first (`sort=next`, the default of
+`GET /umrah`; `umrah-package-order.ts`). A press on "Travel date" puts the latest first, another press
+comes back. Before, the furthest departure was on top.
+
+**A family from its passport photos** (`FamilyPhotosDialog.tsx`, `use-family-photos.ts`), first button
+of the booking window. The photos are read on our own server, as on the import page, whose parts it
+uses (`usePassportBatch`, `PhotoCard`). It needs no more rights than booking.
+
+1. Photos chosen together, or added one by one: a phone takes them that way.
+2. Each passport beside its photo: staff compare, correct, confirm. **Nothing can be added before all
+   are confirmed or left out.** A passport that ends before the trip, or within 6 months after it, is
+   pointed out.
+3. Who pays, if the booking has no payer yet, and what each one is to the payer. The relations offered
+   go with the sex on the passport.
+4. "Add to the booking" creates the files one by one, the payer's first, the others in their family,
+   each with its photo and expiry date. If one is refused, those made stay and staff go on from there.
+
+- **Already a customer** (same passport number, or staff say it is the same person): their file is used
+  as it is, and nothing typed on the card goes into it. Their own family does not change.
+- **The same name and birth date on two photos** (an old and a new passport): staff decide first.
+- **The payer cannot change** once others are in their family.
+- The files stay if the booking is then given up, as with the quick form.
+- Not done: a customer's new passport is not written in their file from here. The Arabic name is not
+  on the line the reader uses: without it, the Latin name takes its place until staff type it.
+- Tried on invented passports only. Real photos remain to be tried (phase 2, piece 1).
+
+The quick form for a new customer now asks for the passport's expiry date too.
 
 ## What stays at the top (globals.css)
 
