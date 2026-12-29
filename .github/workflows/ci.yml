@@ -1,0 +1,117 @@
+# Continuous integration: every push and pull request must pass lint,
+# typecheck, unit tests and end-to-end tests (backend), and typecheck, unit
+# tests and a production build (frontend). Frontend ESLint (lint:ratchet) covers all
+# of src and accepts no warnings. Then the production containers are built and
+# started, and a backup is made and restored.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: elnouzalaa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d elnouzalaa_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # Throwaway CI database; the e2e setup refuses names not ending in _test.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/elnouzalaa_test?schema=public
+      TEST_DATABASE_URL: postgresql://ci:ci@localhost:5432/elnouzalaa_test?schema=public
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # the version of the Docker images
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      # Applies every migration to an empty database, then runs the API.
+      - run: npm run test:e2e
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # the version of the Docker images
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - run: npm ci
+      - run: npm run lint:ratchet
+      - run: npm run check:messages
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+        env:
+          API_INTERNAL_URL: http://localhost:4000
+
+  containers:
+    name: Containers
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: infrastructure
+
+    steps:
+      - uses: actions/checkout@v5
+      - run: sh setup.sh
+      # Waits until every service is healthy: migrations, database, API, website.
+      - run: docker compose up -d --build --wait --wait-timeout 180 proxy
+      - name: The site and the API answer through the proxy
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/login
+          curl --fail --silent --show-error http://localhost:8080/api/health/ready
+      - name: A backup can be restored
+        run: |
+          docker compose run --rm backup now
+          docker compose stop backend
+          docker compose run --rm restore "$(sudo ls backups | grep '^20' | tail -1)"
+          docker compose up -d --wait --wait-timeout 120 proxy
+          curl --fail --silent --show-error http://localhost:8080/api/health/ready
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 100
