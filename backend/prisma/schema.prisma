@@ -236,6 +236,8 @@ model AgencySettings {
   followUpSteps      String[]    @default(["onpo", "insurance", "nusuk", "visa"])
   /// Cash recorded by someone whose till is not open: allowed with a warning, or refused.
   cashWithoutTill    String      @default("warn") // warn, refuse
+  /// The list of first steps on the home page was put away (src/settings/first-steps.service.ts).
+  firstStepsHidden   Boolean     @default(false)
   updatedAt          DateTime    @updatedAt
 }
 

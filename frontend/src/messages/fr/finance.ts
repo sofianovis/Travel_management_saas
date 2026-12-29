@@ -54,6 +54,7 @@ export default {
     by: "Saisie par",
     actions: "Actions",
     empty: "Aucune opération ne correspond.",
+    nothingYet: "Aucune opération pour l’instant.",
     voidReason: "Motif d’annulation : {note}",
     bankNote: "Remarque de la banque : {note}",
     noAuthor: "Saisie avant l’enregistrement des noms",

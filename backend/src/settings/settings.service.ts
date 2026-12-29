@@ -68,16 +68,19 @@ export class SettingsService {
 
   async getSettings(agencyId: string) {
     const settings = await this.prisma.agencySettings.findUnique({ where: { agencyId }, include: SETTINGS_FILES });
-    return (
-      settings ??
-      this.prisma.agencySettings.create({
-        data: { agencyId, agencyName: DEFAULT_AGENCY_NAME(), monthlyTarget: 0 },
-        include: SETTINGS_FILES,
-      })
-    );
+    if (settings) return settings;
+    // An agency older than the settings: with a booking, it is past its first steps.
+    const booked = { where: { agencyId }, select: { id: true } } as const;
+    const [booking, umrahBooking] = await Promise.all([
+      this.prisma.generalBooking.findFirst(booked),
+      this.prisma.umrahBooking.findFirst(booked),
+    ]);
+    return this.prisma.agencySettings.create({
+      data: { agencyId, agencyName: DEFAULT_AGENCY_NAME(), monthlyTarget: 0, firstStepsHidden: !!(booking ?? umrahBooking) },
+      include: SETTINGS_FILES,
+    });
   }
 
-  /** Upsert: agencies created before settings existed have no row yet. */
   async updateSettings(user: AuthUser, dto: UpdateSettingsDto) {
     const { agencyId } = user;
     const { logoFileId, licenceExpiry, insuranceExpiry, umrahTerms, pilgrimDocuments, followUpSteps, ...rest } = dto;
@@ -89,19 +92,19 @@ export class SettingsService {
       pilgrimDocuments: inOrder(PILGRIM_DOCUMENTS, pilgrimDocuments),
       followUpSteps: inOrder(FOLLOW_UP_STEPS, followUpSteps),
     };
-    const current = await this.prisma.agencySettings.findUnique({ where: { agencyId } });
-    const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current?.logoFileId ?? null);
-    const settings = await this.prisma.agencySettings.upsert({
+    // Written first for an agency that has none.
+    const current = await this.getSettings(agencyId);
+    const logo = await this.filesService.prepareLink(agencyId, 'agency_logo', logoFileId, current.logoFileId);
+    const settings = await this.prisma.agencySettings.update({
       where: { agencyId },
-      update: { ...fields, logoFileId: logo.value },
-      create: { monthlyTarget: 0, ...fields, logoFileId: logo.value, agencyId, agencyName: dto.agencyName ?? DEFAULT_AGENCY_NAME() },
+      data: { ...fields, logoFileId: logo.value },
       include: SETTINGS_FILES,
     });
     await this.filesService.discard([logo.replaced]);
 
     // Printed on contracts and receipts (and customers pay into the account), so changes are traced.
     const changed = (Object.keys(FIELD_LABELS) as Array<keyof UpdateSettingsDto>).filter(
-      (key) => dto[key] !== undefined && asText(settings[key]) !== asText(current?.[key]),
+      (key) => dto[key] !== undefined && asText(settings[key]) !== asText(current[key]),
     );
     if (changed.length > 0) {
       this.activity.record(user, 'تعديل بيانات الوكالة', () => changed.map((key) => FIELD_LABELS[key]()).join(say('، ', ', ')));

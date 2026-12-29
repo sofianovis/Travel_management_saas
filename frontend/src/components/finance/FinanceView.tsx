@@ -9,6 +9,7 @@ import { PageTitle } from "@/components/shell/PageTitle";
 import { toast } from "sonner";
 import { BranchShown } from "@/components/data/BranchShown";
 import { MoreMenu } from "@/components/data/MoreMenu";
+import { NothingYet } from "@/components/data/NothingYet";
 import { Pagination } from "@/components/data/Pagination";
 import { useListTop } from "@/components/data/use-list-top";
 import { useCan } from "@/components/shell/SessionContext";
@@ -20,7 +21,7 @@ import type { LedgerEntry, TransactionSort } from "@/lib/api/types";
 import { PAYMENT_METHODS, TRANSACTION_SORTS, TRANSACTION_STATUSES, TRANSACTION_TYPES } from "@/lib/api/values";
 import { tr } from "@/lib/i18n/browser";
 import { isUsableDay } from "@/lib/forms/typed";
-import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isPastEnd, oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { DebtsDialog, debtFilter } from "./DebtsDialog";
 import { EditEntryDialog, SettleEntryDialog, VoidEntryDialog } from "./EntryDialogs";
 import { exportFinanceCsv } from "./finance-utils";
@@ -184,8 +185,19 @@ export function FinanceView() {
         </FinanceFilters>
         <TransactionTable
           entries={data?.items ?? []}
-          loading={isPending || isFetching}
+          loading={isPending || isFetching || isPastEnd(data)}
           failed={isError}
+          empty={
+            params.search || params.type || params.status || params.method || params.from || params.to ? (
+              t("table.empty")
+            ) : (
+              <NothingYet text={t("table.nothingYet")}>
+                <Button onClick={() => setDialog({ kind: "create" })}>
+                  <Plus aria-hidden /> {t("buttons.create")}
+                </Button>
+              </NothingYet>
+            )
+          }
           sort={params}
           onSort={sortBy}
           onSettle={(entry) => setDialog({ kind: "settle", entry })}

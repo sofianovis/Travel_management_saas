@@ -2,11 +2,12 @@
 
 import { CardCell, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
 import { useState } from "react";
-import { CalendarClock, FileText, MessageCircle, UserMinus, Users, Wallet } from "lucide-react";
+import { CalendarClock, FileText, MessageCircle, UserMinus, UserPlus, Users, Wallet } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { PaymentBadge } from "@/components/bookings/booking-utils";
 import { Day } from "@/components/data/Day";
 import { RowAction, RowMenu } from "@/components/data/RowAction";
+import { NothingYet } from "@/components/data/NothingYet";
 import { PhoneLink } from "@/components/data/PhoneLink";
 import { CustomerLink } from "@/components/customers/CustomerLink";
 import { SearchInput } from "@/components/form/SearchInput";
@@ -66,6 +67,7 @@ export function PackageBookings({
   pkg,
   shown,
   followContracts,
+  onBook,
   onPay,
   onDates,
   onWithdraw,
@@ -76,6 +78,8 @@ export function PackageBookings({
   shown: readonly UmrahBooking[];
   /** The agency asks for signed contracts: each booking has its tick. */
   followContracts: boolean;
+  /** Another booking on this programme; left out when it takes no more. */
+  onBook?: () => void;
   onPay: (booking: UmrahBooking) => void;
   /** The payment dates of what is left to pay. */
   onDates: (booking: UmrahBooking) => void;
@@ -84,13 +88,25 @@ export function PackageBookings({
   onContract: (booking: UmrahBooking) => void;
 }) {
   const t = useTranslations("umrah.bookings");
+  const book = useTranslations("umrah.package");
   const terms = useTranslations("umrahTerms.list");
   const common = useTranslations("common");
   const money = useMoney();
   const list = useTranslations("common.list");
   const shortDue = useShortDue();
   const bookingMessageUrl = useBookingMessageUrl();
-  if (pkg.bookings.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
+  if (pkg.bookings.length === 0)
+    return (
+      <div className="py-12">
+        <NothingYet text={t("empty")}>
+          {onBook && (
+            <Button onClick={onBook}>
+              <UserPlus aria-hidden /> {book("book")}
+            </Button>
+          )}
+        </NothingYet>
+      </div>
+    );
 
   return (
     <CardTable wide>

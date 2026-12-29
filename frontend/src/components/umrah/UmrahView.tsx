@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/shell/PageTitle";
 import { useTranslations } from "use-intl";
 import { ListFilters } from "@/components/data/ListFilters";
 import { MoreMenu } from "@/components/data/MoreMenu";
+import { NothingYet } from "@/components/data/NothingYet";
 import { Pagination } from "@/components/data/Pagination";
 import { StatStrip } from "@/components/data/StatStrip";
 import { useListTop } from "@/components/data/use-list-top";
@@ -22,7 +23,7 @@ import type { PackageStatus, UmrahPackage } from "@/lib/api/types";
 import { PACKAGE_SORTS, PACKAGE_STATUSES } from "@/lib/api/values";
 import { useMoney } from "@/lib/i18n/use-money";
 import { useOptions } from "@/lib/i18n/use-options";
-import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isPastEnd, oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { editOf } from "@/lib/saving/edit";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { PackageDeleteDialog } from "./PackageDeleteDialog";
@@ -113,6 +114,12 @@ export function UmrahView() {
 
   const sortBy = (column: PackageColumn) => show({ ...sortedBy(column, params), page: 1 });
 
+  const allSeasons = (
+    <Button variant="link" onClick={() => setParams({ season: "", page: 1 })}>
+      {t("season.all")}
+    </Button>
+  );
+
   return (
     <div>
       <div className="mb-3 flex flex-col items-start justify-between gap-4 md:mb-6 md:flex-row md:items-center">
@@ -199,20 +206,25 @@ export function UmrahView() {
 
         <PackageTable
           packages={data?.items ?? []}
-          loading={isPending || isFetching}
+          loading={isPending || isFetching || isPastEnd(data)}
           failed={isError}
           sort={params}
           onSort={sortBy}
           empty={
-            params.season === "" ? (
-              t("table.empty")
-            ) : (
+            params.search || params.status ? (
               <>
-                <p>{t("table.emptySeason", { season: String(params.season) })}</p>
-                <Button variant="link" onClick={() => setParams({ season: "", page: 1 })}>
-                  {t("season.all")}
-                </Button>
+                <p>{params.season === "" ? t("table.empty") : t("table.emptySeason", { season: String(params.season) })}</p>
+                {params.season !== "" && allSeasons}
               </>
+            ) : (
+              <NothingYet text={params.season === "" ? t("table.nothingYet") : t("table.nothingYetSeason", { season: String(params.season) })}>
+                {manage && (
+                  <Button onClick={() => setFormTarget({ kind: "create" })}>
+                    <Plus aria-hidden /> {t("new")}
+                  </Button>
+                )}
+                {params.season !== "" && allSeasons}
+              </NothingYet>
             )
           }
           onBook={setBooking}

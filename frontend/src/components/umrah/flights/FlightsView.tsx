@@ -17,6 +17,7 @@ import { replaceQuery } from "@/lib/list-params";
 import { seasonParam, useSeason, type SeasonChoice } from "@/lib/umrah/use-season";
 import { cn } from "cn";
 import { Day } from "@/components/data/Day";
+import { NothingYet } from "@/components/data/NothingYet";
 import { ReadFailed } from "@/components/data/ReadFailed";
 import { PackageStatusBadge, SeatsBar } from "../PackageTable";
 import { SeasonFilter } from "../SeasonFilter";
@@ -76,12 +77,18 @@ export function FlightsView() {
       {data ? (
         data.length === 0 ? (
           <div className="rounded-2xl border bg-card py-16 text-center text-muted-foreground">
-            <p>{season === "" ? t("empty") : t("emptySeason", { season: String(season) })}</p>
-            {season !== "" && (
-              <Button variant="link" onClick={() => show("")}>
-                {umrah("all")}
-              </Button>
-            )}
+            <NothingYet text={season === "" ? t("empty") : t("emptySeason", { season: String(season) })}>
+              {can("umrah.manage") && (
+                <Button onClick={() => setForm({ kind: "create" })}>
+                  <Plus aria-hidden /> {t("new")}
+                </Button>
+              )}
+              {season !== "" && (
+                <Button variant="link" onClick={() => show("")}>
+                  {umrah("all")}
+                </Button>
+              )}
+            </NothingYet>
           </div>
         ) : (
           <div className="space-y-8">

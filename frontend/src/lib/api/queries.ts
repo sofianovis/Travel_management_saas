@@ -48,6 +48,7 @@ import type {
   FinanceOverview,
   FinanceReport,
   FinanceStats,
+  FirstSteps,
   LedgerEntry,
   OverviewPeriod,
   PaymentMethod,
@@ -80,6 +81,8 @@ export const queryKeys = {
   /** Under the settings: a branch renamed there is read again. */
   ownBranch: ["settings", "own-branch"],
   staff: ["settings", "users"],
+  /** Not under the settings: any entry may finish a step, so every change refreshes it (useInvalidate). */
+  firstSteps: ["first-steps"],
   /** Root of every customer query: invalidating it refreshes all of them. */
   customers: ["customers"],
   customerSummary: ["customers", "summary"],
@@ -198,7 +201,7 @@ export function useApiAction() {
 export function useInvalidate() {
   const client = useQueryClient();
   return useCallback(
-    (...keys: QueryKey[]) => Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey }))),
+    (...keys: QueryKey[]) => Promise.all([...keys, queryKeys.firstSteps].map((queryKey) => client.invalidateQueries({ queryKey }))),
     [client],
   );
 }
@@ -210,6 +213,10 @@ export const isAgencyAdmin = (user: { role: string } | null | undefined) => user
 
 export const useAgencySettings = () =>
   useQuery({ queryKey: queryKeys.settings, queryFn: () => api.get<AgencySettings>("/settings") });
+
+/** The first steps of a new agency; admins only, until they are put away. */
+export const useFirstSteps = () =>
+  useQuery({ queryKey: queryKeys.firstSteps, queryFn: () => api.get<FirstSteps>("/settings/first-steps"), staleTime: 0 });
 
 export const useBranches = (enabled = true) =>
   useQuery({ queryKey: queryKeys.branches, queryFn: list<BranchRow>("/settings/branches"), enabled });

@@ -45,6 +45,8 @@ export default {
     actions: "الإجراءات",
     empty: "لا توجد برامج مطابقة.",
     emptySeason: "لا توجد برامج مطابقة في موسم {season}.",
+    nothingYet: "لا توجد برامج بعد.",
+    nothingYetSeason: "لا توجد برامج في موسم {season} بعد.",
     return: "العودة: <d>{date}</d>",
     labelled: "{label}: <v>{value}</v>",
     book: "حجز",

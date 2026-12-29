@@ -20,6 +20,8 @@ const NOT_SAVED_ONCE = [
   'POST /activity/exports',
   'POST /customers/import/check',
   'POST /passports/read',
+  // Hiding a list twice hides it once.
+  'POST /settings/first-steps/hide',
   // An upload no record uses is deleted after a day.
   'POST /files',
   // Many customers in one request, each in its own transaction: the file is checked again before a second try.

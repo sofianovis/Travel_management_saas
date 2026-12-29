@@ -1,12 +1,13 @@
 "use client";
 
 import { CardCell, CardRow, CardTable, CardTableBody, CardTableHeader, CardTableStatus } from "@/components/data/CardTable";
+import { NothingYet } from "@/components/data/NothingYet";
 import { useNarrow } from "@/components/data/use-narrow";
 import { Cell } from "@/components/form/Cell";
 import { SearchInput } from "@/components/form/SearchInput";
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { FileText } from "lucide-react";
+import { FileText, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslations } from "use-intl";
 import { Button } from "@/components/ui/button";
@@ -66,6 +67,7 @@ export function Manifest({
   onShowFiles,
   withoutMahram,
   onWithoutMahram,
+  onBook,
   onContract,
 }: {
   pkg: UmrahPackageDetail;
@@ -78,9 +80,12 @@ export function Manifest({
   /** Only those who still need a mahram or a companion. */
   withoutMahram: boolean;
   onWithoutMahram: (on: boolean) => void;
+  /** Another booking on this programme; left out when it takes no more. */
+  onBook?: () => void;
   onContract: (pilgrim: Pilgrim) => void;
 }) {
   const t = useTranslations("umrah.manifest");
+  const book = useTranslations("umrah.package");
   const options = useOptions();
   const stored = useStoredLabels();
   const client = useQueryClient();
@@ -168,7 +173,18 @@ export function Manifest({
       (!search.trim() || matches([p.name, p.nameLatin, p.passport])),
   );
 
-  if (pkg.pilgrims.length === 0) return <p className="py-16 text-center text-sm text-muted-foreground">{t("empty")}</p>;
+  if (pkg.pilgrims.length === 0)
+    return (
+      <div className="py-12">
+        <NothingYet text={t("empty")}>
+          {onBook && (
+            <Button onClick={onBook}>
+              <UserPlus aria-hidden /> {book("book")}
+            </Button>
+          )}
+        </NothingYet>
+      </div>
+    );
 
   return (
     <div>

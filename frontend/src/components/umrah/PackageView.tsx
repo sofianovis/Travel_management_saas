@@ -162,6 +162,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               pkg={pkg}
               shown={shownBookings}
               followContracts={!!asked?.includes("contract")}
+              onBook={pkg.status === "open" ? () => setBooking(true) : undefined}
               onPay={setPaying}
               onDates={setDating}
               onWithdraw={setWithdrawing}
@@ -178,6 +179,7 @@ function PackageContent({ pkg }: { pkg: UmrahPackageDetail }) {
               onShowFiles={(files) => address.filter({ files })}
               withoutMahram={address.alone}
               onWithoutMahram={(alone) => address.filter({ alone })}
+              onBook={pkg.status === "open" ? () => setBooking(true) : undefined}
               onContract={printPilgrimContract}
             />
           </TabsContent>

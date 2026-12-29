@@ -8,6 +8,7 @@ import { businessToday } from "@/lib/format";
 import { useLongDate } from "@/lib/i18n/use-long-date";
 import { expiryNotices } from "@/lib/licence";
 import { ExpiryNotices } from "./ExpiryNotices";
+import { FirstSteps } from "./FirstSteps";
 import { NextGroups } from "./NextGroups";
 import { QuickEntries } from "./QuickEntries";
 import { QuickTasks } from "./QuickTasks";
@@ -37,6 +38,7 @@ export function DashboardView() {
         <BranchShown shared="customers" />
       </div>
 
+      <FirstSteps />
       <QuickEntries />
       <ExpiryNotices notices={notices} />
 

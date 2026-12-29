@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   CardCell,
   CardSort,
@@ -76,6 +76,7 @@ export function BookingTable({
   total,
   loading,
   failed,
+  empty,
   sort,
   onSort,
   selected,
@@ -87,6 +88,8 @@ export function BookingTable({
   total?: number;
   loading: boolean;
   failed: boolean;
+  /** In place of the rows when there are none. */
+  empty: ReactNode;
   sort: Pick<BookingListParams, "sort" | "direction">;
   onSort: (sort: BookingSort) => void;
   /** Ids ticked for the bulk actions. */
@@ -158,7 +161,7 @@ export function BookingTable({
       </CardTableHeader>
       <CardTableBody short>
         {bookings.length === 0 ? (
-          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={6} empty={t("empty")} />
+          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={6} empty={empty} />
         ) : (
           bookings.map((b) => (
             <BookingRow

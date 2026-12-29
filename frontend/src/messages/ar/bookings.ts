@@ -42,6 +42,7 @@ export default {
     agent: "الموظف",
     actions: "الإجراءات",
     empty: "لا توجد حجوزات مطابقة.",
+    nothingYet: "لا توجد حجوزات بعد.",
     sortCreated: "تاريخ التسجيل",
     sortCustomer: "اسم العميل",
     sortAmount: "المبلغ",

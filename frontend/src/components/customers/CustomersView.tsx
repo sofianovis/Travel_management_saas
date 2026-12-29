@@ -9,6 +9,7 @@ import { PageTitle } from "@/components/shell/PageTitle";
 import { useTranslations } from "use-intl";
 import { FilterSelect } from "@/components/data/FilterSelect";
 import { ListFilters } from "@/components/data/ListFilters";
+import { NothingYet } from "@/components/data/NothingYet";
 import { Pagination } from "@/components/data/Pagination";
 import { useListTop } from "@/components/data/use-list-top";
 import { useCan } from "@/components/shell/SessionContext";
@@ -30,7 +31,7 @@ import { queryKeys, useApiAction, useCustomerPage, type CustomerListParams } fro
 import type { Customer, CustomerType } from "@/lib/api/types";
 import { CUSTOMER_TYPES } from "@/lib/api/values";
 import { useOptions } from "@/lib/i18n/use-options";
-import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isPastEnd, oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { useGoTo } from "@/lib/use-back-button";
 import { exportCustomersCsv } from "./customer-utils";
 import { CustomerFormDialog, type CustomerFormTarget } from "./CustomerFormDialog";
@@ -110,6 +111,14 @@ export function CustomersView() {
     }
   };
 
+  const importButton = can("list.import") && (
+    <Button asChild variant="outline">
+      <Link href="/customers/import">
+        <FileUp aria-hidden /> {imports("open")}
+      </Link>
+    </Button>
+  );
+
   const fileButtons = (
     <>
       {can("list.export") && (
@@ -117,13 +126,7 @@ export function CustomersView() {
           {exporting ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />} {t("export")}
         </Button>
       )}
-      {can("list.import") && (
-        <Button asChild variant="outline">
-          <Link href="/customers/import">
-            <FileUp aria-hidden /> {imports("open")}
-          </Link>
-        </Button>
-      )}
+      {importButton}
     </>
   );
 
@@ -176,8 +179,20 @@ export function CustomersView() {
 
         <CustomerTable
           customers={data?.items ?? []}
-          loading={isPending || isFetching}
+          loading={isPending || isFetching || isPastEnd(data)}
           failed={isError}
+          empty={
+            params.search || params.type || params.passport ? (
+              t("table.empty")
+            ) : (
+              <NothingYet text={t("table.nothingYet")}>
+                <Button onClick={() => setFormTarget({ kind: "create" })}>
+                  <UserPlus aria-hidden /> {t("add")}
+                </Button>
+                {importButton}
+              </NothingYet>
+            )
+          }
           onEdit={(c) => setFormTarget({ kind: "edit", customer: c })}
           onDelete={can("record.delete") ? (c) => setDeleting(c) : undefined}
         />

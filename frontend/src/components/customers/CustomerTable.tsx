@@ -3,6 +3,7 @@
 import { CardCell, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
 import { Day } from "@/components/data/Day";
 import { RowAction, RowMenu } from "@/components/data/RowAction";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Edit2, Eye, MessageCircle, Phone, Trash2 } from "lucide-react";
 import { useTranslations } from "use-intl";
@@ -21,12 +22,15 @@ export function CustomerTable({
   customers,
   loading,
   failed,
+  empty,
   onEdit,
   onDelete,
 }: {
   customers: Customer[];
   loading: boolean;
   failed: boolean;
+  /** In place of the rows when there are none. */
+  empty: ReactNode;
   onEdit: (customer: Customer) => void;
   /** Left out for users who may not delete (the 'record.delete' right). */
   onDelete?: (customer: Customer) => void;
@@ -49,7 +53,7 @@ export function CustomerTable({
       </CardTableHeader>
       <CardTableBody short>
         {customers.length === 0 ? (
-          <CardTableStatus loading={loading} failed={failed} columns={6} rows={6} empty={column("empty")} />
+          <CardTableStatus loading={loading} failed={failed} columns={6} rows={6} empty={empty} />
         ) : (
           customers.map((c) => {
             const corporate = c.type === "Corporate";

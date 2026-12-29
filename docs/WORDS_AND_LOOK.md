@@ -6,7 +6,7 @@ Piece 7 of the UI audit ([UI_AUDIT_2026-12.md](UI_AUDIT_2026-12.md)), in three s
 |---|---|---|
 | A | The same names and icons everywhere, one word per thing, readable text, the user menu | built on 2026-12-29 |
 | B | Settings in sections, the sign-in page, the platform page | built on 2026-12-29 |
-| C | First steps for a new agency, empty lists that offer to add the first one | to do |
+| C | First steps for a new agency, empty lists that offer to add the first one | built on 2026-12-29 |
 
 ## Step A
 
@@ -88,3 +88,26 @@ changes, and only what was changed is sent.
 - One button per row, "enter" (or "activate"). Suspending, turning off two-step sign-in and
   deleting are in the row's menu, under the same conditions as before.
 - On phones each agency is two lines that open.
+
+## Step C
+
+### First steps
+
+A new agency's admins find five steps at the top of the home page (`FirstSteps.tsx`): the
+logo, the branch's address or phone, a second account, the first customer (typed or imported),
+the first booking (ordinary or Umrah).
+
+- `GET /settings/first-steps` reads them from the records: nothing is ticked by hand, and a
+  record made anywhere, by anyone, finishes its step.
+- "Hide" puts the list away for all the admins of the agency, for good
+  (`AgencySettings.firstStepsHidden`): someone who works alone has no staff to add. Once all
+  five are done, the list says so and has a button to close it.
+- Agencies that had a booking when this was built never see it (the migration, and
+  `getSettings` for those without settings).
+
+### Lists with nothing in them
+
+`NothingYet` (`components/data/`) says that there is nothing yet and offers the first entry:
+bookings, customers, ledger, Umrah programmes, flights, and the bookings and pilgrims of a
+programme that is open. Only when nothing is searched or filtered: a search without a result
+keeps "no match". The button follows the same right as the one at the top of the page.

@@ -52,6 +52,7 @@ export default {
     by: "سجلها",
     actions: "الإجراءات",
     empty: "لا توجد حركات مالية مطابقة.",
+    nothingYet: "لا توجد حركات مالية بعد.",
     voidReason: "سبب الإلغاء: {note}",
     bankNote: "ملاحظة البنك: {note}",
     noAuthor: "سُجلت قبل حفظ اسم الموظف",

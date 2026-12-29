@@ -44,6 +44,7 @@ export default {
     agent: "Employé",
     actions: "Actions",
     empty: "Aucune réservation ne correspond.",
+    nothingYet: "Aucune réservation pour l’instant.",
     sortCreated: "Date d’enregistrement",
     sortCustomer: "Nom du client",
     sortAmount: "Montant",

@@ -8,6 +8,7 @@ import { PageTitle } from "@/components/shell/PageTitle";
 import { useTranslations } from "use-intl";
 import { BranchShown } from "@/components/data/BranchShown";
 import { ConfirmDialog, type Confirmation } from "@/components/data/ConfirmDialog";
+import { NothingYet } from "@/components/data/NothingYet";
 import { Pagination } from "@/components/data/Pagination";
 import { useListTop } from "@/components/data/use-list-top";
 import { useCan } from "@/components/shell/SessionContext";
@@ -16,7 +17,7 @@ import { api, errorMessage } from "@/lib/api/client";
 import { useApiAction, useBookingPage, useInvalidate, type BookingListParams } from "@/lib/api/queries";
 import type { Booking, BookingSort, BookingStatus } from "@/lib/api/types";
 import { BOOKING_DATE_FIELDS, BOOKING_PAYMENT_STATUSES, BOOKING_PERIODS, BOOKING_SORTS, BOOKING_STATUSES, BOOKING_TYPES } from "@/lib/api/values";
-import { oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
+import { isPastEnd, oneOf, pageFrom, replaceQuery, useLastPageFallback, useSearchText } from "@/lib/list-params";
 import { isolated } from "@/lib/format";
 import { useMoney } from "@/lib/i18n/use-money";
 import { editOf } from "@/lib/saving/edit";
@@ -92,6 +93,7 @@ export function BookingsView() {
   const [params, setParams] = useListParams();
   const { data, isFetching, isPending, isError } = useBookingPage(params);
   const bookings = data?.items ?? [];
+  const filtered = !!(params.search || params.type || params.status || params.paymentStatus || params.toGiveBack || params.period);
   const [section, toTop] = useListTop();
   /** Shows something else in the list, from its first row. */
   const show = (next: Partial<BookingListParams>) => {
@@ -293,8 +295,19 @@ export function BookingsView() {
           <BookingTable
             bookings={bookings}
             total={data?.total}
-            loading={isPending || isFetching}
+            loading={isPending || isFetching || isPastEnd(data)}
             failed={isError}
+            empty={
+              filtered ? (
+                t("table.empty")
+              ) : (
+                <NothingYet text={t("table.nothingYet")}>
+                  <Button onClick={() => setFormTarget({ kind: "create" })}>
+                    <Plus aria-hidden /> {t("new")}
+                  </Button>
+                </NothingYet>
+              )
+            }
             sort={params}
             onSort={sortBy}
             selected={ticked}

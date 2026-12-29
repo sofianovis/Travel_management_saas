@@ -175,6 +175,9 @@ export interface StaffUser {
   twoFactorEnabledAt: Timestamp | null;
 }
 
+/** What a new agency has already done (GET /settings/first-steps). */
+export type FirstSteps = Record<"logo" | "branch" | "staff" | "customer" | "booking", boolean>;
+
 export interface AgencySettings {
   id: string;
   agencyId: string;
@@ -220,6 +223,8 @@ export interface AgencySettings {
   mahramRule: MahramRule;
   /** Cash recorded by someone whose till is not open: allowed with a warning, or refused. */
   cashWithoutTill: CashRule;
+  /** The list of first steps was put away. */
+  firstStepsHidden: boolean;
   /** Umrah: what a pilgrim's file must hold to be complete. Empty: not followed. */
   pilgrimDocuments: PilgrimDocument[];
   /** Umrah: the steps followed for each pilgrim. Empty: none. */

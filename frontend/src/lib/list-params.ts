@@ -56,6 +56,9 @@ export function useSearchText(urlSearch: string, apply: (search: string) => void
   return [text, setText] as const;
 }
 
+/** Nothing on this page, but there are others: useLastPageFallback is about to show one. Not an empty list. */
+export const isPastEnd = (data: { total: number; items: readonly unknown[] } | undefined) => !!data && data.items.length === 0 && data.total > 0;
+
 /** A page past the end (e.g. after deleting its last row) falls back to the last page. */
 export function useLastPageFallback(data: { total: number; pageSize: number } | undefined, page: number, goTo: (page: number) => void) {
   const last = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : undefined;

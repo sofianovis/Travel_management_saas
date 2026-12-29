@@ -47,6 +47,8 @@ export default {
     actions: "Actions",
     empty: "Aucun programme ne correspond.",
     emptySeason: "Aucun programme ne correspond dans la saison {season}.",
+    nothingYet: "Aucun programme pour l’instant.",
+    nothingYetSeason: "Aucun programme dans la saison {season} pour l’instant.",
     return: "Retour : <d>{date}</d>",
     labelled: "{label} : <v>{value}</v>",
     book: "Réserver",

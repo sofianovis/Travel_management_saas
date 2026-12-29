@@ -37,6 +37,7 @@ export default {
     contact: "Contact",
     actions: "Actions",
     empty: "Aucun client ne correspond à la recherche.",
+    nothingYet: "Aucun client pour l’instant.",
   },
   /** The row in two lines, on phones. */
   short: { expired: "Passeport expiré", soon: "Passeport : {date}", renewing: "En renouvellement" },

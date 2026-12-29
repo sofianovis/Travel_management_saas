@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "use-intl";
 import { CardCell, CardSort, CardTable, CardTableBody, CardTableHeader, CardTableStatus, ShortCardRow } from "@/components/data/CardTable";
@@ -51,6 +52,7 @@ export function TransactionTable({
   entries,
   loading,
   failed,
+  empty,
   sort,
   onSort,
   ...actions
@@ -58,6 +60,8 @@ export function TransactionTable({
   entries: LedgerEntry[];
   loading: boolean;
   failed: boolean;
+  /** In place of the rows when there are none. */
+  empty: ReactNode;
   sort: Pick<FinanceListParams, "sort" | "direction">;
   onSort: (sort: TransactionSort) => void;
 } & TransactionActions) {
@@ -75,7 +79,7 @@ export function TransactionTable({
       </CardTableHeader>
       <CardTableBody short>
         {entries.length === 0 ? (
-          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={5} empty={t("empty")} />
+          <CardTableStatus loading={loading} failed={failed} columns={COLUMNS} rows={5} empty={empty} />
         ) : (
           entries.map((entry) => <EntryRow key={entry.id} entry={entry} loading={loading} {...actions} />)
         )}

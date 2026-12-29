@@ -278,8 +278,8 @@ This brings forward item 7 of phase 3.
   Empty lists offer to add the first one.
 - Platform page: search, and buttons that fit.
 
-*Step A (names, words, text sizes, the user menu) and step B (settings in
-parts, sign-in, the platform page) built on 2026-12-29: [WORDS_AND_LOOK.md](WORDS_AND_LOOK.md).*
+*Step A (names, words, text sizes, the user menu), step B (settings in
+parts, sign-in, the platform page) and step C (first steps, empty lists) built on 2026-12-29: [WORDS_AND_LOOK.md](WORDS_AND_LOOK.md).*
 
 ## 6. In numbers
 

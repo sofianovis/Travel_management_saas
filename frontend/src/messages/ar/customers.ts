@@ -35,6 +35,7 @@ export default {
     contact: "التواصل",
     actions: "الإجراءات",
     empty: "لا يوجد عملاء مطابقون للبحث.",
+    nothingYet: "لا يوجد عملاء بعد.",
   },
   /** The row in two lines, on phones. */
   short: { expired: "جواز منتهٍ", soon: "ينتهي الجواز {date}", renewing: "الجواز قيد التجديد" },
